@@ -1,7 +1,10 @@
 using System;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using DesktopModules.Core;
 
 namespace DesktopModules.Windows;
@@ -26,19 +29,54 @@ internal static class Visuals
             : (Brush("#211C1A"), Brush("#625650"), Brush("#3628211E"));
     }
 
-    private static bool IsDark(Color color) => (color.R * 0.2126 + color.G * 0.7152 + color.B * 0.0722) < 146;
+    internal static bool IsDark(Color color)
+    {
+        static double Linear(byte value)
+        {
+            double component = value / 255d;
+            return component <= 0.04045 ? component / 12.92 : Math.Pow((component + 0.055) / 1.055, 2.4);
+        }
+        return Linear(color.R) * 0.2126 + Linear(color.G) * 0.7152 + Linear(color.B) * 0.0722 < 0.179;
+    }
 
-    internal static Brush ModuleBackground(Color color, BackgroundStyle style, int transparency)
+    internal static Color Blend(Color source, Color target, double fraction)
+    {
+        byte Mix(byte first, byte second) => (byte)Math.Round(first * (1 - fraction) + second * fraction);
+        return Color.FromRgb(Mix(source.R, target.R), Mix(source.G, target.G), Mix(source.B, target.B));
+    }
+
+    internal static BitmapImage ReadBackgroundImage(Stream stream)
+    {
+        var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0];
+        bool landscape = frame.PixelWidth >= frame.PixelHeight;
+        int longestSide = Math.Max(frame.PixelWidth, frame.PixelHeight);
+        stream.Position = 0;
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.StreamSource = stream;
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        if (longestSide > 1440)
+        {
+            if (landscape) image.DecodePixelWidth = 1440;
+            else image.DecodePixelHeight = 1440;
+        }
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
+    internal static Brush ModuleBackground(Color color, BackgroundStyle style, int transparency, int strength, BitmapSource? image)
     {
         var fill = new SolidColorBrush(color);
-        Color shade = IsDark(color) ? Colors.White : Colors.Black;
+        bool dark = IsDark(color);
+        Color shade = dark ? Colors.White : Colors.Black;
+        Color fade = dark ? Colors.Black : Colors.White;
         Brush result = fill;
         switch (style)
         {
             case BackgroundStyle.VerticalGradient:
             case BackgroundStyle.DiagonalGradient:
-                byte Blend(byte component, byte target) => (byte)Math.Round(component * 0.76 + target * 0.24);
-                var end = Color.FromRgb(Blend(color.R, shade.R), Blend(color.G, shade.G), Blend(color.B, shade.B));
+                var end = Blend(color, fade, Math.Clamp(strength, 0, 100) / 100d);
                 bool diagonal = style == BackgroundStyle.DiagonalGradient;
                 result = new LinearGradientBrush(color, end,
                     new Point(diagonal ? 0 : 0.5, 0), new Point(diagonal ? 1 : 0.5, 1));
@@ -61,6 +99,17 @@ internal static class Visuals
                     ViewboxUnits = BrushMappingMode.Absolute, Viewport = tile, Viewbox = tile
                 };
                 break;
+            case BackgroundStyle.Image when image is not null:
+                var bounds = new Rect(0, 0, image.PixelWidth, image.PixelHeight);
+                var rectangle = new RectangleGeometry(bounds);
+                Color tint = Blend(color, fade, 0.65);
+                var photo = new DrawingGroup();
+                photo.Children.Add(new GeometryDrawing(new SolidColorBrush(tint), null, rectangle));
+                photo.Children.Add(new ImageDrawing(image, bounds));
+                tint.A = 133;
+                photo.Children.Add(new GeometryDrawing(new SolidColorBrush(tint), null, rectangle));
+                result = new DrawingBrush(photo) { Stretch = Stretch.UniformToFill };
+                break;
         }
         result.Opacity = (100 - Math.Clamp(transparency, 0, 100)) / 100d;
         result.Freeze();
@@ -82,8 +131,10 @@ internal static class Visuals
         surface.AppendChild(content);
         template.VisualTree = surface;
         var selected = new Trigger { Property = ListBoxItem.IsSelectedProperty, Value = true };
-        selected.Setters.Add(new Setter(Border.BackgroundProperty, Brush("#506497F2"), "Selection"));
-        selected.Setters.Add(new Setter(Border.BorderBrushProperty, Brush("#FF4E80DF"), "Selection"));
+        selected.Setters.Add(new Setter(Border.BorderBrushProperty, new Binding(nameof(Control.Foreground))
+        {
+            RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent)
+        }, "Selection"));
         template.Triggers.Add(selected);
         return template;
     }

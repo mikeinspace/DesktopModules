@@ -1,7 +1,9 @@
 using System;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using DesktopModules.Core;
 using Forms = System.Windows.Forms;
 
@@ -32,11 +34,8 @@ internal static class Prompt
         color.Foreground = Visuals.Palette(Visuals.ReadColor(module.Color)).ink;
         color.Click += (_, _) =>
         {
-            Color selected = Visuals.ReadColor(module.Color);
-            using var picker = new Forms.ColorDialog { Color = System.Drawing.Color.FromArgb(selected.R, selected.G, selected.B),
-                FullOpen = true };
-            if (picker.ShowDialog() != Forms.DialogResult.OK) return;
-            module.Color = $"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}";
+            if (PickColor(Visuals.ReadColor(module.Color)) is not string selected) return;
+            module.Color = selected;
             color.Background = Visuals.Brush(module.Color);
             color.Foreground = Visuals.Palette(Visuals.ReadColor(module.Color)).ink;
             change();
@@ -55,14 +54,71 @@ internal static class Prompt
             style.Items.Add(new ComboBoxItem { Content = title, Tag = option });
         }
         style.SelectedIndex = Enum.IsDefined(module.BackgroundStyle) ? (int)module.BackgroundStyle : 0;
-        style.SelectionChanged += (_, _) =>
+        var imageRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        var chooseImage = new Button { Content = "Choose Image…", Padding = new Thickness(8, 4, 8, 4) };
+        var removeImage = new Button { Content = "Remove Image", Padding = new Thickness(8, 4, 8, 4),
+            Margin = new Thickness(6, 0, 0, 0), IsEnabled = module.BackgroundImage is not null };
+        imageRow.Children.Add(chooseImage);
+        imageRow.Children.Add(removeImage);
+        bool ChooseImage()
         {
-            if (style.SelectedItem is not ComboBoxItem { Tag: BackgroundStyle selected }) return;
-            module.BackgroundStyle = selected;
-            change();
+            var picker = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Choose background image",
+                Filter = "Image files|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|All files|*.*"
+            };
+            if (picker.ShowDialog(window) != true) return false;
+            bool loaded = false;
+            App.TryAction(() =>
+            {
+                using var input = File.OpenRead(picker.FileName);
+                using var output = new MemoryStream();
+                try
+                {
+                    var encoder = new JpegBitmapEncoder { QualityLevel = 82 };
+                    encoder.Frames.Add(BitmapFrame.Create(Visuals.ReadBackgroundImage(input)));
+                    encoder.Save(output);
+                }
+                catch (Exception error) when (error is NotSupportedException or FormatException)
+                {
+                    throw new IOException("Choose an image that Windows can open.", error);
+                }
+                module.BackgroundImage = output.ToArray();
+                loaded = true;
+            }, "Couldn’t use this background image", window);
+            if (!loaded) return false;
+            removeImage.IsEnabled = true;
+            if (module.BackgroundStyle == BackgroundStyle.Image) change();
+            else style.SelectedIndex = (int)BackgroundStyle.Image;
+            return true;
+        }
+        chooseImage.Click += (_, _) => ChooseImage();
+        removeImage.Click += (_, _) =>
+        {
+            module.BackgroundImage = null;
+            removeImage.IsEnabled = false;
+            if (module.BackgroundStyle == BackgroundStyle.Image) style.SelectedIndex = (int)BackgroundStyle.Solid;
+            else change();
         };
         stack.Children.Add(new Label { Content = "Background style", Target = style, Padding = new Thickness(0, 12, 0, 4) });
         stack.Children.Add(style);
+        bool IsGradient() => module.BackgroundStyle is BackgroundStyle.VerticalGradient or BackgroundStyle.DiagonalGradient;
+        var strength = AddSlider(stack, "Gradient strength", 0, 100, module.GradientStrength,
+            value => { module.GradientStrength = value; change(); });
+        strength.IsEnabled = IsGradient();
+        style.SelectionChanged += (_, _) =>
+        {
+            if (style.SelectedItem is not ComboBoxItem { Tag: BackgroundStyle selected } || selected == module.BackgroundStyle) return;
+            if (selected == BackgroundStyle.Image && module.BackgroundImage is null && !ChooseImage())
+            {
+                style.SelectedIndex = (int)module.BackgroundStyle;
+                return;
+            }
+            module.BackgroundStyle = selected;
+            strength.IsEnabled = IsGradient();
+            change();
+        };
+        stack.Children.Add(imageRow);
         AddSlider(stack, "Transparency", 0, 100, module.Transparency, value => { module.Transparency = value; change(); });
         AddSlider(stack, "Icon size", 60, 160, module.IconSize, value => { module.IconSize = value; change(); });
         Buttons(stack, window, "Done", false).Click += (_, _) => window.Close();
@@ -70,7 +126,16 @@ internal static class Prompt
         window.ShowDialog();
     }
 
-    private static void AddSlider(Panel stack, string title, int min, int max, int initial, Action<int> change)
+    internal static string? PickColor(Color selected)
+    {
+        using var picker = new Forms.ColorDialog
+        {
+            Color = System.Drawing.Color.FromArgb(selected.R, selected.G, selected.B), FullOpen = true
+        };
+        return picker.ShowDialog() == Forms.DialogResult.OK ? $"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}" : null;
+    }
+
+    private static Slider AddSlider(Panel stack, string title, int min, int max, int initial, Action<int> change)
     {
         var label = new TextBlock { Text = $"{title}   {initial}%", Margin = new Thickness(0, 12, 0, 4) };
         var slider = new Slider { Minimum = min, Maximum = max, Value = initial, SmallChange = 1 };
@@ -83,6 +148,7 @@ internal static class Prompt
         };
         stack.Children.Add(label);
         stack.Children.Add(slider);
+        return slider;
     }
 
     private static Button Buttons(Panel parent, Window owner, string text = "OK", bool cancel = true)

@@ -47,6 +47,7 @@ struct ModuleScratchpad: Codable {
     var width: CGFloat = 226
     var height: CGFloat = 128
     var note = ScratchpadNote()
+    var color: ModuleBackground.Color?
 }
 
 private enum ScratchpadDrop {
@@ -195,15 +196,22 @@ final class ScratchpadTextView: NSTextView {
 
 final class ScratchpadView: NSView, NSTextViewDelegate {
     var onChange: ((ScratchpadNote) -> Void)?
+    var onColorChange: ((ModuleBackground.Color?) -> Void)?
     private let editor: ScratchpadTextView
     private let status = NSTextField(labelWithString: "")
     private let title = NSTextField(labelWithString: "Scratchpad")
+    private let colorWell = NSColorWell(style: .minimal)
+    private let header = NSView()
+    private let rule = NSView()
+    private static let yellow = NSColor(srgbRed: 1, green: 0.94, blue: 0.69, alpha: 1)
+    private var paper = yellow
+    private var ink = NSColor.black
     private let noteUndo = UndoManager()
     private var draggingFiles = false
     private var isEmpty = true
 
     private var plainAttributes: [NSAttributedString.Key: Any] {
-        [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor]
+        [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: ink]
     }
 
     override init(frame: CGRect) {
@@ -253,17 +261,23 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         status.textColor = .secondaryLabelColor
         status.lineBreakMode = .byTruncatingTail
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let header = NSView()
         header.wantsLayer = true
-        header.layer?.backgroundColor = NSColor(srgbRed: 1, green: 0.89, blue: 0.51, alpha: 1).cgColor
-        let rule = NSView()
         rule.wantsLayer = true
-        rule.layer?.backgroundColor = NSColor(srgbRed: 0.61, green: 0.44, blue: 0.14, alpha: 0.24).cgColor
+        colorWell.target = self
+        colorWell.action = #selector(changeColor)
+        colorWell.supportsAlpha = false
+        colorWell.toolTip = "Scratchpad color"
+        colorWell.setAccessibilityLabel("Scratchpad color")
+        let colorMenu = NSMenu()
+        let resetColor = NSMenuItem(title: "Reset Scratchpad Color", action: #selector(resetColor), keyEquivalent: "")
+        resetColor.target = self
+        colorMenu.addItem(resetColor)
+        colorWell.menu = colorMenu
         for view in [header, scroll] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        for view in [title, checklist, status, rule] as [NSView] {
+        for view in [title, checklist, colorWell, status, rule] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(view)
         }
@@ -283,13 +297,18 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
             checklist.widthAnchor.constraint(equalToConstant: 25),
             checklist.heightAnchor.constraint(equalToConstant: 22),
             status.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 5),
-            status.trailingAnchor.constraint(equalTo: checklist.leadingAnchor, constant: -3),
+            colorWell.trailingAnchor.constraint(equalTo: checklist.leadingAnchor, constant: -2),
+            colorWell.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            colorWell.widthAnchor.constraint(equalToConstant: 26),
+            colorWell.heightAnchor.constraint(equalToConstant: 21),
+            status.trailingAnchor.constraint(equalTo: colorWell.leadingAnchor, constant: -3),
             status.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 6),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -3)
         ])
+        applyColor(nil)
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
@@ -300,6 +319,43 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         noteUndo.removeAllActions()
         isEmpty = note.text.isEmpty
         updateStatus()
+        updateTextColor()
+    }
+
+    func applyColor(_ color: ModuleBackground.Color?) {
+        paper = color?.appKitColor ?? Self.yellow
+        let dark = color?.prefersLightText == true
+        appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        ink = dark ? .white : .black
+        colorWell.color = paper
+        let headerColor = color == nil ? NSColor(srgbRed: 1, green: 0.89, blue: 0.51, alpha: 1)
+            : paper.blended(withFraction: 0.12, of: dark ? .black : .white) ?? paper
+        header.layer?.backgroundColor = headerColor.cgColor
+        rule.layer?.backgroundColor = ink.withAlphaComponent(0.22).cgColor
+        title.textColor = ink
+        status.textColor = ink
+        editor.insertionPointColor = ink
+        editor.linkTextAttributes = [.foregroundColor: ink, .underlineStyle: NSUnderlineStyle.single.rawValue]
+        editor.typingAttributes = plainAttributes
+        updateTextColor()
+        needsDisplay = true
+    }
+
+    @objc private func changeColor() {
+        guard let color = ModuleBackground.Color(colorWell.color) else { return }
+        applyColor(color)
+        onColorChange?(color)
+    }
+
+    @objc private func resetColor() {
+        applyColor(nil)
+        onColorChange?(nil)
+    }
+
+    private func updateTextColor() {
+        guard let length = editor.textStorage?.length, length > 0 else { return }
+        editor.layoutManager?.addTemporaryAttribute(.foregroundColor, value: ink,
+                                                    forCharacterRange: NSRange(location: 0, length: length))
     }
 
     func focus() {
@@ -310,7 +366,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = NSColor(srgbRed: 1, green: 0.94, blue: 0.69, alpha: 1).cgColor
+        layer?.backgroundColor = paper.cgColor
         layer?.cornerRadius = 10
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
@@ -355,6 +411,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     func textDidChange(_ notification: Notification) {
         guard let storage = editor.textStorage else { return }
         editor.typingAttributes = plainAttributes
+        updateTextColor()
         isEmpty = storage.length == 0
         onChange?(ScratchpadNote(storage))
         updateStatus()

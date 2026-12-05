@@ -12,6 +12,8 @@ public sealed class Module
     public double Height { get; set; } = 248;
     public string Color { get; set; } = "#F5F3EE";
     public BackgroundStyle BackgroundStyle { get; set; }
+    public int GradientStrength { get; set; } = 24;
+    public byte[]? BackgroundImage { get; set; }
     public int Transparency { get; set; }
     public int IconSize { get; set; } = 100;
     public bool ListView { get; set; }
@@ -19,6 +21,7 @@ public sealed class Module
     public List<string> Shortcuts { get; set; } = [];
     public List<string> FolderOrder { get; set; } = [];
     public bool NotesOpen { get; set; }
+    public string? NoteColor { get; set; }
     public double NoteWidth { get; set; } = 218;
     public double NoteHeight { get; set; } = 121;
     public List<NoteLine> Notes { get; set; } = [];
@@ -57,7 +60,7 @@ public sealed class Module
     }
 }
 
-public enum BackgroundStyle { Solid, VerticalGradient, DiagonalGradient, Pinstripes, Dots }
+public enum BackgroundStyle { Solid, VerticalGradient, DiagonalGradient, Pinstripes, Dots, Image }
 
 public sealed record IconPosition(double X, double Y);
 

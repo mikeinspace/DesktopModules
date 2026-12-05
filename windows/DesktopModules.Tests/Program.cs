@@ -23,7 +23,10 @@ try
     var layout = new Module { Folder = folder, NotesOpen = true, NoteWidth = 232,
         Notes = [new NoteLine([new NoteRun("☐ Review "), new NoteRun("One.txt", first)])] };
     layout.FreePlacement = true;
-    layout.BackgroundStyle = BackgroundStyle.Pinstripes;
+    layout.BackgroundStyle = BackgroundStyle.Image;
+    layout.BackgroundImage = [0x01, 0x02, 0x03];
+    layout.GradientStrength = 78;
+    layout.NoteColor = "#42617A";
     layout.IconPositions[first] = new IconPosition(72.5, 138);
     var store = new LayoutStore(Path.Combine(fixture, "config", "layout.json"));
     Check(store.Load() is null);
@@ -31,8 +34,10 @@ try
     Module restored = store.Load()!.Single();
     Check(restored.NotesOpen && restored.NoteWidth == 232 && restored.Notes[0].Runs[1].Path == first);
     Check(restored.FreePlacement && restored.IconPositions[first] == new IconPosition(72.5, 138));
-    Check(restored.BackgroundStyle == BackgroundStyle.Pinstripes);
-    Check(System.Text.Json.JsonSerializer.Deserialize<Module>("{}")!.BackgroundStyle == BackgroundStyle.Solid);
+    Check(restored.BackgroundStyle == BackgroundStyle.Image && restored.BackgroundImage!.SequenceEqual(layout.BackgroundImage));
+    Check(restored.GradientStrength == 78 && restored.NoteColor == "#42617A");
+    var legacy = System.Text.Json.JsonSerializer.Deserialize<Module>("{}")!;
+    Check(legacy.BackgroundStyle == BackgroundStyle.Solid && legacy.GradientStrength == 24 && legacy.NoteColor is null);
     restored.Folder = null;
     restored.AddShortcuts([first, second, first]);
     restored.Reorder(restored.Items(), first, second, true);

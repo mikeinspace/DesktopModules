@@ -64,11 +64,8 @@ private final class PanelHandle: NSView {
 private final class FileRow: NSTableRowView {
     override func drawSelection(in dirtyRect: NSRect) {
         guard isSelected, selectionHighlightStyle != .none else { return }
-        let accent = NSColor.controlAccentColor
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 6, yRadius: 6)
-        accent.withAlphaComponent(0.30).setFill()
-        shape.fill()
-        accent.setStroke()
+        NSColor.labelColor.setStroke()
         shape.lineWidth = 2
         shape.stroke()
     }
@@ -221,6 +218,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private let dropLabel = NSTextField(labelWithString: "")
     private let count = NSTextField(labelWithString: "")
     private let folderPath = PanelButton()
+    private lazy var folderPathWidth = folderPath.widthAnchor.constraint(equalToConstant: 0)
     private let linkedCount = NSTextField(labelWithString: "")
     private let empty = NSStackView()
     private let scroll = NSScrollView()
@@ -293,7 +291,11 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         scratchpadButton.action = #selector(toggleScratchpad)
         scratchpadButton.isBordered = false
         scratchpadButton.imagePosition = .imageOnly
+        scratchpad.applyColor(module.scratchpad?.color)
         scratchpad.load(module.scratchpad?.note ?? ScratchpadNote())
+        scratchpad.onColorChange = { [weak self] color in
+            self?.updateScratchpad { $0.color = color }
+        }
         scratchpad.onChange = { [weak self] note in
             guard let self else { return }
             self.updateScratchpad { $0.note = note }
@@ -309,6 +311,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         folderPath.target = self
         folderPath.action = #selector(openLinkedFolder)
         (folderPath.cell as? NSButtonCell)?.lineBreakMode = .byTruncatingMiddle
+        folderPathWidth.priority = .defaultHigh
         let resize = PanelHandle(symbol: "arrow.up.left.and.arrow.down.right")
         let footerHeight: CGFloat = 33
 
@@ -420,11 +423,12 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             count.trailingAnchor.constraint(lessThanOrEqualTo: resize.leadingAnchor, constant: -4),
             count.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -footerHeight / 2),
             folderPath.leadingAnchor.constraint(equalTo: count.leadingAnchor),
-            folderPath.trailingAnchor.constraint(equalTo: linkedCount.leadingAnchor, constant: -8),
+            folderPath.trailingAnchor.constraint(lessThanOrEqualTo: linkedCount.leadingAnchor, constant: -8),
+            folderPathWidth,
             linkedCount.trailingAnchor.constraint(equalTo: resize.leadingAnchor, constant: -4),
             linkedCount.centerYAnchor.constraint(equalTo: count.centerYAnchor),
             folderPath.centerYAnchor.constraint(equalTo: count.centerYAnchor),
-            folderPath.heightAnchor.constraint(equalToConstant: 22),
+            folderPath.heightAnchor.constraint(equalToConstant: 16),
             resize.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -6),
             resize.centerYAnchor.constraint(equalTo: count.centerYAnchor),
             resize.widthAnchor.constraint(equalToConstant: 26),
@@ -603,11 +607,11 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         if let link = module.linkedFolder {
             let path = link.url.path
             let label = (path as NSString).abbreviatingWithTildeInPath
-            let foreground = dropArea.acceptsItems ? NSColor.linkColor : NSColor.secondaryLabelColor
             folderPath.attributedTitle = NSAttributedString(string: label, attributes: [
-                .font: NSFont.systemFont(ofSize: 10), .foregroundColor: foreground,
+                .font: NSFont.systemFont(ofSize: 10), .foregroundColor: NSColor.labelColor,
                 .underlineStyle: NSUnderlineStyle.single.rawValue
             ])
+            folderPathWidth.constant = ceil(folderPath.attributedTitle.size().width) + 2
             folderPath.toolTip = path + "\n" + itemCount
             folderPath.setAccessibilityLabel("Open linked folder, \(path)")
             folderPath.isEnabled = dropArea.acceptsItems

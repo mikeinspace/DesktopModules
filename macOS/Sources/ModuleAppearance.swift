@@ -1,4 +1,6 @@
 import AppKit
+import ImageIO
+import UniformTypeIdentifiers
 
 struct ModuleBackground: Codable, Equatable {
     enum Style: String, CaseIterable, Codable {
@@ -7,6 +9,9 @@ struct ModuleBackground: Codable, Equatable {
         case diagonalGradient = "Diagonal Gradient"
         case pinstripes = "Pinstripes"
         case dots = "Dots"
+        case image = "Image"
+
+        var isGradient: Bool { self == .verticalGradient || self == .diagonalGradient }
     }
 
     struct Color: Codable, Equatable {
@@ -35,7 +40,10 @@ struct ModuleBackground: Codable, Equatable {
     var color: Color?
     var transparency = 0
     var style: Style?
+    var gradientStrength: Int?
+    var imageData: Data?
     var resolvedStyle: Style { style ?? .solid }
+    var strength: Int { min(max(gradientStrength ?? 24, 0), 100) }
     var percentage: Int { min(max(transparency, 0), 100) }
     var opacity: CGFloat { CGFloat(100 - percentage) / 100 }
 }
@@ -58,10 +66,14 @@ struct ModuleIconSize: Equatable {
 }
 
 final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
-    private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 326, height: 194),
+    private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 326, height: 254),
                                 styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
     private let colorWell = NSColorWell(style: .minimal)
     private let stylePicker = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let gradientSlider = NSSlider(value: 24, minValue: 0, maxValue: 100, target: nil, action: nil)
+    private let gradientValue = NSTextField(labelWithString: "")
+    private let imageButton = NSButton(title: "Choose Image…", target: nil, action: nil)
+    private let removeImageButton = NSButton(title: "Remove", target: nil, action: nil)
     private let transparencySlider = NSSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
     private let iconSizeSlider = NSSlider(value: Double(ModuleIconSize.standard.percentage),
                                          minValue: Double(ModuleIconSize.range.lowerBound),
@@ -85,6 +97,13 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         panel.contentView = content
         let colorLabel = NSTextField(labelWithString: "Background color")
         let styleLabel = NSTextField(labelWithString: "Background style")
+        let gradientLabel = NSTextField(labelWithString: "Gradient strength")
+        let imageLabel = NSTextField(labelWithString: "Background image")
+        imageButton.target = self
+        imageButton.action = #selector(chooseImage)
+        removeImageButton.target = self
+        removeImageButton.action = #selector(removeImage)
+        removeImageButton.setAccessibilityLabel("Remove background image")
         let transparencyLabel = NSTextField(labelWithString: "Transparency")
         let iconSizeLabel = NSTextField(labelWithString: "Icon size")
         colorWell.supportsAlpha = false
@@ -96,6 +115,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         stylePicker.action = #selector(changeStyle)
         stylePicker.setAccessibilityLabel(styleLabel.stringValue)
         for (slider, label, action) in [
+            (gradientSlider, gradientLabel, #selector(changeGradient)),
             (transparencySlider, transparencyLabel, #selector(changeTransparency)),
             (iconSizeSlider, iconSizeLabel, #selector(changeIconSize))
         ] {
@@ -104,7 +124,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             slider.action = action
             slider.setAccessibilityLabel(label.stringValue)
         }
-        for value in [transparencyValue, iconSizeValue] {
+        for value in [gradientValue, transparencyValue, iconSizeValue] {
             value.alignment = .right
             value.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
             value.textColor = .secondaryLabelColor
@@ -115,7 +135,8 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         done.keyEquivalent = "\r"
         panel.defaultButtonCell = done.cell as? NSButtonCell
         for view in [colorLabel, styleLabel, stylePicker, transparencyLabel, iconSizeLabel, colorWell, transparencySlider,
-                     iconSizeSlider, transparencyValue, iconSizeValue, reset, done] as [NSView] {
+                     iconSizeSlider, transparencyValue, iconSizeValue, gradientLabel, gradientSlider, gradientValue,
+                     imageLabel, imageButton, removeImageButton, reset, done] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
@@ -131,9 +152,24 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             stylePicker.topAnchor.constraint(equalTo: colorWell.bottomAnchor, constant: 8),
             stylePicker.leadingAnchor.constraint(equalTo: transparencySlider.leadingAnchor),
             stylePicker.trailingAnchor.constraint(equalTo: colorWell.trailingAnchor),
+            gradientLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
+            gradientLabel.centerYAnchor.constraint(equalTo: gradientSlider.centerYAnchor),
+            gradientSlider.topAnchor.constraint(equalTo: stylePicker.bottomAnchor, constant: 11),
+            gradientSlider.leadingAnchor.constraint(equalTo: transparencySlider.leadingAnchor),
+            gradientSlider.trailingAnchor.constraint(equalTo: transparencySlider.trailingAnchor),
+            gradientValue.centerYAnchor.constraint(equalTo: gradientSlider.centerYAnchor),
+            gradientValue.trailingAnchor.constraint(equalTo: transparencyValue.trailingAnchor),
+            gradientValue.widthAnchor.constraint(equalTo: transparencyValue.widthAnchor),
+            imageLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
+            imageLabel.centerYAnchor.constraint(equalTo: imageButton.centerYAnchor),
+            imageButton.topAnchor.constraint(equalTo: gradientSlider.bottomAnchor, constant: 10),
+            imageButton.leadingAnchor.constraint(equalTo: stylePicker.leadingAnchor),
+            removeImageButton.trailingAnchor.constraint(equalTo: stylePicker.trailingAnchor),
+            removeImageButton.centerYAnchor.constraint(equalTo: imageButton.centerYAnchor),
+            removeImageButton.leadingAnchor.constraint(greaterThanOrEqualTo: imageButton.trailingAnchor, constant: 4),
             transparencyLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
             transparencyLabel.centerYAnchor.constraint(equalTo: transparencySlider.centerYAnchor),
-            transparencySlider.topAnchor.constraint(equalTo: stylePicker.bottomAnchor, constant: 11),
+            transparencySlider.topAnchor.constraint(equalTo: imageButton.bottomAnchor, constant: 10),
             transparencySlider.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 135),
             transparencySlider.trailingAnchor.constraint(equalTo: transparencyValue.leadingAnchor, constant: -9),
             transparencyValue.centerYAnchor.constraint(equalTo: transparencySlider.centerYAnchor),
@@ -179,12 +215,16 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     private func syncControls() {
         colorWell.color = settings.color?.appKitColor ?? .windowBackgroundColor
         stylePicker.selectItem(withTitle: settings.resolvedStyle.rawValue)
+        gradientSlider.integerValue = settings.strength
+        gradientSlider.isEnabled = settings.resolvedStyle.isGradient
+        removeImageButton.isEnabled = settings.imageData != nil
         transparencySlider.integerValue = settings.percentage
         iconSizeSlider.integerValue = iconSize.percentage
         updatePercentages()
     }
 
     private func updatePercentages() {
+        gradientValue.stringValue = "\(settings.strength)%"
         transparencyValue.stringValue = "\(settings.percentage)%"
         iconSizeValue.stringValue = "\(iconSize.percentage)%"
     }
@@ -206,7 +246,54 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     @objc private func changeStyle() {
         guard let title = stylePicker.selectedItem?.title,
               let style = ModuleBackground.Style(rawValue: title), style != settings.resolvedStyle else { return }
+        if style == .image && settings.imageData == nil {
+            syncControls()
+            chooseImage()
+            return
+        }
         settings.style = style == .solid ? nil : style
+        syncControls()
+        onChange(settings, iconSize)
+    }
+
+    @objc private func changeGradient() {
+        let value = Int(gradientSlider.doubleValue.rounded())
+        guard value != settings.strength else { return }
+        settings.gradientStrength = value
+        updatePercentages()
+        onChange(settings, iconSize)
+    }
+
+    @objc private func chooseImage() {
+        let picker = NSOpenPanel()
+        picker.allowedContentTypes = [.image]
+        picker.prompt = "Choose"
+        picker.beginSheetModal(for: panel) { [weak self] result in
+            guard let self, result == .OK, let url = picker.url else { return }
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 1440
+                  ] as CFDictionary),
+                  let data = NSBitmapImageRep(cgImage: thumbnail).representation(using: .jpeg, properties: [.compressionFactor: 0.82]) else {
+                let alert = NSAlert()
+                alert.messageText = "Couldn’t use this background image"
+                alert.informativeText = "Choose an image that macOS can open."
+                alert.beginSheetModal(for: self.panel)
+                return
+            }
+            self.settings.imageData = data
+            self.settings.style = .image
+            self.syncControls()
+            self.onChange(self.settings, self.iconSize)
+        }
+    }
+
+    @objc private func removeImage() {
+        settings.imageData = nil
+        if settings.resolvedStyle == .image { settings.style = nil }
+        syncControls()
         onChange(settings, iconSize)
     }
 

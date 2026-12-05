@@ -124,8 +124,10 @@ private func testItemControls(in fixture: URL, storage: ModuleStorage, module: D
     precondition(linked.usesListView == nil)
     linked.usesListView = true
     let legacyBackground = try JSONDecoder().decode(ModuleBackground.self, from: Data("{\"transparency\":37}".utf8))
-    precondition(legacyBackground.resolvedStyle == .solid && legacyBackground.opacity == 0.63)
-    linked.background = ModuleBackground(color: ModuleBackground.Color(.systemBlue), transparency: 37, style: .pinstripes)
+    precondition(legacyBackground.resolvedStyle == .solid && legacyBackground.opacity == 0.63 && legacyBackground.strength == 24)
+    linked.background = ModuleBackground(color: ModuleBackground.Color(.systemBlue), transparency: 37,
+                                         style: .image, gradientStrength: 78, imageData: Data([1, 2, 3]))
+    linked.scratchpad = ModuleScratchpad(color: ModuleBackground.Color(.systemPurple))
     linked.iconSizePercent = 145
     precondition(linked.reorderItems([renamed, second], from: 1, before: 0) == 0)
 
@@ -134,6 +136,7 @@ private func testItemControls(in fixture: URL, storage: ModuleStorage, module: D
     precondition(restored[0].usesListView == true)
     precondition(restored[0].background == linked.background)
     precondition(restored[0].background?.opacity == 0.63)
+    precondition(restored[0].scratchpad?.color == linked.scratchpad?.color)
     precondition(restored[1].background == nil)
     precondition(restored[0].iconSize.percentage == 145 && restored[1].iconSize == .standard)
     precondition(ModuleIconSize(1).percentage == 60 && ModuleIconSize(1000).percentage == 160)

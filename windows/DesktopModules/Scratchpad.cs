@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -40,16 +41,50 @@ internal sealed class Scratchpad : Border
         checklist.Click += (_, _) => Toggle(_editor.CaretPosition.Paragraph, true);
         DockPanel.SetDock(checklist, Dock.Right);
         DockPanel.SetDock(_status, Dock.Right);
+        var swatch = new Border { Width = 13, Height = 13, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5) };
+        var color = Visuals.IconButton("", "Scratchpad color");
+        color.Content = swatch;
+        color.Width = 25;
+        var reset = new MenuItem { Header = "Reset Scratchpad Color" };
+        color.ContextMenu = new ContextMenu();
+        color.ContextMenu.Items.Add(reset);
+        DockPanel.SetDock(color, Dock.Right);
         header.Children.Add(checklist);
+        header.Children.Add(color);
         header.Children.Add(_status);
-        header.Children.Add(new TextBlock { Text = "Scratchpad", FontFamily = new FontFamily("Segoe Print"),
+        var title = new TextBlock { Text = "Scratchpad", FontFamily = new FontFamily("Segoe Print"),
             FontWeight = FontWeights.Bold, FontSize = 16, Foreground = Visuals.Brush("#30240E"),
-            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        header.Children.Add(title);
+        Color Paper() => Visuals.ReadColor(module.NoteColor ?? "#FFF0B0");
+        void ApplyColor()
+        {
+            Color paper = Paper();
+            bool dark = Visuals.IsDark(paper);
+            var ink = dark ? Brushes.White : Brushes.Black;
+            Background = swatch.Background = new SolidColorBrush(paper);
+            swatch.BorderBrush = ink;
+            title.Foreground = _status.Foreground = _editor.Foreground = checklist.Foreground = ink;
+            _editor.CaretBrush = ink;
+            band.Background = module.NoteColor is null ? Visuals.Brush("#FFE382")
+                : new SolidColorBrush(Visuals.Blend(paper, dark ? Colors.Black : Colors.White, 0.12));
+            band.BorderBrush = new SolidColorBrush(dark ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(56, 0, 0, 0));
+        }
+        ApplyColor();
+        color.Click += (_, _) =>
+        {
+            if (Prompt.PickColor(Paper()) is not string picked) return;
+            module.NoteColor = picked;
+            ApplyColor();
+            _save();
+        };
+        reset.Click += (_, _) => { module.NoteColor = null; ApplyColor(); _save(); };
         DockPanel.SetDock(band, Dock.Top);
         body.Children.Add(band);
         body.Children.Add(_editor);
 
         var document = new FlowDocument { PagePadding = new Thickness(0) };
+        document.SetBinding(TextElement.ForegroundProperty, new Binding(nameof(RichTextBox.Foreground)) { Source = _editor });
         document.Resources.Add(typeof(Paragraph), new Style(typeof(Paragraph))
         {
             Setters = { new Setter(Block.MarginProperty, new Thickness(0)) }
@@ -193,6 +228,7 @@ internal sealed class Scratchpad : Border
 
     private void ConfigureLink(Hyperlink link, string path)
     {
+        link.SetBinding(TextElement.ForegroundProperty, new Binding(nameof(RichTextBox.Foreground)) { Source = _editor });
         link.Tag = path;
         link.NavigateUri = new Uri(path, UriKind.Absolute);
         link.RequestNavigate += (_, e) =>

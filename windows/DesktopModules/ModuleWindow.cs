@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DesktopModules.Core;
 using Forms = System.Windows.Forms;
@@ -20,6 +21,8 @@ internal sealed class ModuleWindow : Window
     private const string ReorderFormat = "DesktopModules.Windows.Reorder";
     private readonly App _app;
     private readonly Module _module;
+    private byte[]? _lastBackgroundImage;
+    private BitmapSource? _backgroundImage;
     private readonly Scratchpad _notes;
     private readonly Border _frame = new() { CornerRadius = new CornerRadius(17), BorderThickness = new Thickness(1) };
     private readonly Grid _body = new();
@@ -33,7 +36,7 @@ internal sealed class ModuleWindow : Window
     private readonly TextBlock _footer = new() { FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Button _folderPath = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent,
-        HorizontalContentAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Left, HorizontalContentAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
         Padding = new Thickness(0), Cursor = Cursors.Hand, Visibility = Visibility.Collapsed };
     private readonly TextBlock _empty = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(9), FontSize = 13 };
@@ -340,11 +343,26 @@ internal sealed class ModuleWindow : Window
     {
         Color color = Visuals.ReadColor(_module.Color);
         var palette = Visuals.Palette(color);
-        _frame.Background = Visuals.ModuleBackground(color, _module.BackgroundStyle, _module.Transparency);
+        if (_lastBackgroundImage != _module.BackgroundImage)
+        {
+            _lastBackgroundImage = _module.BackgroundImage;
+            _backgroundImage = null;
+            if (_lastBackgroundImage is not null)
+            {
+                try
+                {
+                    using var stream = new MemoryStream(_lastBackgroundImage);
+                    _backgroundImage = Visuals.ReadBackgroundImage(stream);
+                }
+                catch (Exception error) when (error is IOException or NotSupportedException or ArgumentException) { }
+            }
+        }
+        _frame.Background = Visuals.ModuleBackground(color, _module.BackgroundStyle, _module.Transparency,
+            _module.GradientStrength, _backgroundImage);
         _frame.BorderBrush = palette.line;
         _fileArea.BorderBrush = palette.line;
         _divider.Background = palette.line;
-        _resizeGlyph.Foreground = _folder.Foreground = _title.Foreground = palette.ink;
+        _resizeGlyph.Foreground = _folder.Foreground = _folderPath.Foreground = _title.Foreground = palette.ink;
         _footer.Foreground = _empty.Foreground = palette.quiet;
         foreach (var button in new[] { _view, _noteButton, _more }) button.Foreground = palette.ink;
         _noteButton.ToolTip = _module.NotesOpen ? "Hide scratchpad" : "Show scratchpad";
@@ -377,7 +395,7 @@ internal sealed class ModuleWindow : Window
             string relative = Path.GetRelativePath(desktop, directory);
             string label = relative.StartsWith("..") || Path.IsPathRooted(relative) ? directory : Path.Combine("Desktop", relative);
             _folderPath.Content = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis,
-                FontSize = 11, Foreground = Visuals.Palette(Visuals.ReadColor(_module.Color)).ink, TextDecorations = TextDecorations.Underline };
+                FontSize = 11, TextDecorations = TextDecorations.Underline };
             _folderPath.ToolTip = directory + "\n" + count;
             _folderPath.IsEnabled = folderError is null;
             System.Windows.Automation.AutomationProperties.SetName(_folderPath, "Open linked folder, " + directory);
@@ -422,7 +440,7 @@ internal sealed class ModuleWindow : Window
         contents.Children.Add(iconCell);
         contents.Children.Add(name);
         var item = new ListBoxItem { Tag = path, Content = contents, ToolTip = path, Template = Visuals.FileSelection,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            Foreground = foreground, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         if (UsesFreePlacement && _module.IconPositions.TryGetValue(path, out IconPosition? position))
         {
             Canvas.SetLeft(item, position.X);
@@ -505,8 +523,22 @@ internal sealed class ModuleWindow : Window
             if (string.IsNullOrWhiteSpace(name)) return;
             _module.Name = name.Trim(); _app.QueueSave(); RefreshFiles();
         });
-        Add(menu, "Appearance…", () => Prompt.Appearance(_module, this,
-            () => { ApplyAppearance(); RefreshFiles(true); _app.QueueSave(); }));
+        Add(menu, "Appearance…", () =>
+        {
+            string color = _module.Color;
+            int iconSize = _module.IconSize;
+            Prompt.Appearance(_module, this, () =>
+            {
+                ApplyAppearance();
+                if (color != _module.Color || iconSize != _module.IconSize)
+                {
+                    color = _module.Color;
+                    iconSize = _module.IconSize;
+                    RefreshFiles(true);
+                }
+                _app.QueueSave();
+            });
+        });
         Add(menu, _module.FreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails", () =>
         {
             _module.FreePlacement = !_module.FreePlacement;

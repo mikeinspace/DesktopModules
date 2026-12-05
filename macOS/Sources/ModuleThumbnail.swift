@@ -6,6 +6,7 @@ final class ModuleSurface: NSView {
     private let backdrop = CALayer()
     private let gradient = CAGradientLayer()
     private let pattern = CAShapeLayer()
+    private let photo = CALayer()
     var onResize: ((CGSize) -> Void)?
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -17,6 +18,9 @@ final class ModuleSurface: NSView {
     }
 
     func applyBackground(_ settings: ModuleBackground) {
+        if background.imageData != settings.imageData {
+            photo.contents = settings.imageData.flatMap { NSBitmapImageRep(data: $0)?.cgImage }
+        }
         background = settings
         appearance = settings.color.flatMap { NSAppearance(named: $0.prefersLightText ? .darkAqua : .aqua) }
         needsDisplay = true
@@ -31,6 +35,10 @@ final class ModuleSurface: NSView {
             layer.insertSublayer(backdrop, at: 0)
             backdrop.addSublayer(gradient)
             backdrop.addSublayer(pattern)
+            backdrop.addSublayer(photo)
+            photo.contentsGravity = .resizeAspectFill
+            photo.opacity = 0.48
+            backdrop.masksToBounds = true
             backdrop.allowsGroupOpacity = true
         }
         CATransaction.begin()
@@ -38,12 +46,14 @@ final class ModuleSurface: NSView {
         backdrop.frame = layer.bounds
         gradient.frame = backdrop.bounds
         pattern.frame = backdrop.bounds
+        photo.frame = backdrop.bounds
         backdrop.opacity = Float(background.opacity)
         let fill = (background.color?.appKitColor ?? .windowBackgroundColor).usingColorSpace(.sRGB) ?? .windowBackgroundColor
         let shade: NSColor = ModuleBackground.Color(fill)?.prefersLightText == true ? .white : .black
         backdrop.backgroundColor = fill.cgColor
         gradient.isHidden = true
         pattern.isHidden = true
+        photo.isHidden = true
         switch background.resolvedStyle {
         case .solid:
             break
@@ -51,8 +61,14 @@ final class ModuleSurface: NSView {
             let diagonal = background.resolvedStyle == .diagonalGradient
             gradient.startPoint = CGPoint(x: diagonal ? 0 : 0.5, y: 1)
             gradient.endPoint = CGPoint(x: diagonal ? 1 : 0.5, y: 0)
-            gradient.colors = [fill.cgColor, (fill.blended(withFraction: 0.24, of: shade) ?? fill).cgColor]
+            let endpointShade: NSColor = shade == .white ? .black : .white
+            gradient.colors = [fill.cgColor,
+                               (fill.blended(withFraction: CGFloat(background.strength) / 100, of: endpointShade) ?? fill).cgColor]
             gradient.isHidden = false
+        case .image:
+            let baseShade: NSColor = shade == .white ? .black : .white
+            backdrop.backgroundColor = (fill.blended(withFraction: 0.65, of: baseShade) ?? fill).cgColor
+            photo.isHidden = false
         case .pinstripes, .dots:
             let pinstripes = background.resolvedStyle == .pinstripes
             let path = CGMutablePath()
@@ -86,6 +102,21 @@ final class ModuleSurface: NSView {
     }
 }
 
+private final class ThumbnailFrame: NSView {
+    var isSelected = false { didSet { needsDisplay = true } }
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.borderColor = isSelected ? NSColor.labelColor.cgColor : nil
+        layer?.borderWidth = isSelected ? 2 : 0
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+}
+
 final class ModuleThumbnail: NSCollectionViewItem {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("module-thumbnail")
     private static let maximumPreviewHeight = ModuleIconSize(ModuleIconSize.range.upperBound).previewHeight
@@ -103,7 +134,7 @@ final class ModuleThumbnail: NSCollectionViewItem {
     private var thumbnailKey: NSString?
 
     override func loadView() {
-        view = NSView(frame: CGRect(origin: .zero, size: ModuleIconSize.standard.thumbnailSize))
+        view = ThumbnailFrame(frame: CGRect(origin: .zero, size: ModuleIconSize.standard.thumbnailSize))
         view.wantsLayer = true
         view.layer?.cornerRadius = 9
         view.layer?.cornerCurve = .continuous
@@ -134,11 +165,7 @@ final class ModuleThumbnail: NSCollectionViewItem {
     }
 
     private func updateHighlight() {
-        let accent = NSColor.controlAccentColor
-        view.layer?.backgroundColor = isSelected ? accent.withAlphaComponent(0.30).cgColor : nil
-        view.layer?.borderColor = isSelected ? accent.cgColor : nil
-        view.layer?.borderWidth = isSelected ? 2 : 0
-        filename.font = .systemFont(ofSize: 11, weight: isSelected ? .semibold : .regular)
+        (view as? ThumbnailFrame)?.isSelected = isSelected
     }
 
     override func prepareForReuse() {

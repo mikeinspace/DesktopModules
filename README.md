@@ -4,17 +4,18 @@ Movable, resizable desktop panels for files, folders, and notes.
 
 ## Arrange your modules
 
-- Open **Appearance** from a module’s menu and choose Solid, Vertical Gradient, Diagonal Gradient, Pinstripes, or Dots. The style uses the module’s background color and transparency.
+- Open **Appearance** from a module’s menu to choose a background. Adjust **Gradient strength** for either gradient, or use **Choose Image** to set a photo. The app saves a copy of the image with the layout.
+- Use the color swatch in the scratchpad header to change the pad’s color.
 - In thumbnail view, choose **Freely Place Thumbnails** to drag files and folders to any position in the module. The module remembers those positions.
 - Click the linked folder path in the footer to open it.
 
 ### macOS screenshots
 
-Freely placed thumbnails on a diagonal gradient, alongside the scratchpad.
+Freely placed thumbnails on a diagonal gradient, alongside a custom-colored scratchpad.
 
 ![A macOS module with freely placed thumbnails and a yellow scratchpad](docs/screenshots/macos-free-placement.jpg)
 
-List view with pinstripes, a selected file, and a clickable folder path.
+List view with pinstripes, an outlined selection, and a clickable folder path.
 
 ![A macOS module with a pinstripe background and a highlighted list row](docs/screenshots/macos-list-view.jpg)
 
