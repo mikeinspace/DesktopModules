@@ -194,17 +194,46 @@ final class ScratchpadTextView: NSTextView {
     }
 }
 
+private final class ScratchpadColorWell: NSColorWell {
+    private static let wheel = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+        NSColor(srgbRed: 0.70, green: 0.72, blue: 0.76, alpha: 1).setFill()
+        NSBezierPath(ovalIn: rect).fill()
+        NSColor.white.setFill()
+        NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        for angle in stride(from: 0, to: 360, by: 6) {
+            let sector = NSBezierPath()
+            sector.move(to: center)
+            sector.appendArc(withCenter: center, radius: 6.1,
+                             startAngle: CGFloat(angle - 1), endAngle: CGFloat(angle + 7))
+            sector.close()
+            NSColor(hue: CGFloat(angle) / 360, saturation: 0.78, brightness: 0.95, alpha: 1).setFill()
+            sector.fill()
+        }
+        return true
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let size = Self.wheel.size
+        Self.wheel.draw(at: CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2),
+                        from: .zero, operation: .sourceOver, fraction: 1)
+    }
+}
+
 final class ScratchpadView: NSView, NSTextViewDelegate {
     var onChange: ((ScratchpadNote) -> Void)?
     var onColorChange: ((ModuleBackground.Color?) -> Void)?
     private let editor: ScratchpadTextView
     private let status = NSTextField(labelWithString: "")
     private let title = NSTextField(labelWithString: "Scratchpad")
-    private let colorWell = NSColorWell(style: .minimal)
+    private let colorWell = ScratchpadColorWell(frame: .zero)
     private let header = NSView()
     private let rule = NSView()
     private static let yellow = NSColor(srgbRed: 1, green: 0.94, blue: 0.69, alpha: 1)
     private var paper = yellow
+    private var appliedColor: ModuleBackground.Color?
     private var ink = NSColor.black
     private let noteUndo = UndoManager()
     private var draggingFiles = false
@@ -263,8 +292,13 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         header.wantsLayer = true
         rule.wantsLayer = true
+        colorWell.colorWellStyle = .minimal
+        colorWell.appearance = NSAppearance(named: .aqua)
         colorWell.target = self
         colorWell.action = #selector(changeColor)
+        colorWell.pulldownTarget = self
+        colorWell.pulldownAction = #selector(showColorWheel)
+        colorWell.isContinuous = true
         colorWell.supportsAlpha = false
         colorWell.toolTip = "Scratchpad color"
         colorWell.setAccessibilityLabel("Scratchpad color")
@@ -323,11 +357,16 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     }
 
     func applyColor(_ color: ModuleBackground.Color?) {
+        renderColor(color)
+        colorWell.color = paper
+    }
+
+    private func renderColor(_ color: ModuleBackground.Color?) {
+        appliedColor = color
         paper = color?.appKitColor ?? Self.yellow
         let dark = color?.prefersLightText == true
         appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         ink = dark ? .white : .black
-        colorWell.color = paper
         let headerColor = color == nil ? NSColor(srgbRed: 1, green: 0.89, blue: 0.51, alpha: 1)
             : paper.blended(withFraction: 0.12, of: dark ? .black : .white) ?? paper
         header.layer?.backgroundColor = headerColor.cgColor
@@ -341,10 +380,30 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         needsDisplay = true
     }
 
+    @objc private func showColorWheel() {
+        NSApp.activate()
+        colorWell.activate(true)
+        let panel = NSColorPanel.shared
+        panel.mode = .wheel
+        panel.isContinuous = true
+        panel.makeKeyAndOrderFront(nil)
+    }
+
     @objc private func changeColor() {
-        guard let color = ModuleBackground.Color(colorWell.color) else { return }
-        applyColor(color)
+        guard let color = ModuleBackground.Color(colorWell.color), color != appliedColor else { return }
+        renderColor(color)
         onColorChange?(color)
+    }
+
+    func endColorEditing() {
+        guard colorWell.isActive else { return }
+        colorWell.deactivate()
+        NSColorPanel.shared.orderOut(nil)
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil { endColorEditing() }
+        super.viewWillMove(toWindow: newWindow)
     }
 
     @objc private func resetColor() {

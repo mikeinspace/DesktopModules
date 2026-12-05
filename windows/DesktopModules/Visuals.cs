@@ -117,6 +117,38 @@ internal static class Visuals
     }
 
     internal static readonly ControlTemplate FileSelection = CreateFileSelection();
+    internal static readonly DrawingImage ColorWheel = CreateColorWheel();
+
+    private static DrawingImage CreateColorWheel()
+    {
+        var drawing = new DrawingGroup();
+        var center = new Point(9, 9);
+        drawing.Children.Add(new GeometryDrawing(Brush("#B3B8C2"), null, new EllipseGeometry(center, 9, 9)));
+        drawing.Children.Add(new GeometryDrawing(Brushes.White, null, new EllipseGeometry(center, 8, 8)));
+        Color[] hues = [ReadColor("#F65050"), ReadColor("#F9D552"), ReadColor("#78DB67"),
+            ReadColor("#45CCDA"), ReadColor("#5778E9"), ReadColor("#C056DF"), ReadColor("#F65050")];
+        Point Edge(double degrees)
+        {
+            double angle = degrees * Math.PI / 180;
+            return new Point(center.X + Math.Cos(angle) * 6.1, center.Y + Math.Sin(angle) * 6.1);
+        }
+        for (int degrees = 0; degrees < 360; degrees += 6)
+        {
+            var sector = new StreamGeometry();
+            using (var context = sector.Open())
+            {
+                context.BeginFigure(center, true, true);
+                context.LineTo(Edge(degrees - 1), true, false);
+                context.ArcTo(Edge(degrees + 7), new Size(6.1, 6.1), 0, false, SweepDirection.Clockwise, true, false);
+            }
+            int hue = degrees / 60;
+            Color fill = Blend(hues[hue], hues[hue + 1], (degrees % 60) / 60d);
+            drawing.Children.Add(new GeometryDrawing(new SolidColorBrush(fill), null, sector));
+        }
+        var image = new DrawingImage(drawing);
+        image.Freeze();
+        return image;
+    }
 
     private static ControlTemplate CreateFileSelection()
     {

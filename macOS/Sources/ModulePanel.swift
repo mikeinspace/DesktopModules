@@ -62,6 +62,8 @@ private final class PanelHandle: NSView {
 }
 
 private final class FileRow: NSTableRowView {
+    override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
+
     override func drawSelection(in dirtyRect: NSRect) {
         guard isSelected, selectionHighlightStyle != .none else { return }
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 6, yRadius: 6)
@@ -497,6 +499,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         NSLayoutConstraint.activate(constraints)
         activeScratchpadLayout = layout
         scratchpad.isHidden = !state.isOpen
+        if !state.isOpen { scratchpad.endColorEditing() }
         divider.isHidden = !state.isOpen
         divider.sideBySide = layout == .beside
         let label = state.isOpen ? "Hide Scratchpad" : "Show Scratchpad"

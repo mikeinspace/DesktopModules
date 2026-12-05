@@ -5,7 +5,7 @@ Movable, resizable desktop panels for files, folders, and notes.
 ## Arrange your modules
 
 - Open **Appearance** from a module’s menu to choose a background. Adjust **Gradient strength** for either gradient, or use **Choose Image** to set a photo. The app saves a copy of the image with the layout.
-- Use the color swatch in the scratchpad header to change the pad’s color.
+- Use the rainbow pinwheel in the scratchpad header to change the pad’s color.
 - In thumbnail view, choose **Freely Place Thumbnails** to drag files and folders to any position in the module. The module remembers those positions.
 - Click the linked folder path in the footer to open it.
 

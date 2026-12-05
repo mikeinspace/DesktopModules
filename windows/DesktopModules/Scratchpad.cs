@@ -41,9 +41,8 @@ internal sealed class Scratchpad : Border
         checklist.Click += (_, _) => Toggle(_editor.CaretPosition.Paragraph, true);
         DockPanel.SetDock(checklist, Dock.Right);
         DockPanel.SetDock(_status, Dock.Right);
-        var swatch = new Border { Width = 13, Height = 13, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5) };
         var color = Visuals.IconButton("", "Scratchpad color");
-        color.Content = swatch;
+        color.Content = new Image { Width = 18, Height = 18, Source = Visuals.ColorWheel };
         color.Width = 25;
         var reset = new MenuItem { Header = "Reset Scratchpad Color" };
         color.ContextMenu = new ContextMenu();
@@ -62,8 +61,7 @@ internal sealed class Scratchpad : Border
             Color paper = Paper();
             bool dark = Visuals.IsDark(paper);
             var ink = dark ? Brushes.White : Brushes.Black;
-            Background = swatch.Background = new SolidColorBrush(paper);
-            swatch.BorderBrush = ink;
+            Background = new SolidColorBrush(paper);
             title.Foreground = _status.Foreground = _editor.Foreground = checklist.Foreground = ink;
             _editor.CaretBrush = ink;
             band.Background = module.NoteColor is null ? Visuals.Brush("#FFE382")
