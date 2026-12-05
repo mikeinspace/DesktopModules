@@ -65,7 +65,8 @@ internal static class Visuals
         return image;
     }
 
-    internal static Brush ModuleBackground(Color color, BackgroundStyle style, int transparency, int strength, BitmapSource? image)
+    internal static Brush ModuleBackground(Color color, BackgroundStyle style, int transparency, int strength,
+        BitmapSource? image, ModuleTheme? theme)
     {
         var fill = new SolidColorBrush(color);
         bool dark = IsDark(color);
@@ -76,10 +77,14 @@ internal static class Visuals
         {
             case BackgroundStyle.VerticalGradient:
             case BackgroundStyle.DiagonalGradient:
-                var end = Blend(color, fade, Math.Clamp(strength, 0, 100) / 100d);
+                double fraction = Math.Clamp(strength, 0, 100) / 100d;
+                Color end = Blend(color, theme?.GradientEnd is string endColor ? ReadColor(endColor) : fade, fraction);
                 bool diagonal = style == BackgroundStyle.DiagonalGradient;
-                result = new LinearGradientBrush(color, end,
+                var gradient = new LinearGradientBrush(color, end,
                     new Point(diagonal ? 0 : 0.5, 0), new Point(diagonal ? 1 : 0.5, 1));
+                if (theme?.GradientMidpoint is string midpoint)
+                    gradient.GradientStops.Insert(1, new GradientStop(Blend(color, ReadColor(midpoint), fraction), 0.42));
+                result = gradient;
                 break;
             case BackgroundStyle.Pinstripes:
             case BackgroundStyle.Dots:
@@ -90,6 +95,7 @@ internal static class Visuals
                     ? new RectangleGeometry(new Rect(8, 0, 1, spacing))
                     : new EllipseGeometry(new Point(7.8, 7.8), 0.8, 0.8);
                 shade.A = stripes ? (byte)31 : (byte)48;
+                if (theme?.PatternColor is string markColor) shade = ReadColor(markColor);
                 var drawing = new DrawingGroup();
                 drawing.Children.Add(new GeometryDrawing(fill, null, new RectangleGeometry(tile)));
                 drawing.Children.Add(new GeometryDrawing(new SolidColorBrush(shade), null, mark));
@@ -118,6 +124,8 @@ internal static class Visuals
 
     internal static readonly ControlTemplate FileSelection = CreateFileSelection();
     internal static readonly DrawingImage ColorWheel = CreateColorWheel();
+    internal static readonly Geometry OutlinedFolder = Geometry.Parse(
+        "M 2,13 L 2,4 A 2,2 0 0 1 4,2 L 7,2 L 9,4 L 16,4 A 2,2 0 0 1 18,6 L 18,13 A 2,2 0 0 1 16,15 L 4,15 A 2,2 0 0 1 2,13 Z");
 
     private static DrawingImage CreateColorWheel()
     {

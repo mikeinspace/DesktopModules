@@ -29,15 +29,47 @@ internal static class Prompt
     {
         var window = Window($"{module.Name} Appearance", owner);
         var stack = new StackPanel { Margin = new Thickness(18), MinWidth = 270 };
+        var theme = new ComboBox { Margin = new Thickness(0, 0, 0, 9) };
+        System.Windows.Automation.AutomationProperties.SetName(theme, "Theme");
+        theme.Items.Add(new ComboBoxItem { Content = "Custom" });
+        theme.SelectedIndex = 0;
+        foreach (ModuleTheme preset in ModuleTheme.All)
+        {
+            var option = new StackPanel { Orientation = Orientation.Horizontal };
+            option.Children.Add(new Border
+            {
+                Width = 24, Height = 15, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 8, 0),
+                Background = Visuals.ModuleBackground(Visuals.ReadColor(preset.Color), preset.Style, 0, 100, null, preset)
+            });
+            option.Children.Add(new TextBlock { Text = preset.Name, VerticalAlignment = VerticalAlignment.Center });
+            var item = new ComboBoxItem { Content = option, Tag = preset };
+            System.Windows.Automation.AutomationProperties.SetName(item, preset.Name);
+            theme.Items.Add(item);
+            if (preset.Name == module.Theme) theme.SelectedItem = item;
+        }
+        stack.Children.Add(new Label { Content = "Theme", Target = theme, Padding = new Thickness(0, 0, 0, 4) });
+        stack.Children.Add(theme);
+
         var color = new Button { Content = "Background color", Padding = new Thickness(9, 5, 9, 5),
             HorizontalContentAlignment = HorizontalAlignment.Left, Background = Visuals.Brush(module.Color) };
-        color.Foreground = Visuals.Palette(Visuals.ReadColor(module.Color)).ink;
+        void SyncColor()
+        {
+            color.Background = Visuals.Brush(module.Color);
+            color.Foreground = Visuals.Palette(Visuals.ReadColor(module.Color)).ink;
+        }
+        void MarkCustom()
+        {
+            module.Theme = null;
+            theme.SelectedIndex = 0;
+        }
+        SyncColor();
         color.Click += (_, _) =>
         {
             if (PickColor(Visuals.ReadColor(module.Color)) is not string selected) return;
+            if (string.Equals(module.Color, selected, StringComparison.OrdinalIgnoreCase)) return;
             module.Color = selected;
-            color.Background = Visuals.Brush(module.Color);
-            color.Foreground = Visuals.Palette(Visuals.ReadColor(module.Color)).ink;
+            MarkCustom();
+            SyncColor();
             change();
         };
         stack.Children.Add(color);
@@ -104,7 +136,12 @@ internal static class Prompt
         stack.Children.Add(style);
         bool IsGradient() => module.BackgroundStyle is BackgroundStyle.VerticalGradient or BackgroundStyle.DiagonalGradient;
         var strength = AddSlider(stack, "Gradient strength", 0, 100, module.GradientStrength,
-            value => { module.GradientStrength = value; change(); });
+            value =>
+            {
+                if (module.GradientStrength == value) return;
+                module.GradientStrength = value;
+                change();
+            });
         strength.IsEnabled = IsGradient();
         style.SelectionChanged += (_, _) =>
         {
@@ -115,6 +152,19 @@ internal static class Prompt
                 return;
             }
             module.BackgroundStyle = selected;
+            MarkCustom();
+            strength.IsEnabled = IsGradient();
+            change();
+        };
+        theme.SelectionChanged += (_, _) =>
+        {
+            var preset = (theme.SelectedItem as ComboBoxItem)?.Tag as ModuleTheme;
+            if (preset?.Name == module.Theme) return;
+            if (preset is null) module.Theme = null;
+            else preset.ApplyTo(module);
+            SyncColor();
+            style.SelectedIndex = (int)module.BackgroundStyle;
+            strength.Value = module.GradientStrength;
             strength.IsEnabled = IsGradient();
             change();
         };

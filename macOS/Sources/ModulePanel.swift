@@ -563,7 +563,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private func update() {
         panel.title = module.name
         title.stringValue = module.name
-        headerIcon.image = symbolImage(module.linkedFolder == nil ? "square.grid.2x2.fill" : "folder.fill")
+        headerIcon.image = symbolImage(module.linkedFolder == nil ? "square.grid.2x2.fill" : "folder")
         dropArea.movesItems = module.linkedFolder != nil
         updateViewMode()
         surface.applyBackground(module.background ?? ModuleBackground())

@@ -38,6 +38,15 @@ try
     Check(restored.GradientStrength == 78 && restored.NoteColor == "#42617A");
     var legacy = System.Text.Json.JsonSerializer.Deserialize<Module>("{}")!;
     Check(legacy.BackgroundStyle == BackgroundStyle.Solid && legacy.GradientStrength == 24 && legacy.NoteColor is null);
+    restored.Transparency = 37;
+    foreach (ModuleTheme theme in ModuleTheme.All)
+    {
+        theme.ApplyTo(restored);
+        store.Save([restored]);
+        Module selected = store.Load()!.Single();
+        Check(ModuleTheme.Find(selected.Theme) == theme && selected.Color == theme.Color && selected.BackgroundStyle == theme.Style);
+        Check(selected.NoteColor == layout.NoteColor && selected.Transparency == 37 && selected.BackgroundImage!.SequenceEqual(layout.BackgroundImage));
+    }
     restored.Folder = null;
     restored.AddShortcuts([first, second, first]);
     restored.Reorder(restored.Items(), first, second, true);

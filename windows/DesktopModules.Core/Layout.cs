@@ -11,6 +11,7 @@ public sealed class Module
     public double Width { get; set; } = 334;
     public double Height { get; set; } = 248;
     public string Color { get; set; } = "#F5F3EE";
+    public string? Theme { get; set; }
     public BackgroundStyle BackgroundStyle { get; set; }
     public int GradientStrength { get; set; } = 24;
     public byte[]? BackgroundImage { get; set; }
@@ -61,6 +62,29 @@ public sealed class Module
 }
 
 public enum BackgroundStyle { Solid, VerticalGradient, DiagonalGradient, Pinstripes, Dots, Image }
+
+public sealed record ModuleTheme(string Name, string Color, BackgroundStyle Style,
+    string? GradientEnd = null, string? GradientMidpoint = null, string? PatternColor = null)
+{
+    public static IReadOnlyList<ModuleTheme> All { get; } = Array.AsReadOnly<ModuleTheme>(
+    [
+        new("Vaporwave", "#263882", BackgroundStyle.DiagonalGradient, "#903568", "#4E277F"),
+        new("Deep Ocean", "#132A49", BackgroundStyle.DiagonalGradient, "#126270"),
+        new("Matcha", "#DCE8BE", BackgroundStyle.Pinstripes, PatternColor: "#4898AD7B"),
+        new("Terracotta", "#F5DFC7", BackgroundStyle.DiagonalGradient, "#E79D82"),
+        new("Graphite", "#292C35", BackgroundStyle.Dots, PatternColor: "#40AFB9C4")
+    ]);
+
+    public static ModuleTheme? Find(string? name) => All.FirstOrDefault(theme => theme.Name == name);
+
+    public void ApplyTo(Module module)
+    {
+        module.Theme = Name;
+        module.Color = Color;
+        module.BackgroundStyle = Style;
+        if (GradientEnd is not null) module.GradientStrength = 100;
+    }
+}
 
 public sealed record IconPosition(double X, double Y);
 

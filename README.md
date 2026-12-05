@@ -4,6 +4,7 @@ Movable, resizable desktop panels for files, folders, and notes.
 
 ## Arrange your modules
 
+- In **Appearance**, choose Vaporwave, Deep Ocean, Matcha, Terracotta, or Graphite from **Theme**. Each module remembers its choice, and the scratchpad keeps its own color.
 - Open **Appearance** from a module’s menu to choose a background. Adjust **Gradient strength** for either gradient, or use **Choose Image** to set a photo. The app saves a copy of the image with the layout.
 - Use the rainbow pinwheel in the scratchpad header to change the pad’s color.
 - In thumbnail view, choose **Freely Place Thumbnails** to drag files and folders to any position in the module. The module remembers those positions.
@@ -11,7 +12,7 @@ Movable, resizable desktop panels for files, folders, and notes.
 
 ### macOS screenshots
 
-Freely placed thumbnails on a diagonal gradient, alongside a custom-colored scratchpad.
+Freely placed thumbnails in Vaporwave, alongside a custom-colored scratchpad.
 
 ![A macOS module with freely placed thumbnails and a yellow scratchpad](docs/screenshots/macos-free-placement.jpg)
 

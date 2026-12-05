@@ -26,6 +26,12 @@ struct ModuleBackground: Codable, Equatable {
             blue = min(max(rgb.blueComponent, 0), 1)
         }
 
+        init(hex: UInt32) {
+            red = CGFloat((hex >> 16) & 0xff) / 255
+            green = CGFloat((hex >> 8) & 0xff) / 255
+            blue = CGFloat(hex & 0xff) / 255
+        }
+
         var appKitColor: NSColor { NSColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
 
         var prefersLightText: Bool {
@@ -42,10 +48,91 @@ struct ModuleBackground: Codable, Equatable {
     var style: Style?
     var gradientStrength: Int?
     var imageData: Data?
+    var theme: ModuleTheme?
     var resolvedStyle: Style { style ?? .solid }
     var strength: Int { min(max(gradientStrength ?? 24, 0), 100) }
     var percentage: Int { min(max(transparency, 0), 100) }
     var opacity: CGFloat { CGFloat(100 - percentage) / 100 }
+
+    mutating func applyTheme(_ selected: ModuleTheme) {
+        theme = selected
+        color = selected.color
+        style = selected.style
+        if selected.style.isGradient { gradientStrength = 100 }
+    }
+
+    func gradientColors(startingAt fill: NSColor, defaultEnd: NSColor) -> [NSColor] {
+        let stops = theme?.gradientStops ?? []
+        let accentColors = stops.isEmpty ? [defaultEnd] : stops.map(\.appKitColor)
+        return [fill] + accentColors.map { fill.blended(withFraction: CGFloat(strength) / 100, of: $0) ?? fill }
+    }
+}
+
+enum ModuleTheme: String, CaseIterable, Codable {
+    case vaporwave = "Vaporwave"
+    case deepOcean = "Deep Ocean"
+    case matcha = "Matcha"
+    case terracotta = "Terracotta"
+    case graphite = "Graphite"
+
+    var style: ModuleBackground.Style {
+        switch self {
+        case .vaporwave, .deepOcean, .terracotta: .diagonalGradient
+        case .matcha: .pinstripes
+        case .graphite: .dots
+        }
+    }
+
+    var color: ModuleBackground.Color {
+        switch self {
+        case .vaporwave: .init(hex: 0x263882)
+        case .deepOcean: .init(hex: 0x132a49)
+        case .matcha: .init(hex: 0xdce8be)
+        case .terracotta: .init(hex: 0xf5dfc7)
+        case .graphite: .init(hex: 0x292c35)
+        }
+    }
+
+    var gradientStops: [ModuleBackground.Color] {
+        switch self {
+        case .vaporwave: [.init(hex: 0x4e277f), .init(hex: 0x903568)]
+        case .deepOcean: [.init(hex: 0x126270)]
+        case .terracotta: [.init(hex: 0xe79d82)]
+        case .matcha, .graphite: []
+        }
+    }
+
+    var patternColor: NSColor? {
+        switch self {
+        case .matcha: ModuleBackground.Color(hex: 0x98ad7b).appKitColor.withAlphaComponent(0.28)
+        case .graphite: ModuleBackground.Color(hex: 0xafb9c4).appKitColor.withAlphaComponent(0.25)
+        default: nil
+        }
+    }
+
+    var swatch: NSImage {
+        NSImage(size: CGSize(width: 25, height: 15), flipped: false) { bounds in
+            NSBezierPath(roundedRect: bounds, xRadius: 3, yRadius: 3).addClip()
+            let base = color.appKitColor
+            if let gradient = NSGradient(colors: [base] + gradientStops.map(\.appKitColor)), style.isGradient {
+                gradient.draw(in: bounds, angle: -35)
+            } else {
+                base.setFill()
+                bounds.fill()
+                patternColor?.setFill()
+                for x in stride(from: CGFloat(4), to: bounds.width, by: 5) {
+                    if style == .pinstripes {
+                        CGRect(x: x, y: 0, width: 1, height: bounds.height).fill()
+                    } else {
+                        for y in stride(from: CGFloat(3), to: bounds.height, by: 5) {
+                            NSBezierPath(ovalIn: CGRect(x: x, y: y, width: 1.3, height: 1.3)).fill()
+                        }
+                    }
+                }
+            }
+            return true
+        }
+    }
 }
 
 struct ModuleIconSize: Equatable {
@@ -66,9 +153,10 @@ struct ModuleIconSize: Equatable {
 }
 
 final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
-    private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 326, height: 254),
+    private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 350, height: 287),
                                 styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
     private let colorWell = NSColorWell(style: .minimal)
+    private let themePicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let stylePicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let gradientSlider = NSSlider(value: 24, minValue: 0, maxValue: 100, target: nil, action: nil)
     private let gradientValue = NSTextField(labelWithString: "")
@@ -95,6 +183,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
 
         let content = NSView()
         panel.contentView = content
+        let themeLabel = NSTextField(labelWithString: "Theme")
         let colorLabel = NSTextField(labelWithString: "Background color")
         let styleLabel = NSTextField(labelWithString: "Background style")
         let gradientLabel = NSTextField(labelWithString: "Gradient strength")
@@ -110,6 +199,14 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         colorWell.target = self
         colorWell.action = #selector(changeColor)
         colorWell.setAccessibilityLabel(colorLabel.stringValue)
+        themePicker.addItem(withTitle: "Custom")
+        for theme in ModuleTheme.allCases {
+            themePicker.addItem(withTitle: theme.rawValue)
+            themePicker.lastItem?.image = theme.swatch
+        }
+        themePicker.target = self
+        themePicker.action = #selector(changeTheme)
+        themePicker.setAccessibilityLabel(themeLabel.stringValue)
         stylePicker.addItems(withTitles: ModuleBackground.Style.allCases.map(\.rawValue))
         stylePicker.target = self
         stylePicker.action = #selector(changeStyle)
@@ -134,17 +231,22 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         let done = NSButton(title: "Done", target: self, action: #selector(close))
         done.keyEquivalent = "\r"
         panel.defaultButtonCell = done.cell as? NSButtonCell
-        for view in [colorLabel, styleLabel, stylePicker, transparencyLabel, iconSizeLabel, colorWell, transparencySlider,
+        for view in [themeLabel, themePicker, colorLabel, styleLabel, stylePicker, transparencyLabel, iconSizeLabel, colorWell, transparencySlider,
                      iconSizeSlider, transparencyValue, iconSizeValue, gradientLabel, gradientSlider, gradientValue,
                      imageLabel, imageButton, removeImageButton, reset, done] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
         NSLayoutConstraint.activate([
+            themeLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
+            themeLabel.centerYAnchor.constraint(equalTo: themePicker.centerYAnchor),
+            themePicker.topAnchor.constraint(equalTo: content.topAnchor, constant: 15),
+            themePicker.leadingAnchor.constraint(equalTo: stylePicker.leadingAnchor),
+            themePicker.trailingAnchor.constraint(equalTo: stylePicker.trailingAnchor),
             colorLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 18),
             colorLabel.centerYAnchor.constraint(equalTo: colorWell.centerYAnchor),
             colorWell.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -18),
-            colorWell.topAnchor.constraint(equalTo: content.topAnchor, constant: 15),
+            colorWell.topAnchor.constraint(equalTo: themePicker.bottomAnchor, constant: 9),
             colorWell.widthAnchor.constraint(equalToConstant: 52),
             colorWell.heightAnchor.constraint(equalToConstant: 24),
             styleLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
@@ -214,6 +316,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
 
     private func syncControls() {
         colorWell.color = settings.color?.appKitColor ?? .windowBackgroundColor
+        themePicker.selectItem(withTitle: settings.theme?.rawValue ?? "Custom")
         stylePicker.selectItem(withTitle: settings.resolvedStyle.rawValue)
         gradientSlider.integerValue = settings.strength
         gradientSlider.isEnabled = settings.resolvedStyle.isGradient
@@ -232,6 +335,17 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     @objc private func changeColor() {
         guard let selected = ModuleBackground.Color(colorWell.color), settings.color != selected else { return }
         settings.color = selected
+        settings.theme = nil
+        themePicker.selectItem(withTitle: "Custom")
+        onChange(settings, iconSize)
+    }
+
+    @objc private func changeTheme() {
+        let selected = themePicker.titleOfSelectedItem.flatMap(ModuleTheme.init(rawValue:))
+        guard selected != settings.theme else { return }
+        if let selected { settings.applyTheme(selected) }
+        else { settings.theme = nil }
+        syncControls()
         onChange(settings, iconSize)
     }
 
@@ -252,6 +366,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             return
         }
         settings.style = style == .solid ? nil : style
+        settings.theme = nil
         syncControls()
         onChange(settings, iconSize)
     }
@@ -285,6 +400,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             }
             self.settings.imageData = data
             self.settings.style = .image
+            self.settings.theme = nil
             self.syncControls()
             self.onChange(self.settings, self.iconSize)
         }

@@ -62,8 +62,8 @@ final class ModuleSurface: NSView {
             gradient.startPoint = CGPoint(x: diagonal ? 0 : 0.5, y: 1)
             gradient.endPoint = CGPoint(x: diagonal ? 1 : 0.5, y: 0)
             let endpointShade: NSColor = shade == .white ? .black : .white
-            gradient.colors = [fill.cgColor,
-                               (fill.blended(withFraction: CGFloat(background.strength) / 100, of: endpointShade) ?? fill).cgColor]
+            gradient.colors = background.gradientColors(startingAt: fill, defaultEnd: endpointShade).map(\.cgColor)
+            gradient.locations = background.theme == .vaporwave ? [0, 0.42, 1] : nil
             gradient.isHidden = false
         case .image:
             let baseShade: NSColor = shade == .white ? .black : .white
@@ -84,7 +84,7 @@ final class ModuleSurface: NSView {
                 }
             }
             pattern.path = path
-            pattern.fillColor = shade.withAlphaComponent(pinstripes ? 0.12 : 0.19).cgColor
+            pattern.fillColor = (background.theme?.patternColor ?? shade.withAlphaComponent(pinstripes ? 0.12 : 0.19)).cgColor
             pattern.isHidden = false
         }
         let border = NSColor.separatorColor

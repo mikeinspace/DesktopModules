@@ -137,6 +137,15 @@ private func testItemControls(in fixture: URL, storage: ModuleStorage, module: D
     precondition(restored[0].background == linked.background)
     precondition(restored[0].background?.opacity == 0.63)
     precondition(restored[0].scratchpad?.color == linked.scratchpad?.color)
+    var themed = linked
+    var background = themed.background!
+    background.applyTheme(.vaporwave)
+    themed.background = background
+    try storage.save([themed])
+    let savedTheme = try storage.load()!.first!
+    precondition(savedTheme.background?.theme == .vaporwave && savedTheme.background?.strength == 100)
+    precondition(savedTheme.background?.opacity == 0.63 && savedTheme.background?.imageData == linked.background?.imageData)
+    precondition(savedTheme.scratchpad?.color == linked.scratchpad?.color && savedTheme.iconSize == linked.iconSize)
     precondition(restored[1].background == nil)
     precondition(restored[0].iconSize.percentage == 145 && restored[1].iconSize == .standard)
     precondition(ModuleIconSize(1).percentage == 60 && ModuleIconSize(1000).percentage == 160)
