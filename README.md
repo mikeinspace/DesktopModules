@@ -1,0 +1,30 @@
+# Desktop Modules
+
+Movable, resizable desktop panels for files, folders, and notes.
+
+## Windows 11 preview
+
+Extract the x64 or ARM64 archive and run `DesktopModules.exe` from the extracted folder. The archive includes the .NET runtime. Open the notification-area icon to create or hide modules, bring them into view, undo the latest move, or quit.
+
+- A new module collects shortcuts. Choose **Link to Desktop Folder** from the module menu to move files dropped from File Explorer into the linked folder.
+- Switch between thumbnails and list view in the header. Select an item and press Space for a preview. Available previews depend on the file type and Windows providers.
+- Open the yellow scratchpad in the header. It saves notes per module, supports Ctrl+Z, and turns files dropped onto the scratchpad into clickable links. Use the checklist button to add a task.
+- **Undo Last File Move** restores the most recent successful batch in the current session. It skips an item when the original path is occupied.
+- Desktop placement uses normal Windows stacking. **Bring Modules Into View** is available in the notification area. Interactive Win+D, virtual desktop, mixed-DPI, and external-drive behavior should be checked on the target Windows PC. Folder moves use the same volume.
+
+## Build
+
+### Windows
+
+Use the .NET 10 SDK. The GitHub Actions workflow builds and packages x64 and ARM64.
+
+```powershell
+dotnet run --project windows/DesktopModules.Tests/DesktopModules.Tests.csproj -c Release
+dotnet publish windows/DesktopModules/DesktopModules.csproj -c Release -r win-x64 --self-contained true -o dist/win-x64
+```
+
+### macOS
+
+On a Mac with Apple command-line development tools and Python 3, run `./macOS/build.sh`. The app archive appears under `dist`.
+
+Each platform stores its own local layout and notes.
