@@ -1,0 +1,83 @@
+using System.Text.Json;
+
+namespace DesktopModules.Core;
+
+public sealed class Module
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "Module";
+    public double Left { get; set; } = 30;
+    public double Top { get; set; } = 40;
+    public double Width { get; set; } = 334;
+    public double Height { get; set; } = 248;
+    public string Color { get; set; } = "#F5F3EE";
+    public int Transparency { get; set; }
+    public int IconSize { get; set; } = 100;
+    public bool ListView { get; set; }
+    public string? Folder { get; set; }
+    public List<string> Shortcuts { get; set; } = [];
+    public List<string> FolderOrder { get; set; } = [];
+    public bool NotesOpen { get; set; }
+    public double NoteWidth { get; set; } = 218;
+    public double NoteHeight { get; set; } = 121;
+    public List<NoteLine> Notes { get; set; } = [];
+
+    public string[] Items()
+    {
+        if (Folder is null) return Shortcuts.ToArray();
+        var actual = Directory.EnumerateFileSystemEntries(Folder)
+            .Where(path => (File.GetAttributes(path) & FileAttributes.Hidden) == 0)
+            .OrderBy(path => Path.GetFileName(path), StringComparer.CurrentCultureIgnoreCase).ToArray();
+        var remaining = actual.ToDictionary(path => Path.GetFileName(path)!, path => path, StringComparer.Ordinal);
+        var ordered = FolderOrder.Where(remaining.ContainsKey).Select(name => remaining[name]).ToList();
+        var listed = ordered.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        ordered.AddRange(actual.Where(path => !listed.Contains(path)));
+        return ordered.ToArray();
+    }
+
+    public void AddShortcuts(IEnumerable<string> paths)
+    {
+        var known = Shortcuts.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Shortcuts.AddRange(paths.Select(Path.GetFullPath).Where(known.Add));
+    }
+
+    public void Reorder(IReadOnlyList<string> items, string source, string target, bool after)
+    {
+        var order = items.ToList();
+        if (string.Equals(source, target, StringComparison.OrdinalIgnoreCase)
+            || !order.Remove(source)) return;
+        int index = order.IndexOf(target);
+        if (index < 0) return;
+        order.Insert(index + (after ? 1 : 0), source);
+        if (Folder is null) Shortcuts = order;
+        else FolderOrder = order.Select(path => Path.GetFileName(path)!).ToList();
+    }
+}
+
+public sealed record NoteRun(string Text, string? Path = null);
+public sealed record NoteLine(List<NoteRun> Runs);
+
+public sealed class LayoutStore(string file)
+{
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+    public List<Module>? Load() => File.Exists(file)
+        ? JsonSerializer.Deserialize<List<Module>>(File.ReadAllText(file), Options)
+            ?? throw new InvalidDataException("The saved layout is empty.")
+        : null;
+
+    public void Save(List<Module> modules)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        string temp = file + ".writing";
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(modules, Options));
+            File.Move(temp, file, true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+}

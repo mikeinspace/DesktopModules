@@ -1,0 +1,957 @@
+import AppKit
+
+let moduleColors: [NSColor] = [.systemIndigo, .systemTeal, .systemOrange, .systemPink,
+                               .systemBlue, .systemGreen]
+
+private let moduleReorderType = NSPasteboard.PasteboardType("local.desktopmodules.reorder")
+
+private func symbolImage(_ name: String, description: String? = nil) -> NSImage {
+    NSImage(systemSymbolName: name, accessibilityDescription: description) ?? NSImage()
+}
+
+private final class PanelButton: NSButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+private final class PanelHandle: NSView {
+    let imageView: NSImageView?
+    private weak var trackingWindow: NSWindow?
+    private var startingFrame = CGRect.zero
+    private var startingMouse = CGPoint.zero
+
+    init(symbol: String? = nil) {
+        imageView = symbol.map { NSImageView(image: symbolImage($0)) }
+        super.init(frame: .zero)
+        if let imageView {
+            imageView.frame = NSRect(x: 6, y: 6, width: 14, height: 14)
+            imageView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+            imageView.contentTintColor = .labelColor
+            addSubview(imageView)
+            toolTip = "Resize module"
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window else { return }
+        guard imageView != nil else {
+            window.performDrag(with: event)
+            return
+        }
+        trackingWindow = window
+        startingFrame = window.frame
+        startingMouse = NSEvent.mouseLocation
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let window = trackingWindow else { return }
+        let mouse = NSEvent.mouseLocation
+        let bounds = window.screen?.visibleFrame ?? startingFrame.insetBy(dx: -500, dy: -500)
+        let width = max(window.minSize.width, min(bounds.maxX - startingFrame.minX,
+                                                 startingFrame.width + mouse.x - startingMouse.x))
+        let height = max(window.minSize.height, min(startingFrame.maxY - bounds.minY,
+                                                   startingFrame.height - mouse.y + startingMouse.y))
+        window.setFrame(CGRect(x: startingFrame.minX, y: startingFrame.maxY - height,
+                               width: width, height: height), display: true)
+    }
+
+    override func mouseUp(with event: NSEvent) { trackingWindow = nil }
+}
+
+private final class FileTable: NSTableView {
+    var fileMenu: ((Int) -> NSMenu?)?
+    var onPreview: (() -> Bool)?
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func keyDown(with event: NSEvent) {
+        if isQuickLookKey(event), event.isARepeat || onPreview?() == true { return }
+        super.keyDown(with: event)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let index = row(at: convert(event.locationInWindow, from: nil))
+        if index >= 0 { selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false) }
+        return fileMenu?(index)
+    }
+}
+
+private final class FileGrid: NSCollectionView {
+    var fileMenu: ((Int) -> NSMenu?)?
+    var onOpen: ((Int) -> Void)?
+    var onPreview: (() -> Bool)?
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func keyDown(with event: NSEvent) {
+        if isQuickLookKey(event), event.isARepeat || onPreview?() == true { return }
+        super.keyDown(with: event)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let path = indexPathForItem(at: convert(event.locationInWindow, from: nil)) else {
+            return nil
+        }
+        selectionIndexPaths = [path]
+        return fileMenu?(path.item)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2,
+           let path = indexPathForItem(at: convert(event.locationInWindow, from: nil)) {
+            onOpen?(path.item)
+        } else {
+            super.mouseDown(with: event)
+        }
+    }
+}
+
+private final class DropArea: NSView {
+    var accent = NSColor.systemIndigo
+    var movesItems = false
+    var acceptsItems = true
+    var onDrop: (([URL]) -> Bool)?
+    private let outline = CAShapeLayer()
+    private var dragging = false {
+        didSet { updateOutline() }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        outline.fillColor = nil
+        outline.lineWidth = 1.5
+        outline.lineDashPattern = [5, 4]
+        layer?.addSublayer(outline)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    override func layout() {
+        super.layout()
+        updateOutline()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateOutline()
+    }
+
+    private func updateOutline() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        outline.frame = bounds
+        outline.path = CGPath(roundedRect: bounds.insetBy(dx: 1, dy: 1),
+                              cornerWidth: 12, cornerHeight: 12, transform: nil)
+        outline.strokeColor = (dragging ? accent : .separatorColor).cgColor
+        outline.zPosition = 1
+        CATransaction.commit()
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        draggingUpdated(sender)
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard sender.draggingPasteboard.availableType(from: [moduleReorderType]) == nil else { return [] }
+        let mask = sender.draggingSourceOperationMask
+        let operations: [NSDragOperation] = movesItems ? [.generic, .link, .copy] : [.link, .copy]
+        let operation = acceptsItems ? operations.first(where: { mask.contains($0) }) : nil
+        dragging = operation != nil
+        return operation ?? []
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) { dragging = false }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        dragging = false
+        let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
+                   options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        guard sender.draggingPasteboard.availableType(from: [moduleReorderType]) == nil,
+              acceptsItems, !urls.isEmpty else { return false }
+        return onDrop?(urls) ?? false
+    }
+}
+
+final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate,
+                                   NSCollectionViewDataSource, NSCollectionViewDelegate {
+    let panel: DesktopPanel
+    private var module: DesktopModule
+    private let headerIcon = NSImageView()
+    private let title = NSTextField(labelWithString: "")
+    private let dropLabel = NSTextField(labelWithString: "")
+    private let count = NSTextField(labelWithString: "")
+    private let empty = NSStackView()
+    private let scroll = NSScrollView()
+    private let table = FileTable()
+    private let grid = FileGrid()
+    private let thumbnailLayout = NSCollectionViewFlowLayout()
+    private let gridScroll = NSScrollView()
+    private let viewToggle = PanelButton()
+    private let surface = ModuleSurface()
+    private var appearanceEditor: ModuleAppearanceEditor?
+    private enum ScratchpadLayout { case closed, beside, below }
+
+    private let scratchpad = ScratchpadView()
+    private let scratchpadButton = PanelButton()
+    private let divider = ScratchpadDivider()
+    private lazy var scratchpadWidth = scratchpad.widthAnchor.constraint(equalToConstant: 226)
+    private lazy var scratchpadHeight = scratchpad.heightAnchor.constraint(equalToConstant: 128)
+    private var scratchpadLayouts: [ScratchpadLayout: [NSLayoutConstraint]] = [:]
+    private var activeScratchpadLayout: ScratchpadLayout?
+    private var displayedURLs: [URL] = []
+    private let dropArea = DropArea()
+    var onChange: ((DesktopModule) -> Void)?
+    var onRename: (() -> Void)?
+    var onDelete: (() -> Void)?
+
+    init(module: DesktopModule) {
+        self.module = module
+        panel = DesktopPanel(contentRect: module.frame, styleMask: [.borderless, .nonactivatingPanel],
+                             backing: .buffered, defer: false)
+        super.init()
+        panel.title = module.name
+        panel.delegate = self
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        panel.hidesOnDeactivate = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.isReleasedWhenClosed = false
+        panel.minSize = NSSize(width: 224, height: 160)
+        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        buildContent()
+        updateScratchpadLayout()
+        surface.layoutSubtreeIfNeeded()
+        update()
+    }
+
+    private func buildContent() {
+        let accent = moduleColors[module.color % moduleColors.count]
+        surface.wantsLayer = true
+        panel.contentView = surface
+        surface.onResize = { [weak self] size in self?.updateScratchpadLayout(for: size) }
+
+        let header = PanelHandle()
+        headerIcon.contentTintColor = .labelColor
+        title.textColor = .labelColor
+        title.font = .systemFont(ofSize: 15, weight: .semibold)
+        title.lineBreakMode = .byTruncatingTail
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let more = PanelButton(image: symbolImage("ellipsis", description: "Module options"),
+                               target: self, action: #selector(showModuleMenu(_:)))
+        more.isBordered = false
+        more.toolTip = "Module options"
+        viewToggle.target = self
+        viewToggle.action = #selector(toggleView)
+        viewToggle.isBordered = false
+        viewToggle.imagePosition = .imageOnly
+        scratchpadButton.target = self
+        scratchpadButton.action = #selector(toggleScratchpad)
+        scratchpadButton.isBordered = false
+        scratchpadButton.imagePosition = .imageOnly
+        scratchpad.load(module.scratchpad?.note ?? ScratchpadNote())
+        scratchpad.onChange = { [weak self] note in
+            guard let self else { return }
+            self.updateScratchpad { $0.note = note }
+        }
+        divider.onResize = { [weak self] delta in self?.resizeScratchpad(by: delta) }
+        count.font = .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+        count.textColor = .secondaryLabelColor
+        let resize = PanelHandle(symbol: "arrow.up.left.and.arrow.down.right")
+        let footerHeight: CGFloat = 33
+
+        let dropIcon = NSImageView(image: symbolImage("arrow.down.document"))
+        dropIcon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 25, weight: .light)
+        dropIcon.contentTintColor = accent
+        dropLabel.textColor = .secondaryLabelColor
+        dropLabel.font = .systemFont(ofSize: 12, weight: .medium)
+        empty.orientation = .vertical
+        empty.alignment = .centerX
+        empty.spacing = 8
+        empty.addArrangedSubview(dropIcon)
+        empty.addArrangedSubview(dropLabel)
+
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("file"))
+        column.minWidth = 100
+        column.resizingMask = .autoresizingMask
+        table.addTableColumn(column)
+        table.headerView = nil
+        table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+        table.rowHeight = module.iconSize.listRowHeight
+        table.intercellSpacing = NSSize(width: 0, height: 1)
+        table.backgroundColor = .clear
+        table.delegate = self
+        table.dataSource = self
+        table.target = self
+        table.doubleAction = #selector(openSelectedFile)
+        table.fileMenu = { [weak self] in self?.fileMenu(at: $0) }
+        table.onPreview = { [weak self] in self?.previewSelectedItem() ?? false }
+        configureScroll(scroll, showing: table)
+        table.registerForDraggedTypes([moduleReorderType])
+        table.setDraggingSourceOperationMask([.move, .link], forLocal: true)
+        table.setDraggingSourceOperationMask([], forLocal: false)
+
+        thumbnailLayout.itemSize = module.iconSize.thumbnailSize
+        thumbnailLayout.minimumInteritemSpacing = 4
+        thumbnailLayout.minimumLineSpacing = 4
+        thumbnailLayout.sectionInset = NSEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
+        grid.collectionViewLayout = thumbnailLayout
+        grid.backgroundColors = [.clear]
+        grid.isSelectable = true
+        grid.register(ModuleThumbnail.self, forItemWithIdentifier: ModuleThumbnail.reuseIdentifier)
+        grid.delegate = self
+        grid.dataSource = self
+        grid.fileMenu = { [weak self] in self?.fileMenu(at: $0) }
+        grid.onOpen = { [weak self] in self?.openItem(at: $0) }
+        grid.onPreview = { [weak self] in self?.previewSelectedItem() ?? false }
+        grid.registerForDraggedTypes([moduleReorderType])
+        grid.setDraggingSourceOperationMask([.move, .link], forLocal: true)
+        grid.setDraggingSourceOperationMask([], forLocal: false)
+        configureScroll(gridScroll, showing: grid)
+
+        dropArea.accent = accent
+        dropArea.onDrop = { [weak self] in self?.receiveDrop($0) ?? false }
+        let body = NSView()
+        for view in [header, body, count, resize] as [NSView] { surface.addSubview(view) }
+        for view in [dropArea, divider, scratchpad] as [NSView] { body.addSubview(view) }
+        for view in [headerIcon, title, viewToggle, scratchpadButton, more] as [NSView] { header.addSubview(view) }
+        dropArea.addSubview(scroll)
+        dropArea.addSubview(gridScroll)
+        dropArea.addSubview(empty)
+        dropArea.layer?.masksToBounds = true
+        for view in [header, headerIcon, title, viewToggle, scratchpadButton, more, body,
+                     dropArea, divider, scratchpad, count, resize, scroll, gridScroll, empty] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+        }
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: surface.topAnchor, constant: 5),
+            header.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 13),
+            header.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -10),
+            header.heightAnchor.constraint(equalToConstant: 36),
+            headerIcon.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 2),
+            headerIcon.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            headerIcon.widthAnchor.constraint(equalToConstant: 16),
+            headerIcon.heightAnchor.constraint(equalToConstant: 16),
+            title.leadingAnchor.constraint(equalTo: headerIcon.trailingAnchor, constant: 8),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: viewToggle.leadingAnchor, constant: -6),
+            title.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            viewToggle.trailingAnchor.constraint(equalTo: scratchpadButton.leadingAnchor, constant: -2),
+            scratchpadButton.trailingAnchor.constraint(equalTo: more.leadingAnchor, constant: -2),
+            scratchpadButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            scratchpadButton.widthAnchor.constraint(equalToConstant: 27),
+            scratchpadButton.heightAnchor.constraint(equalToConstant: 27),
+            viewToggle.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            viewToggle.widthAnchor.constraint(equalToConstant: 27),
+            viewToggle.heightAnchor.constraint(equalToConstant: 27),
+            more.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+            more.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            more.widthAnchor.constraint(equalToConstant: 28),
+            more.heightAnchor.constraint(equalToConstant: 28),
+            body.topAnchor.constraint(equalTo: header.bottomAnchor),
+            body.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 10),
+            body.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -10),
+            body.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -footerHeight),
+            dropArea.topAnchor.constraint(equalTo: body.topAnchor),
+            dropArea.leadingAnchor.constraint(equalTo: body.leadingAnchor),
+            scroll.topAnchor.constraint(equalTo: dropArea.topAnchor, constant: 4),
+            scroll.bottomAnchor.constraint(equalTo: dropArea.bottomAnchor, constant: -4),
+            scroll.leadingAnchor.constraint(equalTo: dropArea.leadingAnchor, constant: 5),
+            scroll.trailingAnchor.constraint(equalTo: dropArea.trailingAnchor, constant: -5),
+            gridScroll.topAnchor.constraint(equalTo: scroll.topAnchor),
+            gridScroll.bottomAnchor.constraint(equalTo: scroll.bottomAnchor),
+            gridScroll.leadingAnchor.constraint(equalTo: dropArea.leadingAnchor, constant: 4),
+            gridScroll.trailingAnchor.constraint(equalTo: dropArea.trailingAnchor, constant: -4),
+            empty.centerXAnchor.constraint(equalTo: dropArea.centerXAnchor),
+            empty.centerYAnchor.constraint(equalTo: dropArea.centerYAnchor),
+            count.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 15),
+            count.trailingAnchor.constraint(lessThanOrEqualTo: resize.leadingAnchor, constant: -4),
+            count.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -footerHeight / 2),
+            resize.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -6),
+            resize.centerYAnchor.constraint(equalTo: count.centerYAnchor),
+            resize.widthAnchor.constraint(equalToConstant: 26),
+            resize.heightAnchor.constraint(equalToConstant: 26)
+        ])
+        scratchpadLayouts = [
+            .closed: [
+                dropArea.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+                dropArea.bottomAnchor.constraint(equalTo: body.bottomAnchor)
+            ],
+            .beside: [
+                dropArea.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+                divider.leadingAnchor.constraint(equalTo: dropArea.trailingAnchor),
+                divider.topAnchor.constraint(equalTo: body.topAnchor),
+                divider.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+                divider.widthAnchor.constraint(equalToConstant: 8),
+                scratchpad.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
+                scratchpad.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+                scratchpad.topAnchor.constraint(equalTo: body.topAnchor),
+                scratchpad.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+                scratchpadWidth
+            ],
+            .below: [
+                dropArea.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+                divider.topAnchor.constraint(equalTo: dropArea.bottomAnchor),
+                divider.leadingAnchor.constraint(equalTo: body.leadingAnchor),
+                divider.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+                divider.heightAnchor.constraint(equalToConstant: 8),
+                scratchpad.topAnchor.constraint(equalTo: divider.bottomAnchor),
+                scratchpad.leadingAnchor.constraint(equalTo: body.leadingAnchor),
+                scratchpad.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+                scratchpad.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+                scratchpadHeight
+            ]
+        ]
+    }
+
+    private func updateScratchpad(_ update: (inout ModuleScratchpad) -> Void) {
+        var state = module.scratchpad ?? ModuleScratchpad()
+        update(&state)
+        module.scratchpad = state
+        onChange?(module)
+    }
+
+    @objc private func toggleScratchpad() {
+        updateScratchpad { $0.isOpen.toggle() }
+        updateScratchpadLayout()
+        if module.scratchpad?.isOpen == true {
+            scratchpad.focus()
+        } else {
+            let files: NSView = usesListView ? table : grid
+            panel.makeFirstResponder(displayedURLs.isEmpty ? nil : files)
+        }
+    }
+
+    private func updateScratchpadLayout(for size: CGSize? = nil) {
+        let state = module.scratchpad ?? ModuleScratchpad()
+        let size = size ?? panel.frame.size
+        let layout: ScratchpadLayout = !state.isOpen ? .closed : (size.width >= 445 ? .beside : .below)
+        scratchpadWidth.constant = clampedScratchpadWidth(state.width, frameWidth: size.width)
+        scratchpadHeight.constant = clampedScratchpadHeight(state.height, frameHeight: size.height)
+        guard layout != activeScratchpadLayout, let constraints = scratchpadLayouts[layout] else { return }
+        if let activeScratchpadLayout {
+            NSLayoutConstraint.deactivate(scratchpadLayouts[activeScratchpadLayout] ?? [])
+        }
+        NSLayoutConstraint.activate(constraints)
+        activeScratchpadLayout = layout
+        scratchpad.isHidden = !state.isOpen
+        divider.isHidden = !state.isOpen
+        divider.sideBySide = layout == .beside
+        let label = state.isOpen ? "Hide Scratchpad" : "Show Scratchpad"
+        scratchpadButton.image = symbolImage(state.isOpen ? "note.text" : "note.text.badge.plus", description: label)
+        scratchpadButton.contentTintColor = state.isOpen ? .labelColor : .secondaryLabelColor
+        scratchpadButton.toolTip = label
+        scratchpadButton.setAccessibilityLabel(label)
+    }
+
+    private func clampedScratchpadWidth(_ width: CGFloat, frameWidth: CGFloat) -> CGFloat {
+        min(max(width, 155), max(155, frameWidth - 198))
+    }
+
+    private func clampedScratchpadHeight(_ height: CGFloat, frameHeight: CGFloat) -> CGFloat {
+        let usableHeight = frameHeight - 82
+        let fileHeight = min(90, max(38, usableHeight * 0.42))
+        return min(max(height, 54), max(54, usableHeight - fileHeight))
+    }
+
+    private func resizeScratchpad(by delta: CGFloat) {
+        switch activeScratchpadLayout {
+        case .beside:
+            let width = clampedScratchpadWidth(scratchpadWidth.constant + delta, frameWidth: panel.frame.width)
+            updateScratchpad { $0.width = width }
+        case .below:
+            let height = clampedScratchpadHeight(scratchpadHeight.constant + delta, frameHeight: panel.frame.height)
+            updateScratchpad { $0.height = height }
+        default: return
+        }
+        updateScratchpadLayout()
+    }
+
+    private func configureScroll(_ scrollView: NSScrollView, showing documentView: NSView) {
+        scrollView.documentView = documentView
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.automaticallyAdjustsContentInsets = false
+        documentView.autoresizingMask = [.width]
+    }
+
+    private var usesListView: Bool { module.usesListView == true }
+
+    @objc private func toggleView() {
+        let selection = selectedItem
+        module.usesListView = !usesListView
+        updateViewMode()
+        selectItem(selection, scrollToItem: true)
+        onChange?(module)
+    }
+
+    private func updateViewMode() {
+        let action = usesListView ? "Switch to thumbnail view" : "Switch to list view"
+        viewToggle.image = symbolImage(usesListView ? "square.grid.2x2" : "list.bullet", description: action)
+        viewToggle.setAccessibilityLabel(action)
+        viewToggle.toolTip = action
+        scroll.isHidden = displayedURLs.isEmpty || !usesListView
+        gridScroll.isHidden = displayedURLs.isEmpty || usesListView
+    }
+
+    private func update() {
+        panel.title = module.name
+        title.stringValue = module.name
+        headerIcon.image = symbolImage(module.linkedFolder == nil ? "square.grid.2x2.fill" : "folder.fill")
+        dropArea.movesItems = module.linkedFolder != nil
+        updateViewMode()
+        surface.applyBackground(module.background ?? ModuleBackground())
+        if module.linkedFolder != nil {
+            refreshFolder()
+        } else {
+            title.toolTip = module.name
+            dropArea.acceptsItems = true
+            dropLabel.stringValue = "Drop files or folders"
+            showItems(module.files.map(\.url))
+        }
+    }
+
+    func refreshFolder() {
+        guard let link = module.linkedFolder else { return }
+        let url = link.url
+        title.toolTip = url.path
+        do {
+            let folder = try DesktopFolder(url: url)
+            let contents = try folder.contents()
+            dropArea.acceptsItems = true
+            dropLabel.stringValue = "Drop files here to move them"
+            showItems(module.orderedFolderItems(contents))
+            if !usesListView && panel.isVisible {
+                for case let item as ModuleThumbnail in grid.visibleItems() {
+                    guard let path = grid.indexPath(for: item), displayedURLs.indices.contains(path.item) else { continue }
+                    item.show(displayedURLs[path.item], scale: panel.backingScaleFactor)
+                }
+            }
+        } catch {
+            dropArea.acceptsItems = false
+            dropLabel.stringValue = "Linked folder unavailable"
+            showItems([])
+        }
+    }
+
+    private func showItems(_ urls: [URL]) {
+        let itemCount = urls.count == 1 ? "1 item" : "\(urls.count) items"
+        if module.linkedFolder != nil {
+            count.stringValue = dropArea.acceptsItems ? "Linked folder · \(itemCount)" : "Choose a folder in •••"
+        } else {
+            count.stringValue = itemCount
+        }
+        empty.isHidden = !urls.isEmpty
+        if urls != displayedURLs {
+            let selection = selectedItem
+            displayedURLs = urls
+            table.reloadData()
+            grid.reloadData()
+            selectItem(selection)
+        }
+        scroll.isHidden = urls.isEmpty || !usesListView
+        gridScroll.isHidden = urls.isEmpty || usesListView
+    }
+
+    private var selectedItem: URL? {
+        let item = usesListView ? table.selectedRow : grid.selectionIndexPaths.first?.item ?? -1
+        return displayedURLs.indices.contains(item) ? displayedURLs[item] : nil
+    }
+
+    private func previewSelectedItem() -> Bool {
+        guard let url = selectedItem else { return false }
+        panel.toggleQuickLook(for: url)
+        return true
+    }
+
+    private func selectItem(_ url: URL?, scrollToItem: Bool = false) {
+        guard let url, let item = displayedURLs.firstIndex(of: url) else {
+            table.deselectAll(nil)
+            grid.selectionIndexPaths = []
+            return
+        }
+        let path = IndexPath(item: item, section: 0)
+        if usesListView {
+            table.selectRowIndexes(IndexSet(integer: item), byExtendingSelection: false)
+            if scrollToItem { table.scrollRowToVisible(item) }
+        } else {
+            grid.selectionIndexPaths = [path]
+            if scrollToItem { grid.scrollToItems(at: [path], scrollPosition: .nearestVerticalEdge) }
+        }
+    }
+
+    func setName(_ name: String) {
+        module.name = name
+        update()
+        onChange?(module)
+    }
+
+    var name: String { module.name }
+
+    private func addFiles(_ urls: [URL]) {
+        module.add(urls)
+        update()
+        onChange?(module)
+    }
+
+    private func receiveDrop(_ urls: [URL]) -> Bool {
+        guard let link = module.linkedFolder else {
+            addFiles(urls)
+            return true
+        }
+        FileMoveHistory.shared.move(urls, into: link) { [weak self] folderError, failures in
+            self?.refreshFolder()
+            if let folderError {
+                self?.showError("The linked folder couldn’t be opened", folderError)
+            } else if !failures.isEmpty {
+                self?.showError("Some items couldn’t be moved", failures.joined(separator: "\n"))
+            }
+        }
+        return true
+    }
+
+    private func showError(_ message: String, _ details: String) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = details
+        NSApp.activate()
+        alert.runModal()
+    }
+
+    func windowDidMove(_ notification: Notification) { recordFrame() }
+    func windowDidResize(_ notification: Notification) {
+        updateScratchpadLayout()
+        recordFrame()
+    }
+
+    private func recordFrame() {
+        module.frame = panel.frame
+        onChange?(module)
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int { displayedURLs.count }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        let url = displayedURLs[row]
+        let cell = NSTableCellView()
+        let image = NSWorkspace.shared.icon(forFile: url.path)
+        let icon = NSImageView(image: image)
+        let iconSize = module.iconSize.listIconSize
+        let name = NSTextField(labelWithString: FileManager.default.displayName(atPath: url.path))
+        name.lineBreakMode = .byTruncatingMiddle
+        name.font = .systemFont(ofSize: 12)
+        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        cell.toolTip = url.path
+        cell.imageView = icon
+        cell.textField = name
+        for view in [icon, name] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            cell.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 5),
+            icon.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: iconSize),
+            icon.heightAnchor.constraint(equalToConstant: iconSize),
+            name.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 7),
+            name.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
+            name.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
+        ])
+        return cell
+    }
+
+    @objc private func openSelectedFile() { openItem(at: table.clickedRow) }
+
+    private func openItem(at index: Int) {
+        guard displayedURLs.indices.contains(index) else { return }
+        let url = module.linkedFolder == nil ? module.files[index].url : displayedURLs[index]
+        open(url, reveal: false)
+    }
+
+    func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int {
+        displayedURLs.count
+    }
+
+    func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath)
+        -> NSCollectionViewItem {
+        let item = collectionView.makeItem(withIdentifier: ModuleThumbnail.reuseIdentifier, for: indexPath)
+        if let thumbnail = item as? ModuleThumbnail {
+            thumbnail.applySize(module.iconSize)
+            thumbnail.show(displayedURLs[indexPath.item], scale: panel.backingScaleFactor)
+        }
+        return item
+    }
+
+    private func reorderPayload(at index: Int) -> NSPasteboardWriting? {
+        guard displayedURLs.indices.contains(index) else { return nil }
+        let item = NSPasteboardItem()
+        let url = displayedURLs[index]
+        item.setString(url.absoluteString, forType: moduleReorderType)
+        item.setString(url.absoluteString, forType: .fileURL)
+        return item
+    }
+
+    private func reorderIndex(_ info: NSDraggingInfo, in view: NSView) -> Int? {
+        guard info.draggingSource as? NSView === view,
+              let value = info.draggingPasteboard.string(forType: moduleReorderType) else { return nil }
+        return displayedURLs.firstIndex(where: { $0.absoluteString == value })
+    }
+
+    private func reorder(_ info: NSDraggingInfo, in view: NSView, before target: Int) -> Bool {
+        guard let index = reorderIndex(info, in: view) else { return false }
+        let selection = displayedURLs[index]
+        guard module.reorderItems(displayedURLs, from: index, before: target) != nil else { return false }
+        update()
+        selectItem(selection, scrollToItem: true)
+        onChange?(module)
+        return true
+    }
+
+    func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
+        reorderPayload(at: row)
+    }
+
+    func tableView(_ tableView: NSTableView, validateDrop info: NSDraggingInfo,
+                   proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {
+        guard reorderIndex(info, in: tableView) != nil, row >= 0 else { return [] }
+        tableView.setDropRow(row, dropOperation: .above)
+        return .move
+    }
+
+    func tableView(_ tableView: NSTableView, acceptDrop info: NSDraggingInfo, row: Int,
+                   dropOperation: NSTableView.DropOperation) -> Bool {
+        reorder(info, in: tableView, before: row)
+    }
+
+    func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath)
+        -> NSPasteboardWriting? {
+        reorderPayload(at: indexPath.item)
+    }
+
+    func collectionView(_ collectionView: NSCollectionView, validateDrop info: NSDraggingInfo,
+                        proposedIndexPath indexPath: AutoreleasingUnsafeMutablePointer<NSIndexPath>,
+                        dropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>) -> NSDragOperation {
+        guard reorderIndex(info, in: collectionView) != nil else { return [] }
+        dropOperation.pointee = .before
+        return .move
+    }
+
+    func collectionView(_ collectionView: NSCollectionView, acceptDrop info: NSDraggingInfo,
+                        indexPath: IndexPath, dropOperation: NSCollectionView.DropOperation) -> Bool {
+        reorder(info, in: collectionView, before: indexPath.item)
+    }
+
+    private func open(_ url: URL, reveal: Bool) {
+        if FileManager.default.fileExists(atPath: url.path) {
+            if reveal {
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+                return
+            }
+            if NSWorkspace.shared.open(url) { return }
+        }
+        showError("Couldn’t \(reveal ? "find" : "open") “\(url.lastPathComponent)”", url.path)
+    }
+
+    private func fileMenu(at row: Int) -> NSMenu? {
+        guard displayedURLs.indices.contains(row) else { return nil }
+        let menu = NSMenu()
+        let item: Any = module.linkedFolder == nil ? module.files[row] : displayedURLs[row]
+        menu.addItem(makeMenuItem("Open", action: #selector(openFile(_:)), value: item))
+        menu.addItem(makeMenuItem("Show in Finder", action: #selector(revealFile(_:)), value: item))
+        menu.addItem(.separator())
+        let isShortcut = module.linkedFolder == nil
+        menu.addItem(makeMenuItem(isShortcut ? "Rename Original…" : "Rename…",
+                                  action: #selector(renameFile(_:)), value: item))
+        menu.addItem(makeMenuItem(isShortcut ? "Move Original to Trash…" : "Move to Trash…",
+                                  action: #selector(trashFile(_:)), value: item))
+        if module.linkedFolder == nil {
+            menu.addItem(.separator())
+            menu.addItem(makeMenuItem("Remove from Module", action: #selector(removeFile(_:)), value: item))
+        }
+        return menu
+    }
+
+    private func makeMenuItem(_ title: String, action: Selector, value: Any? = nil) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        item.representedObject = value
+        return item
+    }
+
+    private func fileURL(for sender: NSMenuItem) -> URL? {
+        (sender.representedObject as? FileLink)?.url ?? (sender.representedObject as? URL)
+    }
+
+    @objc private func openFile(_ sender: NSMenuItem) {
+        if let url = fileURL(for: sender) { open(url, reveal: false) }
+    }
+
+    @objc private func revealFile(_ sender: NSMenuItem) {
+        if let url = fileURL(for: sender) { open(url, reveal: true) }
+    }
+
+    @objc private func renameFile(_ sender: NSMenuItem) {
+        guard let url = fileURL(for: sender) else { return }
+        let name = url.lastPathComponent
+        let alert = NSAlert()
+        alert.messageText = "Rename Item"
+        let field = NSTextField(frame: CGRect(x: 0, y: 0, width: 290, height: 24))
+        field.stringValue = name
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Rename")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        NSApp.activate()
+        alert.window.makeFirstResponder(field)
+        let editableName = url.pathExtension.isEmpty ? name : url.deletingPathExtension().lastPathComponent
+        (field.currentEditor() as? NSTextView)?.selectedRange = NSRange(location: 0, length: editableName.utf16.count)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+        do {
+            let renamed = try FileItemOperations.rename(url, to: field.stringValue)
+            guard renamed != url else { return }
+            if let file = sender.representedObject as? FileLink,
+               let index = module.files.firstIndex(where: { $0.id == file.id }) {
+                module.files[index] = FileLink(url: renamed, id: file.id)
+            } else {
+                module.folderItemOrder = module.folderItemOrder?.map { $0 == name ? renamed.lastPathComponent : $0 }
+            }
+            update()
+            selectItem(renamed, scrollToItem: true)
+            onChange?(module)
+        } catch {
+            showError("Couldn’t rename “\(name)”", error.localizedDescription)
+        }
+    }
+
+    @objc private func trashFile(_ sender: NSMenuItem) {
+        guard let url = fileURL(for: sender) else { return }
+        let alert = NSAlert()
+        alert.messageText = "Move “\(url.lastPathComponent)” to Trash?"
+        alert.informativeText = "You can put it back from the Trash in Finder."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Move to Trash")
+        alert.buttons[1].hasDestructiveAction = true
+        NSApp.activate()
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+
+        do {
+            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            if let file = sender.representedObject as? FileLink {
+                module.files.removeAll { $0.id == file.id }
+            } else {
+                module.folderItemOrder?.removeAll { $0 == url.lastPathComponent }
+            }
+            update()
+            onChange?(module)
+        } catch {
+            showError("Couldn’t move “\(url.lastPathComponent)” to Trash", error.localizedDescription)
+        }
+    }
+
+    @objc private func removeFile(_ sender: NSMenuItem) {
+        guard let file = sender.representedObject as? FileLink else { return }
+        module.files.removeAll { $0.id == file.id }
+        update()
+        onChange?(module)
+    }
+
+    @objc private func showModuleMenu(_ sender: NSButton) {
+        let menu = NSMenu()
+        menu.addItem(makeMenuItem("Rename…", action: #selector(renameModule)))
+        menu.addItem(makeMenuItem("Appearance…", action: #selector(editAppearance)))
+        let scratchpadAction = module.scratchpad?.isOpen == true ? "Hide Scratchpad" : "Show Scratchpad"
+        menu.addItem(makeMenuItem(scratchpadAction, action: #selector(toggleScratchpad)))
+        menu.addItem(.separator())
+        if let folder = module.linkedFolder {
+            menu.addItem(makeMenuItem("Open Linked Folder", action: #selector(openFile(_:)), value: folder))
+            menu.addItem(makeMenuItem("Change Linked Folder…", action: #selector(pickFolder)))
+            menu.addItem(makeMenuItem("Unlink Folder", action: #selector(unlinkFolder)))
+        } else {
+            menu.addItem(makeMenuItem("Add Files or Folders…", action: #selector(pickFiles)))
+            menu.addItem(makeMenuItem("Link to Folder…", action: #selector(pickFolder)))
+        }
+        menu.addItem(.separator())
+        menu.addItem(makeMenuItem("Remove Module…", action: #selector(deleteModule)))
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.minY), in: sender)
+    }
+
+    @objc private func editAppearance() {
+        if appearanceEditor == nil {
+            appearanceEditor = ModuleAppearanceEditor { [weak self] background, size in
+                self?.updateAppearance(background: background, size: size)
+            }
+        }
+        appearanceEditor?.show(for: module, beside: panel)
+    }
+
+    private func updateAppearance(background: ModuleBackground, size: ModuleIconSize) {
+        let savedBackground = background == ModuleBackground() ? nil : background
+        if module.background != savedBackground {
+            module.background = savedBackground
+            surface.applyBackground(background)
+        }
+        if size != module.iconSize {
+            let selection = selectedItem
+            module.iconSizePercent = size == .standard ? nil : size.percentage
+            thumbnailLayout.itemSize = size.thumbnailSize
+            for case let thumbnail as ModuleThumbnail in grid.visibleItems() {
+                thumbnail.applySize(size)
+            }
+            thumbnailLayout.invalidateLayout()
+            table.rowHeight = size.listRowHeight
+            table.reloadData()
+            if usesListView { selectItem(selection) }
+        }
+        onChange?(module)
+    }
+
+    func closeAppearanceEditor() { appearanceEditor?.close() }
+
+    @objc private func pickFolder() {
+        let picker = NSOpenPanel()
+        picker.title = "Link Module to a Desktop Folder"
+        picker.message = "Choose a Desktop folder. Files and folders you drop into this module will move there."
+        picker.directoryURL = .desktopDirectory
+        picker.canChooseDirectories = true
+        picker.canChooseFiles = false
+        picker.canCreateDirectories = true
+        picker.prompt = "Link Folder"
+        NSApp.activate()
+        guard picker.runModal() == .OK, let url = picker.url else { return }
+        do {
+            let folder = try DesktopFolder(url: url)
+            _ = try folder.contents()
+            setLinkedFolder(FileLink(url: folder.url))
+        } catch {
+            showError("Couldn’t link this folder", error.localizedDescription)
+        }
+    }
+
+    @objc private func unlinkFolder() { setLinkedFolder(nil) }
+
+    private func setLinkedFolder(_ folder: FileLink?) {
+        if module.linkedFolder?.url != folder?.url { module.folderItemOrder = nil }
+        module.linkedFolder = folder
+        update()
+        onChange?(module)
+    }
+
+    @objc private func renameModule() { onRename?() }
+    @objc private func deleteModule() { onDelete?() }
+
+    @objc private func pickFiles() {
+        let picker = NSOpenPanel()
+        picker.canChooseDirectories = true
+        picker.canChooseFiles = true
+        picker.allowsMultipleSelection = true
+        picker.prompt = "Add"
+        NSApp.activate()
+        if picker.runModal() == .OK { addFiles(picker.urls) }
+    }
+}

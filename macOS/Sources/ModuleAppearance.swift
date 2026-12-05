@@ -1,0 +1,198 @@
+import AppKit
+
+struct ModuleBackground: Codable, Equatable {
+    struct Color: Codable, Equatable {
+        private let red: CGFloat
+        private let green: CGFloat
+        private let blue: CGFloat
+
+        init?(_ color: NSColor) {
+            guard let rgb = color.usingColorSpace(.sRGB) else { return nil }
+            red = min(max(rgb.redComponent, 0), 1)
+            green = min(max(rgb.greenComponent, 0), 1)
+            blue = min(max(rgb.blueComponent, 0), 1)
+        }
+
+        var appKitColor: NSColor { NSColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
+
+        var prefersLightText: Bool {
+            func linear(_ component: CGFloat) -> CGFloat {
+                component <= 0.04045 ? component / 12.92 : pow((component + 0.055) / 1.055, 2.4)
+            }
+            let luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+            return luminance < 0.179
+        }
+    }
+
+    var color: Color?
+    var transparency = 0
+    var percentage: Int { min(max(transparency, 0), 100) }
+    var opacity: CGFloat { CGFloat(100 - percentage) / 100 }
+}
+
+struct ModuleIconSize: Equatable {
+    static let range = 60...160
+    static let standard = ModuleIconSize()
+
+    let percentage: Int
+
+    init(_ percentage: Int = 100) {
+        self.percentage = min(max(percentage, Self.range.lowerBound), Self.range.upperBound)
+    }
+
+    private var scale: CGFloat { CGFloat(percentage) / 100 }
+    var previewHeight: CGFloat { (70 * scale).rounded() }
+    var thumbnailSize: CGSize { CGSize(width: max(62, previewHeight + 9), height: previewHeight + 31) }
+    var listIconSize: CGFloat { (19 * scale).rounded() }
+    var listRowHeight: CGFloat { max(23, listIconSize + 10) }
+}
+
+final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
+    private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 326, height: 161),
+                                styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
+    private let colorWell = NSColorWell(style: .minimal)
+    private let transparencySlider = NSSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
+    private let iconSizeSlider = NSSlider(value: Double(ModuleIconSize.standard.percentage),
+                                         minValue: Double(ModuleIconSize.range.lowerBound),
+                                         maxValue: Double(ModuleIconSize.range.upperBound),
+                                         target: nil, action: nil)
+    private let transparencyValue = NSTextField(labelWithString: "")
+    private let iconSizeValue = NSTextField(labelWithString: "")
+    private let onChange: (ModuleBackground, ModuleIconSize) -> Void
+    private var settings = ModuleBackground()
+    private var iconSize = ModuleIconSize.standard
+
+    init(onChange: @escaping (ModuleBackground, ModuleIconSize) -> Void) {
+        self.onChange = onChange
+        super.init()
+        panel.delegate = self
+        panel.isReleasedWhenClosed = false
+        panel.isFloatingPanel = true
+        panel.collectionBehavior = [.moveToActiveSpace, .ignoresCycle]
+
+        let content = NSView()
+        panel.contentView = content
+        let colorLabel = NSTextField(labelWithString: "Background color")
+        let transparencyLabel = NSTextField(labelWithString: "Transparency")
+        let iconSizeLabel = NSTextField(labelWithString: "Icon size")
+        colorWell.supportsAlpha = false
+        colorWell.target = self
+        colorWell.action = #selector(changeColor)
+        colorWell.setAccessibilityLabel(colorLabel.stringValue)
+        for (slider, label, action) in [
+            (transparencySlider, transparencyLabel, #selector(changeTransparency)),
+            (iconSizeSlider, iconSizeLabel, #selector(changeIconSize))
+        ] {
+            slider.isContinuous = true
+            slider.target = self
+            slider.action = action
+            slider.setAccessibilityLabel(label.stringValue)
+        }
+        for value in [transparencyValue, iconSizeValue] {
+            value.alignment = .right
+            value.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+            value.textColor = .secondaryLabelColor
+        }
+
+        let reset = NSButton(title: "Reset", target: self, action: #selector(resetSettings))
+        let done = NSButton(title: "Done", target: self, action: #selector(close))
+        done.keyEquivalent = "\r"
+        panel.defaultButtonCell = done.cell as? NSButtonCell
+        for view in [colorLabel, transparencyLabel, iconSizeLabel, colorWell, transparencySlider,
+                     iconSizeSlider, transparencyValue, iconSizeValue, reset, done] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            colorLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 18),
+            colorLabel.centerYAnchor.constraint(equalTo: colorWell.centerYAnchor),
+            colorWell.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -18),
+            colorWell.topAnchor.constraint(equalTo: content.topAnchor, constant: 15),
+            colorWell.widthAnchor.constraint(equalToConstant: 52),
+            colorWell.heightAnchor.constraint(equalToConstant: 24),
+            transparencyLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
+            transparencyLabel.centerYAnchor.constraint(equalTo: transparencySlider.centerYAnchor),
+            transparencySlider.topAnchor.constraint(equalTo: colorWell.bottomAnchor, constant: 11),
+            transparencySlider.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 135),
+            transparencySlider.trailingAnchor.constraint(equalTo: transparencyValue.leadingAnchor, constant: -9),
+            transparencyValue.centerYAnchor.constraint(equalTo: transparencySlider.centerYAnchor),
+            transparencyValue.trailingAnchor.constraint(equalTo: colorWell.trailingAnchor),
+            transparencyValue.widthAnchor.constraint(equalToConstant: 40),
+            iconSizeLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
+            iconSizeLabel.centerYAnchor.constraint(equalTo: iconSizeSlider.centerYAnchor),
+            iconSizeSlider.topAnchor.constraint(equalTo: transparencySlider.bottomAnchor, constant: 12),
+            iconSizeSlider.leadingAnchor.constraint(equalTo: transparencySlider.leadingAnchor),
+            iconSizeSlider.trailingAnchor.constraint(equalTo: transparencySlider.trailingAnchor),
+            iconSizeValue.centerYAnchor.constraint(equalTo: iconSizeSlider.centerYAnchor),
+            iconSizeValue.trailingAnchor.constraint(equalTo: transparencyValue.trailingAnchor),
+            iconSizeValue.widthAnchor.constraint(equalTo: transparencyValue.widthAnchor),
+            reset.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
+            reset.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -13),
+            done.trailingAnchor.constraint(equalTo: colorWell.trailingAnchor),
+            done.centerYAnchor.constraint(equalTo: reset.centerYAnchor)
+        ])
+    }
+
+    func show(for module: DesktopModule, beside window: NSWindow) {
+        settings = module.background ?? ModuleBackground()
+        iconSize = module.iconSize
+        syncControls()
+        panel.title = "\(module.name) Appearance"
+        if !panel.isVisible, let bounds = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
+            let width = panel.frame.width
+            let height = panel.frame.height
+            let right = window.frame.maxX + 12
+            let left = window.frame.minX - width - 12
+            let x = right + width <= bounds.maxX ? right : max(bounds.minX, left)
+            let y = min(max(window.frame.maxY - height, bounds.minY), bounds.maxY - height)
+            panel.setFrameOrigin(NSPoint(x: x, y: y))
+        }
+        NSApp.activate()
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    @objc func close() { panel.close() }
+
+    func windowWillClose(_ notification: Notification) { colorWell.deactivate() }
+
+    private func syncControls() {
+        colorWell.color = settings.color?.appKitColor ?? .windowBackgroundColor
+        transparencySlider.integerValue = settings.percentage
+        iconSizeSlider.integerValue = iconSize.percentage
+        updatePercentages()
+    }
+
+    private func updatePercentages() {
+        transparencyValue.stringValue = "\(settings.percentage)%"
+        iconSizeValue.stringValue = "\(iconSize.percentage)%"
+    }
+
+    @objc private func changeColor() {
+        guard let selected = ModuleBackground.Color(colorWell.color), settings.color != selected else { return }
+        settings.color = selected
+        onChange(settings, iconSize)
+    }
+
+    @objc private func changeTransparency() {
+        let newValue = Int(transparencySlider.doubleValue.rounded())
+        guard newValue != settings.transparency else { return }
+        settings.transparency = newValue
+        updatePercentages()
+        onChange(settings, iconSize)
+    }
+
+    @objc private func changeIconSize() {
+        let newValue = ModuleIconSize(Int(iconSizeSlider.doubleValue.rounded()))
+        guard newValue != iconSize else { return }
+        iconSize = newValue
+        updatePercentages()
+        onChange(settings, iconSize)
+    }
+
+    @objc private func resetSettings() {
+        settings = ModuleBackground()
+        iconSize = .standard
+        syncControls()
+        onChange(settings, iconSize)
+    }
+}

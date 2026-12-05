@@ -1,0 +1,41 @@
+name: Build desktop apps
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        runtime: [win-x64, win-arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Check file moves and layout storage
+        run: dotnet run --project windows/DesktopModules.Tests/DesktopModules.Tests.csproj -c Release
+      - name: Publish Windows app
+        run: dotnet publish windows/DesktopModules/DesktopModules.csproj -c Release -r ${{ matrix.runtime }} --self-contained true -o dist/${{ matrix.runtime }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Desktop Modules ${{ matrix.runtime }}
+          path: dist/${{ matrix.runtime }}
+          if-no-files-found: error
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and check the Mac app
+        run: ./macOS/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Desktop Modules macOS
+          path: dist/Desktop Modules macOS.zip
+          if-no-files-found: error
