@@ -30,7 +30,11 @@ internal sealed class ModuleWindow : Window
         TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _folder = new() { FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 15,
         VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-    private readonly TextBlock _footer = new() { FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _footer = new() { FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
+        TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly Button _folderPath = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent,
+        HorizontalContentAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+        Padding = new Thickness(0), Cursor = Cursors.Hand, Visibility = Visibility.Collapsed };
     private readonly TextBlock _empty = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(9), FontSize = 13 };
     private readonly TextBlock _resizeGlyph = new() { FontFamily = new FontFamily("Segoe Fluent Icons"), Text = "\uE740",
@@ -42,6 +46,7 @@ internal sealed class ModuleWindow : Window
     private bool _sideBySide;
     private bool _layoutApplied;
     private Point? _dragStart;
+    private Point _dragOffset;
     private string? _dragPath;
     private bool _dragging;
     private bool _fileDropReady;
@@ -96,7 +101,17 @@ internal sealed class ModuleWindow : Window
         resizeArea.Children.Add(resize);
         DockPanel.SetDock(resizeArea, Dock.Right);
         footer.Children.Add(resizeArea);
-        footer.Children.Add(_footer);
+        _folderPath.Click += (_, _) =>
+        {
+            if (_module.Folder is string directory)
+                App.TryAction(() => WindowsShell.Open(directory), "Couldn’t open the linked folder", this);
+        };
+        var footerContent = new DockPanel();
+        DockPanel.SetDock(_footer, Dock.Right);
+        _footer.Margin = new Thickness(7, 0, 0, 0);
+        footerContent.Children.Add(_footer);
+        footerContent.Children.Add(_folderPath);
+        footer.Children.Add(footerContent);
         Grid.SetRow(footer, 2);
         content.Children.Add(footer);
         BuildFileArea();
@@ -161,7 +176,9 @@ internal sealed class ModuleWindow : Window
         _files.PreviewMouseLeftButtonDown += (_, e) =>
         {
             _dragStart = e.GetPosition(_files);
-            _dragPath = ItemAt(e.GetPosition(_files))?.Tag as string;
+            ListBoxItem? item = ItemAt(e.GetPosition(_files));
+            _dragPath = item?.Tag as string;
+            _dragOffset = item is null ? default : e.GetPosition(item);
         };
         _files.PreviewMouseMove += (_, e) =>
         {
@@ -202,8 +219,22 @@ internal sealed class ModuleWindow : Window
             if (e.Data.GetDataPresent(ReorderFormat))
             {
                 Point location = e.GetPosition(_files);
-                if (!Equals(e.Data.GetData(ReorderFormat), _module.Id.ToString())
-                    || paths.Length != 1 || ItemAt(location) is not ListBoxItem target || target.Tag is not string destination) return;
+                if (!Equals(e.Data.GetData(ReorderFormat), _module.Id.ToString()) || paths.Length != 1) return;
+                if (UsesFreePlacement && _files.Items.OfType<ListBoxItem>().FirstOrDefault(item => Equals(item.Tag, paths[0])) is ListBoxItem source
+                    && VisualTreeHelper.GetParent(source) is FreeTilePanel canvas)
+                {
+                    Point drop = e.GetPosition(canvas);
+                    double x = Math.Clamp(drop.X - _dragOffset.X, 4, Math.Max(4, canvas.ActualWidth - source.ActualWidth - 4));
+                    double y = Math.Max(4, drop.Y - _dragOffset.Y);
+                    _module.IconPositions[paths[0]] = new IconPosition(x, y);
+                    Canvas.SetLeft(source, x);
+                    Canvas.SetTop(source, y);
+                    canvas.InvalidateMeasure();
+                    _app.QueueSave();
+                    e.Effects = DragDropEffects.Move;
+                    return;
+                }
+                if (ItemAt(location) is not ListBoxItem target || target.Tag is not string destination) return;
                 Point point = e.GetPosition(target);
                 bool after = _module.ListView ? point.Y > target.ActualHeight / 2 : point.X > target.ActualWidth / 2;
                 _module.Reorder(_snapshot, paths[0], destination, after);
@@ -230,6 +261,8 @@ internal sealed class ModuleWindow : Window
         DependencyObject? child = _files.InputHitTest(point) as DependencyObject;
         return child is null ? null : ItemsControl.ContainerFromElement(_files, child) as ListBoxItem;
     }
+
+    private bool UsesFreePlacement => !_module.ListView && _module.FreePlacement;
 
     private void Reflow(bool force = false)
     {
@@ -307,8 +340,7 @@ internal sealed class ModuleWindow : Window
     {
         Color color = Visuals.ReadColor(_module.Color);
         var palette = Visuals.Palette(color);
-        color.A = (byte)Math.Round(255 * (100 - Math.Clamp(_module.Transparency, 0, 100)) / 100d);
-        _frame.Background = new SolidColorBrush(color);
+        _frame.Background = Visuals.ModuleBackground(color, _module.BackgroundStyle, _module.Transparency);
         _frame.BorderBrush = palette.line;
         _fileArea.BorderBrush = palette.line;
         _divider.Background = palette.line;
@@ -335,14 +367,28 @@ internal sealed class ModuleWindow : Window
         _view.Content = _module.ListView ? "\uE80A" : "\uE8FD";
         _view.ToolTip = _module.ListView ? "Switch to thumbnails" : "Switch to list view";
         string count = items.Length == 1 ? "1 item" : $"{items.Length} items";
-        _footer.Text = _module.Folder is null ? count : $"Linked folder · {count}";
+        _footer.Text = count;
+        _footer.Margin = _module.Folder is null ? new Thickness(0) : new Thickness(7, 0, 0, 0);
+        DockPanel.SetDock(_footer, _module.Folder is null ? Dock.Left : Dock.Right);
+        _folderPath.Visibility = _module.Folder is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_module.Folder is string directory)
+        {
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            string relative = Path.GetRelativePath(desktop, directory);
+            string label = relative.StartsWith("..") || Path.IsPathRooted(relative) ? directory : Path.Combine("Desktop", relative);
+            _folderPath.Content = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis,
+                FontSize = 11, Foreground = Visuals.Palette(Visuals.ReadColor(_module.Color)).ink, TextDecorations = TextDecorations.Underline };
+            _folderPath.ToolTip = directory + "\n" + count;
+            _folderPath.IsEnabled = folderError is null;
+            System.Windows.Automation.AutomationProperties.SetName(_folderPath, "Open linked folder, " + directory);
+        }
         _empty.Text = folderError ?? (_module.Folder is null ? "Drop files or folders" : "Drop files here to move them");
         _empty.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         _files.Visibility = items.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (!force && folderError == _folderError && items.SequenceEqual(_snapshot, StringComparer.Ordinal)) return;
         _folderError = folderError;
         _snapshot = items;
-        var panel = new FrameworkElementFactory(_module.ListView ? typeof(StackPanel) : typeof(WrapPanel));
+        var panel = new FrameworkElementFactory(_module.ListView ? typeof(StackPanel) : UsesFreePlacement ? typeof(FreeTilePanel) : typeof(WrapPanel));
         _files.ItemsPanel = new ItemsPanelTemplate(panel);
         string? selected = (_files.SelectedItem as ListBoxItem)?.Tag as string;
         _files.Items.Clear();
@@ -375,8 +421,13 @@ internal sealed class ModuleWindow : Window
         if (list) name.MaxWidth = Math.Max(60, Width - renderSize - 51 - (_module.NotesOpen && _sideBySide ? _module.NoteWidth : 0));
         contents.Children.Add(iconCell);
         contents.Children.Add(name);
-        var item = new ListBoxItem { Tag = path, Content = contents, ToolTip = path, Padding = new Thickness(3),
+        var item = new ListBoxItem { Tag = path, Content = contents, ToolTip = path, Template = Visuals.FileSelection,
             HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        if (UsesFreePlacement && _module.IconPositions.TryGetValue(path, out IconPosition? position))
+        {
+            Canvas.SetLeft(item, position.X);
+            Canvas.SetTop(item, position.Y);
+        }
         item.ContextMenu = FileMenu(path);
         item.ContextMenuOpening += (_, _) => item.IsSelected = true;
         item.Loaded += async (_, _) => await LoadIcon(path, list, (int)Math.Ceiling(renderSize * 2), icon, symbol);
@@ -440,6 +491,7 @@ internal sealed class ModuleWindow : Window
         if (shortcut >= 0) _module.Shortcuts[shortcut] = renamed;
         int order = _module.FolderOrder.IndexOf(old);
         if (order >= 0) _module.FolderOrder[order] = Path.GetFileName(renamed);
+        if (_module.IconPositions.Remove(path, out IconPosition? point)) _module.IconPositions[renamed] = point;
         _app.QueueSave();
         RefreshFiles(true);
     }
@@ -455,6 +507,13 @@ internal sealed class ModuleWindow : Window
         });
         Add(menu, "Appearance…", () => Prompt.Appearance(_module, this,
             () => { ApplyAppearance(); RefreshFiles(true); _app.QueueSave(); }));
+        Add(menu, _module.FreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails", () =>
+        {
+            _module.FreePlacement = !_module.FreePlacement;
+            _module.ListView = false;
+            RefreshFiles(true);
+            _app.QueueSave();
+        });
         Add(menu, _module.NotesOpen ? "Hide Scratchpad" : "Show Scratchpad", ToggleNotes);
         menu.Items.Add(new Separator());
         if (_module.Folder is not null) Add(menu, "Open Linked Folder", () => WindowsShell.Open(_module.Folder));

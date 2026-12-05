@@ -1,6 +1,14 @@
 import AppKit
 
 struct ModuleBackground: Codable, Equatable {
+    enum Style: String, CaseIterable, Codable {
+        case solid = "Solid"
+        case verticalGradient = "Vertical Gradient"
+        case diagonalGradient = "Diagonal Gradient"
+        case pinstripes = "Pinstripes"
+        case dots = "Dots"
+    }
+
     struct Color: Codable, Equatable {
         private let red: CGFloat
         private let green: CGFloat
@@ -26,6 +34,8 @@ struct ModuleBackground: Codable, Equatable {
 
     var color: Color?
     var transparency = 0
+    var style: Style?
+    var resolvedStyle: Style { style ?? .solid }
     var percentage: Int { min(max(transparency, 0), 100) }
     var opacity: CGFloat { CGFloat(100 - percentage) / 100 }
 }
@@ -48,9 +58,10 @@ struct ModuleIconSize: Equatable {
 }
 
 final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
-    private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 326, height: 161),
+    private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 326, height: 194),
                                 styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
     private let colorWell = NSColorWell(style: .minimal)
+    private let stylePicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let transparencySlider = NSSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
     private let iconSizeSlider = NSSlider(value: Double(ModuleIconSize.standard.percentage),
                                          minValue: Double(ModuleIconSize.range.lowerBound),
@@ -73,12 +84,17 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         let content = NSView()
         panel.contentView = content
         let colorLabel = NSTextField(labelWithString: "Background color")
+        let styleLabel = NSTextField(labelWithString: "Background style")
         let transparencyLabel = NSTextField(labelWithString: "Transparency")
         let iconSizeLabel = NSTextField(labelWithString: "Icon size")
         colorWell.supportsAlpha = false
         colorWell.target = self
         colorWell.action = #selector(changeColor)
         colorWell.setAccessibilityLabel(colorLabel.stringValue)
+        stylePicker.addItems(withTitles: ModuleBackground.Style.allCases.map(\.rawValue))
+        stylePicker.target = self
+        stylePicker.action = #selector(changeStyle)
+        stylePicker.setAccessibilityLabel(styleLabel.stringValue)
         for (slider, label, action) in [
             (transparencySlider, transparencyLabel, #selector(changeTransparency)),
             (iconSizeSlider, iconSizeLabel, #selector(changeIconSize))
@@ -98,7 +114,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         let done = NSButton(title: "Done", target: self, action: #selector(close))
         done.keyEquivalent = "\r"
         panel.defaultButtonCell = done.cell as? NSButtonCell
-        for view in [colorLabel, transparencyLabel, iconSizeLabel, colorWell, transparencySlider,
+        for view in [colorLabel, styleLabel, stylePicker, transparencyLabel, iconSizeLabel, colorWell, transparencySlider,
                      iconSizeSlider, transparencyValue, iconSizeValue, reset, done] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
@@ -110,9 +126,14 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             colorWell.topAnchor.constraint(equalTo: content.topAnchor, constant: 15),
             colorWell.widthAnchor.constraint(equalToConstant: 52),
             colorWell.heightAnchor.constraint(equalToConstant: 24),
+            styleLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
+            styleLabel.centerYAnchor.constraint(equalTo: stylePicker.centerYAnchor),
+            stylePicker.topAnchor.constraint(equalTo: colorWell.bottomAnchor, constant: 8),
+            stylePicker.leadingAnchor.constraint(equalTo: transparencySlider.leadingAnchor),
+            stylePicker.trailingAnchor.constraint(equalTo: colorWell.trailingAnchor),
             transparencyLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
             transparencyLabel.centerYAnchor.constraint(equalTo: transparencySlider.centerYAnchor),
-            transparencySlider.topAnchor.constraint(equalTo: colorWell.bottomAnchor, constant: 11),
+            transparencySlider.topAnchor.constraint(equalTo: stylePicker.bottomAnchor, constant: 11),
             transparencySlider.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 135),
             transparencySlider.trailingAnchor.constraint(equalTo: transparencyValue.leadingAnchor, constant: -9),
             transparencyValue.centerYAnchor.constraint(equalTo: transparencySlider.centerYAnchor),
@@ -157,6 +178,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
 
     private func syncControls() {
         colorWell.color = settings.color?.appKitColor ?? .windowBackgroundColor
+        stylePicker.selectItem(withTitle: settings.resolvedStyle.rawValue)
         transparencySlider.integerValue = settings.percentage
         iconSizeSlider.integerValue = iconSize.percentage
         updatePercentages()
@@ -178,6 +200,13 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         guard newValue != settings.transparency else { return }
         settings.transparency = newValue
         updatePercentages()
+        onChange(settings, iconSize)
+    }
+
+    @objc private func changeStyle() {
+        guard let title = stylePicker.selectedItem?.title,
+              let style = ModuleBackground.Style(rawValue: title), style != settings.resolvedStyle else { return }
+        settings.style = style == .solid ? nil : style
         onChange(settings, iconSize)
     }
 

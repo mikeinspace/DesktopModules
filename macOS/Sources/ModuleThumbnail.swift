@@ -3,10 +3,16 @@ import QuickLookThumbnailing
 
 final class ModuleSurface: NSView {
     private var background = ModuleBackground()
+    private let backdrop = CALayer()
+    private let gradient = CAGradientLayer()
+    private let pattern = CAShapeLayer()
     var onResize: ((CGSize) -> Void)?
 
     override func setFrameSize(_ newSize: NSSize) {
-        if newSize != frame.size { onResize?(newSize) }
+        if newSize != frame.size {
+            onResize?(newSize)
+            needsDisplay = true
+        }
         super.setFrameSize(newSize)
     }
 
@@ -20,14 +26,58 @@ final class ModuleSurface: NSView {
     override var isOpaque: Bool { false }
 
     override func updateLayer() {
-        let fill = background.color?.appKitColor ?? .windowBackgroundColor
-        layer?.backgroundColor = fill.withAlphaComponent(background.opacity).cgColor
+        guard let layer else { return }
+        if backdrop.superlayer == nil {
+            layer.insertSublayer(backdrop, at: 0)
+            backdrop.addSublayer(gradient)
+            backdrop.addSublayer(pattern)
+            backdrop.allowsGroupOpacity = true
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        backdrop.frame = layer.bounds
+        gradient.frame = backdrop.bounds
+        pattern.frame = backdrop.bounds
+        backdrop.opacity = Float(background.opacity)
+        let fill = (background.color?.appKitColor ?? .windowBackgroundColor).usingColorSpace(.sRGB) ?? .windowBackgroundColor
+        let shade: NSColor = ModuleBackground.Color(fill)?.prefersLightText == true ? .white : .black
+        backdrop.backgroundColor = fill.cgColor
+        gradient.isHidden = true
+        pattern.isHidden = true
+        switch background.resolvedStyle {
+        case .solid:
+            break
+        case .verticalGradient, .diagonalGradient:
+            let diagonal = background.resolvedStyle == .diagonalGradient
+            gradient.startPoint = CGPoint(x: diagonal ? 0 : 0.5, y: 1)
+            gradient.endPoint = CGPoint(x: diagonal ? 1 : 0.5, y: 0)
+            gradient.colors = [fill.cgColor, (fill.blended(withFraction: 0.24, of: shade) ?? fill).cgColor]
+            gradient.isHidden = false
+        case .pinstripes, .dots:
+            let pinstripes = background.resolvedStyle == .pinstripes
+            let path = CGMutablePath()
+            if pinstripes {
+                for x in stride(from: CGFloat(8), to: pattern.bounds.width, by: 9) {
+                    path.addRect(CGRect(x: x, y: 0, width: 1, height: pattern.bounds.height))
+                }
+            } else {
+                for y in stride(from: CGFloat(7), to: pattern.bounds.height, by: 12) {
+                    for x in stride(from: CGFloat(7), to: pattern.bounds.width, by: 12) {
+                        path.addEllipse(in: CGRect(x: x, y: y, width: 1.6, height: 1.6))
+                    }
+                }
+            }
+            pattern.path = path
+            pattern.fillColor = shade.withAlphaComponent(pinstripes ? 0.12 : 0.19).cgColor
+            pattern.isHidden = false
+        }
         let border = NSColor.separatorColor
-        layer?.borderColor = border.withAlphaComponent(border.alphaComponent * background.opacity).cgColor
-        layer?.borderWidth = 0.5
-        layer?.cornerRadius = 18
-        layer?.cornerCurve = .continuous
-        layer?.masksToBounds = true
+        layer.borderColor = border.withAlphaComponent(border.alphaComponent * background.opacity).cgColor
+        layer.borderWidth = 0.5
+        layer.cornerRadius = 18
+        layer.cornerCurve = .continuous
+        layer.masksToBounds = true
+        CATransaction.commit()
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -84,8 +134,11 @@ final class ModuleThumbnail: NSCollectionViewItem {
     }
 
     private func updateHighlight() {
-        view.layer?.backgroundColor = isSelected
-            ? NSColor.selectedContentBackgroundColor.withAlphaComponent(0.26).cgColor : nil
+        let accent = NSColor.controlAccentColor
+        view.layer?.backgroundColor = isSelected ? accent.withAlphaComponent(0.30).cgColor : nil
+        view.layer?.borderColor = isSelected ? accent.cgColor : nil
+        view.layer?.borderWidth = isSelected ? 2 : 0
+        filename.font = .systemFont(ofSize: 11, weight: isSelected ? .semibold : .regular)
     }
 
     override func prepareForReuse() {

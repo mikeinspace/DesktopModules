@@ -2,6 +2,22 @@
 
 Movable, resizable desktop panels for files, folders, and notes.
 
+## Arrange your modules
+
+- Open **Appearance** from a module’s menu and choose Solid, Vertical Gradient, Diagonal Gradient, Pinstripes, or Dots. The style uses the module’s background color and transparency.
+- In thumbnail view, choose **Freely Place Thumbnails** to drag files and folders to any position in the module. The module remembers those positions.
+- Click the linked folder path in the footer to open it.
+
+### macOS screenshots
+
+Freely placed thumbnails on a diagonal gradient, alongside the scratchpad.
+
+![A macOS module with freely placed thumbnails and a yellow scratchpad](docs/screenshots/macos-free-placement.jpg)
+
+List view with pinstripes, a selected file, and a clickable folder path.
+
+![A macOS module with a pinstripe background and a highlighted list row](docs/screenshots/macos-list-view.jpg)
+
 ## Windows 11 preview
 
 Extract the x64 or ARM64 archive and run `DesktopModules.exe` from the extracted folder. The archive includes the .NET runtime. Open the notification-area icon to create or hide modules, bring them into view, undo the latest move, or quit.

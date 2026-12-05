@@ -42,6 +42,27 @@ internal static class Prompt
             change();
         };
         stack.Children.Add(color);
+        var style = new ComboBox { Margin = new Thickness(0, 0, 0, 1) };
+        System.Windows.Automation.AutomationProperties.SetName(style, "Background style");
+        foreach (var option in Enum.GetValues<BackgroundStyle>())
+        {
+            string title = option switch
+            {
+                BackgroundStyle.VerticalGradient => "Vertical Gradient",
+                BackgroundStyle.DiagonalGradient => "Diagonal Gradient",
+                _ => option.ToString()
+            };
+            style.Items.Add(new ComboBoxItem { Content = title, Tag = option });
+        }
+        style.SelectedIndex = Enum.IsDefined(module.BackgroundStyle) ? (int)module.BackgroundStyle : 0;
+        style.SelectionChanged += (_, _) =>
+        {
+            if (style.SelectedItem is not ComboBoxItem { Tag: BackgroundStyle selected }) return;
+            module.BackgroundStyle = selected;
+            change();
+        };
+        stack.Children.Add(new Label { Content = "Background style", Target = style, Padding = new Thickness(0, 12, 0, 4) });
+        stack.Children.Add(style);
         AddSlider(stack, "Transparency", 0, 100, module.Transparency, value => { module.Transparency = value; change(); });
         AddSlider(stack, "Icon size", 60, 160, module.IconSize, value => { module.IconSize = value; change(); });
         Buttons(stack, window, "Done", false).Click += (_, _) => window.Close();

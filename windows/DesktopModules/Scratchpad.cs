@@ -18,7 +18,7 @@ internal sealed class Scratchpad : Border
     private readonly TextBlock _status = new() { Foreground = Visuals.Brush("#6E561E"), FontSize = 11,
         VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
     private readonly RichTextBox _editor = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent,
-        Foreground = Visuals.Brush("#30240E"), FontSize = 14, Padding = new Thickness(9, 4, 9, 6),
+        Foreground = Visuals.Brush("#30240E"), FontSize = 14, Padding = new Thickness(9, 8, 9, 6),
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsUndoEnabled = true, AcceptsReturn = true, IsDocumentEnabled = true };
     private bool _loaded;
 

@@ -40,6 +40,18 @@ struct DesktopModule: Codable, Identifiable {
     var background: ModuleBackground? = nil
     var iconSizePercent: Int? = nil
     var scratchpad: ModuleScratchpad? = nil
+    var freePlacement: Bool? = nil
+    var iconPositions: [String: CGPoint]? = nil
+
+    func iconKey(at index: Int, url: URL) -> String {
+        if let folder = linkedFolder { return "\(folder.id.uuidString)/\(url.lastPathComponent)" }
+        return files[index].id.uuidString
+    }
+
+    mutating func setIconPosition(_ point: CGPoint, for key: String) {
+        if iconPositions == nil { iconPositions = [:] }
+        iconPositions?[key] = point
+    }
 
     var iconSize: ModuleIconSize { iconSizePercent.map(ModuleIconSize.init) ?? .standard }
 

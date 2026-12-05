@@ -285,7 +285,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
             status.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 5),
             status.trailingAnchor.constraint(equalTo: checklist.leadingAnchor, constant: -3),
             status.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 1),
+            scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 6),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -3)

@@ -11,6 +11,7 @@ public sealed class Module
     public double Width { get; set; } = 334;
     public double Height { get; set; } = 248;
     public string Color { get; set; } = "#F5F3EE";
+    public BackgroundStyle BackgroundStyle { get; set; }
     public int Transparency { get; set; }
     public int IconSize { get; set; } = 100;
     public bool ListView { get; set; }
@@ -21,6 +22,8 @@ public sealed class Module
     public double NoteWidth { get; set; } = 218;
     public double NoteHeight { get; set; } = 121;
     public List<NoteLine> Notes { get; set; } = [];
+    public bool FreePlacement { get; set; }
+    public Dictionary<string, IconPosition> IconPositions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public string[] Items()
     {
@@ -53,6 +56,10 @@ public sealed class Module
         else FolderOrder = order.Select(path => Path.GetFileName(path)!).ToList();
     }
 }
+
+public enum BackgroundStyle { Solid, VerticalGradient, DiagonalGradient, Pinstripes, Dots }
+
+public sealed record IconPosition(double X, double Y);
 
 public sealed record NoteRun(string Text, string? Path = null);
 public sealed record NoteLine(List<NoteRun> Runs);

@@ -123,7 +123,9 @@ private func testItemControls(in fixture: URL, storage: ModuleStorage, module: D
     linked.linkedFolder = FileLink(url: directory)
     precondition(linked.usesListView == nil)
     linked.usesListView = true
-    linked.background = ModuleBackground(color: ModuleBackground.Color(.systemBlue), transparency: 37)
+    let legacyBackground = try JSONDecoder().decode(ModuleBackground.self, from: Data("{\"transparency\":37}".utf8))
+    precondition(legacyBackground.resolvedStyle == .solid && legacyBackground.opacity == 0.63)
+    linked.background = ModuleBackground(color: ModuleBackground.Color(.systemBlue), transparency: 37, style: .pinstripes)
     linked.iconSizePercent = 145
     precondition(linked.reorderItems([renamed, second], from: 1, before: 0) == 0)
 
@@ -150,9 +152,13 @@ private func testScratchpad(in fixture: URL, storage: ModuleStorage, module: Des
     let name = file.lastPathComponent
     note.append(NSAttributedString(string: name, attributes: ScratchpadNote.attributes(for: FileLink(url: file))))
     var owner = module
+    owner.freePlacement = true
+    owner.setIconPosition(CGPoint(x: 72.5, y: 138), for: "test-icon")
     owner.scratchpad = ModuleScratchpad(isOpen: true, width: 249, height: 117, note: ScratchpadNote(note))
     try storage.save([owner])
-    let restored = try storage.load()![0].scratchpad!
+    let reopenedModule = try storage.load()![0]
+    precondition(reopenedModule.freePlacement == true && reopenedModule.iconPositions?["test-icon"] == CGPoint(x: 72.5, y: 138))
+    let restored = reopenedModule.scratchpad!
     precondition(restored.isOpen && restored.width == 249 && restored.height == 117)
     precondition(restored.note.text == prefix + name)
     precondition(restored.note.references.count == 1)

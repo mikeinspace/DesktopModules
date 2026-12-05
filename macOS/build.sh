@@ -3,7 +3,7 @@ set -euo pipefail
 unsetopt BG_NICE
 cd -- "${0:A:h}"
 build="$PWD/build"
-module_cache="$PWD/module-cache"
+module_cache="${DESKTOP_MODULES_MODULE_CACHE:-$PWD/module-cache}"
 app="$build/Desktop Modules.app"
 contents="$app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$build/icon.iconset"

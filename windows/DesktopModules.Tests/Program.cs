@@ -22,11 +22,17 @@ try
     catch (IOException) { }
     var layout = new Module { Folder = folder, NotesOpen = true, NoteWidth = 232,
         Notes = [new NoteLine([new NoteRun("☐ Review "), new NoteRun("One.txt", first)])] };
+    layout.FreePlacement = true;
+    layout.BackgroundStyle = BackgroundStyle.Pinstripes;
+    layout.IconPositions[first] = new IconPosition(72.5, 138);
     var store = new LayoutStore(Path.Combine(fixture, "config", "layout.json"));
     Check(store.Load() is null);
     store.Save([layout]);
     Module restored = store.Load()!.Single();
     Check(restored.NotesOpen && restored.NoteWidth == 232 && restored.Notes[0].Runs[1].Path == first);
+    Check(restored.FreePlacement && restored.IconPositions[first] == new IconPosition(72.5, 138));
+    Check(restored.BackgroundStyle == BackgroundStyle.Pinstripes);
+    Check(System.Text.Json.JsonSerializer.Deserialize<Module>("{}")!.BackgroundStyle == BackgroundStyle.Solid);
     restored.Folder = null;
     restored.AddShortcuts([first, second, first]);
     restored.Reorder(restored.Items(), first, second, true);
