@@ -75,7 +75,7 @@ private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: D
     try storage.save([linkedModule])
     let reloaded = try storage.load()![0]
     precondition(reloaded.files.count == module.files.count)
-    let folder = try DesktopFolder(url: reloaded.linkedFolder!.url, desktop: desktop)
+    let folder = try LinkedFolder(url: reloaded.linkedFolder!.url)
 
     let notes = desktop.appendingPathComponent("Notes.txt")
     let content = Data("Original notes".utf8)
@@ -115,8 +115,29 @@ private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: D
     precondition(!manager.fileExists(atPath: link.path))
     precondition(try! manager.destinationOfSymbolicLink(atPath: movedLink.path) == movedVideo.path)
     precondition(try! Data(contentsOf: movedVideo) == content)
-    precondition((try? DesktopFolder(url: desktop, desktop: desktop)) == nil)
-    precondition((try? DesktopFolder(url: fixture, desktop: desktop)) == nil)
+    let folderDrop = try LinkedFolder.forDrop([destination])
+    let desktopFile = desktop.appendingPathComponent("From Desktop.txt")
+    try content.write(to: desktopFile)
+    let fileDrop = try LinkedFolder.forDrop([desktopFile])
+    let multiFileDrop = try LinkedFolder.forDrop([moved, movedVideo])
+    let outsideDrop = try LinkedFolder.forDrop([otherFolder])
+    precondition(folderDrop.url.path == destination.path)
+    precondition(fileDrop.url.path == desktop.path && manager.fileExists(atPath: desktopFile.path))
+    precondition(multiFileDrop.url.path == destination.path)
+    precondition(outsideDrop.url.path == otherFolder.path)
+    precondition((try? LinkedFolder.forDrop([desktopFile, moved])) == nil)
+    precondition((try? LinkedFolder.forDrop([desktop.appendingPathComponent("missing")])) == nil)
+
+    var pending = module
+    pending.linkOnFirstDrop = true
+    try storage.save([pending])
+    precondition(try! storage.load()!.first?.linkOnFirstDrop == true)
+    precondition(module.linkOnFirstDrop == nil)
+    var external = module
+    external.linkedFolder = FileLink(url: otherFolder)
+    let backup = LayoutBackup(modules: [external], home: fixture, desktop: desktop)
+    let imported = try backup.restored(home: fixture, desktop: desktop)
+    precondition(imported[0].linkedFolder?.path == otherFolder.path)
 
     linkedModule.linkedFolder = nil
     try storage.save([linkedModule])

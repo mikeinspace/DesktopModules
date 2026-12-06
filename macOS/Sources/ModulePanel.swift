@@ -751,7 +751,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         } else {
             title.toolTip = module.name
             dropArea.acceptsItems = true
-            dropLabel.stringValue = "Drop files or folders"
+            dropLabel.stringValue = module.linkOnFirstDrop == true
+                ? "Drop a file or folder to link its location" : "Drop files or folders"
             showItems(module.files.map(\.url))
         }
     }
@@ -761,7 +762,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         let url = link.url
         title.toolTip = url.path
         do {
-            let folder = try DesktopFolder(url: url)
+            let folder = try LinkedFolder(url: url)
             let contents = try folder.contents()
             dropArea.acceptsItems = true
             dropLabel.stringValue = "Drop files here to move them"
@@ -900,6 +901,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     var name: String { module.name }
 
     private func addFiles(_ urls: [URL]) {
+        module.linkOnFirstDrop = nil
         module.add(urls)
         update()
         onChange?(module)
@@ -907,8 +909,18 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     private func receiveDrop(_ urls: [URL]) -> Bool {
         guard let link = module.linkedFolder else {
-            addFiles(urls)
-            return true
+            guard module.linkOnFirstDrop == true else {
+                addFiles(urls)
+                return true
+            }
+            do {
+                let folder = try LinkedFolder.forDrop(urls)
+                setLinkedFolder(FileLink(url: folder.url))
+                return true
+            } catch {
+                showError("Couldn’t link this drop", error.localizedDescription)
+                return false
+            }
         }
         FileMoveHistory.shared.move(urls, into: link) { [weak self] folderError, failures in
             self?.refreshFolder()
@@ -1198,7 +1210,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     @objc private func returnToDesktop(_ sender: NSMenuItem) {
         guard let urls = sender.representedObject as? [URL], !FileMoveHistory.shared.isMoving else { return }
-        FileMoveHistory.shared.move(urls, into: FileLink(url: .desktopDirectory), allowDesktopRoot: true) { [weak self] error, failures, _ in
+        FileMoveHistory.shared.move(urls, into: FileLink(url: .desktopDirectory)) { [weak self] error, failures, _ in
             self?.refreshFolder()
             let details = ([error].compactMap { $0 } + failures).joined(separator: "\n")
             if !details.isEmpty { self?.showError("Some items couldn’t be moved", details) }
@@ -1247,8 +1259,15 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             menu.addItem(makeMenuItem("Change Linked Folder…", action: #selector(pickFolder)))
             menu.addItem(makeMenuItem("Unlink Folder", action: #selector(unlinkFolder)))
         } else {
-            menu.addItem(makeMenuItem("Add Files or Folders…", action: #selector(pickFiles)))
             menu.addItem(makeMenuItem("Link to Folder…", action: #selector(pickFolder)))
+            if module.linkOnFirstDrop == true {
+                menu.addItem(makeMenuItem("Use Shortcuts", action: #selector(unlinkFolder)))
+            } else {
+                menu.addItem(makeMenuItem("Add Files or Folders…", action: #selector(pickFiles)))
+                if module.files.isEmpty {
+                    menu.addItem(makeMenuItem("Link on Next Drop", action: #selector(enableLinkOnDrop)))
+                }
+            }
         }
         menu.addItem(.separator())
         menu.addItem(makeMenuItem("Remove Module…", action: #selector(deleteModule)))
@@ -1303,8 +1322,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     @objc private func pickFolder() {
         let picker = NSOpenPanel()
-        picker.title = "Link Module to a Desktop Folder"
-        picker.message = "Choose a Desktop folder. Files and folders you drop into this module will move there."
+        picker.title = "Link Module to a Folder"
+        picker.message = "Choose a folder. Files and folders you drop into this module will move there."
         picker.directoryURL = .desktopDirectory
         picker.canChooseDirectories = true
         picker.canChooseFiles = false
@@ -1313,7 +1332,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         NSApp.activate()
         guard picker.runModal() == .OK, let url = picker.url else { return }
         do {
-            let folder = try DesktopFolder(url: url)
+            let folder = try LinkedFolder(url: url)
             _ = try folder.contents()
             setLinkedFolder(FileLink(url: folder.url))
         } catch {
@@ -1323,7 +1342,14 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     @objc private func unlinkFolder() { setLinkedFolder(nil) }
 
+    @objc private func enableLinkOnDrop() {
+        module.linkOnFirstDrop = true
+        update()
+        onChange?(module)
+    }
+
     private func setLinkedFolder(_ folder: FileLink?) {
+        module.linkOnFirstDrop = nil
         if module.linkedFolder?.url != folder?.url { module.folderItemOrder = nil }
         module.linkedFolder = folder
         update()

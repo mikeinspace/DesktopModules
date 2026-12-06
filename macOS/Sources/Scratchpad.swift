@@ -611,7 +611,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         let location = index == NSNotFound ? length : min(max(0, index), length)
         let content = NSMutableAttributedString(string: "")
         for item in urls {
-            guard let url = try? DesktopFolder.sourceLocation(for: item),
+            guard let url = try? LinkedFolder.sourceLocation(for: item),
                   let reference = ScratchpadNote.attributes(for: FileLink(url: url)) else { continue }
             let name = url.lastPathComponent
             if content.length > 0 { content.append(NSAttributedString(string: "\n", attributes: plainAttributes)) }

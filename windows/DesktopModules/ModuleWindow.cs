@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -238,9 +239,11 @@ internal sealed class ModuleWindow : Window
                 Color fill = Visuals.ReadColor(module.Color);
                 Brush ink = Visuals.Palette(fill, ModuleTheme.Find(module.Theme)).ink;
                 Color edge = Visuals.Blend(fill, Visuals.IsDark(fill) ? Colors.White : Colors.Black, 0.33);
+                var name = new StringInfo(module.Name);
+                string label = name.LengthInTextElements > 10 ? name.SubstringByTextElements(0, 10) + "…" : module.Name;
                 var button = new Button
                 {
-                    Content = new TextBlock { Text = module.Name, TextTrimming = TextTrimming.CharacterEllipsis },
+                    Content = new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = new TextBlock { Text = label } },
                     Background = new SolidColorBrush(fill), Foreground = ink,
                     BorderBrush = new SolidColorBrush(edge),
                     BorderThickness = new Thickness(1, 1, 1, 0), Width = StackTabWidth,
@@ -616,7 +619,8 @@ internal sealed class ModuleWindow : Window
             _folderPath.IsEnabled = folderError is null;
             System.Windows.Automation.AutomationProperties.SetName(_folderPath, "Open linked folder, " + directory);
         }
-        _empty.Text = folderError ?? (_module.Folder is null ? "Drop files or folders" : "Drop files here to move them");
+        _empty.Text = folderError ?? (_module.Folder is not null ? "Drop files here to move them" :
+            _module.LinkOnFirstDrop ? "Drop a file or folder to link its location" : "Drop files or folders");
         _empty.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         _files.Visibility = items.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (!force && folderError == _folderError && items.SequenceEqual(_snapshot, StringComparer.Ordinal)) return;
@@ -867,8 +871,15 @@ internal sealed class ModuleWindow : Window
         Add(menu, _module.NotesOpen ? "Hide Scratchpad" : "Show Scratchpad", ToggleNotes);
         menu.Items.Add(new Separator());
         if (_module.Folder is not null) Add(menu, "Open Linked Folder", () => WindowsShell.Open(_module.Folder));
-        Add(menu, _module.Folder is null ? "Link to Desktop Folder…" : "Change Linked Folder…", ChooseFolder);
+        Add(menu, _module.Folder is null ? "Link to Folder…" : "Change Linked Folder…", ChooseFolder);
         if (_module.Folder is not null) Add(menu, "Unlink Folder", () => SetFolder(null));
+        else if (_module.LinkOnFirstDrop) Add(menu, "Use Shortcuts", () => SetFolder(null));
+        else if (_module.Shortcuts.Count == 0) Add(menu, "Link on Next Drop", () =>
+        {
+            _module.LinkOnFirstDrop = true;
+            RefreshFiles();
+            _app.QueueSave();
+        });
         menu.Items.Add(new Separator());
         Add(menu, "Remove Module…", () => _app.RemoveModule(_module));
         menu.IsOpen = true;
@@ -878,19 +889,16 @@ internal sealed class ModuleWindow : Window
     {
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         using var dialog = new Forms.FolderBrowserDialog { InitialDirectory = desktop, ShowNewFolderButton = true,
-            Description = "Choose a folder inside your Desktop" };
+            Description = "Choose a folder to link to this module" };
         if (dialog.ShowDialog() != Forms.DialogResult.OK) return;
-        string relative = Path.GetRelativePath(desktop, dialog.SelectedPath);
-        if (relative is "." or ".." || relative.StartsWith($"..{Path.DirectorySeparatorChar}") || Path.IsPathRooted(relative))
-            throw new ArgumentException("Choose a folder inside your Desktop.");
+        _ = Directory.EnumerateFileSystemEntries(dialog.SelectedPath).FirstOrDefault();
         SetFolder(dialog.SelectedPath);
     }
 
     private void SetFolder(string? path)
     {
         if (_app.IsMoving) return;
-        _module.Folder = path;
-        _module.FolderOrder.Clear();
+        _module.SetFolder(path);
         RefreshFiles(true);
         _app.QueueSave();
     }

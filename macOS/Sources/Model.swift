@@ -35,6 +35,7 @@ struct DesktopModule: Codable, Identifiable {
     var color: Int
     var files: [FileLink] = []
     var linkedFolder: FileLink? = nil
+    var linkOnFirstDrop: Bool? = nil
     var usesListView: Bool? = nil
     var folderItemOrder: [String]? = nil
     var background: ModuleBackground? = nil
@@ -154,14 +155,10 @@ struct LayoutBackup: Codable {
             }
             return FileLink(url: newURL, id: link.id)
         }
-        let restored = modules.map { $0.remappingFileLinks(remap) }
-        let root = targetDesktop.standardizedFileURL.pathComponents
-        guard restored.allSatisfy({ module in
-            guard let folder = module.linkedFolder else { return true }
-            let path = URL(fileURLWithPath: folder.path).standardizedFileURL.pathComponents
-            return path.count > root.count && path.starts(with: root)
-        }) else { throw CocoaError(.fileReadCorruptFile) }
-        return restored
+        guard modules.allSatisfy({ $0.linkedFolder?.path.hasPrefix("/") ?? true }) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return modules.map { $0.remappingFileLinks(remap) }
     }
 }
 

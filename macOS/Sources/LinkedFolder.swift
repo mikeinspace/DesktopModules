@@ -1,19 +1,31 @@
 import Foundation
 
-struct DesktopFolder {
+struct LinkedFolder {
     let url: URL
 
-    init(url: URL, desktop: URL = .desktopDirectory, allowDesktopRoot: Bool = false) throws {
-        let desktop = desktop.resolvingSymlinksInPath().standardizedFileURL
+    init(url: URL) throws {
+        guard url.isFileURL else { throw FolderError.invalidFile }
         let folder = url.resolvingSymlinksInPath().standardizedFileURL
-        guard url.isFileURL, allowDesktopRoot || folder.path != desktop.path,
-              folder.pathComponents.starts(with: desktop.pathComponents) else {
-            throw FolderError.outsideDesktop
-        }
         guard try folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
             throw FolderError.unavailable
         }
         self.url = folder
+    }
+
+    static func forDrop(_ items: [URL]) throws -> LinkedFolder {
+        var destination: LinkedFolder?
+        for item in items {
+            let source = try sourceLocation(for: item)
+            let properties = try source.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            let target = properties.isDirectory == true && properties.isPackage != true
+                ? source : source.deletingLastPathComponent()
+            let folder = try LinkedFolder(url: target)
+            if let destination, folder.url.path != destination.url.path { throw FolderError.multipleFolders }
+            destination = folder
+        }
+        guard let destination else { throw FolderError.invalidFile }
+        _ = try destination.contents()
+        return destination
     }
 
     func contents() throws -> [URL] {
@@ -44,11 +56,11 @@ struct DesktopFolder {
     }
 
     private enum FolderError: LocalizedError {
-        case outsideDesktop, unavailable, invalidFile, folderContainsDestination
+        case multipleFolders, unavailable, invalidFile, folderContainsDestination
 
         var errorDescription: String? {
             switch self {
-            case .outsideDesktop: return "Choose a folder inside your Desktop."
+            case .multipleFolders: return "Drop one folder, or drop files from the same folder."
             case .unavailable: return "The linked folder is unavailable."
             case .invalidFile: return "Finder’s file location could not be resolved."
             case .folderContainsDestination: return "This item contains the linked folder."

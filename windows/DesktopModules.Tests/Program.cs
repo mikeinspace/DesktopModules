@@ -9,6 +9,22 @@ try
     string second = Path.Combine(desktop, "Two.txt");
     File.WriteAllText(first, "one");
     File.WriteAllText(second, "two");
+    Check(Module.FolderForDrop([folder]) == folder);
+    Check(Module.FolderForDrop([first, second]) == desktop);
+    Check(File.Exists(first) && File.Exists(second));
+    string outside = Directory.CreateDirectory(Path.Combine(fixture, "Outside Desktop")).FullName;
+    string outsideFile = Path.Combine(outside, "Outside.txt");
+    File.WriteAllText(outsideFile, "outside");
+    Check(Module.FolderForDrop([outsideFile]) == outside);
+    try { Module.FolderForDrop([first, outsideFile]); throw new InvalidOperationException("Mixed drop accepted"); }
+    catch (ArgumentException) { }
+    try { Module.FolderForDrop([Path.Combine(outside, "missing.txt")]); throw new InvalidOperationException("Missing item accepted"); }
+    catch (FileNotFoundException) { }
+    var pending = new Module { LinkOnFirstDrop = true };
+    var pendingBackup = new LayoutBackup(1, "Windows", fixture, desktop, [pending]);
+    Check(pendingBackup.Restore(fixture, desktop).Single().LinkOnFirstDrop);
+    pending.SetFolder(outside);
+    Check(!pending.LinkOnFirstDrop && pendingBackup.Restore(fixture, desktop).Single().Folder == outside);
     var service = new FileMoves(path => !Path.Exists(path) ? null
         : Directory.Exists(path) ? path : File.ReadAllText(path));
     Check(service.MoveInto([first, second], folder).Count == 0 && service.CanUndo);
@@ -37,7 +53,7 @@ try
     Check(restored.BackgroundStyle == BackgroundStyle.Image && restored.BackgroundImage!.SequenceEqual(layout.BackgroundImage));
     Check(restored.GradientStrength == 78 && restored.NoteColor == "#42617A");
     var legacy = System.Text.Json.JsonSerializer.Deserialize<Module>("{}")!;
-    Check(legacy.BackgroundStyle == BackgroundStyle.Solid && legacy.GradientStrength == 24 && legacy.NoteColor is null);
+    Check(!legacy.LinkOnFirstDrop && legacy.BackgroundStyle == BackgroundStyle.Solid && legacy.GradientStrength == 24 && legacy.NoteColor is null);
     restored.Transparency = 37;
     foreach (ModuleTheme theme in ModuleTheme.All)
     {

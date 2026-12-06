@@ -19,6 +19,7 @@ public sealed class Module
     public int IconSize { get; set; } = 100;
     public bool ListView { get; set; }
     public string? Folder { get; set; }
+    public bool LinkOnFirstDrop { get; set; }
     public List<string> Shortcuts { get; set; } = [];
     public List<string> FolderOrder { get; set; } = [];
     public bool NotesOpen { get; set; }
@@ -45,8 +46,32 @@ public sealed class Module
         return ordered.ToArray();
     }
 
+    public void SetFolder(string? folder)
+    {
+        Folder = folder;
+        LinkOnFirstDrop = false;
+        FolderOrder.Clear();
+    }
+
+    public static string FolderForDrop(IEnumerable<string> paths)
+    {
+        string? destination = null;
+        foreach (string path in paths)
+        {
+            string source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            string folder = Directory.Exists(source) ? source :
+                File.Exists(source) && Path.GetDirectoryName(source) is string parent ? parent :
+                throw new FileNotFoundException("The dropped item is unavailable.", path);
+            if (destination is not null && !string.Equals(destination, folder, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Drop one folder, or drop files from the same folder.");
+            destination = folder;
+        }
+        return destination ?? throw new ArgumentException("Drop a file or folder to link its location.");
+    }
+
     public void AddShortcuts(IEnumerable<string> paths)
     {
+        LinkOnFirstDrop = false;
         var known = Shortcuts.ToHashSet(StringComparer.OrdinalIgnoreCase);
         Shortcuts.AddRange(paths.Select(Path.GetFullPath).Where(known.Add));
     }
@@ -146,14 +171,7 @@ public sealed record LayoutBackup(int Version, string Platform, string Home, str
         var restored = Modules.Select(module => module.Copy()).ToList();
         foreach (Module module in restored)
         {
-            if (module.Folder is not null)
-            {
-                module.Folder = Rebase(module.Folder);
-                string relative = Path.GetRelativePath(desktop, module.Folder);
-                if (relative is "." or ".." || Path.IsPathRooted(relative) ||
-                    relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                    throw new InvalidDataException("A linked folder in the backup is outside the Desktop.");
-            }
+            if (module.Folder is not null) module.Folder = Rebase(module.Folder);
             module.Shortcuts = module.Shortcuts.Select(Rebase).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             module.FolderOrder = [..module.FolderOrder];
             module.Notes = module.Notes.Select(line => new NoteLine(line.Runs

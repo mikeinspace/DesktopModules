@@ -8,9 +8,10 @@ Movable, resizable desktop panels for files, folders, and notes.
 - Open **Appearance** from a module’s menu to choose a background. Adjust **Gradient strength** for either gradient, or use **Choose Image** to set a photo. The app saves a copy of the image with the layout.
 - Use the rainbow pinwheel in the scratchpad header to pick one of ten pastel colors. Choose **Match theme** to clear a custom color.
 - In thumbnail view, choose **Freely Place Thumbnails** to drag files and folders to any position in the module. The module remembers those positions.
+- Drop a folder onto a new module to link it. Drop a file to link its enclosing folder. The first drop leaves the files in place. Once linked, subsequent drops move items into that folder. Choose **Use Shortcuts** from the module menu to collect shortcuts instead.
 - Click the linked folder path in the footer to open it.
 - Use **Lock Module Position** to prevent accidental moves and resizes. File drops and scratchpad editing remain available.
-- Choose **Stack With Module** from a module’s menu to put modules in one desktop spot. Each fixed-width divider tab uses its module’s colour. Use **+** to add a module, **Detach Tab** to separate it, or **Control+Tab** to go to the next tab. Each tab retains its files, theme, and scratchpad, and layout backups retain the stack.
+- Choose **Stack With Module** from a module’s menu to put modules in one desktop spot. Each fixed-width divider tab uses its module’s colour and shows up to ten characters of its name. Hover over a tab to see the full name. Use **+** to add a module, **Detach Tab** to separate it, or **Control+Tab** to go to the next tab. Each tab retains its files, theme, and scratchpad, and layout backups retain the stack.
 - Select multiple files and open the context menu to move them together, send them to the Trash or Recycle Bin, or add shortcuts to another module. Linked modules also offer **Move to Desktop**.
 - Use **Save as Theme** to capture the background and scratchpad appearance. Apply a preset from **Saved Themes** in any module’s menu.
 - Use **Find a File** in the menu bar or system tray to search by name and reveal a result in its module.
@@ -34,7 +35,6 @@ List view with pinstripes, an outlined selection, and a clickable folder path.
 
 Extract the x64 or ARM64 archive and run `DesktopModules.exe` from the extracted folder. The archive includes the .NET runtime. Open the notification-area icon to create or hide modules, bring them into view, undo the latest move, or quit.
 
-- A new module collects shortcuts. Choose **Link to Desktop Folder** from the module menu to move files dropped from File Explorer into the linked folder.
 - Switch between thumbnails and list view in the header. Select an item and press Space for a preview. Available previews depend on the file type and Windows providers.
 - Open the yellow scratchpad in the header. It saves notes per module, supports Ctrl+Z, and turns files dropped onto the scratchpad into clickable links. Use the checklist button to add a task.
 - **Undo Last File Move** restores the most recent successful batch in the current session. It skips an item when the original path is occupied.

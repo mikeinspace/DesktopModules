@@ -56,7 +56,7 @@ internal sealed class App : Application
         try
         {
             _modules = _store.Load() ??
-                [new Module { Name = "Projects" }, new Module { Name = "Reference", Top = 310, Color = "#F4D1BB" }];
+                [new Module { Name = "Projects", LinkOnFirstDrop = true }, new Module { Name = "Reference", Top = 310, Color = "#F4D1BB", LinkOnFirstDrop = true }];
             _canSave = true;
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
@@ -128,7 +128,7 @@ internal sealed class App : Application
         string? name = Prompt.Text("New Module", "Module name", "");
         if (string.IsNullOrWhiteSpace(name)) return;
         int offset = 28 * (_modules.Count % 6);
-        var module = new Module { Name = name.Trim(), Left = 38 + offset, Top = 50 + offset };
+        var module = new Module { Name = name.Trim(), Left = 38 + offset, Top = 50 + offset, LinkOnFirstDrop = true };
         _modules.Add(module);
         if (!_visible) RestoreModules();
         AddWindow(module);
@@ -239,7 +239,27 @@ internal sealed class App : Application
     internal async Task Receive(Module module, string[] paths)
     {
         if (_busy) return;
-        if (module.Folder is null) { module.AddShortcuts(paths.Where(Path.Exists)); QueueSave(); return; }
+        if (module.Folder is null)
+        {
+            if (module.LinkOnFirstDrop)
+            {
+                try
+                {
+                    string folderToLink = Module.FolderForDrop(paths);
+                    // Verify the folder can be listed before changing the module.
+                    _ = Directory.EnumerateFileSystemEntries(folderToLink).FirstOrDefault();
+                    module.SetFolder(folderToLink);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    ReportFailures("Couldn’t link this drop", [error.Message]);
+                    return;
+                }
+            }
+            else module.AddShortcuts(paths.Where(Path.Exists));
+            QueueSave();
+            return;
+        }
         string folder = module.Folder;
         _busy = true;
         try

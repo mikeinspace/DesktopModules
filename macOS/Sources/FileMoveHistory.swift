@@ -62,12 +62,12 @@ final class FileMoveHistory {
     var isMoving: Bool { pending > 0 }
 
     func move(_ urls: [URL], into link: FileLink, completion: @escaping (String?, [String]) -> Void) {
-        move(urls, into: link, allowDesktopRoot: false) { folderError, failures, _ in
+        move(urls, into: link) { folderError, failures, _ in
             completion(folderError, failures)
         }
     }
 
-    func move(_ urls: [URL], into link: FileLink, allowDesktopRoot: Bool,
+    func move(_ urls: [URL], into link: FileLink,
               completion: @escaping (String?, [String], [URL]) -> Void) {
         pending += 1
         queue.async {
@@ -76,11 +76,11 @@ final class FileMoveHistory {
             var moved: [FileMoveReceipt] = []
             var successful: [URL] = []
             do {
-                let folder = try DesktopFolder(url: link.url, allowDesktopRoot: allowDesktopRoot)
+                let folder = try LinkedFolder(url: link.url)
                 var seen = Set<URL>()
                 for url in urls {
                     do {
-                        let source = try DesktopFolder.sourceLocation(for: url)
+                        let source = try LinkedFolder.sourceLocation(for: url)
                         guard seen.insert(source).inserted else { continue }
                         let destination = try folder.moveHere(source)
                         if source.path != destination.path { successful.append(source) }

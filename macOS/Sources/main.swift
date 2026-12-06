@@ -39,8 +39,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                 modules = saved
             } else {
                 modules = [
-                    DesktopModule(name: "Projects", frame: newFrame(at: 0), color: 0),
-                    DesktopModule(name: "Reference", frame: newFrame(at: 1), color: 1)
+                    DesktopModule(name: "Projects", frame: newFrame(at: 0), color: 0, linkOnFirstDrop: true),
+                    DesktopModule(name: "Reference", frame: newFrame(at: 1), color: 1, linkOnFirstDrop: true)
                 ]
                 save()
             }
@@ -278,7 +278,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         guard let name = askName() else { return }
         if !modulesVisible { toggleModules() }
         let module = DesktopModule(name: name, frame: newFrame(at: modules.count),
-                                   color: modules.count % moduleColors.count)
+                                   color: modules.count % moduleColors.count, linkOnFirstDrop: true)
         modules.append(module)
         installPanel(module)
         syncStackWindows()
@@ -345,7 +345,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
               let source = modules.first(where: { $0.id == transfer.from }),
               let target = modules.first(where: { $0.id == transfer.to }) else { return }
         if let folder = target.linkedFolder {
-            FileMoveHistory.shared.move(transfer.urls, into: folder, allowDesktopRoot: false) { [weak self] error, failures, moved in
+            FileMoveHistory.shared.move(transfer.urls, into: folder) { [weak self] error, failures, moved in
                 self?.removeTransferredShortcuts(moved, from: source.id)
                 self?.refreshLinkedFolders()
                 let details = ([error].compactMap { $0 } + failures).joined(separator: "\n")

@@ -17,8 +17,14 @@ private final class DividerTabButton: NSButton {
         isBordered = false
         focusRingType = .exterior
         toolTip = title
-        attributedTitle = NSAttributedString(string: title, attributes: [
-            .font: NSFont.systemFont(ofSize: 13, weight: selected ? .bold : .medium),
+        let label = title.count > 10 ? String(title.prefix(10)) + "…" : title
+        let weight: NSFont.Weight = selected ? .bold : .medium
+        let font = NSFont.systemFont(ofSize: 13, weight: weight)
+        let labelWidth = (label as NSString).size(withAttributes: [.font: font]).width
+        let availableWidth = DividerTabs.tabWidth - 16
+        let size = labelWidth > availableWidth ? font.pointSize * availableWidth / labelWidth : font.pointSize
+        attributedTitle = NSAttributedString(string: label, attributes: [
+            .font: NSFont.systemFont(ofSize: size, weight: weight),
             .foregroundColor: ink
         ])
         (cell as? NSButtonCell)?.lineBreakMode = .byTruncatingTail
