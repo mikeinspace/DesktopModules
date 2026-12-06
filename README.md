@@ -43,6 +43,8 @@ dotnet publish windows/DesktopModules/DesktopModules.csproj -c Release -r win-x6
 
 ### macOS
 
+Choose **Show in Dock** from the menu bar icon to keep Desktop Modules in the Dock. Clicking its Dock icon brings back modules that you’ve hidden.
+
 On a Mac with Apple command-line development tools and Python 3, run `./macOS/build.sh`. The app archive appears under `dist`.
 
 Each platform stores its own local layout and notes.

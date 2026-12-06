@@ -1,6 +1,7 @@
 import AppKit
 
 final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    private static let showInDockKey = "ShowInDock"
     private let storage = ModuleStorage()
     private var modules: [DesktopModule] = []
     private var panels: [UUID: ModulePanelController] = [:]
@@ -9,6 +10,19 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private var modulesVisible = true
     private var writeErrorReported = false
     private var folderRefreshTimer: Timer?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        let mainMenu = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "Desktop Modules")
+        appMenu.addItem(menuItem("Quit Desktop Modules", #selector(quit), "q"))
+        appItem.submenu = appMenu
+        mainMenu.addItem(appItem)
+        NSApp.mainMenu = mainMenu
+
+        let showInDock = UserDefaults.standard.bool(forKey: Self.showInDockKey)
+        NSApp.setActivationPolicy(showInDock ? .regular : .accessory)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         configureMenu()
@@ -57,6 +71,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         let visibility = menuItem("Hide Modules", #selector(toggleModules), "")
         menu.addItem(visibility)
         visibilityItem = visibility
+        let showInDock = menuItem("Show in Dock", #selector(toggleShowInDock(_:)), "")
+        showInDock.state = NSApp.activationPolicy() == .regular ? .on : .off
+        menu.addItem(showInDock)
         menu.addItem(.separator())
         menu.addItem(menuItem("Undo Last File Move", #selector(undoFileMove), ""))
         menu.addItem(.separator())
@@ -69,6 +86,19 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = self
         return item
+    }
+
+    @objc private func toggleShowInDock(_ sender: NSMenuItem) {
+        let show = NSApp.activationPolicy() != .regular
+        guard NSApp.setActivationPolicy(show ? .regular : .accessory) else { return }
+        UserDefaults.standard.set(show, forKey: Self.showInDockKey)
+        sender.state = show ? .on : .off
+        if show { NSApp.activate() }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !modulesVisible { toggleModules() }
+        return false
     }
 
     private func newFrame(at index: Int) -> CGRect {
@@ -214,7 +244,6 @@ if CommandLine.arguments.contains("--self-test") {
 } else {
     let application = NSApplication.shared
     let delegate = DesktopModulesApp()
-    application.setActivationPolicy(.accessory)
     application.delegate = delegate
     withExtendedLifetime(delegate) { application.run() }
 }
