@@ -40,6 +40,8 @@ internal sealed class ModuleWindow : Window
     };
     private readonly TextBlock _footer = new() { FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _linkedLabel = new() { Text = "Linked folder:", FontSize = 11,
+        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0), Visibility = Visibility.Collapsed };
     private readonly Button _folderPath = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent,
         HorizontalAlignment = HorizontalAlignment.Left, HorizontalContentAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
         Padding = new Thickness(0), Cursor = Cursors.Hand, Visibility = Visibility.Collapsed };
@@ -48,7 +50,12 @@ internal sealed class ModuleWindow : Window
     private readonly TextBlock _resizeGlyph = new() { FontFamily = new FontFamily("Segoe Fluent Icons"), Text = "\uE740",
         FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _view = Visuals.IconButton("\uE8FD", "Switch to list view");
-    private readonly Button _noteButton = Visuals.IconButton("\uE70B", "Show scratchpad");
+    private readonly Button _noteButton = Visuals.IconButton("", "Show scratchpad");
+    private readonly System.Windows.Shapes.Path _noteGlyph = new()
+    {
+        Data = Visuals.FoldedNote, Width = 15, Height = 15, StrokeThickness = 1.4,
+        Stretch = Stretch.Uniform, StrokeLineJoin = PenLineJoin.Round
+    };
     private readonly Button _more = Visuals.IconButton("\uE712", "Module options");
     private string[] _snapshot = [];
     private bool _sideBySide;
@@ -118,6 +125,8 @@ internal sealed class ModuleWindow : Window
         DockPanel.SetDock(_footer, Dock.Right);
         _footer.Margin = new Thickness(7, 0, 0, 0);
         footerContent.Children.Add(_footer);
+        DockPanel.SetDock(_linkedLabel, Dock.Left);
+        footerContent.Children.Add(_linkedLabel);
         footerContent.Children.Add(_folderPath);
         footer.Children.Add(footerContent);
         Grid.SetRow(footer, 2);
@@ -154,6 +163,7 @@ internal sealed class ModuleWindow : Window
     {
         var header = new DockPanel { Background = Brushes.Transparent, Margin = new Thickness(4, 0, 0, 0) };
         _more.Click += (_, _) => ShowOptions();
+        _noteButton.Content = _noteGlyph;
         _noteButton.Click += (_, _) => ToggleNotes();
         _view.Click += (_, _) => { _module.ListView = !_module.ListView; RefreshFiles(true); _app.QueueSave(); };
         foreach (var button in new[] { _more, _noteButton, _view })
@@ -350,7 +360,8 @@ internal sealed class ModuleWindow : Window
     private void ApplyAppearance()
     {
         Color color = Visuals.ReadColor(_module.Color);
-        var palette = Visuals.Palette(color);
+        ModuleTheme? theme = ModuleTheme.Find(_module.Theme);
+        var palette = Visuals.Palette(color, theme);
         if (_lastBackgroundImage != _module.BackgroundImage)
         {
             _lastBackgroundImage = _module.BackgroundImage;
@@ -366,12 +377,16 @@ internal sealed class ModuleWindow : Window
             }
         }
         _frame.Background = Visuals.ModuleBackground(color, _module.BackgroundStyle, _module.Transparency,
-            _module.GradientStrength, _backgroundImage, ModuleTheme.Find(_module.Theme));
+            _module.GradientStrength, _backgroundImage, theme);
         _frame.BorderBrush = palette.line;
         _fileArea.BorderBrush = palette.line;
         _divider.Background = palette.line;
-        _resizeGlyph.Foreground = _folder.Foreground = _folderPath.Foreground = _title.Foreground = palette.ink;
+        _resizeGlyph.Foreground = _folder.Foreground = _linkedLabel.Foreground = _folderPath.Foreground = _title.Foreground = palette.ink;
         _linkedFolderIcon.Stroke = palette.ink;
+        _noteGlyph.Stroke = palette.ink;
+        var font = theme?.UsesSpaceMono == true ? Visuals.SpaceMono : SystemFonts.MessageFontFamily;
+        _title.FontFamily = _footer.FontFamily = _linkedLabel.FontFamily = _folderPath.FontFamily = _empty.FontFamily = font;
+        _notes.ApplyAppearance();
         _footer.Foreground = _empty.Foreground = palette.quiet;
         foreach (var button in new[] { _view, _noteButton, _more }) button.Foreground = palette.ink;
         _noteButton.ToolTip = _module.NotesOpen ? "Hide scratchpad" : "Show scratchpad";
@@ -398,7 +413,7 @@ internal sealed class ModuleWindow : Window
         _footer.Text = count;
         _footer.Margin = _module.Folder is null ? new Thickness(0) : new Thickness(7, 0, 0, 0);
         DockPanel.SetDock(_footer, _module.Folder is null ? Dock.Left : Dock.Right);
-        _folderPath.Visibility = _module.Folder is null ? Visibility.Collapsed : Visibility.Visible;
+        _linkedLabel.Visibility = _folderPath.Visibility = _module.Folder is null ? Visibility.Collapsed : Visibility.Visible;
         if (_module.Folder is string directory)
         {
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
@@ -433,7 +448,8 @@ internal sealed class ModuleWindow : Window
         bool list = _module.ListView;
         double scale = Math.Clamp(_module.IconSize, 60, 160) / 100.0;
         double renderSize = (list ? 21 : 64) * scale;
-        var foreground = Visuals.Palette(Visuals.ReadColor(_module.Color)).ink;
+        ModuleTheme? theme = ModuleTheme.Find(_module.Theme);
+        var foreground = Visuals.Palette(Visuals.ReadColor(_module.Color), theme).ink;
         var icon = new Image { Width = renderSize, Height = renderSize, Stretch = Stretch.Uniform,
             Margin = list ? new Thickness(0, 0, 7, 0) : new Thickness(0, 2, 0, 5) };
         var symbol = new TextBlock { Text = Directory.Exists(path) ? "\uE8B7" : "\uE8A5", FontFamily = new FontFamily("Segoe Fluent Icons"),
@@ -443,6 +459,7 @@ internal sealed class ModuleWindow : Window
         iconCell.Children.Add(symbol);
         iconCell.Children.Add(icon);
         var name = new TextBlock { Text = Path.GetFileName(path), Foreground = foreground, TextTrimming = TextTrimming.CharacterEllipsis,
+            FontFamily = theme?.UsesSpaceMono == true ? Visuals.SpaceMono : SystemFonts.MessageFontFamily,
             VerticalAlignment = VerticalAlignment.Center, TextAlignment = list ? TextAlignment.Left : TextAlignment.Center };
         var contents = new StackPanel { Orientation = list ? Orientation.Horizontal : Orientation.Vertical,
             Margin = list ? new Thickness(3, 0, 4, 0) : new Thickness(3), Width = list ? double.NaN : Math.Max(65, renderSize + 13) };
@@ -536,13 +553,15 @@ internal sealed class ModuleWindow : Window
         Add(menu, "Appearance…", () =>
         {
             string color = _module.Color;
+            string? theme = _module.Theme;
             int iconSize = _module.IconSize;
             Prompt.Appearance(_module, this, () =>
             {
                 ApplyAppearance();
-                if (color != _module.Color || iconSize != _module.IconSize)
+                if (color != _module.Color || theme != _module.Theme || iconSize != _module.IconSize)
                 {
                     color = _module.Color;
+                    theme = _module.Theme;
                     iconSize = _module.IconSize;
                     RefreshFiles(true);
                 }

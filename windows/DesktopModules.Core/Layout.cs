@@ -63,19 +63,23 @@ public sealed class Module
 
 public enum BackgroundStyle { Solid, VerticalGradient, DiagonalGradient, Pinstripes, Dots, Image }
 
-public sealed record ModuleTheme(string Name, string Color, BackgroundStyle Style,
-    string? GradientEnd = null, string? GradientMidpoint = null, string? PatternColor = null)
+public sealed record ScratchpadColors(string Paper, string Header, string Text);
+
+public sealed record ModuleTheme(string Name, string Color, BackgroundStyle Style, ScratchpadColors Scratchpad,
+    string? GradientEnd = null, string? GradientMidpoint = null, string? PatternColor = null, string? TextColor = null)
 {
     public static IReadOnlyList<ModuleTheme> All { get; } = Array.AsReadOnly<ModuleTheme>(
     [
-        new("Vaporwave", "#263882", BackgroundStyle.DiagonalGradient, "#903568", "#4E277F"),
-        new("Deep Ocean", "#132A49", BackgroundStyle.DiagonalGradient, "#126270"),
-        new("Matcha", "#DCE8BE", BackgroundStyle.Pinstripes, PatternColor: "#4898AD7B"),
-        new("Terracotta", "#F5DFC7", BackgroundStyle.DiagonalGradient, "#E79D82"),
-        new("Graphite", "#292C35", BackgroundStyle.Dots, PatternColor: "#40AFB9C4")
+        new("Vaporwave", "#263882", BackgroundStyle.DiagonalGradient, new("#261641", "#382057", "#C0FF60"),
+            "#903568", "#4E277F", TextColor: "#C0FF60"),
+        new("Deep Ocean", "#132A49", BackgroundStyle.DiagonalGradient, new("#D9F1F4", "#BEE4EB", "#163941"), "#126270"),
+        new("Matcha", "#DCE8BE", BackgroundStyle.Pinstripes, new("#F2F5D8", "#E6EDBD", "#2B3A22"), PatternColor: "#4898AD7B"),
+        new("Terracotta", "#F5DFC7", BackgroundStyle.DiagonalGradient, new("#FFEADC", "#F7CBB4", "#482720"), "#E79D82"),
+        new("Graphite", "#292C35", BackgroundStyle.Dots, new("#373B47", "#454B59", "#F3F5FB"), PatternColor: "#40AFB9C4")
     ]);
 
     public static ModuleTheme? Find(string? name) => All.FirstOrDefault(theme => theme.Name == name);
+    public bool UsesSpaceMono => TextColor is not null;
 
     public void ApplyTo(Module module)
     {

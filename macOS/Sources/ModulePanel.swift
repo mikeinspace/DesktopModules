@@ -9,6 +9,33 @@ private func symbolImage(_ name: String, description: String? = nil) -> NSImage 
     NSImage(systemSymbolName: name, accessibilityDescription: description) ?? NSImage()
 }
 
+private let stickyNoteImage: NSImage = {
+    let image = NSImage(size: CGSize(width: 16, height: 16), flipped: true) { _ in
+        let note = NSBezierPath()
+        note.move(to: CGPoint(x: 12, y: 1.5))
+        note.line(to: CGPoint(x: 4, y: 1.5))
+        note.curve(to: CGPoint(x: 2, y: 3.5), controlPoint1: CGPoint(x: 2.9, y: 1.5), controlPoint2: CGPoint(x: 2, y: 2.4))
+        note.line(to: CGPoint(x: 2, y: 12.5))
+        note.curve(to: CGPoint(x: 4, y: 14.5), controlPoint1: CGPoint(x: 2, y: 13.6), controlPoint2: CGPoint(x: 2.9, y: 14.5))
+        note.line(to: CGPoint(x: 9.5, y: 14.5))
+        note.line(to: CGPoint(x: 14, y: 10))
+        note.line(to: CGPoint(x: 14, y: 3.5))
+        note.curve(to: CGPoint(x: 12, y: 1.5), controlPoint1: CGPoint(x: 14, y: 2.4), controlPoint2: CGPoint(x: 13.1, y: 1.5))
+        note.close()
+        note.move(to: CGPoint(x: 9.5, y: 14.5))
+        note.line(to: CGPoint(x: 9.5, y: 11))
+        note.curve(to: CGPoint(x: 10.5, y: 10), controlPoint1: CGPoint(x: 9.5, y: 10.4), controlPoint2: CGPoint(x: 9.9, y: 10))
+        note.line(to: CGPoint(x: 14, y: 10))
+        note.lineWidth = 1.4
+        note.lineJoinStyle = .round
+        NSColor.black.setStroke()
+        note.stroke()
+        return true
+    }
+    image.isTemplate = true
+    return image
+}()
+
 private final class PanelButton: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -62,12 +89,13 @@ private final class PanelHandle: NSView {
 }
 
 private final class FileRow: NSTableRowView {
+    var ink = NSColor.labelColor
     override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
 
     override func drawSelection(in dirtyRect: NSRect) {
         guard isSelected, selectionHighlightStyle != .none else { return }
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 6, yRadius: 6)
-        NSColor.labelColor.setStroke()
+        ink.setStroke()
         shape.lineWidth = 2
         shape.stroke()
     }
@@ -219,6 +247,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private let title = NSTextField(labelWithString: "")
     private let dropLabel = NSTextField(labelWithString: "")
     private let count = NSTextField(labelWithString: "")
+    private let linkedLabel = NSTextField(labelWithString: "Linked folder:")
     private let folderPath = PanelButton()
     private lazy var folderPathWidth = folderPath.widthAnchor.constraint(equalToConstant: 0)
     private let linkedCount = NSTextField(labelWithString: "")
@@ -230,6 +259,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private let freeIconLayout = FreeIconLayout()
     private let gridScroll = NSScrollView()
     private let viewToggle = PanelButton()
+    private let more = PanelButton()
+    private let resize = PanelHandle(symbol: "arrow.up.left.and.arrow.down.right")
     private let surface = ModuleSurface()
     private var appearanceEditor: ModuleAppearanceEditor?
     private enum ScratchpadLayout { case closed, beside, below }
@@ -281,8 +312,9 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         title.font = .systemFont(ofSize: 15, weight: .semibold)
         title.lineBreakMode = .byTruncatingTail
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let more = PanelButton(image: symbolImage("ellipsis", description: "Module options"),
-                               target: self, action: #selector(showModuleMenu(_:)))
+        more.image = symbolImage("ellipsis", description: "Module options")
+        more.target = self
+        more.action = #selector(showModuleMenu(_:))
         more.isBordered = false
         more.toolTip = "Module options"
         viewToggle.target = self
@@ -293,7 +325,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         scratchpadButton.action = #selector(toggleScratchpad)
         scratchpadButton.isBordered = false
         scratchpadButton.imagePosition = .imageOnly
-        scratchpad.applyColor(module.scratchpad?.color)
+        scratchpadButton.image = stickyNoteImage
+        scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)
         scratchpad.load(module.scratchpad?.note ?? ScratchpadNote())
         scratchpad.onColorChange = { [weak self] color in
             self?.updateScratchpad { $0.color = color }
@@ -308,13 +341,14 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         linkedCount.font = count.font
         linkedCount.textColor = .secondaryLabelColor
         linkedCount.setContentCompressionResistancePriority(.required, for: .horizontal)
+        linkedLabel.setContentHuggingPriority(.required, for: .horizontal)
+        linkedLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         folderPath.isBordered = false
         folderPath.alignment = .left
         folderPath.target = self
         folderPath.action = #selector(openLinkedFolder)
         (folderPath.cell as? NSButtonCell)?.lineBreakMode = .byTruncatingMiddle
         folderPathWidth.priority = .defaultHigh
-        let resize = PanelHandle(symbol: "arrow.up.left.and.arrow.down.right")
         let footerHeight: CGFloat = 33
 
         let dropIcon = NSImageView(image: symbolImage("arrow.down.document"))
@@ -370,7 +404,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         dropArea.accent = accent
         dropArea.onDrop = { [weak self] in self?.receiveDrop($0) ?? false }
         let body = NSView()
-        for view in [header, body, count, folderPath, linkedCount, resize] as [NSView] { surface.addSubview(view) }
+        for view in [header, body, count, linkedLabel, folderPath, linkedCount, resize] as [NSView] { surface.addSubview(view) }
         for view in [dropArea, divider, scratchpad] as [NSView] { body.addSubview(view) }
         for view in [headerIcon, title, viewToggle, scratchpadButton, more] as [NSView] { header.addSubview(view) }
         dropArea.addSubview(scroll)
@@ -378,7 +412,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         dropArea.addSubview(empty)
         dropArea.layer?.masksToBounds = true
         for view in [header, headerIcon, title, viewToggle, scratchpadButton, more, body,
-                     dropArea, divider, scratchpad, count, folderPath, linkedCount, resize, scroll, gridScroll, empty] as [NSView] {
+                     dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, resize, scroll, gridScroll, empty] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         NSLayoutConstraint.activate([
@@ -424,7 +458,9 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             count.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 15),
             count.trailingAnchor.constraint(lessThanOrEqualTo: resize.leadingAnchor, constant: -4),
             count.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -footerHeight / 2),
-            folderPath.leadingAnchor.constraint(equalTo: count.leadingAnchor),
+            linkedLabel.leadingAnchor.constraint(equalTo: count.leadingAnchor),
+            linkedLabel.centerYAnchor.constraint(equalTo: count.centerYAnchor),
+            folderPath.leadingAnchor.constraint(equalTo: linkedLabel.trailingAnchor, constant: 4),
             folderPath.trailingAnchor.constraint(lessThanOrEqualTo: linkedCount.leadingAnchor, constant: -8),
             folderPathWidth,
             linkedCount.trailingAnchor.constraint(equalTo: resize.leadingAnchor, constant: -4),
@@ -503,8 +539,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         divider.isHidden = !state.isOpen
         divider.sideBySide = layout == .beside
         let label = state.isOpen ? "Hide Scratchpad" : "Show Scratchpad"
-        scratchpadButton.image = symbolImage(state.isOpen ? "note.text" : "note.text.badge.plus", description: label)
-        scratchpadButton.contentTintColor = state.isOpen ? .labelColor : .secondaryLabelColor
+        scratchpadButton.contentTintColor = theme?.textColor ?? (state.isOpen ? .labelColor : .secondaryLabelColor)
         scratchpadButton.toolTip = label
         scratchpadButton.setAccessibilityLabel(label)
     }
@@ -542,6 +577,29 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     private var usesListView: Bool { module.usesListView == true }
+    private var theme: ModuleTheme? { module.background?.theme }
+    private var ink: NSColor { theme?.textColor ?? .labelColor }
+
+    private func applyTheme() {
+        let vaporwave = theme?.usesSpaceMono == true
+        let secondary = theme?.textColor ?? .secondaryLabelColor
+        title.textColor = ink
+        title.font = vaporwave ? SpaceMono.font(size: 15, bold: true) : .systemFont(ofSize: 15, weight: .semibold)
+        count.font = vaporwave ? SpaceMono.font(size: 10) : .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+        linkedCount.font = count.font
+        count.textColor = secondary
+        linkedCount.textColor = secondary
+        linkedLabel.font = vaporwave ? SpaceMono.font(size: 10) : .systemFont(ofSize: 10)
+        linkedLabel.textColor = ink
+        dropLabel.textColor = secondary
+        dropLabel.font = vaporwave ? SpaceMono.font(size: 12) : .systemFont(ofSize: 12, weight: .medium)
+        headerIcon.contentTintColor = ink
+        viewToggle.contentTintColor = theme?.textColor
+        more.contentTintColor = theme?.textColor
+        resize.imageView?.contentTintColor = ink
+        scratchpadButton.contentTintColor = theme?.textColor ?? (module.scratchpad?.isOpen == true ? .labelColor : .secondaryLabelColor)
+        scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)
+    }
 
     @objc private func toggleView() {
         let selection = selectedItem
@@ -567,6 +625,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         dropArea.movesItems = module.linkedFolder != nil
         updateViewMode()
         surface.applyBackground(module.background ?? ModuleBackground())
+        applyTheme()
         if module.linkedFolder != nil {
             refreshFolder()
         } else {
@@ -607,11 +666,13 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         linkedCount.isHidden = module.linkedFolder == nil
         count.isHidden = module.linkedFolder != nil
         folderPath.isHidden = module.linkedFolder == nil
+        linkedLabel.isHidden = module.linkedFolder == nil
         if let link = module.linkedFolder {
             let path = link.url.path
             let label = (path as NSString).abbreviatingWithTildeInPath
             folderPath.attributedTitle = NSAttributedString(string: label, attributes: [
-                .font: NSFont.systemFont(ofSize: 10), .foregroundColor: NSColor.labelColor,
+                .font: theme?.usesSpaceMono == true ? SpaceMono.font(size: 10) : NSFont.systemFont(ofSize: 10),
+                .foregroundColor: ink,
                 .underlineStyle: NSUnderlineStyle.single.rawValue
             ])
             folderPathWidth.constant = ceil(folderPath.attributedTitle.size().width) + 2
@@ -753,7 +814,9 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     func numberOfRows(in tableView: NSTableView) -> Int { displayedURLs.count }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        FileRow()
+        let fileRow = FileRow()
+        fileRow.ink = ink
+        return fileRow
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
@@ -764,7 +827,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         let iconSize = module.iconSize.listIconSize
         let name = NSTextField(labelWithString: FileManager.default.displayName(atPath: url.path))
         name.lineBreakMode = .byTruncatingMiddle
-        name.font = .systemFont(ofSize: 12)
+        name.font = theme?.usesSpaceMono == true ? SpaceMono.font(size: 12) : .systemFont(ofSize: 12)
+        name.textColor = ink
         name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         cell.toolTip = url.path
         cell.imageView = icon
@@ -802,6 +866,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         let item = collectionView.makeItem(withIdentifier: ModuleThumbnail.reuseIdentifier, for: indexPath)
         if let thumbnail = item as? ModuleThumbnail {
             thumbnail.applySize(module.iconSize)
+            thumbnail.applyTheme(theme)
             thumbnail.show(displayedURLs[indexPath.item], scale: panel.backingScaleFactor)
         }
         return item
@@ -1018,9 +1083,18 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     private func updateAppearance(background: ModuleBackground, size: ModuleIconSize) {
         let savedBackground = background == ModuleBackground() ? nil : background
+        let themeChanged = theme != background.theme
         if module.background != savedBackground {
             module.background = savedBackground
             surface.applyBackground(background)
+        }
+        if themeChanged {
+            let selection = selectedItem
+            applyTheme()
+            showItems(displayedURLs)
+            table.reloadData()
+            if usesListView { selectItem(selection) }
+            for case let thumbnail as ModuleThumbnail in grid.visibleItems() { thumbnail.applyTheme(theme) }
         }
         if size != module.iconSize {
             let selection = selectedItem
@@ -1039,7 +1113,10 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         onChange?(module)
     }
 
-    func closeAppearanceEditor() { appearanceEditor?.close() }
+    func closeAppearanceEditor() {
+        appearanceEditor?.close()
+        scratchpad.endColorEditing()
+    }
 
     @objc private func pickFolder() {
         let picker = NSOpenPanel()

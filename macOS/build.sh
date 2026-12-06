@@ -7,6 +7,8 @@ module_cache="${DESKTOP_MODULES_MODULE_CACHE:-$PWD/module-cache}"
 app="$build/Desktop Modules.app"
 contents="$app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$build/icon.iconset"
+mkdir -p "$contents/Resources/SpaceMono"
+cp ../assets/SpaceMono/{SpaceMono-Regular.ttf,SpaceMono-Bold.ttf,OFL.txt} "$contents/Resources/SpaceMono/"
 
 build_arch() {
     local arch="$1"

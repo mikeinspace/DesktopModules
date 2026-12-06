@@ -104,10 +104,11 @@ final class ModuleSurface: NSView {
 
 private final class ThumbnailFrame: NSView {
     var isSelected = false { didSet { needsDisplay = true } }
+    var ink = NSColor.labelColor { didSet { needsDisplay = true } }
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.borderColor = isSelected ? NSColor.labelColor.cgColor : nil
+        layer?.borderColor = isSelected ? ink.cgColor : nil
         layer?.borderWidth = isSelected ? 2 : 0
     }
 
@@ -184,6 +185,14 @@ final class ModuleThumbnail: NSCollectionViewItem {
     func applySize(_ size: ModuleIconSize) {
         _ = view
         previewHeight.constant = size.previewHeight
+    }
+
+    func applyTheme(_ theme: ModuleTheme?) {
+        _ = view
+        let ink = theme?.textColor ?? .labelColor
+        filename.textColor = ink
+        filename.font = theme?.usesSpaceMono == true ? SpaceMono.font(size: 11) : .systemFont(ofSize: 11)
+        (view as? ThumbnailFrame)?.ink = ink
     }
 
     func show(_ url: URL, scale: CGFloat) {

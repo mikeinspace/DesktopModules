@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -75,6 +76,19 @@ enum ModuleTheme: String, CaseIterable, Codable {
     case terracotta = "Terracotta"
     case graphite = "Graphite"
 
+    var usesSpaceMono: Bool { self == .vaporwave }
+    var textColor: NSColor? { self == .vaporwave ? ModuleBackground.Color(hex: 0xc0ff60).appKitColor : nil }
+
+    var scratchpadColors: (paper: UInt32, header: UInt32, text: UInt32) {
+        switch self {
+        case .vaporwave: (0x261641, 0x382057, 0xc0ff60)
+        case .deepOcean: (0xd9f1f4, 0xbee4eb, 0x163941)
+        case .matcha: (0xf2f5d8, 0xe6edbd, 0x2b3a22)
+        case .terracotta: (0xffeadc, 0xf7cbb4, 0x482720)
+        case .graphite: (0x373b47, 0x454b59, 0xf3f5fb)
+        }
+    }
+
     var style: ModuleBackground.Style {
         switch self {
         case .vaporwave, .deepOcean, .terracotta: .diagonalGradient
@@ -132,6 +146,22 @@ enum ModuleTheme: String, CaseIterable, Codable {
             }
             return true
         }
+    }
+}
+
+enum SpaceMono {
+    private static let register: Void = {
+        for font in ["SpaceMono-Regular", "SpaceMono-Bold"] {
+            if let url = Bundle.main.url(forResource: font, withExtension: "ttf", subdirectory: "SpaceMono") {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
+        }
+    }()
+
+    static func font(size: CGFloat, bold: Bool = false) -> NSFont {
+        _ = register
+        return NSFont(name: bold ? "SpaceMono-Bold" : "SpaceMono-Regular", size: size)
+            ?? .monospacedSystemFont(ofSize: size, weight: bold ? .bold : .regular)
     }
 }
 

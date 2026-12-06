@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -14,6 +15,13 @@ namespace DesktopModules.Windows;
 
 internal sealed class Scratchpad : Border
 {
+    private static readonly (string Name, string Hex)[] StickyColors =
+    [
+        ("Butter Yellow", "#FFF0A8"), ("Baby Blue", "#CBE7FF"), ("Mint", "#D3F4E4"),
+        ("Pistachio", "#E2EDC1"), ("Lavender", "#E7DDFA"), ("Ballet Pink", "#F9D7E9"),
+        ("Peach", "#FFDDC9"), ("Sea Glass", "#D1F2F1"), ("Periwinkle", "#DEE3FF"), ("Cream", "#F6EDD8")
+    ];
+    private static readonly FontFamily CheckboxFont = new("Segoe UI Symbol");
     private readonly Module _module;
     private readonly Action _save;
     private readonly TextBlock _status = new() { Foreground = Visuals.Brush("#6E561E"), FontSize = 11,
@@ -22,67 +30,41 @@ internal sealed class Scratchpad : Border
         Foreground = Visuals.Brush("#30240E"), FontSize = 14, Padding = new Thickness(9, 8, 9, 6),
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsUndoEnabled = true, AcceptsReturn = true, IsDocumentEnabled = true };
     private bool _loaded;
+    private readonly Border _band = new() { CornerRadius = new CornerRadius(11, 11, 0, 0),
+        BorderThickness = new Thickness(0, 0, 0, 1), Height = 34, Padding = new Thickness(9, 0, 6, 0) };
+    private readonly TextBlock _title = new() { Text = "Scratchpad", FontWeight = FontWeights.Bold,
+        TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _checklist = Visuals.IconButton("\uE9D5", "Add or toggle checklist item");
+    private (string? Theme, string? NoteColor)? _lastAppearance;
 
     internal Scratchpad(Module module, Action save)
     {
         _module = module;
         _save = save;
         CornerRadius = new CornerRadius(12);
-        Background = Visuals.Brush("#FFF0B0");
         var body = new DockPanel();
         Child = body;
-        var band = new Border { Background = Visuals.Brush("#FFE382"), CornerRadius = new CornerRadius(11, 11, 0, 0),
-            BorderBrush = Visuals.Brush("#E6C55F"), BorderThickness = new Thickness(0, 0, 0, 1),
-            Height = 34, Padding = new Thickness(9, 0, 6, 0) };
         var header = new DockPanel();
-        band.Child = header;
-        var checklist = Visuals.IconButton("\uE9D5", "Add or toggle checklist item");
-        checklist.Foreground = Visuals.Brush("#59431B");
-        checklist.Click += (_, _) => Toggle(_editor.CaretPosition.Paragraph, true);
-        DockPanel.SetDock(checklist, Dock.Right);
+        _band.Child = header;
+        _checklist.Click += (_, _) => Toggle(_editor.CaretPosition.Paragraph, true);
+        DockPanel.SetDock(_checklist, Dock.Right);
         DockPanel.SetDock(_status, Dock.Right);
-        var color = Visuals.IconButton("", "Scratchpad color");
+        var color = Visuals.IconButton("", "Scratchpad colors");
         color.Content = new Image { Width = 18, Height = 18, Source = Visuals.ColorWheel };
         color.Width = 25;
-        var reset = new MenuItem { Header = "Reset Scratchpad Color" };
-        color.ContextMenu = new ContextMenu();
-        color.ContextMenu.Items.Add(reset);
+        AttachColorPopup(color);
         DockPanel.SetDock(color, Dock.Right);
-        header.Children.Add(checklist);
+        header.Children.Add(_checklist);
         header.Children.Add(color);
         header.Children.Add(_status);
-        var title = new TextBlock { Text = "Scratchpad", FontFamily = new FontFamily("Segoe Print"),
-            FontWeight = FontWeights.Bold, FontSize = 16, Foreground = Visuals.Brush("#30240E"),
-            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        header.Children.Add(title);
-        Color Paper() => Visuals.ReadColor(module.NoteColor ?? "#FFF0B0");
-        void ApplyColor()
-        {
-            Color paper = Paper();
-            bool dark = Visuals.IsDark(paper);
-            var ink = dark ? Brushes.White : Brushes.Black;
-            Background = new SolidColorBrush(paper);
-            title.Foreground = _status.Foreground = _editor.Foreground = checklist.Foreground = ink;
-            _editor.CaretBrush = ink;
-            band.Background = module.NoteColor is null ? Visuals.Brush("#FFE382")
-                : new SolidColorBrush(Visuals.Blend(paper, dark ? Colors.Black : Colors.White, 0.12));
-            band.BorderBrush = new SolidColorBrush(dark ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(56, 0, 0, 0));
-        }
-        ApplyColor();
-        color.Click += (_, _) =>
-        {
-            if (Prompt.PickColor(Paper()) is not string picked) return;
-            module.NoteColor = picked;
-            ApplyColor();
-            _save();
-        };
-        reset.Click += (_, _) => { module.NoteColor = null; ApplyColor(); _save(); };
-        DockPanel.SetDock(band, Dock.Top);
-        body.Children.Add(band);
+        header.Children.Add(_title);
+        DockPanel.SetDock(_band, Dock.Top);
+        body.Children.Add(_band);
         body.Children.Add(_editor);
 
         var document = new FlowDocument { PagePadding = new Thickness(0) };
         document.SetBinding(TextElement.ForegroundProperty, new Binding(nameof(RichTextBox.Foreground)) { Source = _editor });
+        document.SetBinding(TextElement.FontFamilyProperty, new Binding(nameof(RichTextBox.FontFamily)) { Source = _editor });
         document.Resources.Add(typeof(Paragraph), new Style(typeof(Paragraph))
         {
             Setters = { new Setter(Block.MarginProperty, new Thickness(0)) }
@@ -92,10 +74,12 @@ internal sealed class Scratchpad : Border
             var paragraph = new Paragraph();
             foreach (NoteRun run in line.Runs)
                 paragraph.Inlines.Add(run.Path is null ? new Run(run.Text) : FileLink(run.Text, run.Path));
+            StyleMarker(paragraph);
             document.Blocks.Add(paragraph);
         }
         if (document.Blocks.Count == 0) document.Blocks.Add(new Paragraph());
         _editor.Document = document;
+        ApplyAppearance();
         _status.Text = module.Notes.Any(line => line.Runs.Count > 0) ? "Saved" : "";
 
         DataObject.AddPastingHandler(_editor, (_, e) =>
@@ -125,6 +109,7 @@ internal sealed class Scratchpad : Border
             {
                 TextPointer next = _editor.CaretPosition.InsertParagraphBreak();
                 next.InsertTextInRun("☐ ");
+                StyleMarker(next.Paragraph!);
                 _editor.CaretPosition = next.Paragraph!.ContentEnd.GetInsertionPosition(LogicalDirection.Backward);
             }
             finally { _editor.EndChange(); }
@@ -174,6 +159,94 @@ internal sealed class Scratchpad : Border
         _loaded = true;
     }
 
+    internal void ApplyAppearance()
+    {
+        var appearance = (_module.Theme, _module.NoteColor);
+        if (_lastAppearance == appearance) return;
+        _lastAppearance = appearance;
+        ModuleTheme? theme = ModuleTheme.Find(_module.Theme);
+        string? custom = _module.NoteColor;
+        Color paper = Visuals.ReadColor(custom ?? theme?.Scratchpad.Paper ?? "#FFF0B0");
+        bool dark = Visuals.IsDark(paper);
+        Brush ink = custom is null && theme is not null ? Visuals.Brush(theme.Scratchpad.Text)
+            : dark ? Brushes.White : Brushes.Black;
+        Background = new SolidColorBrush(paper);
+        _title.Foreground = _status.Foreground = _editor.Foreground = _checklist.Foreground = ink;
+        _editor.CaretBrush = ink;
+        Color customBand = Visuals.Blend(paper, Colors.Black, 0.14);
+        if (!dark && Visuals.IsDark(customBand)) customBand = paper;
+        _band.Background = custom is null ? Visuals.Brush(theme?.Scratchpad.Header ?? "#FFE382") : new SolidColorBrush(customBand);
+        _band.BorderBrush = new SolidColorBrush(dark ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(56, 0, 0, 0));
+        bool vaporwave = theme?.UsesSpaceMono == true;
+        _title.FontFamily = vaporwave ? Visuals.SpaceMono : new FontFamily("Segoe Print");
+        _title.FontSize = vaporwave ? 15 : 16;
+        _status.FontFamily = _editor.FontFamily = vaporwave ? Visuals.SpaceMono : SystemFonts.MessageFontFamily;
+    }
+
+    private void AttachColorPopup(Button colorButton)
+    {
+        var popup = new Popup { PlacementTarget = colorButton, Placement = PlacementMode.Bottom,
+            StaysOpen = false, AllowsTransparency = true };
+        var contents = new StackPanel { Margin = new Thickness(11) };
+        var chrome = new Border { Background = SystemColors.WindowBrush, BorderBrush = SystemColors.ActiveBorderBrush,
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Child = contents };
+        popup.Child = chrome;
+        contents.Children.Add(new TextBlock { Text = "Sticky note colors", FontWeight = FontWeights.SemiBold,
+            Foreground = SystemColors.WindowTextBrush, Margin = new Thickness(0, 0, 0, 7) });
+        var chips = new UniformGrid { Columns = 5 };
+        contents.Children.Add(chips);
+        void Select(string? picked)
+        {
+            popup.IsOpen = false;
+            if (_module.NoteColor != picked)
+            {
+                _module.NoteColor = picked;
+                ApplyAppearance();
+                _save();
+            }
+            _editor.Focus();
+        }
+        var labels = new List<(string Hex, Button Button, TextBlock Check)>();
+        foreach (var (name, hex) in StickyColors)
+        {
+            var mark = new TextBlock { Foreground = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center };
+            var chip = new Button { ToolTip = name, Margin = new Thickness(2), Padding = new Thickness(1),
+                Content = new Border { Width = 32, Height = 28, CornerRadius = new CornerRadius(5),
+                    Background = Visuals.Brush(hex), Child = mark } };
+            System.Windows.Automation.AutomationProperties.SetName(chip, name);
+            chip.Click += (_, _) => Select(hex);
+            chips.Children.Add(chip);
+            labels.Add((hex, chip, mark));
+        }
+        var follow = new CheckBox { Content = "Match theme", Margin = new Thickness(0, 8, 0, 0),
+            Foreground = SystemColors.WindowTextBrush };
+        follow.Click += (_, _) => Select(null);
+        contents.Children.Add(follow);
+        colorButton.Click += (_, _) =>
+        {
+            if (popup.IsOpen) { popup.IsOpen = false; return; }
+            Button? selected = null;
+            foreach (var (hex, chip, mark) in labels)
+            {
+                bool active = string.Equals(_module.NoteColor, hex, StringComparison.OrdinalIgnoreCase);
+                mark.Text = active ? "✓" : "";
+                if (active) selected = chip;
+            }
+            follow.IsChecked = _module.NoteColor is null;
+            popup.IsOpen = true;
+            (selected ?? labels[0].Button).Focus();
+        };
+        chrome.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            popup.IsOpen = false;
+            colorButton.Focus();
+            e.Handled = true;
+        };
+        IsVisibleChanged += (_, _) => { if (!IsVisible) popup.IsOpen = false; };
+    }
+
     internal void FocusEditor() => _editor.Focus();
 
     private void ResetDrop()
@@ -204,6 +277,13 @@ internal sealed class Scratchpad : Border
         return range.Text is "☐" or "☑" ? range : null;
     }
 
+    private static void StyleMarker(Paragraph line)
+    {
+        if (Marker(line) is not TextRange marker) return;
+        marker.ApplyPropertyValue(TextElement.FontFamilyProperty, CheckboxFont);
+        marker.ApplyPropertyValue(TextElement.FontSizeProperty, 17d);
+    }
+
     private void Toggle(Paragraph? line, bool insert)
     {
         if (line is null) return;
@@ -212,6 +292,7 @@ internal sealed class Scratchpad : Border
         {
             if (Marker(line) is TextRange mark) mark.Text = mark.Text == "☐" ? "☑" : "☐";
             else if (insert) line.ContentStart.InsertTextInRun("☐ ");
+            StyleMarker(line);
         }
         finally { _editor.EndChange(); }
         _editor.Focus();

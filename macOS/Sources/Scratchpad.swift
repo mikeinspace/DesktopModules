@@ -194,8 +194,8 @@ final class ScratchpadTextView: NSTextView {
     }
 }
 
-private final class ScratchpadColorWell: NSColorWell {
-    private static let wheel = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+private final class ScratchpadColorButton: NSButton {
+    static let wheel = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
         NSColor(srgbRed: 0.70, green: 0.72, blue: 0.76, alpha: 1).setFill()
         NSBezierPath(ovalIn: rect).fill()
         NSColor.white.setFill()
@@ -214,13 +214,13 @@ private final class ScratchpadColorWell: NSColorWell {
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let size = Self.wheel.size
-        Self.wheel.draw(at: CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2),
-                        from: .zero, operation: .sourceOver, fraction: 1)
-    }
 }
+
+private let stickyColors: [(name: String, hex: UInt32)] = [
+    ("Butter Yellow", 0xfff0a8), ("Baby Blue", 0xcbe7ff), ("Mint", 0xd3f4e4),
+    ("Pistachio", 0xe2edc1), ("Lavender", 0xe7ddfa), ("Ballet Pink", 0xf9d7e9),
+    ("Peach", 0xffddc9), ("Sea Glass", 0xd1f2f1), ("Periwinkle", 0xdee3ff), ("Cream", 0xf6edd8)
+]
 
 final class ScratchpadView: NSView, NSTextViewDelegate {
     var onChange: ((ScratchpadNote) -> Void)?
@@ -228,19 +228,24 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     private let editor: ScratchpadTextView
     private let status = NSTextField(labelWithString: "")
     private let title = NSTextField(labelWithString: "Scratchpad")
-    private let colorWell = ScratchpadColorWell(frame: .zero)
+    private let checklist = NSButton()
+    private let colorButton = ScratchpadColorButton(frame: .zero)
+    private let palette = NSPopover()
     private let header = NSView()
     private let rule = NSView()
     private static let yellow = NSColor(srgbRed: 1, green: 0.94, blue: 0.69, alpha: 1)
+    private static let checkboxFont = NSFont(name: "AppleSymbols", size: 16) ?? .systemFont(ofSize: 16)
     private var paper = yellow
     private var appliedColor: ModuleBackground.Color?
+    private var theme: ModuleTheme?
     private var ink = NSColor.black
+    private var bodyFont = NSFont.systemFont(ofSize: 13)
     private let noteUndo = UndoManager()
     private var draggingFiles = false
     private var isEmpty = true
 
     private var plainAttributes: [NSAttributedString.Key: Any] {
-        [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: ink]
+        [.font: bodyFont, .foregroundColor: ink]
     }
 
     override init(frame: CGRect) {
@@ -280,8 +285,9 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         scroll.documentView = editor
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        let checklist = NSButton(image: NSImage(systemSymbolName: "checklist", accessibilityDescription: "Checklist") ?? NSImage(),
-                                  target: self, action: #selector(toggleChecklist))
+        checklist.image = NSImage(systemSymbolName: "checklist", accessibilityDescription: "Checklist")
+        checklist.target = self
+        checklist.action = #selector(toggleChecklist)
         checklist.isBordered = false
         checklist.toolTip = "Add or toggle a checklist item"
         title.font = NSFont(name: "Noteworthy-Bold", size: 17) ?? .systemFont(ofSize: 17, weight: .semibold)
@@ -292,26 +298,19 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         header.wantsLayer = true
         rule.wantsLayer = true
-        colorWell.colorWellStyle = .minimal
-        colorWell.appearance = NSAppearance(named: .aqua)
-        colorWell.target = self
-        colorWell.action = #selector(changeColor)
-        colorWell.pulldownTarget = self
-        colorWell.pulldownAction = #selector(showColorWheel)
-        colorWell.isContinuous = true
-        colorWell.supportsAlpha = false
-        colorWell.toolTip = "Scratchpad color"
-        colorWell.setAccessibilityLabel("Scratchpad color")
-        let colorMenu = NSMenu()
-        let resetColor = NSMenuItem(title: "Reset Scratchpad Color", action: #selector(resetColor), keyEquivalent: "")
-        resetColor.target = self
-        colorMenu.addItem(resetColor)
-        colorWell.menu = colorMenu
+        colorButton.image = ScratchpadColorButton.wheel
+        colorButton.imagePosition = .imageOnly
+        colorButton.isBordered = false
+        colorButton.target = self
+        colorButton.action = #selector(showColorPalette)
+        colorButton.toolTip = "Scratchpad colors"
+        colorButton.setAccessibilityLabel("Scratchpad colors")
+        palette.behavior = .transient
         for view in [header, scroll] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        for view in [title, checklist, colorWell, status, rule] as [NSView] {
+        for view in [title, checklist, colorButton, status, rule] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(view)
         }
@@ -331,18 +330,18 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
             checklist.widthAnchor.constraint(equalToConstant: 25),
             checklist.heightAnchor.constraint(equalToConstant: 22),
             status.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 5),
-            colorWell.trailingAnchor.constraint(equalTo: checklist.leadingAnchor, constant: -2),
-            colorWell.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            colorWell.widthAnchor.constraint(equalToConstant: 26),
-            colorWell.heightAnchor.constraint(equalToConstant: 21),
-            status.trailingAnchor.constraint(equalTo: colorWell.leadingAnchor, constant: -3),
+            colorButton.trailingAnchor.constraint(equalTo: checklist.leadingAnchor, constant: -2),
+            colorButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            colorButton.widthAnchor.constraint(equalToConstant: 26),
+            colorButton.heightAnchor.constraint(equalToConstant: 22),
+            status.trailingAnchor.constraint(equalTo: colorButton.leadingAnchor, constant: -3),
             status.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 6),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -3)
         ])
-        applyColor(nil)
+        applyAppearance(theme: nil, color: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
@@ -353,62 +352,147 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         noteUndo.removeAllActions()
         isEmpty = note.text.isEmpty
         updateStatus()
+        updateCheckboxFonts()
         updateTextColor()
     }
 
-    func applyColor(_ color: ModuleBackground.Color?) {
-        renderColor(color)
-        colorWell.color = paper
-    }
-
-    private func renderColor(_ color: ModuleBackground.Color?) {
+    func applyAppearance(theme: ModuleTheme?, color: ModuleBackground.Color?) {
+        let oldFont = bodyFont
+        self.theme = theme
         appliedColor = color
-        paper = color?.appKitColor ?? Self.yellow
-        let dark = color?.prefersLightText == true
+        let colors = theme?.scratchpadColors
+        let base = color ?? colors.map { ModuleBackground.Color(hex: $0.paper) }
+        paper = base?.appKitColor ?? Self.yellow
+        let dark = base?.prefersLightText == true
         appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        ink = dark ? .white : .black
-        let headerColor = color == nil ? NSColor(srgbRed: 1, green: 0.89, blue: 0.51, alpha: 1)
-            : paper.blended(withFraction: 0.12, of: dark ? .black : .white) ?? paper
+        let headerColor: NSColor
+        if color == nil, let colors {
+            ink = ModuleBackground.Color(hex: colors.text).appKitColor
+            headerColor = ModuleBackground.Color(hex: colors.header).appKitColor
+        } else if color == nil {
+            ink = .black
+            headerColor = NSColor(srgbRed: 1, green: 0.89, blue: 0.51, alpha: 1)
+        } else {
+            ink = dark ? .white : .black
+            let band = paper.blended(withFraction: 0.14, of: .black) ?? paper
+            headerColor = !dark && ModuleBackground.Color(band)?.prefersLightText == true ? paper : band
+        }
+        let vaporwave = theme?.usesSpaceMono == true
+        bodyFont = vaporwave ? SpaceMono.font(size: 13) : .systemFont(ofSize: 13)
+        title.font = vaporwave ? SpaceMono.font(size: 15, bold: true)
+            : NSFont(name: "Noteworthy-Bold", size: 17) ?? .systemFont(ofSize: 17, weight: .semibold)
+        status.font = vaporwave ? SpaceMono.font(size: 10) : .systemFont(ofSize: 10)
         header.layer?.backgroundColor = headerColor.cgColor
         rule.layer?.backgroundColor = ink.withAlphaComponent(0.22).cgColor
         title.textColor = ink
         status.textColor = ink
+        checklist.contentTintColor = ink
         editor.insertionPointColor = ink
         editor.linkTextAttributes = [.foregroundColor: ink, .underlineStyle: NSUnderlineStyle.single.rawValue]
         editor.typingAttributes = plainAttributes
+        if oldFont != bodyFont {
+            updateStoredFont()
+            updateCheckboxFonts()
+        }
         updateTextColor()
         needsDisplay = true
     }
 
-    @objc private func showColorWheel() {
+    @objc private func showColorPalette() {
+        if palette.isShown {
+            palette.performClose(nil)
+            return
+        }
+        let label = NSTextField(labelWithString: "Sticky note colors")
+        label.font = .systemFont(ofSize: 12, weight: .semibold)
+        let swatches = stickyColors.enumerated().map { index, swatch in
+            let color = ModuleBackground.Color(hex: swatch.hex)
+            let selected = appliedColor == color
+            let chip = NSImage(size: CGSize(width: 34, height: 32), flipped: false) { rect in
+                let shape = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
+                color.appKitColor.setFill()
+                shape.fill()
+                NSColor.black.withAlphaComponent(0.20).setStroke()
+                shape.stroke()
+                if selected {
+                    let check = NSBezierPath()
+                    check.move(to: CGPoint(x: 11, y: 16))
+                    check.line(to: CGPoint(x: 15, y: 12))
+                    check.line(to: CGPoint(x: 23, y: 21))
+                    check.lineWidth = 1.8
+                    NSColor.black.setStroke()
+                    check.stroke()
+                }
+                return true
+            }
+            let button = NSButton(image: chip, target: self, action: #selector(chooseStickyColor(_:)))
+            button.isBordered = false
+            button.tag = index
+            button.toolTip = swatch.name
+            button.setAccessibilityLabel(selected ? "\(swatch.name), selected" : swatch.name)
+            return button
+        }
+        let firstRow = NSStackView(views: Array(swatches.prefix(5)))
+        let secondRow = NSStackView(views: Array(swatches.suffix(5)))
+        firstRow.spacing = 5
+        secondRow.spacing = 5
+        let follow = NSButton(checkboxWithTitle: "Match theme", target: self, action: #selector(chooseStickyColor(_:)))
+        follow.tag = -1
+        follow.state = appliedColor == nil ? .on : .off
+        let stack = NSStackView(views: [label, firstRow, secondRow, follow])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        stack.edgeInsets = NSEdgeInsets(top: 11, left: 12, bottom: 12, right: 12)
+        let controller = NSViewController()
+        controller.view = stack
+        palette.contentViewController = controller
+        palette.contentSize = stack.fittingSize
         NSApp.activate()
-        colorWell.activate(true)
-        let panel = NSColorPanel.shared
-        panel.mode = .wheel
-        panel.isContinuous = true
-        panel.makeKeyAndOrderFront(nil)
+        palette.show(relativeTo: colorButton.bounds, of: colorButton, preferredEdge: .minY)
     }
 
-    @objc private func changeColor() {
-        guard let color = ModuleBackground.Color(colorWell.color), color != appliedColor else { return }
-        renderColor(color)
-        onColorChange?(color)
+    @objc private func chooseStickyColor(_ sender: NSButton) {
+        let color = stickyColors.indices.contains(sender.tag) ? ModuleBackground.Color(hex: stickyColors[sender.tag].hex) : nil
+        let changed = color != appliedColor
+        endColorEditing()
+        if changed {
+            applyAppearance(theme: theme, color: color)
+            onColorChange?(color)
+        }
+        focus()
     }
 
-    func endColorEditing() {
-        guard colorWell.isActive else { return }
-        colorWell.deactivate()
-        NSColorPanel.shared.orderOut(nil)
-    }
+    func endColorEditing() { if palette.isShown { palette.performClose(nil) } }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         if newWindow == nil { endColorEditing() }
         super.viewWillMove(toWindow: newWindow)
     }
 
-    @objc private func resetColor() {
-        applyColor(nil)
-        onColorChange?(nil)
+    private func updateStoredFont() {
+        guard let storage = editor.textStorage, storage.length > 0 else { return }
+        storage.addAttribute(.font, value: bodyFont, range: NSRange(location: 0, length: storage.length))
+    }
+
+    private func updateCheckboxFonts() {
+        guard let storage = editor.textStorage, storage.length > 0 else { return }
+        let text = storage.string as NSString
+        let symbols = CharacterSet(charactersIn: "☐☑")
+        var remainder = NSRange(location: 0, length: storage.length)
+        storage.beginEditing()
+        defer { storage.endEditing() }
+        while remainder.length > 0 {
+            let symbol = text.rangeOfCharacter(from: symbols, options: [], range: remainder)
+            guard symbol.location != NSNotFound else { break }
+            let line = text.lineRange(for: symbol)
+            let font = line.location == symbol.location ? Self.checkboxFont : bodyFont
+            if storage.attribute(.font, at: symbol.location, effectiveRange: nil) as? NSFont != font {
+                storage.addAttribute(.font, value: font, range: symbol)
+            }
+            let next = NSMaxRange(symbol)
+            remainder = NSRange(location: next, length: text.length - next)
+        }
     }
 
     private func updateTextColor() {
@@ -470,6 +554,8 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     func textDidChange(_ notification: Notification) {
         guard let storage = editor.textStorage else { return }
         editor.typingAttributes = plainAttributes
+        if noteUndo.isUndoing || noteUndo.isRedoing { updateStoredFont() }
+        updateCheckboxFonts()
         updateTextColor()
         isEmpty = storage.length == 0
         onChange?(ScratchpadNote(storage))

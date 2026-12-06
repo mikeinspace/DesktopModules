@@ -23,8 +23,9 @@ internal static class Visuals
 
     internal static SolidColorBrush Brush(string value) => new(ReadColor(value));
 
-    internal static (Brush ink, Brush quiet, Brush line) Palette(Color color)
+    internal static (Brush ink, Brush quiet, Brush line) Palette(Color color, ModuleTheme? theme = null)
     {
+        if (theme?.TextColor is string accent) return (Brush(accent), Brush(accent), Brush("#45C0FF60"));
         return IsDark(color) ? (Brush("#FFF7EF"), Brush("#D3C7BC"), Brush("#38FFFFFF"))
             : (Brush("#211C1A"), Brush("#625650"), Brush("#3628211E"));
     }
@@ -124,8 +125,11 @@ internal static class Visuals
 
     internal static readonly ControlTemplate FileSelection = CreateFileSelection();
     internal static readonly DrawingImage ColorWheel = CreateColorWheel();
+    internal static readonly FontFamily SpaceMono = new(new Uri(AppContext.BaseDirectory), "./Fonts/#Space Mono");
     internal static readonly Geometry OutlinedFolder = Geometry.Parse(
         "M 2,13 L 2,4 A 2,2 0 0 1 4,2 L 7,2 L 9,4 L 16,4 A 2,2 0 0 1 18,6 L 18,13 A 2,2 0 0 1 16,15 L 4,15 A 2,2 0 0 1 2,13 Z");
+    internal static readonly Geometry FoldedNote = Geometry.Parse(
+        "M 12,1.5 L 4,1.5 Q 2,1.5 2,3.5 L 2,12.5 Q 2,14.5 4,14.5 L 9.5,14.5 L 14,10 L 14,3.5 Q 14,1.5 12,1.5 Z M 9.5,14.5 L 9.5,11 Q 9.5,10 10.5,10 L 14,10");
 
     private static DrawingImage CreateColorWheel()
     {
