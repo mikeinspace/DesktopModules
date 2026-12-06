@@ -19,6 +19,14 @@ Movable, resizable desktop panels for files, folders, and notes.
 
 ### macOS screenshots
 
+The Studio module showing its linked folder.
+
+![Studio at its linked folder, with the Assets folder and three files](docs/screenshots/macos-linked-folder.jpg)
+
+Double-click **Assets** to browse it in the module. Use the back arrow or the **Studio** breadcrumb to return.
+
+![Studio browsing Assets, with a back arrow and a Studio breadcrumb above the files](docs/screenshots/macos-folder-navigation.jpg)
+
 Five modules share one desktop spot with coloured divider tabs.
 
 ![Desktop Modules with five coloured top dividers](docs/screenshots/macos-divider-stack.jpg)
