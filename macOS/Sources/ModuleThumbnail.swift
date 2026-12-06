@@ -97,10 +97,10 @@ final class ModuleSurface: NSView {
         let border = NSColor.separatorColor
         outline.frame = body
         outline.borderColor = border.withAlphaComponent(border.alphaComponent * background.opacity).cgColor
-        outline.borderWidth = 0.5
-        outline.cornerRadius = 18
+        outline.borderWidth = tabStripHeight == 0 ? 0.5 : 1
+        outline.cornerRadius = tabStripHeight == 0 ? 18 : 15
         outline.cornerCurve = .continuous
-        backdrop.cornerRadius = 18
+        backdrop.cornerRadius = outline.cornerRadius
         backdrop.cornerCurve = .continuous
         CATransaction.commit()
     }

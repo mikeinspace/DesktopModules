@@ -263,9 +263,13 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private let gridScroll = NSScrollView()
     private let viewToggle = PanelButton()
     private let more = PanelButton()
+    private let addTab = PanelButton()
     private let header = PanelHandle()
     private let dividerTabs = DividerTabs(frame: .zero)
     private lazy var dividerTabsHeight = dividerTabs.heightAnchor.constraint(equalToConstant: 0)
+    private lazy var addTabWidth = addTab.widthAnchor.constraint(equalToConstant: 0)
+    private lazy var headerTop = header.topAnchor.constraint(equalTo: dividerTabs.bottomAnchor, constant: 5)
+    private lazy var headerHeight = header.heightAnchor.constraint(equalToConstant: 36)
     private let resize = PanelHandle(symbol: "arrow.up.left.and.arrow.down.right")
     private let surface = ModuleSurface()
     private var appearanceEditor: ModuleAppearanceEditor?
@@ -331,6 +335,14 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         more.action = #selector(showModuleMenu(_:))
         more.isBordered = false
         more.toolTip = "Module options"
+        addTab.image = symbolImage("plus", description: "Add Module to Stack")
+        addTab.imagePosition = .imageOnly
+        addTab.isBordered = false
+        addTab.isHidden = true
+        addTab.target = self
+        addTab.action = #selector(showStackPicker(_:))
+        addTab.toolTip = "Add Module to Stack"
+        addTab.setAccessibilityLabel("Add Module to Stack")
         viewToggle.target = self
         viewToggle.action = #selector(toggleView)
         viewToggle.isBordered = false
@@ -423,29 +435,26 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         let body = NSView()
         dividerTabs.isHidden = true
         dividerTabs.onSelect = { [weak self] in self?.onSelectTab?($0) }
-        dividerTabs.onAdd = { [weak self] button in
-            self?.addToStackMenu?()?.popUp(positioning: nil, at: CGPoint(x: 0, y: button.bounds.minY), in: button)
-        }
         for view in [dividerTabs, header, body, count, linkedLabel, folderPath, linkedCount, resize] as [NSView] { surface.addSubview(view) }
         for view in [dropArea, divider, scratchpad] as [NSView] { body.addSubview(view) }
-        for view in [headerIcon, title, viewToggle, scratchpadButton, more] as [NSView] { header.addSubview(view) }
+        for view in [headerIcon, title, viewToggle, scratchpadButton, addTab, more] as [NSView] { header.addSubview(view) }
         dropArea.addSubview(scroll)
         dropArea.addSubview(gridScroll)
         dropArea.addSubview(empty)
         dropArea.layer?.masksToBounds = true
-        for view in [dividerTabs, header, headerIcon, title, viewToggle, scratchpadButton, more, body,
+        for view in [dividerTabs, header, headerIcon, title, viewToggle, scratchpadButton, addTab, more, body,
                      dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, resize, scroll, gridScroll, empty] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         NSLayoutConstraint.activate([
             dividerTabs.topAnchor.constraint(equalTo: surface.topAnchor),
-            dividerTabs.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 13),
-            dividerTabs.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -10),
+            dividerTabs.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 14),
+            dividerTabs.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -14),
             dividerTabsHeight,
-            header.topAnchor.constraint(equalTo: dividerTabs.bottomAnchor, constant: 5),
+            headerTop,
             header.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 13),
             header.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -10),
-            header.heightAnchor.constraint(equalToConstant: 36),
+            headerHeight,
             headerIcon.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 2),
             headerIcon.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             headerIcon.widthAnchor.constraint(equalToConstant: 16),
@@ -454,13 +463,17 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             title.trailingAnchor.constraint(lessThanOrEqualTo: viewToggle.leadingAnchor, constant: -6),
             title.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             viewToggle.trailingAnchor.constraint(equalTo: scratchpadButton.leadingAnchor, constant: -2),
-            scratchpadButton.trailingAnchor.constraint(equalTo: more.leadingAnchor, constant: -2),
+            scratchpadButton.trailingAnchor.constraint(equalTo: addTab.leadingAnchor, constant: -2),
             scratchpadButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             scratchpadButton.widthAnchor.constraint(equalToConstant: 27),
             scratchpadButton.heightAnchor.constraint(equalToConstant: 27),
             viewToggle.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             viewToggle.widthAnchor.constraint(equalToConstant: 27),
             viewToggle.heightAnchor.constraint(equalToConstant: 27),
+            addTab.trailingAnchor.constraint(equalTo: more.leadingAnchor),
+            addTab.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            addTabWidth,
+            addTab.heightAnchor.constraint(equalToConstant: 28),
             more.trailingAnchor.constraint(equalTo: header.trailingAnchor),
             more.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             more.widthAnchor.constraint(equalToConstant: 28),
@@ -605,14 +618,18 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private var usesListView: Bool { module.usesListView == true }
     private var positionLocked: Bool { module.stack?.locked ?? (module.positionLocked == true) }
 
-    func configureStack(_ membership: ModuleStackMembership?, tabs: [ModuleStackTab], canAdd: Bool, soloFrame: CGRect) {
+    func configureStack(_ membership: ModuleStackMembership?, tabs: [ModuleStackTab], soloFrame: CGRect) {
         let wasStacked = module.stack != nil
         module.stack = membership
         module.frame = soloFrame
         dividerTabs.isHidden = membership == nil
         dividerTabsHeight.constant = membership == nil ? 0 : DividerTabs.height
         surface.tabStripHeight = dividerTabsHeight.constant
-        dividerTabs.show(tabs, canAdd: canAdd)
+        dividerTabs.show(tabs)
+        addTab.isHidden = membership == nil
+        addTabWidth.constant = membership == nil ? 0 : 29
+        headerHeight.constant = membership == nil ? 36 : 44
+        headerTop.constant = membership == nil ? 5 : 0
         updatingStackFrame = true
         panel.minSize.height = membership == nil ? 160 : 160 + DividerTabs.height
         if membership != nil || wasStacked {
@@ -626,6 +643,14 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         updatingStackFrame = false
         updatePositionLock()
         updateScratchpadLayout()
+    }
+
+    @objc private func showStackPicker(_ sender: NSButton) {
+        let menu = addToStackMenu?() ?? NSMenu()
+        if menu.items.isEmpty {
+            menu.addItem(NSMenuItem(title: "All modules are in this stack.", action: nil, keyEquivalent: ""))
+        }
+        menu.popUp(positioning: nil, at: CGPoint(x: 0, y: sender.bounds.minY), in: sender)
     }
 
     private func updatePositionLock() {
@@ -690,6 +715,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         headerIcon.contentTintColor = ink
         viewToggle.contentTintColor = theme?.textColor
         more.contentTintColor = theme?.textColor
+        addTab.contentTintColor = ink
         resize.imageView?.contentTintColor = ink
         scratchpadButton.contentTintColor = theme?.textColor ?? (module.scratchpad?.isOpen == true ? .labelColor : .secondaryLabelColor)
         scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)

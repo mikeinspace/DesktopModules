@@ -15,7 +15,7 @@ struct ModuleStackTab: Equatable {
 }
 
 enum ModuleStacks {
-    static let tabHeight: CGFloat = 36
+    static let tabHeight: CGFloat = 40
     static func members(_ id: UUID, in modules: [DesktopModule]) -> [Int] {
         modules.indices.filter { modules[$0].stack?.id == id }.sorted {
             let left = modules[$0].stack!.order

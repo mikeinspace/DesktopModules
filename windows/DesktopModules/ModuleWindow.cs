@@ -55,14 +55,16 @@ internal sealed class ModuleWindow : Window
     private readonly Button _view = Visuals.IconButton("\uE8FD", "Switch to list view");
     private readonly Button _noteButton = Visuals.IconButton("", "Show scratchpad");
     private const double StackTabHeight = ModuleStacks.TabHeight;
-    private static readonly (string Fill, string Ink)[] TabColors =
+    private static readonly (string Fill, string Ink, string Edge)[] TabColors =
     [
-        ("#183C74", "#F6FAFF"), ("#F3C34E", "#2E2308"), ("#754E45", "#FFF4EE"),
-        ("#EF943F", "#2F220B"), ("#BAD46C", "#202A0D")
+        ("#183C74", "#F6FAFF", "#5E8BC0"), ("#F3C34E", "#2E2308", "#FFE199"), ("#754E45", "#FFF4EE", "#B38B79"),
+        ("#EF943F", "#2F220B", "#FFBD78"), ("#BAD46C", "#202A0D", "#E2F4AC")
     ];
     private readonly RowDefinition _tabRow = new() { Height = new GridLength(0) };
-    private readonly DockPanel _tabBand = new() { Visibility = Visibility.Collapsed, LastChildFill = true };
-    private readonly StackPanel _tabButtons = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
+    private readonly RowDefinition _headerRow = new() { Height = new GridLength(37) };
+    private readonly ScrollViewer _tabBand = new() { Visibility = Visibility.Collapsed, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, CanContentScroll = false, PanningMode = PanningMode.HorizontalOnly };
+    private readonly UniformGrid _tabButtons = new() { Rows = 1, VerticalAlignment = VerticalAlignment.Bottom };
     private readonly Button _addTab = Visuals.IconButton("\uE710", "Add Module to Stack");
     private (Guid Id, string Name, bool Selected)[] _tabIdentity = [];
     private bool _hadStack;
@@ -108,14 +110,14 @@ internal sealed class ModuleWindow : Window
         var shell = new Grid();
         shell.RowDefinitions.Add(_tabRow);
         shell.RowDefinitions.Add(new RowDefinition());
-        _tabBand.Margin = new Thickness(13, 2, 10, 0);
+        _tabBand.Margin = new Thickness(12, 0, 12, 0);
         shell.Children.Add(_tabBand);
         Grid.SetRow(_frame, 1);
         shell.Children.Add(_frame);
         Content = shell;
         _hadStack = module.Stack is not null;
         var content = new Grid { Margin = new Thickness(10, 3, 10, 0) };
-        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(37) });
+        content.RowDefinitions.Add(_headerRow);
         content.RowDefinitions.Add(new RowDefinition());
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(33) });
         _frame.Child = content;
@@ -194,23 +196,21 @@ internal sealed class ModuleWindow : Window
 
     private void BuildStackBar()
     {
-        _addTab.Width = 25;
-        _addTab.Background = Visuals.Brush("#2D3544");
-        _addTab.Foreground = Brushes.White;
-        _addTab.VerticalAlignment = VerticalAlignment.Bottom;
         _addTab.Click += (_, _) =>
         {
             var menu = new ContextMenu { PlacementTarget = _addTab, Placement = PlacementMode.Bottom };
             foreach (Module target in _app.StackTargets(_module)) Add(menu, target.Name, () => _app.AttachTab(_module, target));
-            if (menu.Items.Count > 0) menu.IsOpen = true;
+            if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = "All modules are in this stack.", IsEnabled = false });
+            menu.IsOpen = true;
         };
-        DockPanel.SetDock(_addTab, Dock.Right);
-        _tabBand.Children.Add(_addTab);
-        _tabBand.Children.Add(new ScrollViewer
-        {
-            Content = _tabButtons, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, CanContentScroll = false, PanningMode = PanningMode.HorizontalOnly
-        });
+        _tabBand.Content = _tabButtons;
+        _tabBand.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) UpdateTabWidths(); };
+    }
+
+    private void UpdateTabWidths()
+    {
+        double width = Math.Max(_tabBand.ViewportWidth, _tabIdentity.Length * 58);
+        if (double.IsFinite(width) && _tabButtons.Width != width) _tabButtons.Width = width;
     }
 
     internal void ConfigureStack(Module[] modules)
@@ -218,8 +218,10 @@ internal sealed class ModuleWindow : Window
         ModuleStackMembership? stack = _module.Stack;
         bool stacked = stack is not null;
         _tabRow.Height = new GridLength(stacked ? StackTabHeight : 0);
+        _headerRow.Height = new GridLength(stacked ? 44 : 37);
+        _frame.CornerRadius = new CornerRadius(stacked ? 15 : 17);
         _tabBand.Visibility = stacked ? Visibility.Visible : Visibility.Collapsed;
-        _addTab.IsEnabled = _app.StackTargets(_module).Any();
+        _addTab.Visibility = _tabBand.Visibility;
         var identity = modules.Select(module => (module.Id, module.Name, module == _module)).ToArray();
         if (!_tabIdentity.SequenceEqual(identity))
         {
@@ -234,11 +236,11 @@ internal sealed class ModuleWindow : Window
                 {
                     Content = new TextBlock { Text = module.Name, TextTrimming = TextTrimming.CharacterEllipsis },
                     Background = Visuals.Brush(colors.Fill), Foreground = Visuals.Brush(colors.Ink),
-                    BorderBrush = Visuals.Brush(selected ? "#C7FFFFFF" : "#55FFFFFF"),
-                    BorderThickness = new Thickness(selected ? 1.5 : 0.5), MaxWidth = 132, MinWidth = 53,
-                    Height = selected ? 31 : 26, Margin = new Thickness(0, 0, 3, 0),
-                    VerticalAlignment = VerticalAlignment.Bottom, FontSize = 11,
-                    FontWeight = selected ? FontWeights.Bold : FontWeights.Medium, ToolTip = module.Name
+                    BorderBrush = Visuals.Brush(colors.Edge),
+                    BorderThickness = new Thickness(1, 1, 1, 0), MinWidth = 54,
+                    Height = selected ? StackTabHeight : 34, Margin = new Thickness(2, 0, 2, 0),
+                    VerticalAlignment = VerticalAlignment.Bottom, FontSize = 13,
+                    FontWeight = selected ? FontWeights.Bold : FontWeights.Medium, ToolTip = module.Name, Tag = selected
                 };
                 button.Template = DividerTabTemplate;
                 System.Windows.Automation.AutomationProperties.SetName(button, selected ? $"{module.Name}, selected tab" : $"{module.Name}, tab");
@@ -246,6 +248,7 @@ internal sealed class ModuleWindow : Window
                 _tabButtons.Children.Add(button);
                 if (selected) Dispatcher.BeginInvoke(() => button.BringIntoView(), DispatcherPriority.Loaded);
             }
+            UpdateTabWidths();
         }
         _settingStackFrame = true;
         try
@@ -272,18 +275,37 @@ internal sealed class ModuleWindow : Window
     private static ControlTemplate CreateDividerTabTemplate()
     {
         var border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(7, 7, 1, 1));
-        border.SetValue(Border.PaddingProperty, new Thickness(8, 1, 8, 0));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(10, 10, 0, 0));
+        border.SetValue(Border.PaddingProperty, new Thickness(7, 1, 7, 0));
         foreach (var property in new[] { Border.BackgroundProperty, Border.BorderBrushProperty, Border.BorderThicknessProperty })
             border.SetBinding(property, new System.Windows.Data.Binding(property.Name)
             {
                 RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)
             });
+        var content = new FrameworkElementFactory(typeof(Grid));
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
         presenter.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
         presenter.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
-        border.AppendChild(presenter);
-        return new ControlTemplate(typeof(Button)) { VisualTree = border };
+        var underline = new FrameworkElementFactory(typeof(Border), "ActiveTabUnderline");
+        underline.SetValue(WidthProperty, 13d);
+        underline.SetValue(HeightProperty, 2d);
+        underline.SetValue(Border.CornerRadiusProperty, new CornerRadius(1));
+        underline.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        underline.SetValue(VerticalAlignmentProperty, VerticalAlignment.Bottom);
+        underline.SetValue(MarginProperty, new Thickness(0, 0, 0, 4));
+        underline.SetValue(VisibilityProperty, Visibility.Collapsed);
+        underline.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding(nameof(Foreground))
+        {
+            RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)
+        });
+        content.AppendChild(presenter);
+        content.AppendChild(underline);
+        border.AppendChild(content);
+        var template = new ControlTemplate(typeof(Button)) { VisualTree = border };
+        var active = new Trigger { Property = TagProperty, Value = true };
+        active.Setters.Add(new Setter(VisibilityProperty, Visibility.Visible, "ActiveTabUnderline"));
+        template.Triggers.Add(active);
+        return template;
     }
 
     private DockPanel BuildHeader()
@@ -293,7 +315,7 @@ internal sealed class ModuleWindow : Window
         _noteButton.Content = _noteGlyph;
         _noteButton.Click += (_, _) => ToggleNotes();
         _view.Click += (_, _) => { _module.ListView = !_module.ListView; RefreshFiles(true); _app.QueueSave(); };
-        foreach (var button in new[] { _more, _noteButton, _view })
+        foreach (var button in new[] { _more, _addTab, _noteButton, _view })
         {
             DockPanel.SetDock(button, Dock.Right);
             header.Children.Add(button);
@@ -552,7 +574,7 @@ internal sealed class ModuleWindow : Window
         _noteGlyph.Stroke = palette.ink;
         _notes.ApplyAppearance();
         _footer.Foreground = _empty.Foreground = palette.quiet;
-        foreach (var button in new[] { _view, _noteButton, _more }) button.Foreground = palette.ink;
+        foreach (var button in new[] { _view, _noteButton, _addTab, _more }) button.Foreground = palette.ink;
         _noteButton.ToolTip = _module.NotesOpen ? "Hide scratchpad" : "Show scratchpad";
     }
 

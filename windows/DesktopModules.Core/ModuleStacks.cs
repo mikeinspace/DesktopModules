@@ -9,7 +9,7 @@ public sealed record ModuleStackMembership(Guid Id, int Order, bool Selected, do
 
 public static class ModuleStacks
 {
-    public const double TabHeight = 36;
+    public const double TabHeight = 40;
     public static Module[] Members(IEnumerable<Module> modules, Guid id) =>
         modules.Where(module => module.Stack?.Id == id).OrderBy(module => module.Stack!.Order).ToArray();
 

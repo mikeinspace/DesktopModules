@@ -196,8 +196,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                     return ModuleStackTab(id: tab.id, name: tab.name, selected: tab.stack?.selected == true)
                 }
             } ?? []
-            controller.configureStack(stack, tabs: tabs, canAdd: modules.contains { $0.id != module.id && $0.stack == nil },
-                                      soloFrame: adjustedFrame(module.frame))
+            controller.configureStack(stack, tabs: tabs, soloFrame: adjustedFrame(module.frame))
             if modulesVisible, stack?.selected != false, !controller.panel.isVisible {
                 controller.panel.orderFrontRegardless()
             }
