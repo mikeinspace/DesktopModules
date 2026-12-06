@@ -55,18 +55,14 @@ internal sealed class ModuleWindow : Window
     private readonly Button _view = Visuals.IconButton("\uE8FD", "Switch to list view");
     private readonly Button _noteButton = Visuals.IconButton("", "Show scratchpad");
     private const double StackTabHeight = ModuleStacks.TabHeight;
-    private static readonly (string Fill, string Ink, string Edge)[] TabColors =
-    [
-        ("#183C74", "#F6FAFF", "#5E8BC0"), ("#F3C34E", "#2E2308", "#FFE199"), ("#754E45", "#FFF4EE", "#B38B79"),
-        ("#EF943F", "#2F220B", "#FFBD78"), ("#BAD46C", "#202A0D", "#E2F4AC")
-    ];
+    private const double StackTabWidth = 110;
     private readonly RowDefinition _tabRow = new() { Height = new GridLength(0) };
     private readonly RowDefinition _headerRow = new() { Height = new GridLength(37) };
     private readonly ScrollViewer _tabBand = new() { Visibility = Visibility.Collapsed, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, CanContentScroll = false, PanningMode = PanningMode.HorizontalOnly };
-    private readonly UniformGrid _tabButtons = new() { Rows = 1, VerticalAlignment = VerticalAlignment.Bottom };
+    private readonly StackPanel _tabButtons = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
     private readonly Button _addTab = Visuals.IconButton("\uE710", "Add Module to Stack");
-    private (Guid Id, string Name, bool Selected)[] _tabIdentity = [];
+    private (Guid Id, string Name, bool Selected, string Color, string? Theme)[] _tabIdentity = [];
     private bool _hadStack;
     private bool _settingStackFrame;
     private readonly System.Windows.Shapes.Path _noteGlyph = new()
@@ -204,13 +200,22 @@ internal sealed class ModuleWindow : Window
             menu.IsOpen = true;
         };
         _tabBand.Content = _tabButtons;
-        _tabBand.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) UpdateTabWidths(); };
+        _tabBand.ScrollChanged += (_, e) =>
+        {
+            if (e.ViewportWidthChange != 0) RevealSelectedTab();
+        };
+        _tabBand.PreviewMouseWheel += (_, e) =>
+        {
+            if (_tabBand.ScrollableWidth <= 0) return;
+            _tabBand.ScrollToHorizontalOffset(_tabBand.HorizontalOffset - Math.Sign(e.Delta) * StackTabWidth);
+            e.Handled = true;
+        };
     }
 
-    private void UpdateTabWidths()
+    private void RevealSelectedTab()
     {
-        double width = Math.Max(_tabBand.ViewportWidth, _tabIdentity.Length * 58);
-        if (double.IsFinite(width) && _tabButtons.Width != width) _tabButtons.Width = width;
+        if (_tabButtons.Children.OfType<Button>().FirstOrDefault(button => button.Tag is true) is Button selected)
+            Dispatcher.BeginInvoke(() => selected.BringIntoView(), DispatcherPriority.Loaded);
     }
 
     internal void ConfigureStack(Module[] modules)
@@ -222,22 +227,23 @@ internal sealed class ModuleWindow : Window
         _frame.CornerRadius = new CornerRadius(stacked ? 15 : 17);
         _tabBand.Visibility = stacked ? Visibility.Visible : Visibility.Collapsed;
         _addTab.Visibility = _tabBand.Visibility;
-        var identity = modules.Select(module => (module.Id, module.Name, module == _module)).ToArray();
+        var identity = modules.Select(module => (module.Id, module.Name, module == _module, module.Color, module.Theme)).ToArray();
         if (!_tabIdentity.SequenceEqual(identity))
         {
             _tabIdentity = identity;
             _tabButtons.Children.Clear();
-            for (int index = 0; index < modules.Length; index++)
+            foreach (Module module in modules)
             {
-                Module module = modules[index];
                 bool selected = module == _module;
-                var colors = TabColors[index % TabColors.Length];
+                Color fill = Visuals.ReadColor(module.Color);
+                Brush ink = Visuals.Palette(fill, ModuleTheme.Find(module.Theme)).ink;
+                Color edge = Visuals.Blend(fill, Visuals.IsDark(fill) ? Colors.White : Colors.Black, 0.33);
                 var button = new Button
                 {
                     Content = new TextBlock { Text = module.Name, TextTrimming = TextTrimming.CharacterEllipsis },
-                    Background = Visuals.Brush(colors.Fill), Foreground = Visuals.Brush(colors.Ink),
-                    BorderBrush = Visuals.Brush(colors.Edge),
-                    BorderThickness = new Thickness(1, 1, 1, 0), MinWidth = 54,
+                    Background = new SolidColorBrush(fill), Foreground = ink,
+                    BorderBrush = new SolidColorBrush(edge),
+                    BorderThickness = new Thickness(1, 1, 1, 0), Width = StackTabWidth,
                     Height = selected ? StackTabHeight : 34, Margin = new Thickness(2, 0, 2, 0),
                     VerticalAlignment = VerticalAlignment.Bottom, FontSize = 13,
                     FontWeight = selected ? FontWeights.Bold : FontWeights.Medium, ToolTip = module.Name, Tag = selected
@@ -246,9 +252,8 @@ internal sealed class ModuleWindow : Window
                 System.Windows.Automation.AutomationProperties.SetName(button, selected ? $"{module.Name}, selected tab" : $"{module.Name}, tab");
                 button.Click += (_, _) => _app.SelectTab(module);
                 _tabButtons.Children.Add(button);
-                if (selected) Dispatcher.BeginInvoke(() => button.BringIntoView(), DispatcherPriority.Loaded);
             }
-            UpdateTabWidths();
+            RevealSelectedTab();
         }
         _settingStackFrame = true;
         try
@@ -812,14 +817,16 @@ internal sealed class ModuleWindow : Window
             int iconSize = _module.IconSize;
             Prompt.Appearance(_module, this, () =>
             {
+                bool colorsChanged = color != _module.Color || theme != _module.Theme;
                 ApplyAppearance();
-                if (color != _module.Color || theme != _module.Theme || iconSize != _module.IconSize)
+                if (colorsChanged || iconSize != _module.IconSize)
                 {
                     color = _module.Color;
                     theme = _module.Theme;
                     iconSize = _module.IconSize;
                     RefreshFiles(true);
                 }
+                if (colorsChanged && _module.Stack is not null) _app.SyncStackWindows();
                 _app.QueueSave();
             });
         });
@@ -833,6 +840,7 @@ internal sealed class ModuleWindow : Window
                 preset.ApplyTo(_module);
                 ApplyAppearance();
                 RefreshFiles(true);
+                if (_module.Stack is not null) _app.SyncStackWindows();
                 _app.QueueSave();
             };
             saved.Items.Add(item);

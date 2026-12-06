@@ -175,7 +175,11 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                 modules[member].stack?.locked = group.locked
             }
         }
-        if module.name != previous.name || module.stack?.locked != previous.stack?.locked { syncStackWindows() }
+        let tabAppearanceChanged = module.stack != nil &&
+            (module.background?.color != previous.background?.color || module.background?.theme != previous.background?.theme)
+        if module.name != previous.name || module.stack?.locked != previous.stack?.locked || tabAppearanceChanged {
+            syncStackWindows()
+        }
         save()
     }
 
@@ -193,7 +197,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             let tabs: [ModuleStackTab] = stack.map { membership in
                 ModuleStacks.members(membership.id, in: modules).map { index in
                     let tab = modules[index]
-                    return ModuleStackTab(id: tab.id, name: tab.name, selected: tab.stack?.selected == true)
+                    return ModuleStackTab(id: tab.id, name: tab.name, selected: tab.stack?.selected == true,
+                                          color: tab.background?.color, theme: tab.background?.theme)
                 }
             } ?? []
             controller.configureStack(stack, tabs: tabs, soloFrame: adjustedFrame(module.frame))

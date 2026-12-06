@@ -61,15 +61,13 @@ private final class DividerTabButton: NSButton {
 
 final class DividerTabs: NSView {
     static let height = ModuleStacks.tabHeight
-    private static let colors: [(fill: UInt32, ink: UInt32, edge: UInt32)] = [
-        (0x183c74, 0xf6faff, 0x5e8bc0), (0xf3c34e, 0x2e2308, 0xffe199), (0x754e45, 0xfff4ee, 0xb38b79),
-        (0xef943f, 0x2f220b, 0xffbd78), (0xbad46c, 0x202a0d, 0xe2f4ac)
-    ]
+    static let tabWidth: CGFloat = 110
     private let scroll = NSScrollView()
     private let document = NSView()
     private var tabs: [ModuleStackTab] = []
     private var buttons: [NSButton] = []
     private var revealSelection = false
+    private var previousViewportWidth: CGFloat = 0
     var onSelect: ((UUID) -> Void)?
 
     override init(frame: CGRect) {
@@ -88,13 +86,22 @@ final class DividerTabs: NSView {
     func show(_ entries: [ModuleStackTab]) {
         guard entries != tabs else { return }
         tabs = entries
+        renderTabs()
+    }
+
+    private func renderTabs() {
+        var systemFill = NSColor.windowBackgroundColor
+        NSApp.effectiveAppearance.performAsCurrentDrawingAppearance {
+            systemFill = NSColor.windowBackgroundColor.usingColorSpace(.sRGB) ?? .white
+        }
         buttons.forEach { $0.removeFromSuperview() }
-        buttons = entries.enumerated().map { index, entry in
-            let color = Self.colors[index % Self.colors.count]
+        buttons = tabs.enumerated().map { index, entry in
+            let fill = entry.color?.appKitColor ?? systemFill
+            let dark = ModuleBackground.Color(fill)?.prefersLightText == true
+            let ink = entry.theme?.textColor ?? (dark ? .white : .black)
+            let edge = fill.blended(withFraction: 0.33, of: dark ? .white : .black) ?? ink
             let button = DividerTabButton(title: entry.name,
-                ink: ModuleBackground.Color(hex: color.ink).appKitColor,
-                fill: ModuleBackground.Color(hex: color.fill).appKitColor,
-                edge: ModuleBackground.Color(hex: color.edge).appKitColor,
+                ink: ink, fill: fill, edge: edge,
                 selected: entry.selected, target: self, action: #selector(selectModule(_:)))
             button.tag = index
             document.addSubview(button)
@@ -104,20 +111,28 @@ final class DividerTabs: NSView {
         needsLayout = true
     }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        if tabs.contains(where: { $0.color == nil }) { renderTabs() }
+    }
+
     override func layout() {
         super.layout()
         scroll.frame = bounds
         var x: CGFloat = 0
         let available = scroll.contentView.bounds.width
-        let count = CGFloat(max(1, buttons.count))
         let gap: CGFloat = 4
-        let width = max(54, (available - (count - 1) * gap) / count)
+        let width = Self.tabWidth
         for (index, button) in buttons.enumerated() {
             let selected = tabs[index].selected
             button.frame = CGRect(x: x, y: 0, width: width, height: selected ? Self.height : 34)
             x += width + gap
         }
         document.setFrameSize(CGSize(width: max(available, x - gap), height: bounds.height))
+        if previousViewportWidth != available {
+            previousViewportWidth = available
+            revealSelection = true
+        }
         if revealSelection, let index = tabs.firstIndex(where: \.selected) {
             document.scrollToVisible(buttons[index].frame)
             revealSelection = false

@@ -12,6 +12,8 @@ struct ModuleStackTab: Equatable {
     let id: UUID
     let name: String
     let selected: Bool
+    let color: ModuleBackground.Color?
+    let theme: ModuleTheme?
 }
 
 enum ModuleStacks {
