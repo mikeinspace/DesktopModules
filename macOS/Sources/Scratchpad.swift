@@ -72,6 +72,8 @@ final class ScratchpadTextView: NSTextView {
     var onDropHighlight: ((Bool) -> Void)?
     var onDropFiles: (([URL], Int) -> Bool)?
     var onClickMarker: ((Int) -> Bool)?
+    private var hoverTrackingArea: NSTrackingArea?
+    private var hoveringCheckbox = false
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var needsPanelToBecomeKey: Bool { true }
@@ -105,14 +107,60 @@ final class ScratchpadTextView: NSTextView {
         breakUndoCoalescing()
     }
 
-    override func resetCursorRects() {
-        super.resetCursorRects()
-        for rect in checkboxCursorRects() {
-            addCursorRect(rect, cursor: .arrow)
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverTrackingArea { removeTrackingArea(hoverTrackingArea) }
+        let tracking = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .activeAlways, .mouseMoved, .mouseEnteredAndExited],
+                                      owner: self, userInfo: nil)
+        addTrackingArea(tracking)
+        hoverTrackingArea = tracking
+    }
+
+    override func cursorUpdate(with event: NSEvent) {
+        if marker(at: convert(event.locationInWindow, from: nil)) != nil {
+            hoveringCheckbox = true
+            NSCursor.arrow.set()
+        } else {
+            hoveringCheckbox = false
+            super.cursorUpdate(with: event)
         }
     }
 
-    func checkboxCursorRects() -> [NSRect] {
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        updateHoverCursor(with: event)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        updateHoverCursor(with: event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if event.trackingArea === hoverTrackingArea { hoveringCheckbox = false }
+        super.mouseExited(with: event)
+    }
+
+    private func updateHoverCursor(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if marker(at: point) != nil {
+            hoveringCheckbox = true
+            NSCursor.arrow.set()
+        } else if hoveringCheckbox {
+            hoveringCheckbox = false
+            let index = characterIndexForInsertion(at: point)
+            let hasLink = textStorage.map {
+                index >= 0 && index < $0.length && $0.attribute(.link, at: index, effectiveRange: nil) != nil
+            } ?? false
+            (hasLink ? NSCursor.pointingHand : NSCursor.iBeam).set()
+        }
+    }
+
+    private func marker(at point: NSPoint) -> Int? {
+        checkboxHitTargets().first { $0.rect.contains(point) }?.location
+    }
+
+    func checkboxHitTargets() -> [(rect: NSRect, location: Int)] {
         let text = string as NSString
         let viewport = visibleRect
         guard text.length > 0, !viewport.isEmpty, let layoutManager, let textContainer else { return [] }
@@ -122,20 +170,20 @@ final class ScratchpadTextView: NSTextView {
         let visibleCharacters = layoutManager.characterRange(forGlyphRange: visibleGlyphs, actualGlyphRange: nil)
         guard visibleCharacters.length > 0, visibleCharacters.location < text.length else { return [] }
         var line = text.lineRange(for: NSRange(location: visibleCharacters.location, length: 0))
-        var rectangles: [NSRect] = []
+        var targets: [(rect: NSRect, location: Int)] = []
         while line.length > 0, line.location < NSMaxRange(visibleCharacters) {
             if scratchpadMarker(in: text, at: line.location) != nil {
                 let glyph = layoutManager.glyphRange(forCharacterRange: NSRange(location: line.location, length: 1),
                                                      actualCharacterRange: nil)
                 let rect = layoutManager.boundingRect(forGlyphRange: glyph, in: textContainer)
-                    .offsetBy(dx: origin.x, dy: origin.y).intersection(viewport)
-                if !rect.isEmpty { rectangles.append(rect) }
+                    .offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -1, dy: 0).intersection(viewport)
+                if !rect.isEmpty { targets.append((rect, line.location)) }
             }
             let next = NSMaxRange(line)
             guard next < text.length else { break }
             line = text.lineRange(for: NSRange(location: next, length: 0))
         }
-        return rectangles
+        return targets
     }
 
     override func didChangeText() {
@@ -144,16 +192,7 @@ final class ScratchpadTextView: NSTextView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        if let layoutManager, let textContainer, let onClickMarker, layoutManager.numberOfGlyphs > 0 {
-            let point = convert(event.locationInWindow, from: nil)
-            let textPoint = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
-            let glyph = layoutManager.glyphIndex(for: textPoint, in: textContainer)
-            if glyph < layoutManager.numberOfGlyphs,
-               layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: textContainer)
-                .contains(textPoint), onClickMarker(layoutManager.characterIndexForGlyph(at: glyph)) {
-                return
-            }
-        }
+        if let marker = marker(at: convert(event.locationInWindow, from: nil)), onClickMarker?(marker) == true { return }
         super.mouseDown(with: event)
     }
 
@@ -234,7 +273,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     private let header = NSView()
     private let rule = NSView()
     private static let yellow = NSColor(srgbRed: 1, green: 0.94, blue: 0.69, alpha: 1)
-    private static let checkboxFont = NSFont(name: "AppleSymbols", size: 16) ?? .systemFont(ofSize: 16)
+    private static let checkboxFont = NSFont(name: "AppleSymbols", size: 21) ?? .systemFont(ofSize: 21)
     private var paper = yellow
     private var appliedColor: ModuleBackground.Color?
     private var theme: ModuleTheme?

@@ -88,9 +88,21 @@ internal sealed class Scratchpad : Border
             else e.CancelCommand();
         });
         _editor.TextChanged += (_, _) => Save();
+        bool hoveringCheckbox = false;
         _editor.PreviewMouseMove += (_, e) =>
-            _editor.Cursor = HitCheckbox(e.GetPosition(_editor)) is null ? Cursors.IBeam : Cursors.Arrow;
-        _editor.MouseLeave += (_, _) => _editor.ClearValue(CursorProperty);
+        {
+            bool overCheckbox = HitCheckbox(e.GetPosition(_editor)) is not null;
+            if (overCheckbox == hoveringCheckbox) return;
+            hoveringCheckbox = overCheckbox;
+            Mouse.UpdateCursor();
+        };
+        _editor.MouseLeave += (_, _) => { hoveringCheckbox = false; Mouse.UpdateCursor(); };
+        AddHandler(Mouse.QueryCursorEvent, new QueryCursorEventHandler((_, e) =>
+        {
+            if (!_editor.IsMouseOver || HitCheckbox(e.GetPosition(_editor)) is null) return;
+            e.Cursor = Cursors.Arrow;
+            e.Handled = true;
+        }), handledEventsToo: true);
         _editor.PreviewMouseLeftButtonDown += (_, e) =>
         {
             if (HitCheckbox(e.GetPosition(_editor)) is not Paragraph line) return;
@@ -257,7 +269,7 @@ internal sealed class Scratchpad : Border
 
     private Paragraph? HitCheckbox(Point point)
     {
-        var position = _editor.GetPositionFromPoint(point, false);
+        var position = _editor.GetPositionFromPoint(point, true);
         Paragraph? line = position?.Paragraph;
         TextRange? marker = line is null ? null : Marker(line);
         if (marker is null) return null;
@@ -265,6 +277,7 @@ internal sealed class Scratchpad : Border
         Rect right = marker.End.GetCharacterRect(LogicalDirection.Backward);
         if (left.IsEmpty || right.IsEmpty) return null;
         left.Union(right);
+        left.Inflate(1, 0);
         return left.Contains(point) ? line : null;
     }
 
@@ -281,7 +294,7 @@ internal sealed class Scratchpad : Border
     {
         if (Marker(line) is not TextRange marker) return;
         marker.ApplyPropertyValue(TextElement.FontFamilyProperty, CheckboxFont);
-        marker.ApplyPropertyValue(TextElement.FontSizeProperty, 17d);
+        marker.ApplyPropertyValue(TextElement.FontSizeProperty, 22d);
     }
 
     private void Toggle(Paragraph? line, bool insert)

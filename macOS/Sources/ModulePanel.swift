@@ -287,6 +287,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         panel.delegate = self
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         panel.hidesOnDeactivate = false
+        panel.acceptsMouseMovedEvents = true
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
