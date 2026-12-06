@@ -30,7 +30,7 @@ internal sealed class ModuleWindow : Window
     private readonly Grid _body = new();
     private readonly DockPanel _folderBrowser = new();
     private readonly Border _folderNavigation = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(3, 0, 5, 0),
-        Margin = new Thickness(0, 0, 0, 2), Visibility = Visibility.Collapsed };
+        Margin = new Thickness(0, 0, 0, 5), Visibility = Visibility.Collapsed };
     private readonly DockPanel _breadcrumbs = new();
     private readonly Button _folderBack = Visuals.IconButton("\uE72B", "Go to parent folder");
     private readonly List<string> _folderTrail = [];

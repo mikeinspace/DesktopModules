@@ -324,6 +324,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private let dropArea = DropArea()
     private let folderBar = NSStackView()
     private lazy var folderBarHeight = folderBar.heightAnchor.constraint(equalToConstant: 0)
+    private lazy var folderBarBottomGap = dropArea.topAnchor.constraint(equalTo: folderBar.bottomAnchor)
     private let folderBack = PanelButton()
     private var folderTrail: [String] = []
     private var folderBarLabels: [String] = []
@@ -546,7 +547,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             folderBar.trailingAnchor.constraint(equalTo: dropArea.trailingAnchor),
             folderBar.topAnchor.constraint(equalTo: body.topAnchor),
             folderBarHeight,
-            dropArea.topAnchor.constraint(equalTo: folderBar.bottomAnchor),
+            folderBarBottomGap,
             dropArea.leadingAnchor.constraint(equalTo: body.leadingAnchor),
             scroll.topAnchor.constraint(equalTo: dropArea.topAnchor, constant: 4),
             scroll.bottomAnchor.constraint(equalTo: dropArea.bottomAnchor, constant: -4),
@@ -877,6 +878,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         let visible = module.linkedFolder != nil && !folderTrail.isEmpty
         folderBar.isHidden = !visible
         folderBarHeight.constant = visible ? 33 : 0
+        folderBarBottomGap.constant = visible ? 5 : 0
         let labels = visible ? [module.name] + folderTrail : []
         guard labels != folderBarLabels else { return }
         folderBarLabels = labels
