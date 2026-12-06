@@ -1079,7 +1079,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         } else {
             dropIcon.image = symbolImage(linking ? "folder.badge.plus" : "link")
             dropLabel.stringValue = linking ? "Drop a file or folder to link its location" : "Drop files or folders"
-            setupModeButton.title = linking ? "Use Shortcuts" : "Link on Next Drop"
+            setupModeButton.title = linking ? "Use Shortcuts" : "Use a Linked Folder"
         }
     }
 
@@ -1633,7 +1633,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             } else {
                 menu.addItem(makeMenuItem("Add Files or Folders…", action: #selector(pickFiles)))
                 if module.files.isEmpty {
-                    menu.addItem(makeMenuItem("Link on Next Drop", action: #selector(enableLinkOnDrop)))
+                    menu.addItem(makeMenuItem("Use a Linked Folder", action: #selector(enableLinkOnDrop)))
                 }
             }
         }

@@ -1125,7 +1125,7 @@ internal sealed class ModuleWindow : Window
         Add(menu, _module.Folder is null ? "Link to Folder…" : "Change Linked Folder…", ChooseFolder);
         if (_module.Folder is not null) Add(menu, "Unlink Folder", () => SetFolder(null));
         else if (_module.LinkOnFirstDrop) Add(menu, "Use Shortcuts", () => SetFolder(null));
-        else if (_module.Shortcuts.Count == 0) Add(menu, "Link on Next Drop", EnableLinkOnDrop);
+        else if (_module.Shortcuts.Count == 0) Add(menu, "Use a Linked Folder", EnableLinkOnDrop);
         menu.Items.Add(new Separator());
         Add(menu, "Remove Module…", () => _app.RemoveModule(_module));
         menu.IsOpen = true;
@@ -1148,7 +1148,7 @@ internal sealed class ModuleWindow : Window
         {
             _emptyIcon.Text = linking ? "\uE8B7" : "\uE71B";
             _empty.Text = linking ? "Drop a file or folder to link its location" : "Drop files or folders";
-            _setupModeButton.Content = linking ? "Use Shortcuts" : "Link on Next Drop";
+            _setupModeButton.Content = linking ? "Use Shortcuts" : "Use a Linked Folder";
         }
     }
 
