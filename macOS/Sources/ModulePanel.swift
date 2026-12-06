@@ -339,14 +339,16 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private var module: DesktopModule
     private let headerIcon = NSImageView()
     private let title = NSTextField(labelWithString: "")
-    private let dropLabel = NSTextField(labelWithString: "")
+    private let dropIcon = NSImageView()
+    private let dropLabel = NSTextField(wrappingLabelWithString: "")
+    private let dropNote = NSTextField(wrappingLabelWithString: "Shortcuts only. Files stay in place.")
     private let count = NSTextField(labelWithString: "")
     private let linkedLabel = NSTextField(labelWithString: "Linked folder:")
     private let folderPath = PanelButton()
     private lazy var folderPathWidth = folderPath.widthAnchor.constraint(equalToConstant: 0)
     private let linkedCount = NSTextField(labelWithString: "")
     private let empty = NSStackView()
-    private let useShortcuts = PanelButton()
+    private let setupModeButton = PanelButton()
     private let moveNotice = NSStackView()
     private let moveMessage = NSTextField(labelWithString: "")
     private let undoMove = PanelButton()
@@ -485,22 +487,23 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         folderPathWidth.priority = .defaultHigh
         let footerHeight: CGFloat = 33
 
-        let dropIcon = NSImageView(image: symbolImage("arrow.down.document"))
-        dropIcon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 25, weight: .light)
-        dropIcon.contentTintColor = accent
-        dropLabel.textColor = .secondaryLabelColor
+        dropIcon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 23, weight: .light)
+        dropIcon.setAccessibilityElement(false)
         dropLabel.font = .systemFont(ofSize: 12, weight: .medium)
+        dropLabel.alignment = .center
+        dropNote.font = .systemFont(ofSize: 11)
+        dropNote.alignment = .center
         empty.orientation = .vertical
         empty.alignment = .centerX
-        empty.spacing = 8
+        empty.spacing = 4
         empty.addArrangedSubview(dropIcon)
         empty.addArrangedSubview(dropLabel)
-        useShortcuts.title = "Use Shortcuts"
-        useShortcuts.bezelStyle = .rounded
-        useShortcuts.controlSize = .small
-        useShortcuts.target = self
-        useShortcuts.action = #selector(unlinkFolder)
-        empty.addArrangedSubview(useShortcuts)
+        empty.addArrangedSubview(dropNote)
+        setupModeButton.bezelStyle = .rounded
+        setupModeButton.controlSize = .small
+        setupModeButton.target = self
+        setupModeButton.action = #selector(toggleSetupMode)
+        empty.addArrangedSubview(setupModeButton)
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("file"))
         column.minWidth = 100
@@ -635,6 +638,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             gridScroll.trailingAnchor.constraint(equalTo: dropArea.trailingAnchor, constant: -4),
             empty.centerXAnchor.constraint(equalTo: dropArea.centerXAnchor),
             empty.centerYAnchor.constraint(equalTo: dropArea.centerYAnchor),
+            dropLabel.widthAnchor.constraint(lessThanOrEqualTo: dropArea.widthAnchor, constant: -12),
+            dropNote.widthAnchor.constraint(lessThanOrEqualTo: dropArea.widthAnchor, constant: -12),
             count.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 15),
             count.trailingAnchor.constraint(lessThanOrEqualTo: resize.leadingAnchor, constant: -4),
             count.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -footerHeight / 2),
@@ -860,6 +865,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         linkedCount.textColor = secondary
         linkedLabel.textColor = ink
         dropLabel.textColor = secondary
+        dropNote.textColor = secondary
+        dropIcon.contentTintColor = theme?.textColor ?? dropArea.accent
         headerIcon.contentTintColor = ink
         viewToggle.contentTintColor = theme?.textColor
         more.contentTintColor = theme?.textColor
@@ -890,7 +897,6 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         panel.title = module.name
         title.stringValue = module.name
         headerIcon.image = symbolImage(module.linkedFolder == nil ? "square.grid.2x2.fill" : "folder")
-        useShortcuts.isHidden = module.linkedFolder != nil || module.linkOnFirstDrop != true
         updateViewMode()
         surface.applyBackground(module.background ?? ModuleBackground())
         applyTheme()
@@ -900,8 +906,6 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             title.toolTip = module.name
             updateFolderBar()
             dropArea.acceptsItems = true
-            dropLabel.stringValue = module.linkOnFirstDrop == true
-                ? "Drop a file or folder to link its location" : "Drop files or folders"
             showItems(module.files.map(\.url))
         }
     }
@@ -921,7 +925,6 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         updateFolderBar()
         if let (_, contents) = resolved {
             dropArea.acceptsItems = true
-            dropLabel.stringValue = "Drop files here to move them"
             showItems(module.orderedFolderItems(contents, subfolder: subfolder))
             if !usesListView && panel.isVisible {
                 for case let item as ModuleThumbnail in grid.visibleItems() {
@@ -931,7 +934,6 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             }
         } else {
             dropArea.acceptsItems = false
-            dropLabel.stringValue = "Linked folder unavailable"
             showItems([])
         }
     }
@@ -1053,6 +1055,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             folderPath.isEnabled = dropArea.acceptsItems
         }
         empty.isHidden = !urls.isEmpty
+        if urls.isEmpty { updateEmptyState() }
         if urls != displayedURLs {
             let selection = selectedItems
             displayedURLs = urls
@@ -1063,6 +1066,21 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         }
         scroll.isHidden = urls.isEmpty || !usesListView
         gridScroll.isHidden = urls.isEmpty || usesListView
+    }
+
+    private func updateEmptyState() {
+        let linking = module.linkOnFirstDrop == true
+        let linked = module.linkedFolder != nil
+        setupModeButton.isHidden = linked
+        dropNote.isHidden = linked || linking
+        if linked {
+            dropIcon.image = symbolImage(dropArea.acceptsItems ? "tray.and.arrow.down" : "exclamationmark.triangle")
+            dropLabel.stringValue = dropArea.acceptsItems ? "Drop files here to move them" : "Linked folder unavailable"
+        } else {
+            dropIcon.image = symbolImage(linking ? "folder.badge.plus" : "link")
+            dropLabel.stringValue = linking ? "Drop a file or folder to link its location" : "Drop files or folders"
+            setupModeButton.title = linking ? "Use Shortcuts" : "Link on Next Drop"
+        }
     }
 
     private func refreshIconPositions() {
@@ -1691,6 +1709,11 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     @objc private func unlinkFolder() { setLinkedFolder(nil) }
+
+    @objc private func toggleSetupMode() {
+        if module.linkOnFirstDrop == true { unlinkFolder() }
+        else { enableLinkOnDrop() }
+    }
 
     @objc private func enableLinkOnDrop() {
         module.linkOnFirstDrop = true

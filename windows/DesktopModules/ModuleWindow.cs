@@ -46,8 +46,13 @@ internal sealed class ModuleWindow : Window
         Background = Brushes.Transparent, AllowDrop = true };
     private readonly StackPanel _emptyState = new() { HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _useShortcuts = new() { Content = "Use Shortcuts", HorizontalAlignment = HorizontalAlignment.Center,
-        Margin = new Thickness(0, 0, 0, 4), Padding = new Thickness(8, 3, 8, 3), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _emptyIcon = new() { HorizontalAlignment = HorizontalAlignment.Center,
+        FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 23, IsHitTestVisible = false };
+    private readonly TextBlock _emptyNote = new() { Text = "Shortcuts only. Files stay in place.", FontSize = 11,
+        TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 0, 6, 4),
+        Visibility = Visibility.Collapsed };
+    private readonly Button _setupModeButton = new() { HorizontalAlignment = HorizontalAlignment.Center,
+        Margin = new Thickness(0, 1, 0, 1), Padding = new Thickness(8, 3, 8, 3), Visibility = Visibility.Collapsed };
     private readonly Border _moveNotice = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(3),
         Padding = new Thickness(6, 3, 5, 3), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
         Visibility = Visibility.Collapsed };
@@ -79,7 +84,7 @@ internal sealed class ModuleWindow : Window
         HorizontalAlignment = HorizontalAlignment.Left, HorizontalContentAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
         Padding = new Thickness(0), Cursor = Cursors.Hand, Visibility = Visibility.Collapsed };
     private readonly TextBlock _empty = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(9), FontSize = 13 };
+        TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 4, 6, 4), FontSize = 13 };
     private readonly TextBlock _resizeGlyph = new() { FontFamily = new FontFamily("Segoe Fluent Icons"), Text = "\uE740",
         FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _view = Visuals.IconButton("\uE8FD", "Switch to list view");
@@ -375,9 +380,15 @@ internal sealed class ModuleWindow : Window
     {
         var content = new Grid { Margin = new Thickness(4) };
         content.Children.Add(_files);
+        _emptyState.Children.Add(_emptyIcon);
         _emptyState.Children.Add(_empty);
-        _emptyState.Children.Add(_useShortcuts);
-        _useShortcuts.Click += (_, _) => SetFolder(null);
+        _emptyState.Children.Add(_emptyNote);
+        _emptyState.Children.Add(_setupModeButton);
+        _setupModeButton.Click += (_, _) =>
+        {
+            if (_module.LinkOnFirstDrop) SetFolder(null);
+            else EnableLinkOnDrop();
+        };
         content.Children.Add(_emptyState);
         content.Children.Add(_dropDestination);
         var noticeContent = new DockPanel();
@@ -699,7 +710,8 @@ internal sealed class ModuleWindow : Window
         _linkedFolderIcon.Stroke = palette.ink;
         _noteGlyph.Stroke = palette.ink;
         _notes.ApplyAppearance();
-        _footer.Foreground = _empty.Foreground = palette.quiet;
+        _footer.Foreground = _empty.Foreground = _emptyNote.Foreground = palette.quiet;
+        _emptyIcon.Foreground = palette.ink;
         foreach (var button in new[] { _view, _noteButton, _addTab, _more }) button.Foreground = palette.ink;
         _noteButton.ToolTip = _module.NotesOpen ? "Hide scratchpad" : "Show scratchpad";
     }
@@ -858,10 +870,8 @@ internal sealed class ModuleWindow : Window
             _folderPath.IsEnabled = folderError is null;
             System.Windows.Automation.AutomationProperties.SetName(_folderPath, "Open linked folder, " + directory);
         }
-        _empty.Text = folderError ?? (_module.Folder is not null ? "Drop files here to move them" :
-            _module.LinkOnFirstDrop ? "Drop a file or folder to link its location" : "Drop files or folders");
         _emptyState.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        _useShortcuts.Visibility = _module.Folder is null && _module.LinkOnFirstDrop ? Visibility.Visible : Visibility.Collapsed;
+        if (items.Length == 0) UpdateEmptyState(folderError);
         _files.Visibility = items.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (!force && folderError == _folderError && items.SequenceEqual(_snapshot, StringComparer.Ordinal)) return;
         _folderError = folderError;
@@ -1115,15 +1125,39 @@ internal sealed class ModuleWindow : Window
         Add(menu, _module.Folder is null ? "Link to Folder…" : "Change Linked Folder…", ChooseFolder);
         if (_module.Folder is not null) Add(menu, "Unlink Folder", () => SetFolder(null));
         else if (_module.LinkOnFirstDrop) Add(menu, "Use Shortcuts", () => SetFolder(null));
-        else if (_module.Shortcuts.Count == 0) Add(menu, "Link on Next Drop", () =>
-        {
-            _module.LinkOnFirstDrop = true;
-            RefreshFiles();
-            _app.QueueSave();
-        });
+        else if (_module.Shortcuts.Count == 0) Add(menu, "Link on Next Drop", EnableLinkOnDrop);
         menu.Items.Add(new Separator());
         Add(menu, "Remove Module…", () => _app.RemoveModule(_module));
         menu.IsOpen = true;
+    }
+
+    private void UpdateEmptyState(string? folderError)
+    {
+        bool linked = _module.Folder is not null;
+        bool linking = _module.LinkOnFirstDrop;
+        _setupModeButton.Visibility = linked ? Visibility.Collapsed : Visibility.Visible;
+        _emptyNote.Visibility = linked || linking ? Visibility.Collapsed : Visibility.Visible;
+        System.Windows.Automation.AutomationProperties.SetName(_emptyIcon,
+            linked ? "Linked folder" : linking ? "Folder linking" : "Shortcuts");
+        if (linked)
+        {
+            _emptyIcon.Text = folderError is null ? "\uE896" : "\uE7BA";
+            _empty.Text = folderError ?? "Drop files here to move them";
+        }
+        else
+        {
+            _emptyIcon.Text = linking ? "\uE8B7" : "\uE71B";
+            _empty.Text = linking ? "Drop a file or folder to link its location" : "Drop files or folders";
+            _setupModeButton.Content = linking ? "Use Shortcuts" : "Link on Next Drop";
+        }
+    }
+
+    private void EnableLinkOnDrop()
+    {
+        if (_app.IsMoving) return;
+        _module.LinkOnFirstDrop = true;
+        RefreshFiles();
+        _app.QueueSave();
     }
 
     private void ChooseFolder()
