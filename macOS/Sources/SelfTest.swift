@@ -92,6 +92,12 @@ private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: D
     precondition(LinkedFolder.browsingChild(named: "Photos", in: destination)?.path == movedPhotos.path)
     precondition(LinkedFolder.browsingChild(named: "..", in: destination) == nil)
     precondition(LinkedFolder.browsingChild(named: "Notes.txt", in: destination) == nil)
+    let source = ModuleSearch.Source(moduleID: module.id, module: module.name, folder: destination, shortcuts: [])
+    let results = ModuleSearch.find(in: [source], matching: "captions")
+    precondition(results.count == 1 && results[0].folderTrail == ["Photos"])
+    precondition(results[0].url.lastPathComponent == "captions.txt")
+    precondition(ModuleSearch.find(in: [source], matching: "").allSatisfy { $0.folderTrail.isEmpty })
+    precondition(ModuleSearch.find(in: [source], matching: "captions", cancelled: { true }).isEmpty)
     var ordering = linkedModule
     ordering.setItemOrder(["Notes.txt"], in: "")
     ordering.setItemOrder(["captions.txt"], in: "Photos")

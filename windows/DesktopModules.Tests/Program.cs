@@ -21,6 +21,15 @@ try
     browser.Reorder(browser.Items(assets), logo, cover, false, assets);
     Check(browser.Items(assets).SequenceEqual([logo, cover]));
     Check(browser.FolderOrder.SequenceEqual(["Assets"]));
+    var searchResult = FolderSearch.Find(folder, "Logo").Single();
+    Check(searchResult.Path == logo && searchResult.Trail.SequenceEqual(["Assets"]));
+    Check(FolderSearch.Find(folder, "").All(result => result.Trail.Length == 0));
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        try { FolderSearch.Find(folder, "Logo", cancelled.Token).ToArray(); throw new InvalidOperationException("Search ignored cancellation"); }
+        catch (OperationCanceledException) { }
+    }
     Check(Module.FolderForDrop([folder]) == folder);
     Check(Module.FolderForDrop([first, second]) == desktop);
     Check(File.Exists(first) && File.Exists(second));
@@ -40,12 +49,13 @@ try
     var service = new FileMoves(path => !Path.Exists(path) ? null
         : Directory.Exists(path) ? path : File.ReadAllText(path));
     Check(service.MoveInto([first, second], folder).Count == 0 && service.CanUndo);
+    Guid batch = service.UndoBatch ?? throw new InvalidOperationException("Missing undo batch");
     Check(!File.Exists(first) && File.Exists(Path.Combine(folder, "One.txt")));
     File.WriteAllText(first, "collision");
-    Check(service.Undo().Count == 1 && service.CanUndo);
+    Check(service.Undo().Count == 1 && service.CanUndo && service.UndoBatch == batch);
     Check(File.ReadAllText(first) == "collision" && File.ReadAllText(second) == "two");
     File.Delete(first);
-    Check(service.Undo().Count == 0 && !service.CanUndo && File.ReadAllText(first) == "one");
+    Check(service.Undo().Count == 0 && !service.CanUndo && service.UndoBatch is null && File.ReadAllText(first) == "one");
     try { FileMoves.Rename(first, "Two.txt"); throw new InvalidOperationException("Rename replaced a file"); }
     catch (IOException) { }
     var layout = new Module { Folder = folder, NotesOpen = true, NoteWidth = 232,

@@ -20,7 +20,7 @@ struct LinkedFolder {
         return child
     }
 
-    static func forDrop(_ items: [URL]) throws -> LinkedFolder {
+    static func forDrop(_ items: [URL], validateContents: Bool = true) throws -> LinkedFolder {
         var destination: LinkedFolder?
         for item in items {
             let source = try sourceLocation(for: item)
@@ -32,7 +32,7 @@ struct LinkedFolder {
             destination = folder
         }
         guard let destination else { throw FolderError.invalidFile }
-        _ = try destination.contents()
+        if validateContents { _ = try destination.contents() }
         return destination
     }
 

@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -12,39 +15,64 @@ namespace DesktopModules.Windows;
 
 internal static class Prompt
 {
-    internal sealed record FileResult(Guid Module, string Name, string Path);
+    internal sealed record FileResult(Guid Module, string Name, string Path, string[] Trail);
 
-    internal static FileResult? FindFile(FileResult[] results)
+    internal static FileResult? FindFile(Func<string, CancellationToken, IEnumerable<FileResult>> find)
     {
         var window = Window("Find a File", null);
-        var stack = new StackPanel { Margin = new Thickness(16), Width = 350 };
+        var stack = new StackPanel { Margin = new Thickness(16), Width = 455 };
         var search = new TextBox { Padding = new Thickness(5), Margin = new Thickness(0, 0, 0, 8) };
         System.Windows.Automation.AutomationProperties.SetName(search, "File or folder name");
         var files = new ListBox { MinHeight = 120, MaxHeight = 270 };
         stack.Children.Add(new TextBlock { Text = "File or folder name", Margin = new Thickness(0, 0, 0, 4) });
         stack.Children.Add(search);
         stack.Children.Add(files);
+        var status = new TextBlock { Margin = new Thickness(1, 4, 0, 0), Foreground = SystemColors.GrayTextBrush };
+        stack.Children.Add(status);
         var go = Buttons(stack, window, "Show in Module");
         go.Click += (_, _) => window.DialogResult = true;
         files.MouseDoubleClick += (_, _) => { if (files.SelectedItem is ListBoxItem) window.DialogResult = true; };
         files.SelectionChanged += (_, _) => go.IsEnabled = files.SelectedItem is ListBoxItem;
-        void Filter()
+        CancellationTokenSource? pending = null;
+        async Task Filter()
         {
+            pending?.Cancel();
+            var job = new CancellationTokenSource();
+            pending = job;
             files.Items.Clear();
+            go.IsEnabled = false;
+            status.Text = "Searching…";
             string query = search.Text.Trim();
-            foreach (var item in results.Where(item => Path.GetFileName(item.Path).Contains(query, StringComparison.CurrentCultureIgnoreCase))
-                         .OrderBy(item => Path.GetFileName(item.Path), StringComparer.CurrentCultureIgnoreCase).Take(150))
+            try
             {
-                files.Items.Add(new ListBoxItem { Tag = item, ToolTip = item.Path,
-                    Content = $"{Path.GetFileName(item.Path)}    —    {item.Name}" });
+                if (query.Length > 0) await Task.Delay(140, job.Token);
+                var results = await Task.Run(() => find(query, job.Token)
+                    .OrderBy(item => Path.GetFileName(item.Path), StringComparer.CurrentCultureIgnoreCase)
+                    .ThenBy(item => item.Path, StringComparer.CurrentCultureIgnoreCase).Take(150).ToArray(), job.Token);
+                if (pending != job || job.IsCancellationRequested) return;
+                foreach (var item in results)
+                {
+                    var row = new StackPanel { Margin = new Thickness(1, 2, 1, 2) };
+                    row.Children.Add(new TextBlock { Text = Path.GetFileName(item.Path), FontWeight = FontWeights.SemiBold });
+                    row.Children.Add(new TextBlock { Text = $"{item.Name} · {Path.GetDirectoryName(item.Path)}",
+                        Foreground = SystemColors.GrayTextBrush, TextTrimming = TextTrimming.CharacterEllipsis });
+                    files.Items.Add(new ListBoxItem { Tag = item, ToolTip = item.Path, Content = row,
+                        HorizontalContentAlignment = HorizontalAlignment.Stretch });
+                }
+                status.Text = files.Items.Count == 0 ? "No matching files" : "";
+                if (files.Items.Count > 0) files.SelectedIndex = 0;
             }
-            if (files.Items.Count > 0) files.SelectedIndex = 0;
-            go.IsEnabled = files.SelectedItem is ListBoxItem;
+            catch (OperationCanceledException) { }
+            finally
+            {
+                if (pending == job) pending = null;
+                job.Dispose();
+            }
         }
-        search.TextChanged += (_, _) => Filter();
-        Filter();
+        search.TextChanged += async (_, _) => await Filter();
+        window.Closed += (_, _) => pending?.Cancel();
         window.Content = stack;
-        window.Loaded += (_, _) => search.Focus();
+        window.Loaded += async (_, _) => { search.Focus(); await Filter(); };
         return window.ShowDialog() == true ? (files.SelectedItem as ListBoxItem)?.Tag as FileResult : null;
     }
 
@@ -88,7 +116,8 @@ internal static class Prompt
         stack.Children.Add(theme);
 
         var color = new Button { Content = "Background color", Padding = new Thickness(9, 5, 9, 5),
-            HorizontalContentAlignment = HorizontalAlignment.Left, Background = Visuals.Brush(module.Color) };
+            HorizontalContentAlignment = HorizontalAlignment.Left, BorderThickness = new Thickness(1),
+            BorderBrush = SystemColors.ControlDarkDarkBrush, Background = Visuals.Brush(module.Color) };
         void SyncColor()
         {
             color.Background = Visuals.Brush(module.Color);

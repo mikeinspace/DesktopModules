@@ -164,10 +164,26 @@ struct ModuleIconSize: Equatable {
     var listRowHeight: CGFloat { max(23, listIconSize + 10) }
 }
 
+private final class ColorWellOutline: NSView {
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let outline = bounds.insetBy(dx: 0.75, dy: 0.75)
+        NSColor.labelColor.withAlphaComponent(0.55).setStroke()
+        let border = NSBezierPath(roundedRect: outline, xRadius: outline.height / 2, yRadius: outline.height / 2)
+        border.lineWidth = 1.25
+        border.stroke()
+    }
+}
+
 final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 350, height: 287),
                                 styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
     private let colorWell = NSColorWell(style: .minimal)
+    private let colorOutline = ColorWellOutline()
     private let themePicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let stylePicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let gradientSlider = NSSlider(value: 24, minValue: 0, maxValue: 100, target: nil, action: nil)
@@ -211,6 +227,8 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         colorWell.target = self
         colorWell.action = #selector(changeColor)
         colorWell.setAccessibilityLabel(colorLabel.stringValue)
+        colorWell.translatesAutoresizingMaskIntoConstraints = false
+        colorOutline.addSubview(colorWell)
         themePicker.addItem(withTitle: "Custom")
         for theme in ModuleTheme.allCases {
             themePicker.addItem(withTitle: theme.rawValue)
@@ -243,7 +261,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         let done = NSButton(title: "Done", target: self, action: #selector(close))
         done.keyEquivalent = "\r"
         panel.defaultButtonCell = done.cell as? NSButtonCell
-        for view in [themeLabel, themePicker, colorLabel, styleLabel, stylePicker, transparencyLabel, iconSizeLabel, colorWell, transparencySlider,
+        for view in [themeLabel, themePicker, colorLabel, styleLabel, stylePicker, transparencyLabel, iconSizeLabel, colorOutline, transparencySlider,
                      iconSizeSlider, transparencyValue, iconSizeValue, gradientLabel, gradientSlider, gradientValue,
                      imageLabel, imageButton, removeImageButton, reset, done] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -256,16 +274,20 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             themePicker.leadingAnchor.constraint(equalTo: stylePicker.leadingAnchor),
             themePicker.trailingAnchor.constraint(equalTo: stylePicker.trailingAnchor),
             colorLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 18),
-            colorLabel.centerYAnchor.constraint(equalTo: colorWell.centerYAnchor),
-            colorWell.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -18),
-            colorWell.topAnchor.constraint(equalTo: themePicker.bottomAnchor, constant: 9),
-            colorWell.widthAnchor.constraint(equalToConstant: 52),
-            colorWell.heightAnchor.constraint(equalToConstant: 24),
+            colorLabel.centerYAnchor.constraint(equalTo: colorOutline.centerYAnchor),
+            colorOutline.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -18),
+            colorOutline.topAnchor.constraint(equalTo: themePicker.bottomAnchor, constant: 9),
+            colorOutline.widthAnchor.constraint(equalToConstant: 52),
+            colorOutline.heightAnchor.constraint(equalToConstant: 24),
             styleLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
             styleLabel.centerYAnchor.constraint(equalTo: stylePicker.centerYAnchor),
-            stylePicker.topAnchor.constraint(equalTo: colorWell.bottomAnchor, constant: 8),
+            stylePicker.topAnchor.constraint(equalTo: colorOutline.bottomAnchor, constant: 8),
             stylePicker.leadingAnchor.constraint(equalTo: transparencySlider.leadingAnchor),
-            stylePicker.trailingAnchor.constraint(equalTo: colorWell.trailingAnchor),
+            stylePicker.trailingAnchor.constraint(equalTo: colorOutline.trailingAnchor),
+            colorWell.leadingAnchor.constraint(equalTo: colorOutline.leadingAnchor, constant: 1.5),
+            colorWell.trailingAnchor.constraint(equalTo: colorOutline.trailingAnchor, constant: -1.5),
+            colorWell.topAnchor.constraint(equalTo: colorOutline.topAnchor, constant: 1.5),
+            colorWell.bottomAnchor.constraint(equalTo: colorOutline.bottomAnchor, constant: -1.5),
             gradientLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
             gradientLabel.centerYAnchor.constraint(equalTo: gradientSlider.centerYAnchor),
             gradientSlider.topAnchor.constraint(equalTo: stylePicker.bottomAnchor, constant: 11),
@@ -287,7 +309,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             transparencySlider.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 135),
             transparencySlider.trailingAnchor.constraint(equalTo: transparencyValue.leadingAnchor, constant: -9),
             transparencyValue.centerYAnchor.constraint(equalTo: transparencySlider.centerYAnchor),
-            transparencyValue.trailingAnchor.constraint(equalTo: colorWell.trailingAnchor),
+            transparencyValue.trailingAnchor.constraint(equalTo: colorOutline.trailingAnchor),
             transparencyValue.widthAnchor.constraint(equalToConstant: 40),
             iconSizeLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
             iconSizeLabel.centerYAnchor.constraint(equalTo: iconSizeSlider.centerYAnchor),
@@ -299,7 +321,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             iconSizeValue.widthAnchor.constraint(equalTo: transparencyValue.widthAnchor),
             reset.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
             reset.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -13),
-            done.trailingAnchor.constraint(equalTo: colorWell.trailingAnchor),
+            done.trailingAnchor.constraint(equalTo: colorOutline.trailingAnchor),
             done.centerYAnchor.constraint(equalTo: reset.centerYAnchor)
         ])
     }

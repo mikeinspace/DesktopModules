@@ -20,6 +20,7 @@ namespace DesktopModules.Windows;
 
 internal sealed class ModuleWindow : Window
 {
+    private const string ReorderItemFormat = "DesktopModules.Windows.ReorderItem";
     private const string ReorderFormat = "DesktopModules.Windows.Reorder";
     private readonly App _app;
     private readonly Module _module;
@@ -38,10 +39,24 @@ internal sealed class ModuleWindow : Window
     private string? _browsedRoot;
     private string[] _breadcrumbLabels = [];
     private readonly TextBlock _dropDestination = new() { HorizontalAlignment = HorizontalAlignment.Stretch,
-        TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Padding = new Thickness(6),
+        TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(6),
         VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold,
         Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-    private readonly Border _fileArea = new() { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), AllowDrop = true };
+    private readonly Border _fileArea = new() { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1),
+        Background = Brushes.Transparent, AllowDrop = true };
+    private readonly StackPanel _emptyState = new() { HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _useShortcuts = new() { Content = "Use Shortcuts", HorizontalAlignment = HorizontalAlignment.Center,
+        Margin = new Thickness(0, 0, 0, 4), Padding = new Thickness(8, 3, 8, 3), Visibility = Visibility.Collapsed };
+    private readonly Border _moveNotice = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(3),
+        Padding = new Thickness(6, 3, 5, 3), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+        Visibility = Visibility.Collapsed };
+    private readonly TextBlock _moveMessage = new() { FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
+        TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly Button _undoMove = new() { Content = "Undo", Margin = new Thickness(5, 0, 0, 0),
+        Padding = new Thickness(6, 1, 6, 1) };
+    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(12) };
+    private Guid? _noticeBatch;
     private readonly GridSplitter _divider = new() { ResizeBehavior = GridResizeBehavior.PreviousAndNext, ShowsPreview = true };
     private readonly ListBox _files = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent,
         SelectionMode = SelectionMode.Extended };
@@ -360,8 +375,28 @@ internal sealed class ModuleWindow : Window
     {
         var content = new Grid { Margin = new Thickness(4) };
         content.Children.Add(_files);
-        content.Children.Add(_empty);
+        _emptyState.Children.Add(_empty);
+        _emptyState.Children.Add(_useShortcuts);
+        _useShortcuts.Click += (_, _) => SetFolder(null);
+        content.Children.Add(_emptyState);
         content.Children.Add(_dropDestination);
+        var noticeContent = new DockPanel();
+        DockPanel.SetDock(_undoMove, Dock.Right);
+        noticeContent.Children.Add(_undoMove);
+        noticeContent.Children.Add(_moveMessage);
+        _moveNotice.Child = noticeContent;
+        content.Children.Add(_moveNotice);
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(_moveMessage, System.Windows.Automation.AutomationLiveSetting.Polite);
+        _undoMove.Click += async (_, _) =>
+        {
+            if (_noticeBatch is Guid batch) await _app.UndoMoves(batch);
+        };
+        _noticeTimer.Tick += (_, _) =>
+        {
+            _noticeTimer.Stop();
+            _moveNotice.Visibility = Visibility.Collapsed;
+        };
+        Closed += (_, _) => _noticeTimer.Stop();
         _fileArea.Child = content;
         _folderNavigation.Child = _breadcrumbs;
         DockPanel.SetDock(_folderNavigation, Dock.Top);
@@ -390,7 +425,9 @@ internal sealed class ModuleWindow : Window
                 && Math.Abs(point.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance) return;
             var data = new DataObject();
             data.SetData(ReorderFormat, _module.Id.ToString());
-            data.SetData(DataFormats.FileDrop, new[] { path });
+            data.SetData(ReorderItemFormat, path);
+            string[] selection = _files.SelectedItems.OfType<ListBoxItem>().Select(item => (string)item.Tag).ToArray();
+            data.SetData(DataFormats.FileDrop, selection.Contains(path, StringComparer.OrdinalIgnoreCase) ? selection : [path]);
             _dragging = true;
             try { DragDrop.DoDragDrop(_files, data, DragDropEffects.Move | DragDropEffects.Link); }
             finally { _dragging = false; _dragStart = null; _dragPath = null; }
@@ -402,16 +439,14 @@ internal sealed class ModuleWindow : Window
         };
         _fileArea.PreviewDragOver += (_, e) =>
         {
-            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
-            bool internalDrag = e.Data.GetDataPresent(ReorderFormat);
-            e.Effects = internalDrag
-                ? Equals(e.Data.GetData(ReorderFormat), _module.Id.ToString()) ? DragDropEffects.Move : DragDropEffects.None
-                : !_fileDropReady || _app.IsMoving ? DragDropEffects.None
-                : SafeExternalEffect(e.AllowedEffects);
+            if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0) return;
+            bool reorder = IsOwnDrag(e);
+            e.Effects = reorder ? DragDropEffects.Move :
+                !_fileDropReady || _app.IsMoving ? DragDropEffects.None : SafeExternalEffect(e.AllowedEffects);
             bool active = e.Effects != DragDropEffects.None;
             _fileArea.Background = active ? new SolidColorBrush(Color.FromArgb(30, 110, 140, 220)) : Brushes.Transparent;
-            _dropDestination.Visibility = active && !internalDrag && _browsedFolder is not null
-                ? Visibility.Visible : Visibility.Collapsed;
+            if (active && !reorder) _dropDestination.Text = DropTitle(paths);
+            _dropDestination.Visibility = active && !reorder ? Visibility.Visible : Visibility.Collapsed;
             e.Handled = true;
         };
         _fileArea.PreviewDragLeave += (_, _) => ClearDropHighlight();
@@ -420,17 +455,17 @@ internal sealed class ModuleWindow : Window
             ClearDropHighlight();
             if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
             e.Handled = true;
-            if (e.Data.GetDataPresent(ReorderFormat))
+            if (IsOwnDrag(e))
             {
                 Point location = e.GetPosition(_files);
-                if (!Equals(e.Data.GetData(ReorderFormat), _module.Id.ToString()) || paths.Length != 1) return;
-                if (UsesFreePlacement && _files.Items.OfType<ListBoxItem>().FirstOrDefault(item => Equals(item.Tag, paths[0])) is ListBoxItem source
+                if (e.Data.GetData(ReorderItemFormat) is not string dragged) { e.Effects = DragDropEffects.None; return; }
+                if (UsesFreePlacement && _files.Items.OfType<ListBoxItem>().FirstOrDefault(item => Equals(item.Tag, dragged)) is ListBoxItem source
                     && VisualTreeHelper.GetParent(source) is FreeTilePanel canvas)
                 {
                     Point drop = e.GetPosition(canvas);
                     double x = Math.Clamp(drop.X - _dragOffset.X, 4, Math.Max(4, canvas.ActualWidth - source.ActualWidth - 4));
                     double y = Math.Max(4, drop.Y - _dragOffset.Y);
-                    _module.IconPositions[paths[0]] = new IconPosition(x, y);
+                    _module.IconPositions[dragged] = new IconPosition(x, y);
                     Canvas.SetLeft(source, x);
                     Canvas.SetTop(source, y);
                     canvas.InvalidateMeasure();
@@ -441,7 +476,7 @@ internal sealed class ModuleWindow : Window
                 if (ItemAt(location) is not ListBoxItem target || target.Tag is not string destination) return;
                 Point point = e.GetPosition(target);
                 bool after = _module.ListView ? point.Y > target.ActualHeight / 2 : point.X > target.ActualWidth / 2;
-                _module.Reorder(_snapshot, paths[0], destination, after, _browsedFolder);
+                _module.Reorder(_snapshot, dragged, destination, after, _browsedFolder);
                 RefreshFiles(true);
                 _app.QueueSave();
                 return;
@@ -453,6 +488,48 @@ internal sealed class ModuleWindow : Window
                 RefreshFiles();
             }
         };
+    }
+
+    private bool IsOwnDrag(DragEventArgs e) => Equals(e.Data.GetData(ReorderFormat), _module.Id.ToString());
+
+    private string DropTitle(string[] paths)
+    {
+        if (_browsedFolder is string folder)
+        {
+            string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+            return "Move to " + (name.Length > 0 ? name : folder);
+        }
+        if (_module.LinkOnFirstDrop)
+        {
+            try { return "Link to: " + Module.FolderForDrop(paths); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+            { return "Drop a folder or files from one folder"; }
+        }
+        return paths.Length == 1 ? "Add shortcut" : "Add shortcuts";
+    }
+
+    internal void ShowMoveNotice(int count, string folder, Guid? batch)
+    {
+        if (count <= 0) return;
+        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+        string countText = count == 1 ? "1 item" : $"{count} items";
+        _moveMessage.Text = $"Moved {countText} to {(name.Length > 0 ? name : folder)}";
+        _moveMessage.ToolTip = _moveMessage.Text;
+        _noticeBatch = batch;
+        _undoMove.Visibility = batch is null ? Visibility.Collapsed : Visibility.Visible;
+        _undoMove.IsEnabled = false;
+        _moveNotice.Visibility = Visibility.Visible;
+        System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(_moveMessage)?
+            .RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+        _noticeTimer.Stop();
+        _noticeTimer.Start();
+    }
+
+    internal void UpdateMoveNotice()
+    {
+        if (_noticeBatch is not Guid batch) return;
+        _undoMove.IsEnabled = !_app.IsMoving && _app.CurrentUndoBatch == batch;
+        if (!_app.IsMoving && !_undoMove.IsEnabled) _moveNotice.Visibility = Visibility.Collapsed;
     }
 
     private void ClearDropHighlight()
@@ -563,30 +640,25 @@ internal sealed class ModuleWindow : Window
         _resizeGlyph.Opacity = PositionLocked ? 0.4 : 1;
     }
 
-    internal string[] SearchFiles()
+    internal void ShowSearchResult(Prompt.FileResult item)
     {
+        var previous = _folderTrail.ToArray();
+        _folderTrail.Clear();
+        _folderTrail.AddRange(item.Trail);
         RefreshFiles();
-        if (_folderTrail.Count == 0) return _snapshot;
-        try { return [.._module.Items(), .._snapshot]; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
-    }
-
-    internal void ShowSearchResult(string path)
-    {
-        RefreshFiles();
-        if (_folderTrail.Count > 0 && !_snapshot.Contains(path, StringComparer.OrdinalIgnoreCase))
-            NavigateToDepth(0);
+        if (!_snapshot.Contains(item.Path, StringComparer.OrdinalIgnoreCase))
+        {
+            _folderTrail.Clear();
+            _folderTrail.AddRange(previous);
+            RefreshFiles();
+            MessageBox.Show(this, item.Path, "The item is no longer in this module");
+            return;
+        }
         if (!IsVisible) Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         WindowsShell.SendBehindApps(this, restore: true);
         Activate();
-        if (_files.Items.OfType<ListBoxItem>().FirstOrDefault(item => string.Equals(item.Tag as string, path, StringComparison.OrdinalIgnoreCase)) is ListBoxItem result)
-        {
-            _files.SelectedItems.Clear();
-            result.IsSelected = true;
-            _files.ScrollIntoView(result);
-            result.Focus();
-        }
+        FocusFile(Path.GetFileName(item.Path));
     }
 
     private void ApplyAppearance()
@@ -617,6 +689,9 @@ internal sealed class ModuleWindow : Window
         _folderBack.Foreground = palette.ink;
         _dropDestination.Foreground = palette.ink;
         _dropDestination.Background = new SolidColorBrush(color);
+        _moveNotice.Background = new SolidColorBrush(color);
+        _moveNotice.BorderBrush = palette.line;
+        _moveMessage.Foreground = palette.ink;
         _breadcrumbLabels = [];
         UpdateFolderBar();
         _divider.Background = palette.line;
@@ -760,11 +835,6 @@ internal sealed class ModuleWindow : Window
             }
         }
         UpdateFolderBar();
-        if (_browsedFolder is not null)
-        {
-            string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(_browsedFolder));
-            _dropDestination.Text = "Move to " + (name.Length > 0 ? name : _module.Name);
-        }
         _fileDropReady = folderError is null;
         _title.Text = _module.Name;
         Title = _module.Name;
@@ -790,7 +860,8 @@ internal sealed class ModuleWindow : Window
         }
         _empty.Text = folderError ?? (_module.Folder is not null ? "Drop files here to move them" :
             _module.LinkOnFirstDrop ? "Drop a file or folder to link its location" : "Drop files or folders");
-        _empty.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _emptyState.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _useShortcuts.Visibility = _module.Folder is null && _module.LinkOnFirstDrop ? Visibility.Visible : Visibility.Collapsed;
         _files.Visibility = items.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (!force && folderError == _folderError && items.SequenceEqual(_snapshot, StringComparer.Ordinal)) return;
         _folderError = folderError;

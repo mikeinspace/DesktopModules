@@ -106,6 +106,7 @@ private final class FileTable: NSTableView {
     var fileMenu: ((Int) -> NSMenu?)?
     var onPreview: (() -> Bool)?
     var onOpenSelection: (() -> Bool)?
+    weak var dropTarget: DropArea?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -113,6 +114,27 @@ private final class FileTable: NSTableView {
         if isQuickLookKey(event), event.isARepeat || onPreview?() == true { return }
         if event.keyCode == 36 || event.keyCode == 76, onOpenSelection?() == true { return }
         super.keyDown(with: event)
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        sender.draggingSource as? NSView === self ? super.draggingEntered(sender) : dropTarget?.draggingUpdated(sender) ?? []
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        sender.draggingSource as? NSView === self ? super.draggingUpdated(sender) : dropTarget?.draggingUpdated(sender) ?? []
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        dropTarget?.draggingExited(sender)
+        super.draggingExited(sender)
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        sender.draggingSource as? NSView === self ? super.prepareForDragOperation(sender) : dropTarget?.canAccept(sender) == true
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        sender.draggingSource as? NSView === self ? super.performDragOperation(sender) : dropTarget?.performDragOperation(sender) == true
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -129,6 +151,7 @@ private final class FileGrid: NSCollectionView {
     var onOpen: ((Int) -> Void)?
     var onPreview: (() -> Bool)?
     var onOpenSelection: (() -> Bool)?
+    weak var dropTarget: DropArea?
     var onFreeDrop: ((NSDraggingInfo, Bool) -> Bool)?
     var dragOffset: CGPoint?
 
@@ -161,19 +184,28 @@ private final class FileGrid: NSCollectionView {
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        onFreeDrop?(sender, false) == true ? .move : super.draggingEntered(sender)
+        if sender.draggingSource as? NSView !== self { return dropTarget?.draggingUpdated(sender) ?? [] }
+        return onFreeDrop?(sender, false) == true ? .move : super.draggingEntered(sender)
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        onFreeDrop?(sender, false) == true ? .move : super.draggingUpdated(sender)
+        if sender.draggingSource as? NSView !== self { return dropTarget?.draggingUpdated(sender) ?? [] }
+        return onFreeDrop?(sender, false) == true ? .move : super.draggingUpdated(sender)
     }
 
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        onFreeDrop?(sender, false) == true || super.prepareForDragOperation(sender)
+        if sender.draggingSource as? NSView !== self { return dropTarget?.canAccept(sender) == true }
+        return onFreeDrop?(sender, false) == true || super.prepareForDragOperation(sender)
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        onFreeDrop?(sender, true) == true || super.performDragOperation(sender)
+        if sender.draggingSource as? NSView !== self { return dropTarget?.performDragOperation(sender) == true }
+        return onFreeDrop?(sender, true) == true || super.performDragOperation(sender)
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        dropTarget?.draggingExited(sender)
+        super.draggingExited(sender)
     }
 
 }
@@ -184,10 +216,13 @@ private final class DropMessage: NSTextField {
 
 private final class DropArea: NSView {
     var accent = NSColor.systemIndigo
-    var movesItems = false
     var acceptsItems = true
     var onDrop: (([URL]) -> Bool)?
-    var destinationName: String? { didSet { updateMessage() } }
+    var dropTitle: (([URL]) -> String?)?
+    var isOwnDrag: ((NSDraggingInfo) -> Bool)?
+    private var sequence: Int?
+    private var hoveredURLs: [URL] = []
+    private var displayedAction: String?
     private let message = DropMessage(labelWithString: "")
     private let outline = CAShapeLayer()
     private var dragging = false {
@@ -212,7 +247,7 @@ private final class DropArea: NSView {
     func installMessage() {
         message.alignment = .center
         message.font = .systemFont(ofSize: 13, weight: .semibold)
-        message.lineBreakMode = .byTruncatingTail
+        message.lineBreakMode = .byTruncatingMiddle
         message.drawsBackground = true
         message.backgroundColor = .windowBackgroundColor
         message.wantsLayer = true
@@ -230,8 +265,9 @@ private final class DropArea: NSView {
     }
 
     private func updateMessage() {
-        message.stringValue = destinationName.map { "Move to \($0)" } ?? ""
-        message.isHidden = !dragging || destinationName == nil
+        message.stringValue = displayedAction ?? ""
+        message.toolTip = displayedAction
+        message.isHidden = displayedAction == nil
     }
 
     override func layout() {
@@ -259,24 +295,41 @@ private final class DropArea: NSView {
         draggingUpdated(sender)
     }
 
-    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard sender.draggingPasteboard.availableType(from: [moduleReorderType]) == nil else { return [] }
-        let mask = sender.draggingSourceOperationMask
-        let operations: [NSDragOperation] = movesItems ? [.generic, .link, .copy] : [.link, .copy]
-        let operation = acceptsItems ? operations.first(where: { mask.contains($0) }) : nil
-        dragging = operation != nil
-        return operation ?? []
+    private func urls(from sender: NSDraggingInfo) -> [URL] {
+        sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
+            options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     }
 
-    override func draggingExited(_ sender: NSDraggingInfo?) { dragging = false }
+    func canAccept(_ sender: NSDraggingInfo) -> Bool {
+        acceptsItems && isOwnDrag?(sender) != true && !FileMoveHistory.shared.isMoving
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard canAccept(sender) else { draggingExited(sender); return [] }
+        if sequence != sender.draggingSequenceNumber {
+            sequence = sender.draggingSequenceNumber
+            hoveredURLs = urls(from: sender)
+        }
+        let mask = sender.draggingSourceOperationMask
+        let operation = [NSDragOperation.link, .copy, .generic].first { mask.contains($0) }
+        displayedAction = hoveredURLs.isEmpty ? nil : dropTitle?(hoveredURLs)
+        dragging = displayedAction != nil && operation != nil
+        return dragging ? operation ?? [] : []
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        sequence = nil
+        hoveredURLs = []
+        displayedAction = nil
+        dragging = false
+    }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        dragging = false
-        let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
-                   options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        guard sender.draggingPasteboard.availableType(from: [moduleReorderType]) == nil,
-              acceptsItems, !urls.isEmpty else { return false }
-        return onDrop?(urls) ?? false
+        defer { draggingExited(sender) }
+        guard canAccept(sender) else { return false }
+        let items = urls(from: sender)
+        guard !items.isEmpty else { return false }
+        return onDrop?(items) ?? false
     }
 }
 
@@ -293,6 +346,12 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private lazy var folderPathWidth = folderPath.widthAnchor.constraint(equalToConstant: 0)
     private let linkedCount = NSTextField(labelWithString: "")
     private let empty = NSStackView()
+    private let useShortcuts = PanelButton()
+    private let moveNotice = NSStackView()
+    private let moveMessage = NSTextField(labelWithString: "")
+    private let undoMove = PanelButton()
+    private var noticeBatch: UUID?
+    private var noticeTimer: Timer?
     private let scroll = NSScrollView()
     private let table = FileTable()
     private let grid = FileGrid()
@@ -338,6 +397,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     var addToStackMenu: (() -> NSMenu?)?
     var onSelectTab: ((UUID) -> Void)?
     var onDetachTab: (() -> Void)?
+    var onUndoDrop: ((UUID) -> Void)?
     private var updatingStackFrame = false
 
     init(module: DesktopModule) {
@@ -357,6 +417,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         panel.minSize = NSSize(width: 224, height: 160)
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
         buildContent()
+        NotificationCenter.default.addObserver(self, selector: #selector(moveHistoryChanged),
+                                               name: FileMoveHistory.changed, object: FileMoveHistory.shared)
         updateIconLayout()
         updateScratchpadLayout()
         surface.layoutSubtreeIfNeeded()
@@ -433,6 +495,12 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         empty.spacing = 8
         empty.addArrangedSubview(dropIcon)
         empty.addArrangedSubview(dropLabel)
+        useShortcuts.title = "Use Shortcuts"
+        useShortcuts.bezelStyle = .rounded
+        useShortcuts.controlSize = .small
+        useShortcuts.target = self
+        useShortcuts.action = #selector(unlinkFolder)
+        empty.addArrangedSubview(useShortcuts)
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("file"))
         column.minWidth = 100
@@ -452,7 +520,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         table.onPreview = { [weak self] in self?.previewSelectedItem() ?? false }
         table.onOpenSelection = { [weak self] in self?.openSelection() ?? false }
         configureScroll(scroll, showing: table)
-        table.registerForDraggedTypes([moduleReorderType])
+        table.registerForDraggedTypes([moduleReorderType, .fileURL])
+        table.dropTarget = dropArea
         table.setDraggingSourceOperationMask([.move, .link], forLocal: true)
         table.setDraggingSourceOperationMask([], forLocal: false)
 
@@ -472,13 +541,19 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         grid.onPreview = { [weak self] in self?.previewSelectedItem() ?? false }
         grid.onOpenSelection = { [weak self] in self?.openSelection() ?? false }
         grid.onFreeDrop = { [weak self] info, apply in self?.freeDrop(info, apply: apply) ?? false }
-        grid.registerForDraggedTypes([moduleReorderType])
+        grid.registerForDraggedTypes([moduleReorderType, .fileURL])
+        grid.dropTarget = dropArea
         grid.setDraggingSourceOperationMask([.move, .link], forLocal: true)
         grid.setDraggingSourceOperationMask([], forLocal: false)
         configureScroll(gridScroll, showing: grid)
 
         dropArea.accent = accent
         dropArea.onDrop = { [weak self] in self?.receiveDrop($0) ?? false }
+        dropArea.dropTitle = { [weak self] in self?.dropTitle(for: $0) }
+        dropArea.isOwnDrag = { [weak self] sender in
+            guard let self, let view = sender.draggingSource as? NSView else { return false }
+            return view === self.table || view === self.grid
+        }
         let body = NSView()
         dividerTabs.isHidden = true
         dividerTabs.onSelect = { [weak self] in self?.onSelectTab?($0) }
@@ -502,6 +577,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         dropArea.addSubview(gridScroll)
         dropArea.addSubview(empty)
         dropArea.installMessage()
+        installMoveNotice()
         dropArea.layer?.masksToBounds = true
         for view in [dividerTabs, header, headerIcon, title, viewToggle, scratchpadButton, addTab, more, body,
                      folderBar, dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, resize, scroll, gridScroll, empty] as [NSView] {
@@ -755,19 +831,18 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         addFiles(urls)
     }
 
-    func searchFiles() -> [URL] {
+    func showSearchResult(_ result: ModuleSearch.Result) {
+        let previous = folderTrail
+        folderTrail = result.folderTrail
         refreshFolder()
-        guard !folderTrail.isEmpty, let root = module.linkedFolder,
-              let rootItems = try? LinkedFolder(url: root.url).contents() else { return displayedURLs }
-        return rootItems + displayedURLs
-    }
-
-    func showSearchResult(_ url: URL) {
-        refreshFolder()
-        if !displayedURLs.contains(url), !folderTrail.isEmpty {
-            navigate(toDepth: 0)
+        guard let item = displayedURLs.first(where: { $0.path == result.url.path ||
+            $0.resolvingSymlinksInPath().path == result.url.resolvingSymlinksInPath().path }) else {
+            folderTrail = previous
+            refreshFolder()
+            showError("The item is no longer in this module", result.url.path)
+            return
         }
-        selectItem(url, scrollToItem: true)
+        selectItem(item, scrollToItem: true)
         panel.orderFrontRegardless()
         panel.makeKey()
         panel.makeFirstResponder(usesListView ? table : grid)
@@ -815,7 +890,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         panel.title = module.name
         title.stringValue = module.name
         headerIcon.image = symbolImage(module.linkedFolder == nil ? "square.grid.2x2.fill" : "folder")
-        dropArea.movesItems = module.linkedFolder != nil
+        useShortcuts.isHidden = module.linkedFolder != nil || module.linkOnFirstDrop != true
         updateViewMode()
         surface.applyBackground(module.background ?? ModuleBackground())
         applyTheme()
@@ -823,7 +898,6 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             refreshFolder()
         } else {
             title.toolTip = module.name
-            dropArea.destinationName = nil
             updateFolderBar()
             dropArea.acceptsItems = true
             dropLabel.stringValue = module.linkOnFirstDrop == true
@@ -845,9 +919,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             folderTrail.removeLast()
         } while true
         updateFolderBar()
-        if let (folder, contents) = resolved {
+        if let (_, contents) = resolved {
             dropArea.acceptsItems = true
-            dropArea.destinationName = folder.url.lastPathComponent.isEmpty ? module.name : folder.url.lastPathComponent
             dropLabel.stringValue = "Drop files here to move them"
             showItems(module.orderedFolderItems(contents, subfolder: subfolder))
             if !usesListView && panel.isVisible {
@@ -858,7 +931,6 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             }
         } else {
             dropArea.acceptsItems = false
-            dropArea.destinationName = nil
             dropLabel.stringValue = "Linked folder unavailable"
             showItems([])
         }
@@ -1086,6 +1158,78 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         onChange?(module)
     }
 
+    private func dropTitle(for items: [URL]) -> String {
+        if let folder = browsedFolder() {
+            return "Move to " + (folder.url.lastPathComponent.isEmpty ? module.name : folder.url.lastPathComponent)
+        }
+        if module.linkOnFirstDrop == true {
+            guard let folder = try? LinkedFolder.forDrop(items, validateContents: false) else {
+                return "Drop a folder or files from one folder"
+            }
+            return "Link to: " + (folder.url.path as NSString).abbreviatingWithTildeInPath
+        }
+        return items.count == 1 ? "Add shortcut" : "Add shortcuts"
+    }
+
+    private func installMoveNotice() {
+        moveNotice.orientation = .horizontal
+        moveNotice.alignment = .centerY
+        moveNotice.spacing = 4
+        moveNotice.edgeInsets = NSEdgeInsets(top: 2, left: 7, bottom: 2, right: 5)
+        moveNotice.wantsLayer = true
+        moveNotice.layer?.cornerRadius = 7
+        moveNotice.layer?.borderWidth = 1
+        moveNotice.layer?.borderColor = NSColor.separatorColor.cgColor
+        moveNotice.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        moveNotice.isHidden = true
+        moveNotice.translatesAutoresizingMaskIntoConstraints = false
+        moveMessage.font = .systemFont(ofSize: 11, weight: .medium)
+        moveMessage.lineBreakMode = .byTruncatingTail
+        moveMessage.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        undoMove.title = "Undo"
+        undoMove.controlSize = .small
+        undoMove.bezelStyle = .rounded
+        undoMove.target = self
+        undoMove.action = #selector(undoDroppedFiles)
+        moveNotice.addArrangedSubview(moveMessage)
+        moveNotice.addArrangedSubview(undoMove)
+        dropArea.addSubview(moveNotice)
+        NSLayoutConstraint.activate([
+            moveNotice.leadingAnchor.constraint(equalTo: dropArea.leadingAnchor, constant: 5),
+            moveNotice.trailingAnchor.constraint(equalTo: dropArea.trailingAnchor, constant: -5),
+            moveNotice.bottomAnchor.constraint(equalTo: dropArea.bottomAnchor, constant: -5)
+        ])
+    }
+
+    func showMoveNotice(count: Int, destination: URL, batch: UUID?) {
+        guard count > 0 else { return }
+        let itemCount = count == 1 ? "1 item" : "\(count) items"
+        let message = "Moved \(itemCount) to \(destination.lastPathComponent.isEmpty ? destination.path : destination.lastPathComponent)"
+        moveMessage.stringValue = message
+        moveMessage.toolTip = message
+        noticeBatch = batch
+        undoMove.isHidden = batch == nil
+        undoMove.isEnabled = FileMoveHistory.shared.canUndo
+        moveNotice.isHidden = false
+        NSAccessibility.post(element: moveNotice, notification: .announcementRequested,
+                             userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+        noticeTimer?.invalidate()
+        noticeTimer = Timer.scheduledTimer(withTimeInterval: 12, repeats: false) { [weak self] _ in
+            self?.moveNotice.isHidden = true
+        }
+    }
+
+    @objc private func moveHistoryChanged() {
+        guard let batch = noticeBatch else { return }
+        if FileMoveHistory.shared.undoBatch != batch { moveNotice.isHidden = true }
+        undoMove.isEnabled = FileMoveHistory.shared.canUndo && FileMoveHistory.shared.undoBatch == batch
+    }
+
+    @objc private func undoDroppedFiles() {
+        guard let batch = noticeBatch, FileMoveHistory.shared.undoBatch == batch else { return }
+        onUndoDrop?(batch)
+    }
+
     private func receiveDrop(_ urls: [URL]) -> Bool {
         guard let link = module.linkedFolder else {
             guard module.linkOnFirstDrop == true else {
@@ -1103,8 +1247,9 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         }
         guard let folder = browsedFolder(), (try? folder.contents()) != nil else { return false }
         let destination = folderTrail.isEmpty ? link : FileLink(url: folder.url, captureBookmark: false)
-        FileMoveHistory.shared.move(urls, into: destination) { [weak self] folderError, failures in
+        FileMoveHistory.shared.move(urls, into: destination) { [weak self] folderError, failures, moved, batch in
             self?.refreshFolder()
+            self?.showMoveNotice(count: moved.count, destination: folder.url, batch: batch)
             if let folderError {
                 self?.showError("The linked folder couldn’t be opened", folderError)
             } else if !failures.isEmpty {
@@ -1415,7 +1560,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     @objc private func returnToDesktop(_ sender: NSMenuItem) {
         guard let urls = sender.representedObject as? [URL], !FileMoveHistory.shared.isMoving else { return }
-        FileMoveHistory.shared.move(urls, into: FileLink(url: .desktopDirectory)) { [weak self] error, failures, _ in
+        FileMoveHistory.shared.move(urls, into: FileLink(url: .desktopDirectory)) { [weak self] error, failures in
             self?.refreshFolder()
             let details = ([error].compactMap { $0 } + failures).joined(separator: "\n")
             if !details.isEmpty { self?.showError("Some items couldn’t be moved", details) }

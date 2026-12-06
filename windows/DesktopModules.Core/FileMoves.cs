@@ -4,6 +4,7 @@ public sealed class FileMoves(Func<string, string?> identity)
 {
     private sealed record Receipt(string Source, string Target, string Item, string Parent);
     private List<Receipt> latest = [];
+    public Guid? UndoBatch { get; private set; }
     public bool CanUndo => latest.Count > 0;
 
     public IReadOnlyList<string> MoveInto(IEnumerable<string> items, string folder) => MoveInto(items, folder, out _);
@@ -31,7 +32,11 @@ public sealed class FileMoves(Func<string, string?> identity)
                 errors.Add($"{Path.GetFileName(original)}: {error.Message}");
             }
         }
-        if (recorded.Count > 0) latest = recorded;
+        if (recorded.Count > 0)
+        {
+            latest = recorded;
+            UndoBatch = Guid.NewGuid();
+        }
         return errors;
     }
 
@@ -56,6 +61,7 @@ public sealed class FileMoves(Func<string, string?> identity)
         }
         failed.Reverse();
         latest = failed;
+        if (failed.Count == 0) UndoBatch = null;
         return errors;
     }
 

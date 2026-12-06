@@ -8,13 +8,14 @@ Movable, resizable desktop panels for files, folders, and notes.
 - Open **Appearance** from a module’s menu to choose a background. Adjust **Gradient strength** for either gradient, or use **Choose Image** to set a photo. The app saves a copy of the image with the layout.
 - Use the rainbow pinwheel in the scratchpad header to pick one of ten pastel colors. Choose **Match theme** to clear a custom color.
 - In thumbnail view, choose **Freely Place Thumbnails** to drag files and folders to any position in the module. The module remembers those positions.
-- Drop a folder onto a new module to link it. Drop a file to link its enclosing folder. The first drop leaves the files in place. Once linked, subsequent drops move items into that folder. Choose **Use Shortcuts** from the module menu to collect shortcuts instead.
+- Drop a folder onto a new module to link it. Drop a file to link its enclosing folder. The first drop leaves the files in place and previews the link before you release. Choose **Use Shortcuts** in the empty module to collect shortcuts.
 - Double-click a subfolder to browse it inside a linked module. The back arrow and breadcrumbs appear inside subfolders, and dropped items move into the folder you’re viewing. The footer opens the linked folder in Finder or File Explorer.
 - Use **Lock Module Position** to prevent accidental moves and resizes. File drops and scratchpad editing remain available.
 - Choose **Stack With Module** from a module’s menu to put modules in one desktop spot. Each fixed-width divider tab uses its module’s colour and shows up to ten characters of its name. Hover over a tab to see the full name. Use **+** to add a module, **Detach Tab** to separate it, or **Control+Tab** to go to the next tab. Each tab retains its files, theme, and scratchpad, and layout backups retain the stack.
 - Select multiple files and open the context menu to move them together, send them to the Trash or Recycle Bin, or add shortcuts to another module. Linked modules also offer **Move to Desktop**.
 - Use **Save as Theme** to capture the background and scratchpad appearance. Apply a preset from **Saved Themes** in any module’s menu.
-- Use **Find a File** in the menu bar or system tray to search by name and reveal a result in its module.
+- Drag items between modules. Hover over the destination to see whether it will move the files into the open folder or add shortcuts. After a move, use **Undo** in the destination module.
+- Use **Find a File** in the menu bar or system tray to search linked folders and their subfolders by name. Each result shows its containing folder. Choose **Show in Module** to open that folder and select the item.
 - Use **Export Layout** and **Import Layout** to back up or restore modules and scratchpads on the same operating system. Import remaps links under your original home and Desktop folders and saves a recovery copy of the current layout in app storage. Backups contain file references, so copy any linked files separately.
 
 ### macOS screenshots

@@ -146,6 +146,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             controller.setName(name)
         }
         let id = module.id
+        controller.onUndoDrop = { [weak self] batch in self?.undoMoveBatch(batch) }
         controller.onDelete = { [weak self] in self?.deleteModule(id) }
         controller.transferMenu = { [weak self] urls in self?.transferMenu(urls, from: id) }
         controller.savedThemesMenu = { [weak self] in self?.savedThemesMenu(for: id) }
@@ -345,7 +346,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
               let source = modules.first(where: { $0.id == transfer.from }),
               let target = modules.first(where: { $0.id == transfer.to }) else { return }
         if let folder = target.linkedFolder {
-            FileMoveHistory.shared.move(transfer.urls, into: folder) { [weak self] error, failures, moved in
+            FileMoveHistory.shared.move(transfer.urls, into: folder) { [weak self] error, failures, moved, batch in
+                self?.panels[target.id]?.showMoveNotice(count: moved.count, destination: folder.url, batch: batch)
                 self?.removeTransferredShortcuts(moved, from: source.id)
                 self?.refreshLinkedFolders()
                 let details = ([error].compactMap { $0 } + failures).joined(separator: "\n")
@@ -399,13 +401,14 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     @objc private func findFile() {
-        let results = modules.flatMap { module in
-            (panels[module.id]?.searchFiles() ?? []).map { ModuleSearch.Result(moduleID: module.id, module: module.name, url: $0) }
+        let sources = modules.map {
+            ModuleSearch.Source(moduleID: $0.id, module: $0.name, folder: $0.linkedFolder?.url,
+                                shortcuts: $0.linkedFolder == nil ? $0.files.map(\.url) : [])
         }
-        guard let result = ModuleSearch(results: results).pick() else { return }
+        guard let result = ModuleSearch(sources: sources).pick() else { return }
         if !modulesVisible { toggleModules() }
         selectStackTab(result.moduleID)
-        panels[result.moduleID]?.showSearchResult(result.url)
+        panels[result.moduleID]?.showSearchResult(result)
     }
 
     @objc private func exportLayout() {
@@ -464,8 +467,10 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         alert.runModal()
     }
 
-    @objc private func undoFileMove() {
-        FileMoveHistory.shared.undo { [weak self] failures in
+    @objc private func undoFileMove() { undoMoveBatch(nil) }
+
+    private func undoMoveBatch(_ batch: UUID?) {
+        FileMoveHistory.shared.undo(batch: batch) { [weak self] failures in
             self?.refreshLinkedFolders()
             guard !failures.isEmpty else { return }
             let alert = NSAlert()

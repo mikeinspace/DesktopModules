@@ -261,17 +261,43 @@ internal sealed class App : Application
             return;
         }
         if (currentFolder is null) return;
+        await MoveIntoFolder(module, currentFolder, paths);
+    }
+
+    private async Task MoveIntoFolder(Module? target, string folder, string[] paths, Module? source = null)
+    {
+        var previousBatch = _moves.UndoBatch;
         _busy = true;
+        RefreshMoveNotices();
         try
         {
-            var errors = await Task.Run(() => _moves.MoveInto(paths, currentFolder));
-            ReportFailures("Some items couldn’t be moved", errors);
+            var result = await Task.Run(() =>
+            {
+                var errors = _moves.MoveInto(paths, folder, out List<string> moved);
+                return (errors, moved);
+            });
+            if (source is not null)
+            {
+                RemoveTransferredShortcuts(source, result.moved);
+                QueueSave();
+            }
+            if (target is not null && _windows.TryGetValue(target.Id, out ModuleWindow? window))
+                window.ShowMoveNotice(result.moved.Count, folder, _moves.UndoBatch != previousBatch ? _moves.UndoBatch : null);
+            ReportFailures("Some items couldn’t be moved", result.errors);
         }
         finally
         {
             _busy = false;
             RefreshDesktop();
+            RefreshMoveNotices();
         }
+    }
+
+    internal Guid? CurrentUndoBatch => _busy ? null : _moves.UndoBatch;
+
+    private void RefreshMoveNotices()
+    {
+        foreach (ModuleWindow module in _windows.Values) module.UpdateMoveNotice();
     }
 
     internal IEnumerable<Module> TransferTargets(Module source) => _modules.Where(target => target.Id != source.Id &&
@@ -289,21 +315,7 @@ internal sealed class App : Application
             QueueSave();
             return;
         }
-        string folder = target?.Folder ?? Desktop;
-        _busy = true;
-        try
-        {
-            var result = await Task.Run(() =>
-            {
-                var errors = _moves.MoveInto(paths, folder, out List<string> moved);
-                return (errors, moved);
-            });
-            RemoveTransferredShortcuts(source, result.moved);
-            RefreshDesktop();
-            QueueSave();
-            ReportFailures("Some items couldn’t be moved", result.errors);
-        }
-        finally { _busy = false; }
+        await MoveIntoFolder(target, target?.Folder ?? Desktop, paths, source);
     }
 
     private static void RemoveTransferredShortcuts(Module source, IEnumerable<string> paths)
@@ -329,14 +341,31 @@ internal sealed class App : Application
 
     private void FindFile()
     {
-        var results = _modules.SelectMany(module => _windows[module.Id].SearchFiles()
-            .Select(path => new Prompt.FileResult(module.Id, module.Name, path))).ToArray();
-        if (Prompt.FindFile(results) is not Prompt.FileResult result) return;
+        var sources = _modules.Select(module => (module.Id, module.Name, module.Folder, Shortcuts: module.Shortcuts.ToArray())).ToArray();
+        IEnumerable<Prompt.FileResult> Search(string query, CancellationToken cancellation)
+        {
+            foreach (var source in sources)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (source.Folder is string root)
+                {
+                    foreach (var match in FolderSearch.Find(root, query, cancellation).Take(150))
+                        yield return new Prompt.FileResult(source.Id, source.Name, match.Path, match.Trail);
+                }
+                else
+                {
+                    foreach (string path in source.Shortcuts.Where(path => Path.GetFileName(path)
+                                 .Contains(query, StringComparison.CurrentCultureIgnoreCase)).Take(150))
+                        yield return new Prompt.FileResult(source.Id, source.Name, path, []);
+                }
+            }
+        }
+        if (Prompt.FindFile(Search) is not Prompt.FileResult result) return;
         if (!_visible) ToggleVisibility();
         if (_windows.TryGetValue(result.Module, out ModuleWindow? window))
         {
             if (_modules.FirstOrDefault(module => module.Id == result.Module) is Module module) SelectTab(module);
-            window.ShowSearchResult(result.Path);
+            window.ShowSearchResult(result);
         }
     }
 
@@ -370,10 +399,11 @@ internal sealed class App : Application
         SyncStackWindows();
     }
 
-    private async Task UndoMoves()
+    internal async Task UndoMoves(Guid? batch = null)
     {
-        if (_busy || !_moves.CanUndo) return;
+        if (_busy || !_moves.CanUndo || (batch is not null && batch != _moves.UndoBatch)) return;
         _busy = true;
+        RefreshMoveNotices();
         try
         {
             var errors = await Task.Run(_moves.Undo);
@@ -383,6 +413,7 @@ internal sealed class App : Application
         {
             _busy = false;
             RefreshDesktop();
+            RefreshMoveNotices();
         }
     }
 

@@ -51,25 +51,31 @@ struct FileMoveReceipt {
     }
 }
 
-final class FileMoveHistory {
+final class FileMoveHistory: NSObject {
     static let shared = FileMoveHistory()
+
+    private func notify() {
+        NotificationCenter.default.post(name: Self.changed, object: self)
+    }
     private let queue = DispatchQueue(label: "local.desktopmodules.file-moves")
     private var lastBatch: [FileMoveReceipt] = []
     private var pending = 0
-    private var hasRecordedMove = false
+    static let changed = Notification.Name("File move history changed")
+    private(set) var undoBatch: UUID?
 
-    var canUndo: Bool { hasRecordedMove && pending == 0 }
+    var canUndo: Bool { undoBatch != nil && pending == 0 }
     var isMoving: Bool { pending > 0 }
 
     func move(_ urls: [URL], into link: FileLink, completion: @escaping (String?, [String]) -> Void) {
-        move(urls, into: link) { folderError, failures, _ in
+        move(urls, into: link) { folderError, failures, _, _ in
             completion(folderError, failures)
         }
     }
 
     func move(_ urls: [URL], into link: FileLink,
-              completion: @escaping (String?, [String], [URL]) -> Void) {
+              completion: @escaping (String?, [String], [URL], UUID?) -> Void) {
         pending += 1
+        notify()
         queue.async {
             var folderError: String?
             var failures: [String] = []
@@ -95,21 +101,23 @@ final class FileMoveHistory {
                 folderError = error.localizedDescription
             }
             if !moved.isEmpty { self.lastBatch = moved }
-            let available = !self.lastBatch.isEmpty
+            let batch = moved.isEmpty ? nil : UUID()
             let reportedFolderError = folderError
             let reportedFailures = failures
             let movedSources = successful
             DispatchQueue.main.async {
                 self.pending -= 1
-                self.hasRecordedMove = available
-                completion(reportedFolderError, reportedFailures, movedSources)
+                if let batch { self.undoBatch = batch }
+                self.notify()
+                completion(reportedFolderError, reportedFailures, movedSources, batch)
             }
         }
     }
 
-    func undo(completion: @escaping ([String]) -> Void) {
-        guard canUndo else { return }
+    func undo(batch: UUID? = nil, completion: @escaping ([String]) -> Void) {
+        guard canUndo, batch == nil || batch == undoBatch else { return }
         pending += 1
+        notify()
         queue.async {
             var failures: [String] = []
             var remaining: [FileMoveReceipt] = []
@@ -126,7 +134,8 @@ final class FileMoveHistory {
             let reportedFailures = failures
             DispatchQueue.main.async {
                 self.pending -= 1
-                self.hasRecordedMove = available
+                if !available { self.undoBatch = nil }
+                self.notify()
                 completion(reportedFailures)
             }
         }
