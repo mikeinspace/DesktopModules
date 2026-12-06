@@ -43,6 +43,7 @@ struct DesktopModule: Codable, Identifiable {
     var freePlacement: Bool? = nil
     var iconPositions: [String: CGPoint]? = nil
     var positionLocked: Bool? = nil
+    var stack: ModuleStackMembership? = nil
 
     func iconKey(at index: Int, url: URL) -> String {
         if let folder = linkedFolder { return "\(folder.id.uuidString)/\(url.lastPathComponent)" }
@@ -134,7 +135,11 @@ struct LayoutBackup: Codable {
               Set(modules.map(\.id)).count == modules.count,
               modules.allSatisfy({ $0.color >= 0 && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                   && $0.frame.width > 0 && $0.frame.height > 0
-                  && [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height].allSatisfy(\.isFinite) }) else {
+                  && [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height].allSatisfy(\.isFinite)
+                  && ($0.stack.map { stack in
+                      stack.frame.width > 0 && stack.frame.height > 0 &&
+                      [stack.frame.minX, stack.frame.minY, stack.frame.width, stack.frame.height].allSatisfy(\.isFinite)
+                  } ?? true) }) else {
             throw CocoaError(.fileReadCorruptFile)
         }
         func remap(_ link: FileLink) -> FileLink {

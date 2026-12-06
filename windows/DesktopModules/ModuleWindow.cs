@@ -54,6 +54,19 @@ internal sealed class ModuleWindow : Window
         FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _view = Visuals.IconButton("\uE8FD", "Switch to list view");
     private readonly Button _noteButton = Visuals.IconButton("", "Show scratchpad");
+    private const double StackTabHeight = ModuleStacks.TabHeight;
+    private static readonly (string Fill, string Ink)[] TabColors =
+    [
+        ("#183C74", "#F6FAFF"), ("#F3C34E", "#2E2308"), ("#754E45", "#FFF4EE"),
+        ("#EF943F", "#2F220B"), ("#BAD46C", "#202A0D")
+    ];
+    private readonly RowDefinition _tabRow = new() { Height = new GridLength(0) };
+    private readonly DockPanel _tabBand = new() { Visibility = Visibility.Collapsed, LastChildFill = true };
+    private readonly StackPanel _tabButtons = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
+    private readonly Button _addTab = Visuals.IconButton("\uE710", "Add Module to Stack");
+    private (Guid Id, string Name, bool Selected)[] _tabIdentity = [];
+    private bool _hadStack;
+    private bool _settingStackFrame;
     private readonly System.Windows.Shapes.Path _noteGlyph = new()
     {
         Data = Visuals.FoldedNote, Width = 15, Height = 15, StrokeThickness = 1.4,
@@ -92,12 +105,21 @@ internal sealed class ModuleWindow : Window
             Math.Max(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100));
         Top = Math.Clamp(module.Top, SystemParameters.VirtualScreenTop,
             Math.Max(SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 60));
-        Content = _frame;
+        var shell = new Grid();
+        shell.RowDefinitions.Add(_tabRow);
+        shell.RowDefinitions.Add(new RowDefinition());
+        _tabBand.Margin = new Thickness(13, 2, 10, 0);
+        shell.Children.Add(_tabBand);
+        Grid.SetRow(_frame, 1);
+        shell.Children.Add(_frame);
+        Content = shell;
+        _hadStack = module.Stack is not null;
         var content = new Grid { Margin = new Thickness(10, 3, 10, 0) };
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(37) });
         content.RowDefinitions.Add(new RowDefinition());
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(33) });
         _frame.Child = content;
+        BuildStackBar();
         content.Children.Add(BuildHeader());
         Grid.SetRow(_body, 1);
         content.Children.Add(_body);
@@ -110,7 +132,7 @@ internal sealed class ModuleWindow : Window
         resize.Template = template;
         resize.DragDelta += (_, e) =>
         {
-            if (_module.PositionLocked) return;
+            if (PositionLocked) return;
             Width = Math.Max(MinWidth, ActualWidth + e.HorizontalChange);
             Height = Math.Max(MinHeight, ActualHeight + e.VerticalChange);
         };
@@ -151,6 +173,13 @@ internal sealed class ModuleWindow : Window
         SizeChanged += (_, _) => { Reflow(); SavePlacement(); };
         PreviewKeyDown += (_, e) =>
         {
+            var modifiers = Keyboard.Modifiers;
+            if (e.Key == Key.Tab && (modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) &&
+                _app.CycleTab(_module, modifiers.HasFlag(ModifierKeys.Shift) ? -1 : 1))
+            {
+                e.Handled = true;
+                return;
+            }
             if (_files.IsKeyboardFocusWithin && _files.SelectedItem is ListBoxItem item && item.Tag is string path)
             {
                 if (e.Key == Key.Space) { e.Handled = true; _app.Preview(path); }
@@ -161,6 +190,100 @@ internal sealed class ModuleWindow : Window
         UpdatePositionLock();
         Reflow();
         RefreshFiles(true);
+    }
+
+    private void BuildStackBar()
+    {
+        _addTab.Width = 25;
+        _addTab.Background = Visuals.Brush("#2D3544");
+        _addTab.Foreground = Brushes.White;
+        _addTab.VerticalAlignment = VerticalAlignment.Bottom;
+        _addTab.Click += (_, _) =>
+        {
+            var menu = new ContextMenu { PlacementTarget = _addTab, Placement = PlacementMode.Bottom };
+            foreach (Module target in _app.StackTargets(_module)) Add(menu, target.Name, () => _app.AttachTab(_module, target));
+            if (menu.Items.Count > 0) menu.IsOpen = true;
+        };
+        DockPanel.SetDock(_addTab, Dock.Right);
+        _tabBand.Children.Add(_addTab);
+        _tabBand.Children.Add(new ScrollViewer
+        {
+            Content = _tabButtons, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, CanContentScroll = false, PanningMode = PanningMode.HorizontalOnly
+        });
+    }
+
+    internal void ConfigureStack(Module[] modules)
+    {
+        ModuleStackMembership? stack = _module.Stack;
+        bool stacked = stack is not null;
+        _tabRow.Height = new GridLength(stacked ? StackTabHeight : 0);
+        _tabBand.Visibility = stacked ? Visibility.Visible : Visibility.Collapsed;
+        _addTab.IsEnabled = _app.StackTargets(_module).Any();
+        var identity = modules.Select(module => (module.Id, module.Name, module == _module)).ToArray();
+        if (!_tabIdentity.SequenceEqual(identity))
+        {
+            _tabIdentity = identity;
+            _tabButtons.Children.Clear();
+            for (int index = 0; index < modules.Length; index++)
+            {
+                Module module = modules[index];
+                bool selected = module == _module;
+                var colors = TabColors[index % TabColors.Length];
+                var button = new Button
+                {
+                    Content = new TextBlock { Text = module.Name, TextTrimming = TextTrimming.CharacterEllipsis },
+                    Background = Visuals.Brush(colors.Fill), Foreground = Visuals.Brush(colors.Ink),
+                    BorderBrush = Visuals.Brush(selected ? "#C7FFFFFF" : "#55FFFFFF"),
+                    BorderThickness = new Thickness(selected ? 1.5 : 0.5), MaxWidth = 132, MinWidth = 53,
+                    Height = selected ? 31 : 26, Margin = new Thickness(0, 0, 3, 0),
+                    VerticalAlignment = VerticalAlignment.Bottom, FontSize = 11,
+                    FontWeight = selected ? FontWeights.Bold : FontWeights.Medium, ToolTip = module.Name
+                };
+                button.Template = DividerTabTemplate;
+                System.Windows.Automation.AutomationProperties.SetName(button, selected ? $"{module.Name}, selected tab" : $"{module.Name}, tab");
+                button.Click += (_, _) => _app.SelectTab(module);
+                _tabButtons.Children.Add(button);
+                if (selected) Dispatcher.BeginInvoke(() => button.BringIntoView(), DispatcherPriority.Loaded);
+            }
+        }
+        _settingStackFrame = true;
+        try
+        {
+            MinHeight = stacked ? 172 + StackTabHeight : 172;
+            if (stacked || _hadStack)
+            {
+                Width = Math.Max(MinWidth, stack?.Width ?? _module.Width);
+                Height = Math.Max(MinHeight, stack?.Height ?? _module.Height);
+                Left = Math.Clamp(stack?.Left ?? _module.Left, SystemParameters.VirtualScreenLeft,
+                    Math.Max(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100));
+                Top = Math.Clamp(stack?.Top ?? _module.Top, SystemParameters.VirtualScreenTop,
+                    Math.Max(SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 60));
+            }
+            _hadStack = stacked;
+        }
+        finally { _settingStackFrame = false; }
+        UpdatePositionLock();
+        Reflow();
+    }
+
+    private static readonly ControlTemplate DividerTabTemplate = CreateDividerTabTemplate();
+
+    private static ControlTemplate CreateDividerTabTemplate()
+    {
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(7, 7, 1, 1));
+        border.SetValue(Border.PaddingProperty, new Thickness(8, 1, 8, 0));
+        foreach (var property in new[] { Border.BackgroundProperty, Border.BorderBrushProperty, Border.BorderThicknessProperty })
+            border.SetBinding(property, new System.Windows.Data.Binding(property.Name)
+            {
+                RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)
+            });
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        presenter.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(presenter);
+        return new ControlTemplate(typeof(Button)) { VisualTree = border };
     }
 
     private DockPanel BuildHeader()
@@ -183,7 +306,7 @@ internal sealed class ModuleWindow : Window
         header.Children.Add(_title);
         header.MouseLeftButtonDown += (_, e) =>
         {
-            if (!_module.PositionLocked && e.ButtonState == MouseButtonState.Pressed && e.Source is not Button)
+            if (!PositionLocked && e.ButtonState == MouseButtonState.Pressed && e.Source is not Button)
                 try { DragMove(); } catch (InvalidOperationException) { }
         };
         return header;
@@ -353,18 +476,29 @@ internal sealed class ModuleWindow : Window
 
     private void SavePlacement()
     {
-        if (!IsLoaded || WindowState != WindowState.Normal) return;
-        _module.Left = Left;
-        _module.Top = Top;
-        _module.Width = Width;
-        _module.Height = Height;
+        if (_settingStackFrame || !IsLoaded || WindowState != WindowState.Normal) return;
+        if (_module.Stack is { } stack)
+        {
+            if (!stack.Selected) return;
+            _module.Stack = stack with { Left = Left, Top = Top, Width = Width, Height = Height };
+            _app.UpdateStackPlacement(_module);
+        }
+        else
+        {
+            _module.Left = Left;
+            _module.Top = Top;
+            _module.Width = Width;
+            _module.Height = Height;
+        }
         _app.QueueSave();
     }
 
+    private bool PositionLocked => _module.Stack?.Locked ?? _module.PositionLocked;
+
     private void UpdatePositionLock()
     {
-        _resizeGrip.IsEnabled = !_module.PositionLocked;
-        _resizeGlyph.Opacity = _module.PositionLocked ? 0.4 : 1;
+        _resizeGrip.IsEnabled = !PositionLocked;
+        _resizeGlyph.Opacity = PositionLocked ? 0.4 : 1;
     }
 
     internal string[] SearchFiles()
@@ -638,8 +772,17 @@ internal sealed class ModuleWindow : Window
         {
             string? name = Prompt.Text("Rename Module", "Name", _module.Name, this);
             if (string.IsNullOrWhiteSpace(name)) return;
-            _module.Name = name.Trim(); _app.QueueSave(); RefreshFiles();
+            _module.Name = name.Trim(); _app.QueueSave(); RefreshFiles(); _app.SyncStackWindows();
         });
+        var attach = new MenuItem { Header = _module.Stack is null ? "Stack With Module" : "Add Module to Stack" };
+        foreach (Module target in _app.StackTargets(_module))
+        {
+            var item = new MenuItem { Header = target.Name };
+            item.Click += (_, _) => _app.AttachTab(_module, target);
+            attach.Items.Add(item);
+        }
+        if (attach.Items.Count > 0) menu.Items.Add(attach);
+        if (_module.Stack is not null) Add(menu, "Detach Tab", () => _app.DetachTab(_module));
         Add(menu, "Appearance…", () =>
         {
             string color = _module.Color;
@@ -673,9 +816,14 @@ internal sealed class ModuleWindow : Window
             saved.Items.Add(item);
         }
         if (saved.Items.Count > 0) menu.Items.Add(saved);
-        Add(menu, _module.PositionLocked ? "Unlock Module Position" : "Lock Module Position", () =>
+        Add(menu, PositionLocked ? "Unlock Module Position" : "Lock Module Position", () =>
         {
-            _module.PositionLocked = !_module.PositionLocked;
+            if (_module.Stack is { } stack)
+            {
+                _module.Stack = stack with { Locked = !stack.Locked };
+                _app.UpdateStackPlacement(_module);
+            }
+            else _module.PositionLocked = !_module.PositionLocked;
             UpdatePositionLock();
             _app.QueueSave();
         });

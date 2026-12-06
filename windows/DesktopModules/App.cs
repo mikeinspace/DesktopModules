@@ -73,7 +73,9 @@ internal sealed class App : Application
         }, "Couldn’t load saved themes");
         _refresh.Tick += (_, _) => RefreshDesktop();
         CreateTray();
+        ModuleStacks.Normalize(_modules);
         foreach (Module module in _modules) AddWindow(module);
+        SyncStackWindows();
         _refresh.Start();
     }
 
@@ -107,7 +109,7 @@ internal sealed class App : Application
     {
         if (!_visible) return;
         bool desktop = WindowsShell.DesktopHasFocus();
-        foreach (ModuleWindow window in _windows.Values)
+        foreach (ModuleWindow window in _windows.Values.Where(window => window.IsVisible))
         {
             window.RefreshFiles();
             if (desktop && !_activatedDesktop) WindowsShell.SendBehindApps(window, restore: true);
@@ -119,7 +121,6 @@ internal sealed class App : Application
     {
         var window = new ModuleWindow(this, module);
         _windows.Add(module.Id, window);
-        if (_visible) window.Show();
     }
 
     private void CreateModule()
@@ -131,6 +132,7 @@ internal sealed class App : Application
         _modules.Add(module);
         if (!_visible) RestoreModules();
         AddWindow(module);
+        SyncStackWindows();
         QueueSave();
     }
 
@@ -145,6 +147,8 @@ internal sealed class App : Application
         window.Close();
         _windows.Remove(module.Id);
         _modules.Remove(module);
+        ModuleStacks.Normalize(_modules);
+        SyncStackWindows();
         QueueSave();
     }
 
@@ -159,13 +163,69 @@ internal sealed class App : Application
     private void RestoreModules()
     {
         _visible = true;
-        foreach (var window in _windows.Values)
+        SyncStackWindows();
+        foreach (var window in _windows.Values.Where(window => window.IsVisible))
         {
-            if (!window.IsVisible) window.Show();
             window.WindowState = WindowState.Normal;
             WindowsShell.SendBehindApps(window, restore: true);
         }
-        if (_windows.Count > 0) _windows.Values.First().Activate();
+        _windows.Values.FirstOrDefault(window => window.IsVisible)?.Activate();
+    }
+
+    internal IEnumerable<Module> StackTargets(Module host) => _modules.Where(module => module != host && module.Stack is null);
+
+    internal void SyncStackWindows()
+    {
+        foreach (Module module in _modules.Where(module => !_visible || module.Stack?.Selected == false))
+            if (_windows.TryGetValue(module.Id, out ModuleWindow? window) && window.IsVisible) window.Hide();
+        foreach (Module module in _modules)
+        {
+            if (!_windows.TryGetValue(module.Id, out ModuleWindow? window)) continue;
+            Module[] tabs = module.Stack is { } stack ? ModuleStacks.Members(_modules, stack.Id) : [];
+            window.ConfigureStack(tabs);
+            if (_visible && module.Stack?.Selected != false && !window.IsVisible) window.Show();
+        }
+    }
+
+    internal void AttachTab(Module host, Module guest)
+    {
+        if (ModuleStacks.Attach(_modules, host, guest)) ShowStackTab(guest);
+    }
+
+    internal void SelectTab(Module module)
+    {
+        if (ModuleStacks.Select(_modules, module)) ShowStackTab(module);
+    }
+
+    internal void DetachTab(Module module)
+    {
+        if (ModuleStacks.Detach(_modules, module)) ShowStackTab(module);
+    }
+
+    internal bool CycleTab(Module module, int offset)
+    {
+        if (ModuleStacks.Adjacent(_modules, module, offset) is not Module next) return false;
+        SelectTab(next);
+        return true;
+    }
+
+    private void ShowStackTab(Module module)
+    {
+        _preview?.Close();
+        SyncStackWindows();
+        if (_visible && _windows.TryGetValue(module.Id, out ModuleWindow? window)) window.Activate();
+        QueueSave();
+    }
+
+    internal void UpdateStackPlacement(Module module)
+    {
+        if (module.Stack is not { Selected: true } placement) return;
+        foreach (Module member in ModuleStacks.Members(_modules, placement.Id))
+        {
+            if (member == module) continue;
+            var membership = member.Stack!;
+            member.Stack = placement with { Order = membership.Order, Selected = membership.Selected };
+        }
     }
 
     internal void Preview(string path)
@@ -253,7 +313,11 @@ internal sealed class App : Application
             .Select(path => new Prompt.FileResult(module.Id, module.Name, path))).ToArray();
         if (Prompt.FindFile(results) is not Prompt.FileResult result) return;
         if (!_visible) ToggleVisibility();
-        if (_windows.TryGetValue(result.Module, out ModuleWindow? window)) window.ShowSearchResult(result.Path);
+        if (_windows.TryGetValue(result.Module, out ModuleWindow? window))
+        {
+            if (_modules.FirstOrDefault(module => module.Id == result.Module) is Module module) SelectTab(module);
+            window.ShowSearchResult(result.Path);
+        }
     }
 
     private LayoutBackup Snapshot() => new(1, "Windows", Home, Desktop, _modules);
@@ -273,6 +337,7 @@ internal sealed class App : Application
         var backup = JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(picker.FileName))
             ?? throw new InvalidDataException("The backup is empty.");
         List<Module> restored = backup.Restore(Home, Desktop);
+        ModuleStacks.Normalize(restored);
         if (MessageBox.Show("Replace the current layout? Desktop Modules will save a recovery copy first.", "Import Layout",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes || _busy) return;
         LayoutStore.Write(Path.Combine(Settings, $"Layout before import {Guid.NewGuid()}.json"), Snapshot());
@@ -282,6 +347,7 @@ internal sealed class App : Application
         _windows.Clear();
         _modules = restored;
         foreach (Module module in _modules) AddWindow(module);
+        SyncStackWindows();
     }
 
     private async Task UndoMoves()

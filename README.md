@@ -10,12 +10,17 @@ Movable, resizable desktop panels for files, folders, and notes.
 - In thumbnail view, choose **Freely Place Thumbnails** to drag files and folders to any position in the module. The module remembers those positions.
 - Click the linked folder path in the footer to open it.
 - Use **Lock Module Position** to prevent accidental moves and resizes. File drops and scratchpad editing remain available.
+- Choose **Stack With Module** from a module’s menu to put modules in one desktop spot with coloured divider tabs. Use **+** to add a module, **Detach Tab** to separate it, or **Control+Tab** to go to the next tab. Each tab retains its files, theme, and scratchpad, and layout backups retain the stack.
 - Select multiple files and open the context menu to move them together, send them to the Trash or Recycle Bin, or add shortcuts to another module. Linked modules also offer **Move to Desktop**.
 - Use **Save as Theme** to capture the background and scratchpad appearance. Apply a preset from **Saved Themes** in any module’s menu.
 - Use **Find a File** in the menu bar or system tray to search by name and reveal a result in its module.
 - Use **Export Layout** and **Import Layout** to back up or restore modules and scratchpads on the same operating system. Import remaps links under your original home and Desktop folders and saves a recovery copy of the current layout in app storage. Backups contain file references, so copy any linked files separately.
 
 ### macOS screenshots
+
+Five modules share one desktop spot with coloured divider tabs.
+
+![Desktop Modules with five coloured top dividers](docs/screenshots/macos-divider-stack.jpg)
 
 Freely placed thumbnails in Vaporwave, with the scratchpad following the theme.
 

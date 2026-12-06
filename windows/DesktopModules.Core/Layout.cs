@@ -28,6 +28,7 @@ public sealed class Module
     public List<NoteLine> Notes { get; set; } = [];
     public bool FreePlacement { get; set; }
     public bool PositionLocked { get; set; }
+    public ModuleStackMembership? Stack { get; set; }
     public Dictionary<string, IconPosition> IconPositions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     internal Module Copy() => (Module)MemberwiseClone();
 
@@ -125,6 +126,7 @@ public sealed record LayoutBackup(int Version, string Platform, string Home, str
                 module.Width <= 0 || module.Height <= 0 || !double.IsFinite(module.Top) ||
                 !double.IsFinite(module.Left) || !double.IsFinite(module.Width) || !double.IsFinite(module.Height) ||
                 !double.IsFinite(module.NoteHeight) || !double.IsFinite(module.NoteWidth) ||
+                (module.Stack is not null && !module.Stack.HasValidFrame()) ||
                 module.Notes.Exists(line => line?.Runs is null || line.Runs.Exists(run => run?.Text is null))) ||
             Modules.Select(module => module.Id).Distinct().Count() != Modules.Count)
             throw new InvalidDataException("Choose a valid Desktop Modules backup exported on Windows.");

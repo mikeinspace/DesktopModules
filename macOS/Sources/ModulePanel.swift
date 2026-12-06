@@ -264,6 +264,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private let viewToggle = PanelButton()
     private let more = PanelButton()
     private let header = PanelHandle()
+    private let dividerTabs = DividerTabs(frame: .zero)
+    private lazy var dividerTabsHeight = dividerTabs.heightAnchor.constraint(equalToConstant: 0)
     private let resize = PanelHandle(symbol: "arrow.up.left.and.arrow.down.right")
     private let surface = ModuleSurface()
     private var appearanceEditor: ModuleAppearanceEditor?
@@ -284,10 +286,14 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     var transferMenu: (([URL]) -> NSMenu?)?
     var savedThemesMenu: (() -> NSMenu?)?
     var onSaveTheme: ((ModuleBackground?, ModuleBackground.Color?) -> Void)?
+    var addToStackMenu: (() -> NSMenu?)?
+    var onSelectTab: ((UUID) -> Void)?
+    var onDetachTab: (() -> Void)?
+    private var updatingStackFrame = false
 
     init(module: DesktopModule) {
         self.module = module
-        panel = DesktopPanel(contentRect: module.frame, styleMask: [.borderless, .nonactivatingPanel],
+        panel = DesktopPanel(contentRect: module.stack?.frame ?? module.frame, styleMask: [.borderless, .nonactivatingPanel],
                              backing: .buffered, defer: false)
         super.init()
         panel.title = module.name
@@ -415,19 +421,28 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         dropArea.accent = accent
         dropArea.onDrop = { [weak self] in self?.receiveDrop($0) ?? false }
         let body = NSView()
-        for view in [header, body, count, linkedLabel, folderPath, linkedCount, resize] as [NSView] { surface.addSubview(view) }
+        dividerTabs.isHidden = true
+        dividerTabs.onSelect = { [weak self] in self?.onSelectTab?($0) }
+        dividerTabs.onAdd = { [weak self] button in
+            self?.addToStackMenu?()?.popUp(positioning: nil, at: CGPoint(x: 0, y: button.bounds.minY), in: button)
+        }
+        for view in [dividerTabs, header, body, count, linkedLabel, folderPath, linkedCount, resize] as [NSView] { surface.addSubview(view) }
         for view in [dropArea, divider, scratchpad] as [NSView] { body.addSubview(view) }
         for view in [headerIcon, title, viewToggle, scratchpadButton, more] as [NSView] { header.addSubview(view) }
         dropArea.addSubview(scroll)
         dropArea.addSubview(gridScroll)
         dropArea.addSubview(empty)
         dropArea.layer?.masksToBounds = true
-        for view in [header, headerIcon, title, viewToggle, scratchpadButton, more, body,
+        for view in [dividerTabs, header, headerIcon, title, viewToggle, scratchpadButton, more, body,
                      dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, resize, scroll, gridScroll, empty] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: surface.topAnchor, constant: 5),
+            dividerTabs.topAnchor.constraint(equalTo: surface.topAnchor),
+            dividerTabs.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 13),
+            dividerTabs.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -10),
+            dividerTabsHeight,
+            header.topAnchor.constraint(equalTo: dividerTabs.bottomAnchor, constant: 5),
             header.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 13),
             header.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -10),
             header.heightAnchor.constraint(equalToConstant: 36),
@@ -588,9 +603,33 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     private var usesListView: Bool { module.usesListView == true }
+    private var positionLocked: Bool { module.stack?.locked ?? (module.positionLocked == true) }
+
+    func configureStack(_ membership: ModuleStackMembership?, tabs: [ModuleStackTab], canAdd: Bool, soloFrame: CGRect) {
+        let wasStacked = module.stack != nil
+        module.stack = membership
+        module.frame = soloFrame
+        dividerTabs.isHidden = membership == nil
+        dividerTabsHeight.constant = membership == nil ? 0 : DividerTabs.height
+        surface.tabStripHeight = dividerTabsHeight.constant
+        dividerTabs.show(tabs, canAdd: canAdd)
+        updatingStackFrame = true
+        panel.minSize.height = membership == nil ? 160 : 160 + DividerTabs.height
+        if membership != nil || wasStacked {
+            var frame = membership?.frame ?? soloFrame
+            if frame.height < panel.minSize.height {
+                frame.origin.y = frame.maxY - panel.minSize.height
+                frame.size.height = panel.minSize.height
+            }
+            if panel.frame != frame { panel.setFrame(frame, display: panel.isVisible) }
+        }
+        updatingStackFrame = false
+        updatePositionLock()
+        updateScratchpadLayout()
+    }
 
     private func updatePositionLock() {
-        let locked = module.positionLocked == true
+        let locked = positionLocked
         header.positionLocked = locked
         resize.positionLocked = locked
         resize.toolTip = locked ? "Module position is locked" : "Resize module"
@@ -598,7 +637,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     @objc private func togglePositionLock() {
-        module.positionLocked = module.positionLocked == true ? nil : true
+        if module.stack != nil { module.stack?.locked.toggle() }
+        else { module.positionLocked = positionLocked ? nil : true }
         updatePositionLock()
         onChange?(module)
     }
@@ -870,7 +910,9 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     private func recordFrame() {
-        module.frame = panel.frame
+        guard !updatingStackFrame else { return }
+        if module.stack != nil { module.stack?.frame = panel.frame }
+        else { module.frame = panel.frame }
         onChange?(module)
     }
 
@@ -1154,13 +1196,20 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         let menu = NSMenu()
         menu.addItem(makeMenuItem("Rename…", action: #selector(renameModule)))
         menu.addItem(makeMenuItem("Appearance…", action: #selector(editAppearance)))
+        if let submenu = addToStackMenu?(), !submenu.items.isEmpty {
+            let attach = NSMenuItem(title: module.stack == nil ? "Stack With Module" : "Add Module to Stack",
+                                    action: nil, keyEquivalent: "")
+            attach.submenu = submenu
+            menu.addItem(attach)
+        }
+        if module.stack != nil { menu.addItem(makeMenuItem("Detach Tab", action: #selector(detachTab))) }
         menu.addItem(makeMenuItem("Save as Theme…", action: #selector(saveTheme)))
         if let submenu = savedThemesMenu?(), !submenu.items.isEmpty {
             let saved = NSMenuItem(title: "Saved Themes", action: nil, keyEquivalent: "")
             saved.submenu = submenu
             menu.addItem(saved)
         }
-        menu.addItem(makeMenuItem(module.positionLocked == true ? "Unlock Module Position" : "Lock Module Position",
+        menu.addItem(makeMenuItem(positionLocked ? "Unlock Module Position" : "Lock Module Position",
                                   action: #selector(togglePositionLock)))
         menu.addItem(makeMenuItem(module.freePlacement == true ? "Use Thumbnail Grid" : "Freely Place Thumbnails",
                                   action: #selector(toggleIconPlacement)))
@@ -1257,6 +1306,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     @objc private func renameModule() { onRename?() }
     @objc private func deleteModule() { onDelete?() }
+    @objc private func detachTab() { onDetachTab?() }
 
     @objc private func pickFiles() {
         let picker = NSOpenPanel()

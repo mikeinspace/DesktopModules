@@ -4,10 +4,14 @@ import QuickLookThumbnailing
 final class ModuleSurface: NSView {
     private var background = ModuleBackground()
     private let backdrop = CALayer()
+    private let outline = CALayer()
     private let gradient = CAGradientLayer()
     private let pattern = CAShapeLayer()
     private let photo = CALayer()
     var onResize: ((CGSize) -> Void)?
+    var tabStripHeight: CGFloat = 0 {
+        didSet { if oldValue != tabStripHeight { needsDisplay = true } }
+    }
 
     override func setFrameSize(_ newSize: NSSize) {
         if newSize != frame.size {
@@ -33,6 +37,7 @@ final class ModuleSurface: NSView {
         guard let layer else { return }
         if backdrop.superlayer == nil {
             layer.insertSublayer(backdrop, at: 0)
+            layer.insertSublayer(outline, above: backdrop)
             backdrop.addSublayer(gradient)
             backdrop.addSublayer(pattern)
             backdrop.addSublayer(photo)
@@ -43,7 +48,9 @@ final class ModuleSurface: NSView {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        backdrop.frame = layer.bounds
+        var body = layer.bounds
+        body.size.height = max(0, body.height - tabStripHeight)
+        backdrop.frame = body
         gradient.frame = backdrop.bounds
         pattern.frame = backdrop.bounds
         photo.frame = backdrop.bounds
@@ -88,11 +95,13 @@ final class ModuleSurface: NSView {
             pattern.isHidden = false
         }
         let border = NSColor.separatorColor
-        layer.borderColor = border.withAlphaComponent(border.alphaComponent * background.opacity).cgColor
-        layer.borderWidth = 0.5
-        layer.cornerRadius = 18
-        layer.cornerCurve = .continuous
-        layer.masksToBounds = true
+        outline.frame = body
+        outline.borderColor = border.withAlphaComponent(border.alphaComponent * background.opacity).cgColor
+        outline.borderWidth = 0.5
+        outline.cornerRadius = 18
+        outline.cornerCurve = .continuous
+        backdrop.cornerRadius = 18
+        backdrop.cornerCurve = .continuous
         CATransaction.commit()
     }
 

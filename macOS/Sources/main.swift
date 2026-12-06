@@ -52,7 +52,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             NSApp.terminate(nil)
             return
         }
+        ModuleStacks.normalize(&modules)
         for module in modules { installPanel(module) }
+        syncStackWindows()
         folderRefreshTimer = Timer.scheduledTimer(timeInterval: 2, target: self,
                                                   selector: #selector(refreshLinkedFolders), userInfo: nil, repeats: true)
     }
@@ -136,6 +138,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private func installPanel(_ saved: DesktopModule) {
         var module = saved
         module.frame = adjustedFrame(saved.frame)
+        if let frame = saved.stack?.frame { module.stack?.frame = adjustedFrame(frame) }
         let controller = ModulePanelController(module: module)
         controller.onChange = { [weak self] in self?.update($0) }
         controller.onRename = { [weak controller, weak self] in
@@ -149,13 +152,89 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         controller.onSaveTheme = { [weak self] background, noteColor in
             self?.saveTheme(background: background, noteColor: noteColor)
         }
+        controller.addToStackMenu = { [weak self] in self?.stackMenu(for: id) }
+        controller.onSelectTab = { [weak self] in self?.selectStackTab($0) }
+        controller.onDetachTab = { [weak self] in self?.detachStackTab(id) }
+        controller.panel.onCycleStack = { [weak self] offset in
+            guard let self, let target = ModuleStacks.adjacent(to: id, offset: offset, in: self.modules) else { return false }
+            self.selectStackTab(target)
+            return true
+        }
         panels[id] = controller
-        if modulesVisible { controller.panel.orderFrontRegardless() }
     }
 
-    private func update(_ module: DesktopModule) {
-        guard let index = modules.firstIndex(where: { $0.id == module.id }) else { return }
+    private func update(_ updated: DesktopModule) {
+        guard let index = modules.firstIndex(where: { $0.id == updated.id }) else { return }
+        let previous = modules[index]
+        var module = updated
+        if previous.stack?.selected == false { module.stack = previous.stack }
         modules[index] = module
+        if let group = module.stack {
+            for member in ModuleStacks.members(group.id, in: modules) where member != index {
+                modules[member].stack?.frame = group.frame
+                modules[member].stack?.locked = group.locked
+            }
+        }
+        if module.name != previous.name || module.stack?.locked != previous.stack?.locked { syncStackWindows() }
+        save()
+    }
+
+    private func syncStackWindows() {
+        for module in modules where !modulesVisible || module.stack?.selected == false {
+            guard let controller = panels[module.id], controller.panel.isVisible else { continue }
+            controller.closeAppearanceEditor()
+            controller.panel.dismissQuickLook()
+            controller.panel.orderOut(nil)
+        }
+        for module in modules {
+            guard let controller = panels[module.id] else { continue }
+            var stack = module.stack
+            if let frame = stack?.frame { stack?.frame = adjustedFrame(frame) }
+            let tabs: [ModuleStackTab] = stack.map { membership in
+                ModuleStacks.members(membership.id, in: modules).map { index in
+                    let tab = modules[index]
+                    return ModuleStackTab(id: tab.id, name: tab.name, selected: tab.stack?.selected == true)
+                }
+            } ?? []
+            controller.configureStack(stack, tabs: tabs, canAdd: modules.contains { $0.id != module.id && $0.stack == nil },
+                                      soloFrame: adjustedFrame(module.frame))
+            if modulesVisible, stack?.selected != false, !controller.panel.isVisible {
+                controller.panel.orderFrontRegardless()
+            }
+        }
+    }
+
+    private struct StackChoice { let host: UUID; let guest: UUID }
+
+    private func stackMenu(for host: UUID) -> NSMenu {
+        let menu = NSMenu()
+        for guest in modules where guest.id != host && guest.stack == nil {
+            let item = menuItem(guest.name, #selector(attachStackTab(_:)), "")
+            item.representedObject = StackChoice(host: host, guest: guest.id)
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func attachStackTab(_ sender: NSMenuItem) {
+        guard let choice = sender.representedObject as? StackChoice,
+              ModuleStacks.attach(choice.guest, to: choice.host, in: &modules) else { return }
+        syncStackWindows()
+        panels[choice.guest]?.panel.makeKey()
+        save()
+    }
+
+    private func selectStackTab(_ id: UUID) {
+        guard ModuleStacks.select(id, in: &modules) else { return }
+        syncStackWindows()
+        panels[id]?.panel.makeKey()
+        save()
+    }
+
+    private func detachStackTab(_ id: UUID) {
+        guard ModuleStacks.detach(id, in: &modules) else { return }
+        syncStackWindows()
+        panels[id]?.panel.makeKey()
         save()
     }
 
@@ -198,6 +277,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                                    color: modules.count % moduleColors.count)
         modules.append(module)
         installPanel(module)
+        syncStackWindows()
         save()
     }
 
@@ -205,14 +285,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         modulesVisible.toggle()
         visibilityItem?.title = modulesVisible ? "Hide Modules" : "Show Modules"
         refreshLinkedFolders()
-        for controller in panels.values {
-            if modulesVisible { controller.panel.orderFrontRegardless() }
-            else {
-                controller.closeAppearanceEditor()
-                controller.panel.dismissQuickLook()
-                controller.panel.orderOut(nil)
-            }
-        }
+        syncStackWindows()
     }
 
     private func deleteModule(_ id: UUID) {
@@ -232,6 +305,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         controller.panel.close()
         panels.removeValue(forKey: id)
         modules.removeAll { $0.id == id }
+        ModuleStacks.normalize(&modules)
+        syncStackWindows()
         save()
     }
 
@@ -325,6 +400,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         }
         guard let result = ModuleSearch(results: results).pick() else { return }
         if !modulesVisible { toggleModules() }
+        selectStackTab(result.moduleID)
         panels[result.moduleID]?.showSearchResult(result.url)
     }
 
@@ -352,7 +428,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         guard picker.runModal() == .OK, let url = picker.url else { return }
         do {
             let backup = try JSONDecoder().decode(LayoutBackup.self, from: Data(contentsOf: url))
-            let restored = try backup.restored()
+            var restored = try backup.restored()
+            ModuleStacks.normalize(&restored)
             let alert = NSAlert()
             alert.messageText = "Replace the current layout?"
             alert.informativeText = "Desktop Modules will save a recovery copy of the current modules and scratchpads before importing."
@@ -371,6 +448,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             }
             modules = restored
             for module in modules { installPanel(module) }
+            syncStackWindows()
         } catch { showError("Couldn’t import this layout", error.localizedDescription) }
     }
 

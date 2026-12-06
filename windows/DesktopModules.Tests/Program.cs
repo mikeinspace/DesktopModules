@@ -71,6 +71,22 @@ try
     var failures = service.MoveInto([Path.Combine(folder, "One.txt"), Path.Combine(folder, "Two.txt")], desktop, out moved);
     Check(failures.Count == 1 && moved.SequenceEqual([Path.Combine(folder, "Two.txt")]) && File.ReadAllText(first) == "existing");
     Check(service.Undo().Count == 0 && File.Exists(Path.Combine(folder, "Two.txt")));
+    var studio = new Module { Name = "Studio", PositionLocked = true };
+    var reference = new Module { Name = "Reference", Left = 420, NoteColor = "#FFEBAB" };
+    var archive = new Module { Name = "Archive", Top = 340 };
+    List<Module> stack = [studio, reference, archive];
+    Check(ModuleStacks.Attach(stack, studio, reference) && ModuleStacks.Attach(stack, reference, archive));
+    Check(!ModuleStacks.Attach(stack, archive, reference));
+    Check(archive.Stack?.Selected == true && archive.Stack.Locked && archive.Stack.Height == studio.Height + ModuleStacks.TabHeight);
+    Check(ModuleStacks.Adjacent(stack, archive, 1) == studio && ModuleStacks.Select(stack, reference));
+    var storedStack = System.Text.Json.JsonSerializer.Deserialize<LayoutBackup>(
+        System.Text.Json.JsonSerializer.Serialize(new LayoutBackup(1, "Windows", fixture, desktop, stack)))!;
+    List<Module> reopenedStack = storedStack.Restore(fixture, newDesktop);
+    ModuleStacks.Normalize(reopenedStack);
+    Check(reopenedStack.Single(module => module.Stack?.Selected == true).Id == reference.Id);
+    Check(ModuleStacks.Detach(reopenedStack, reopenedStack[1]) && reopenedStack[1].Left == reference.Left);
+    Check(reopenedStack[1].NoteColor == reference.NoteColor && ModuleStacks.Detach(reopenedStack, reopenedStack[2]));
+    Check(reopenedStack.All(module => module.Stack is null) && reopenedStack[0].Height == studio.Height);
     Console.WriteLine("Passed layout, checklist and link persistence, file ordering, and move/undo conflict checks.");
 }
 finally { Directory.Delete(fixture, true); }

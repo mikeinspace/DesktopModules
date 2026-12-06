@@ -38,9 +38,32 @@ func runSelfTest() throws {
     try testItemControls(in: fixture, storage: storage, module: restored[0])
     try testScratchpad(in: fixture, storage: storage, module: restored[0])
     try testMoveUndo(in: fixture)
+    try testModuleStacks(in: fixture)
     print("Passed layout, appearance, file actions, scratchpad storage, and move undo checks.")
 }
 
+private func testModuleStacks(in fixture: URL) throws {
+    let frame = CGRect(x: 50, y: 30, width: 340, height: 215)
+    let studio = DesktopModule(name: "Studio", frame: frame, color: 0, positionLocked: true)
+    let reference = DesktopModule(name: "Reference", frame: frame.offsetBy(dx: 300, dy: 30), color: 1)
+    let archive = DesktopModule(name: "Archive", frame: frame.offsetBy(dx: 300, dy: -40), color: 2)
+    var modules = [studio, reference, archive]
+    precondition(ModuleStacks.attach(reference.id, to: studio.id, in: &modules))
+    precondition(ModuleStacks.attach(archive.id, to: reference.id, in: &modules))
+    precondition(!ModuleStacks.attach(reference.id, to: archive.id, in: &modules))
+    let stack = modules[2].stack!
+    precondition(stack.frame.height == frame.height + ModuleStacks.tabHeight && stack.locked && stack.selected)
+    precondition(ModuleStacks.adjacent(to: archive.id, offset: 1, in: modules) == studio.id)
+    precondition(ModuleStacks.select(reference.id, in: &modules))
+    let backup = LayoutBackup(modules: modules, home: fixture, desktop: fixture.appendingPathComponent("Desktop"))
+    let decoded = try JSONDecoder().decode(LayoutBackup.self, from: JSONEncoder().encode(backup))
+    var restored = try decoded.restored(home: fixture, desktop: fixture.appendingPathComponent("Desktop"))
+    ModuleStacks.normalize(&restored)
+    precondition(restored.filter { $0.stack?.selected == true }.map(\.id) == [reference.id])
+    precondition(ModuleStacks.detach(reference.id, in: &restored) && restored[1].frame == reference.frame)
+    precondition(ModuleStacks.detach(archive.id, in: &restored) && restored[2].frame == archive.frame)
+    precondition(restored.allSatisfy { $0.stack == nil } && restored[0].frame == studio.frame)
+}
 private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: DesktopModule) throws {
     let manager = FileManager.default
     let desktop = fixture.appendingPathComponent("Desktop", isDirectory: true)

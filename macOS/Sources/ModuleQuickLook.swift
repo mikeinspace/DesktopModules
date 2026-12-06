@@ -9,9 +9,17 @@ func isQuickLookKey(_ event: NSEvent) -> Bool {
 
 final class DesktopPanel: NSPanel, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
     private var previewURL: URL?
+    var onCycleStack: ((Int) -> Bool)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    override func sendEvent(_ event: NSEvent) {
+        let flags = event.modifierFlags.intersection([.control, .shift, .command, .option])
+        if event.type == .keyDown, event.keyCode == 48, flags == .control || flags == [.control, .shift],
+           onCycleStack?(flags.contains(.shift) ? -1 : 1) == true { return }
+        super.sendEvent(event)
+    }
 
     func toggleQuickLook(for url: URL) {
         guard let preview = QLPreviewPanel.shared() else { return }
