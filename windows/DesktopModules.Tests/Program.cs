@@ -9,6 +9,18 @@ try
     string second = Path.Combine(desktop, "Two.txt");
     File.WriteAllText(first, "one");
     File.WriteAllText(second, "two");
+    string assets = Directory.CreateDirectory(Path.Combine(folder, "Assets")).FullName;
+    string cover = Path.Combine(assets, "Cover.txt");
+    string logo = Path.Combine(assets, "Logo.txt");
+    File.WriteAllText(cover, "cover");
+    File.WriteAllText(logo, "logo");
+    var browser = new Module { Folder = folder, FolderOrder = ["Assets"] };
+    Check(Module.BrowsingChild(folder, "Assets") == assets);
+    Check(Module.BrowsingChild(folder, "..") is null && Module.BrowsingChild(assets, "Cover.txt") is null);
+    Check(browser.Items(assets).SequenceEqual([cover, logo]));
+    browser.Reorder(browser.Items(assets), logo, cover, false, assets);
+    Check(browser.Items(assets).SequenceEqual([logo, cover]));
+    Check(browser.FolderOrder.SequenceEqual(["Assets"]));
     Check(Module.FolderForDrop([folder]) == folder);
     Check(Module.FolderForDrop([first, second]) == desktop);
     Check(File.Exists(first) && File.Exists(second));

@@ -12,6 +12,14 @@ struct LinkedFolder {
         self.url = folder
     }
 
+    static func browsingChild(named name: String, in parent: URL) -> URL? {
+        guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else { return nil }
+        let child = parent.appendingPathComponent(name, isDirectory: true)
+        guard let values = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .isPackageKey]),
+              values.isDirectory == true, values.isSymbolicLink != true, values.isPackage != true else { return nil }
+        return child
+    }
+
     static func forDrop(_ items: [URL]) throws -> LinkedFolder {
         var destination: LinkedFolder?
         for item in items {

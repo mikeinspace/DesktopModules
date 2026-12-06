@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -27,6 +28,19 @@ internal sealed class ModuleWindow : Window
     private readonly Scratchpad _notes;
     private readonly Border _frame = new() { CornerRadius = new CornerRadius(17), BorderThickness = new Thickness(1) };
     private readonly Grid _body = new();
+    private readonly DockPanel _folderBrowser = new();
+    private readonly Border _folderNavigation = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(3, 0, 5, 0),
+        Margin = new Thickness(0, 0, 0, 2), Visibility = Visibility.Collapsed };
+    private readonly DockPanel _breadcrumbs = new();
+    private readonly Button _folderBack = Visuals.IconButton("\uE72B", "Go to parent folder");
+    private readonly List<string> _folderTrail = [];
+    private string? _browsedFolder;
+    private string? _browsedRoot;
+    private string[] _breadcrumbLabels = [];
+    private readonly TextBlock _dropDestination = new() { HorizontalAlignment = HorizontalAlignment.Stretch,
+        TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Padding = new Thickness(6),
+        VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold,
+        Visibility = Visibility.Collapsed, IsHitTestVisible = false };
     private readonly Border _fileArea = new() { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), AllowDrop = true };
     private readonly GridSplitter _divider = new() { ResizeBehavior = GridResizeBehavior.PreviousAndNext, ShowsPreview = true };
     private readonly ListBox _files = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent,
@@ -156,7 +170,7 @@ internal sealed class ModuleWindow : Window
         Grid.SetRow(footer, 2);
         content.Children.Add(footer);
         BuildFileArea();
-        _body.Children.Add(_fileArea);
+        _body.Children.Add(_folderBrowser);
         _body.Children.Add(_divider);
         _body.Children.Add(_notes);
         _divider.DragCompleted += (_, _) =>
@@ -182,7 +196,7 @@ internal sealed class ModuleWindow : Window
             if (_files.IsKeyboardFocusWithin && _files.SelectedItem is ListBoxItem item && item.Tag is string path)
             {
                 if (e.Key == Key.Space) { e.Handled = true; _app.Preview(path); }
-                else if (e.Key == Key.Enter) { e.Handled = true; App.TryAction(() => WindowsShell.Open(path), "Couldn’t open", this); }
+                else if (e.Key == Key.Enter) { e.Handled = true; App.TryAction(() => OpenItem(path), "Couldn’t open", this); }
             }
         };
         ApplyAppearance();
@@ -284,7 +298,7 @@ internal sealed class ModuleWindow : Window
     {
         var border = new FrameworkElementFactory(typeof(Border));
         border.SetValue(Border.CornerRadiusProperty, new CornerRadius(10, 10, 0, 0));
-        border.SetValue(Border.PaddingProperty, new Thickness(7, 1, 7, 0));
+        border.SetValue(Border.PaddingProperty, new Thickness(9, 1, 9, 0));
         foreach (var property in new[] { Border.BackgroundProperty, Border.BorderBrushProperty, Border.BorderThicknessProperty })
             border.SetBinding(property, new System.Windows.Data.Binding(property.Name)
             {
@@ -347,7 +361,16 @@ internal sealed class ModuleWindow : Window
         var content = new Grid { Margin = new Thickness(4) };
         content.Children.Add(_files);
         content.Children.Add(_empty);
+        content.Children.Add(_dropDestination);
         _fileArea.Child = content;
+        _folderNavigation.Child = _breadcrumbs;
+        DockPanel.SetDock(_folderNavigation, Dock.Top);
+        _folderBrowser.Children.Add(_folderNavigation);
+        _folderBrowser.Children.Add(_fileArea);
+        _folderBack.Click += (_, _) =>
+        {
+            if (_folderTrail.Count > 0) NavigateToDepth(_folderTrail.Count - 1);
+        };
         _files.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled);
         _files.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
         _files.SetValue(ScrollViewer.CanContentScrollProperty, false);
@@ -375,7 +398,7 @@ internal sealed class ModuleWindow : Window
         _files.MouseDoubleClick += (_, e) =>
         {
             if (ItemAt(e.GetPosition(_files))?.Tag is string path)
-                App.TryAction(() => WindowsShell.Open(path), "Couldn’t open the item", this);
+                App.TryAction(() => OpenItem(path), "Couldn’t open the item", this);
         };
         _fileArea.PreviewDragOver += (_, e) =>
         {
@@ -385,13 +408,16 @@ internal sealed class ModuleWindow : Window
                 ? Equals(e.Data.GetData(ReorderFormat), _module.Id.ToString()) ? DragDropEffects.Move : DragDropEffects.None
                 : !_fileDropReady || _app.IsMoving ? DragDropEffects.None
                 : SafeExternalEffect(e.AllowedEffects);
-            if (e.Effects != DragDropEffects.None) _fileArea.Background = new SolidColorBrush(Color.FromArgb(30, 110, 140, 220));
+            bool active = e.Effects != DragDropEffects.None;
+            _fileArea.Background = active ? new SolidColorBrush(Color.FromArgb(30, 110, 140, 220)) : Brushes.Transparent;
+            _dropDestination.Visibility = active && !internalDrag && _browsedFolder is not null
+                ? Visibility.Visible : Visibility.Collapsed;
             e.Handled = true;
         };
-        _fileArea.PreviewDragLeave += (_, _) => _fileArea.Background = Brushes.Transparent;
+        _fileArea.PreviewDragLeave += (_, _) => ClearDropHighlight();
         _fileArea.PreviewDrop += async (_, e) =>
         {
-            _fileArea.Background = Brushes.Transparent;
+            ClearDropHighlight();
             if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
             e.Handled = true;
             if (e.Data.GetDataPresent(ReorderFormat))
@@ -415,7 +441,7 @@ internal sealed class ModuleWindow : Window
                 if (ItemAt(location) is not ListBoxItem target || target.Tag is not string destination) return;
                 Point point = e.GetPosition(target);
                 bool after = _module.ListView ? point.Y > target.ActualHeight / 2 : point.X > target.ActualWidth / 2;
-                _module.Reorder(_snapshot, paths[0], destination, after);
+                _module.Reorder(_snapshot, paths[0], destination, after, _browsedFolder);
                 RefreshFiles(true);
                 _app.QueueSave();
                 return;
@@ -423,10 +449,16 @@ internal sealed class ModuleWindow : Window
             e.Effects = _fileDropReady && !_app.IsMoving ? SafeExternalEffect(e.AllowedEffects) : DragDropEffects.None;
             if (e.Effects != DragDropEffects.None)
             {
-                await _app.Receive(_module, paths);
+                await _app.Receive(_module, paths, ResolveBrowsedFolder());
                 RefreshFiles();
             }
         };
+    }
+
+    private void ClearDropHighlight()
+    {
+        _fileArea.Background = Brushes.Transparent;
+        _dropDestination.Visibility = Visibility.Collapsed;
     }
 
     // Only this app moves the file. Explorer must keep the original when a move fails.
@@ -533,13 +565,17 @@ internal sealed class ModuleWindow : Window
 
     internal string[] SearchFiles()
     {
-        try { return _module.Items(); }
+        RefreshFiles();
+        if (_folderTrail.Count == 0) return _snapshot;
+        try { return [.._module.Items(), .._snapshot]; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
     }
 
     internal void ShowSearchResult(string path)
     {
         RefreshFiles();
+        if (_folderTrail.Count > 0 && !_snapshot.Contains(path, StringComparer.OrdinalIgnoreCase))
+            NavigateToDepth(0);
         if (!IsVisible) Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         WindowsShell.SendBehindApps(this, restore: true);
@@ -576,6 +612,13 @@ internal sealed class ModuleWindow : Window
             _module.GradientStrength, _backgroundImage, theme);
         _frame.BorderBrush = palette.line;
         _fileArea.BorderBrush = palette.line;
+        _folderNavigation.Background = palette.line;
+        TextElement.SetForeground(_breadcrumbs, palette.ink);
+        _folderBack.Foreground = palette.ink;
+        _dropDestination.Foreground = palette.ink;
+        _dropDestination.Background = new SolidColorBrush(color);
+        _breadcrumbLabels = [];
+        UpdateFolderBar();
         _divider.Background = palette.line;
         _resizeGlyph.Foreground = _folder.Foreground = _linkedLabel.Foreground = _folderPath.Foreground = _title.Foreground = palette.ink;
         _linkedFolderIcon.Stroke = palette.ink;
@@ -586,15 +629,141 @@ internal sealed class ModuleWindow : Window
         _noteButton.ToolTip = _module.NotesOpen ? "Hide scratchpad" : "Show scratchpad";
     }
 
+    private string? ResolveBrowsedFolder()
+    {
+        string? folder = _module.Folder;
+        foreach (string component in _folderTrail)
+        {
+            if (folder is null) return null;
+            folder = Module.BrowsingChild(folder, component);
+        }
+        return folder;
+    }
+
+    private void OpenItem(string path)
+    {
+        if (_browsedFolder is not null &&
+            string.Equals(Module.BrowsingChild(_browsedFolder, Path.GetFileName(path)), path, StringComparison.OrdinalIgnoreCase))
+        {
+            _ = Directory.EnumerateFileSystemEntries(path).FirstOrDefault();
+            _folderTrail.Add(Path.GetFileName(path));
+            RefreshFiles(true);
+            FocusFile();
+        }
+        else WindowsShell.Open(path);
+    }
+
+    private void NavigateToDepth(int depth)
+    {
+        if (depth < 0 || depth >= _folderTrail.Count) return;
+        string child = _folderTrail[depth];
+        _folderTrail.RemoveRange(depth, _folderTrail.Count - depth);
+        RefreshFiles(true);
+        FocusFile(child);
+    }
+
+    private void FocusFile(string? name = null)
+    {
+        if (_files.Items.OfType<ListBoxItem>().FirstOrDefault(item =>
+            name is null || string.Equals(Path.GetFileName((string)item.Tag), name, StringComparison.OrdinalIgnoreCase)) is ListBoxItem item)
+        {
+            _files.SelectedItem = item;
+            _files.ScrollIntoView(item);
+            item.Focus();
+        }
+        else _folderBack.Focus();
+    }
+
+    private void UpdateFolderBar()
+    {
+        string[] labels = _folderTrail.Count == 0 ? [] : [_module.Name, .._folderTrail];
+        _folderNavigation.Visibility = labels.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (_breadcrumbLabels.SequenceEqual(labels, StringComparer.Ordinal)) return;
+        _breadcrumbLabels = labels;
+        _breadcrumbs.Children.Clear();
+        if (labels.Length == 0) return;
+        AppendBreadcrumb(_folderBack);
+        AppendBreadcrumb(BreadcrumbButton(labels[0], () => NavigateToDepth(0)));
+        if (labels.Length == 3)
+        {
+            AppendChevron();
+            AppendBreadcrumb(BreadcrumbButton(labels[1], () => NavigateToDepth(1)));
+        }
+        else if (labels.Length > 3)
+        {
+            AppendChevron();
+            Button parents = BreadcrumbButton("…", () => ShowFolderAncestors());
+            parents.ToolTip = "Parent folders";
+            System.Windows.Automation.AutomationProperties.SetName(parents, "Parent folders");
+            AppendBreadcrumb(parents);
+        }
+        AppendChevron();
+        _breadcrumbs.Children.Add(new TextBlock { Text = labels[^1], ToolTip = labels[^1],
+            TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) });
+    }
+
+    private void AppendBreadcrumb(UIElement part)
+    {
+        DockPanel.SetDock(part, Dock.Left);
+        _breadcrumbs.Children.Add(part);
+    }
+
+    private void AppendChevron() => AppendBreadcrumb(new TextBlock { Text = "›", VerticalAlignment = VerticalAlignment.Center });
+
+    private Button BreadcrumbButton(string name, Action go)
+    {
+        var button = new Button { Content = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis },
+            BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(5, 0, 5, 0),
+            MaxWidth = _folderTrail.Count == 1 ? 106 : 66, Height = 27, Cursor = Cursors.Hand, ToolTip = "Go to " + name, Foreground = TextElement.GetForeground(_breadcrumbs) };
+        button.Click += (_, _) => go();
+        return button;
+    }
+
+    private void ShowFolderAncestors()
+    {
+        var anchor = _breadcrumbs.Children.OfType<Button>().Last();
+        var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
+        for (int depth = 1; depth < _folderTrail.Count; depth++)
+        {
+            int destination = depth;
+            Add(menu, _folderTrail[depth - 1], () => NavigateToDepth(destination));
+        }
+        menu.IsOpen = true;
+    }
+
     internal void RefreshFiles(bool force = false)
     {
-        string[] items;
-        string? folderError = null;
-        try { items = _module.Items(); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        if (!string.Equals(_browsedRoot, _module.Folder, StringComparison.OrdinalIgnoreCase))
         {
-            items = [];
-            folderError = "Linked folder unavailable";
+            _browsedRoot = _module.Folder;
+            _folderTrail.Clear();
+        }
+        string[] items;
+        string? folderError;
+        while (true)
+        {
+            _browsedFolder = ResolveBrowsedFolder();
+            try
+            {
+                if (_module.Folder is not null && _browsedFolder is null) throw new DirectoryNotFoundException();
+                items = _module.Items(_browsedFolder);
+                folderError = null;
+                break;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                if (_folderTrail.Count > 0) { _folderTrail.RemoveAt(_folderTrail.Count - 1); continue; }
+                items = [];
+                folderError = "Linked folder unavailable";
+                break;
+            }
+        }
+        UpdateFolderBar();
+        if (_browsedFolder is not null)
+        {
+            string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(_browsedFolder));
+            _dropDestination.Text = "Move to " + (name.Length > 0 ? name : _module.Name);
         }
         _fileDropReady = folderError is null;
         _title.Text = _module.Name;
@@ -732,7 +901,7 @@ internal sealed class ModuleWindow : Window
             return;
         }
         Add(menu, "Preview", () => _app.Preview(path));
-        Add(menu, "Open", () => WindowsShell.Open(path));
+        Add(menu, "Open", () => OpenItem(path));
         Add(menu, "Show in File Explorer", () => WindowsShell.Reveal(path));
         menu.Items.Add(new Separator());
         Add(menu, _module.Folder is null ? "Rename Original…" : "Rename…", () => RenameItem(path));
@@ -757,7 +926,7 @@ internal sealed class ModuleWindow : Window
             {
                 WindowsShell.Recycle(path);
                 _module.Shortcuts.Remove(path);
-                _module.FolderOrder.Remove(Path.GetFileName(path));
+                _module.OrderFor(_browsedFolder).Remove(Path.GetFileName(path));
                 _module.IconPositions.Remove(path);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException
@@ -789,8 +958,9 @@ internal sealed class ModuleWindow : Window
         string renamed = FileMoves.Rename(path, name);
         int shortcut = _module.Shortcuts.IndexOf(path);
         if (shortcut >= 0) _module.Shortcuts[shortcut] = renamed;
-        int order = _module.FolderOrder.IndexOf(old);
-        if (order >= 0) _module.FolderOrder[order] = Path.GetFileName(renamed);
+        var folderOrder = _module.OrderFor(_browsedFolder);
+        int order = folderOrder.IndexOf(old);
+        if (order >= 0) folderOrder[order] = Path.GetFileName(renamed);
         if (_module.IconPositions.Remove(path, out IconPosition? point)) _module.IconPositions[renamed] = point;
         _app.QueueSave();
         RefreshFiles(true);

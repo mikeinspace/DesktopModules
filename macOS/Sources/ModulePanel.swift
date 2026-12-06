@@ -105,11 +105,13 @@ private final class FileRow: NSTableRowView {
 private final class FileTable: NSTableView {
     var fileMenu: ((Int) -> NSMenu?)?
     var onPreview: (() -> Bool)?
+    var onOpenSelection: (() -> Bool)?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func keyDown(with event: NSEvent) {
         if isQuickLookKey(event), event.isARepeat || onPreview?() == true { return }
+        if event.keyCode == 36 || event.keyCode == 76, onOpenSelection?() == true { return }
         super.keyDown(with: event)
     }
 
@@ -126,6 +128,7 @@ private final class FileGrid: NSCollectionView {
     var fileMenu: ((Int) -> NSMenu?)?
     var onOpen: ((Int) -> Void)?
     var onPreview: (() -> Bool)?
+    var onOpenSelection: (() -> Bool)?
     var onFreeDrop: ((NSDraggingInfo, Bool) -> Bool)?
     var dragOffset: CGPoint?
 
@@ -133,6 +136,7 @@ private final class FileGrid: NSCollectionView {
 
     override func keyDown(with event: NSEvent) {
         if isQuickLookKey(event), event.isARepeat || onPreview?() == true { return }
+        if event.keyCode == 36 || event.keyCode == 76, onOpenSelection?() == true { return }
         super.keyDown(with: event)
     }
 
@@ -174,14 +178,23 @@ private final class FileGrid: NSCollectionView {
 
 }
 
+private final class DropMessage: NSTextField {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
 private final class DropArea: NSView {
     var accent = NSColor.systemIndigo
     var movesItems = false
     var acceptsItems = true
     var onDrop: (([URL]) -> Bool)?
+    var destinationName: String? { didSet { updateMessage() } }
+    private let message = DropMessage(labelWithString: "")
     private let outline = CAShapeLayer()
     private var dragging = false {
-        didSet { updateOutline() }
+        didSet {
+            updateOutline()
+            updateMessage()
+        }
     }
 
     override init(frame: CGRect) {
@@ -195,6 +208,31 @@ private final class DropArea: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
+
+    func installMessage() {
+        message.alignment = .center
+        message.font = .systemFont(ofSize: 13, weight: .semibold)
+        message.lineBreakMode = .byTruncatingTail
+        message.drawsBackground = true
+        message.backgroundColor = .windowBackgroundColor
+        message.wantsLayer = true
+        message.layer?.cornerRadius = 7
+        message.layer?.masksToBounds = true
+        message.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(message)
+        NSLayoutConstraint.activate([
+            message.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            message.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            message.centerYAnchor.constraint(equalTo: centerYAnchor),
+            message.heightAnchor.constraint(equalToConstant: 26)
+        ])
+        updateMessage()
+    }
+
+    private func updateMessage() {
+        message.stringValue = destinationName.map { "Move to \($0)" } ?? ""
+        message.isHidden = !dragging || destinationName == nil
+    }
 
     override func layout() {
         super.layout()
@@ -284,6 +322,12 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private var activeScratchpadLayout: ScratchpadLayout?
     private var displayedURLs: [URL] = []
     private let dropArea = DropArea()
+    private let folderBar = NSStackView()
+    private lazy var folderBarHeight = folderBar.heightAnchor.constraint(equalToConstant: 0)
+    private let folderBack = PanelButton()
+    private var folderTrail: [String] = []
+    private var folderBarLabels: [String] = []
+    private var subfolder: String { folderTrail.joined(separator: "/") }
     var onChange: ((DesktopModule) -> Void)?
     var onRename: (() -> Void)?
     var onDelete: (() -> Void)?
@@ -405,6 +449,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         table.fileMenu = { [weak self] in self?.fileMenu(at: $0) }
         table.allowsMultipleSelection = true
         table.onPreview = { [weak self] in self?.previewSelectedItem() ?? false }
+        table.onOpenSelection = { [weak self] in self?.openSelection() ?? false }
         configureScroll(scroll, showing: table)
         table.registerForDraggedTypes([moduleReorderType])
         table.setDraggingSourceOperationMask([.move, .link], forLocal: true)
@@ -424,6 +469,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         grid.allowsMultipleSelection = true
         grid.onOpen = { [weak self] in self?.openItem(at: $0) }
         grid.onPreview = { [weak self] in self?.previewSelectedItem() ?? false }
+        grid.onOpenSelection = { [weak self] in self?.openSelection() ?? false }
         grid.onFreeDrop = { [weak self] info, apply in self?.freeDrop(info, apply: apply) ?? false }
         grid.registerForDraggedTypes([moduleReorderType])
         grid.setDraggingSourceOperationMask([.move, .link], forLocal: true)
@@ -436,14 +482,28 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         dividerTabs.isHidden = true
         dividerTabs.onSelect = { [weak self] in self?.onSelectTab?($0) }
         for view in [dividerTabs, header, body, count, linkedLabel, folderPath, linkedCount, resize] as [NSView] { surface.addSubview(view) }
-        for view in [dropArea, divider, scratchpad] as [NSView] { body.addSubview(view) }
+        for view in [folderBar, dropArea, divider, scratchpad] as [NSView] { body.addSubview(view) }
+        folderBar.orientation = .horizontal
+        folderBar.alignment = .centerY
+        folderBar.spacing = 4
+        folderBar.edgeInsets = NSEdgeInsets(top: 0, left: 4, bottom: 0, right: 4)
+        folderBar.wantsLayer = true
+        folderBar.layer?.cornerRadius = 8
+        folderBack.image = symbolImage("arrow.left")
+        folderBack.isBordered = false
+        folderBack.toolTip = "Go to parent folder"
+        folderBack.setAccessibilityLabel("Go to parent folder")
+        folderBack.target = self
+        folderBack.action = #selector(goToParentFolder)
+        folderBar.isHidden = true
         for view in [headerIcon, title, viewToggle, scratchpadButton, addTab, more] as [NSView] { header.addSubview(view) }
         dropArea.addSubview(scroll)
         dropArea.addSubview(gridScroll)
         dropArea.addSubview(empty)
+        dropArea.installMessage()
         dropArea.layer?.masksToBounds = true
         for view in [dividerTabs, header, headerIcon, title, viewToggle, scratchpadButton, addTab, more, body,
-                     dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, resize, scroll, gridScroll, empty] as [NSView] {
+                     folderBar, dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, resize, scroll, gridScroll, empty] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         NSLayoutConstraint.activate([
@@ -482,7 +542,11 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             body.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 10),
             body.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -10),
             body.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -footerHeight),
-            dropArea.topAnchor.constraint(equalTo: body.topAnchor),
+            folderBar.leadingAnchor.constraint(equalTo: body.leadingAnchor),
+            folderBar.trailingAnchor.constraint(equalTo: dropArea.trailingAnchor),
+            folderBar.topAnchor.constraint(equalTo: body.topAnchor),
+            folderBarHeight,
+            dropArea.topAnchor.constraint(equalTo: folderBar.bottomAnchor),
             dropArea.leadingAnchor.constraint(equalTo: body.leadingAnchor),
             scroll.topAnchor.constraint(equalTo: dropArea.topAnchor, constant: 4),
             scroll.bottomAnchor.constraint(equalTo: dropArea.bottomAnchor, constant: -4),
@@ -692,11 +756,16 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     func searchFiles() -> [URL] {
         refreshFolder()
-        return displayedURLs
+        guard !folderTrail.isEmpty, let root = module.linkedFolder,
+              let rootItems = try? LinkedFolder(url: root.url).contents() else { return displayedURLs }
+        return rootItems + displayedURLs
     }
 
     func showSearchResult(_ url: URL) {
         refreshFolder()
+        if !displayedURLs.contains(url), !folderTrail.isEmpty {
+            navigate(toDepth: 0)
+        }
         selectItem(url, scrollToItem: true)
         panel.orderFrontRegardless()
         panel.makeKey()
@@ -708,6 +777,9 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private func applyTheme() {
         let secondary = theme?.textColor ?? .secondaryLabelColor
         title.textColor = ink
+        folderBar.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.09).cgColor
+        folderBarLabels = []
+        updateFolderBar()
         count.textColor = secondary
         linkedCount.textColor = secondary
         linkedLabel.textColor = ink
@@ -750,6 +822,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             refreshFolder()
         } else {
             title.toolTip = module.name
+            dropArea.destinationName = nil
+            updateFolderBar()
             dropArea.acceptsItems = true
             dropLabel.stringValue = module.linkOnFirstDrop == true
                 ? "Drop a file or folder to link its location" : "Drop files or folders"
@@ -759,25 +833,128 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     func refreshFolder() {
         guard let link = module.linkedFolder else { return }
-        let url = link.url
-        title.toolTip = url.path
-        do {
-            let folder = try LinkedFolder(url: url)
-            let contents = try folder.contents()
+        title.toolTip = link.url.path
+        var resolved: (LinkedFolder, [URL])?
+        repeat {
+            if let folder = browsedFolder(), let contents = try? folder.contents() {
+                resolved = (folder, contents)
+                break
+            }
+            if folderTrail.isEmpty { break }
+            folderTrail.removeLast()
+        } while true
+        updateFolderBar()
+        if let (folder, contents) = resolved {
             dropArea.acceptsItems = true
+            dropArea.destinationName = folder.url.lastPathComponent.isEmpty ? module.name : folder.url.lastPathComponent
             dropLabel.stringValue = "Drop files here to move them"
-            showItems(module.orderedFolderItems(contents))
+            showItems(module.orderedFolderItems(contents, subfolder: subfolder))
             if !usesListView && panel.isVisible {
                 for case let item as ModuleThumbnail in grid.visibleItems() {
                     guard let path = grid.indexPath(for: item), displayedURLs.indices.contains(path.item) else { continue }
                     item.show(displayedURLs[path.item], scale: panel.backingScaleFactor)
                 }
             }
-        } catch {
+        } else {
             dropArea.acceptsItems = false
+            dropArea.destinationName = nil
             dropLabel.stringValue = "Linked folder unavailable"
             showItems([])
         }
+    }
+
+    private func browsedFolder() -> LinkedFolder? {
+        guard let root = module.linkedFolder, let linked = try? LinkedFolder(url: root.url) else { return nil }
+        var url = linked.url
+        for name in folderTrail {
+            guard let child = LinkedFolder.browsingChild(named: name, in: url) else { return nil }
+            url = child
+        }
+        return folderTrail.isEmpty ? linked : try? LinkedFolder(url: url)
+    }
+
+    private func updateFolderBar() {
+        let visible = module.linkedFolder != nil && !folderTrail.isEmpty
+        folderBar.isHidden = !visible
+        folderBarHeight.constant = visible ? 33 : 0
+        let labels = visible ? [module.name] + folderTrail : []
+        guard labels != folderBarLabels else { return }
+        folderBarLabels = labels
+        for view in folderBar.arrangedSubviews { view.removeFromSuperview() }
+        guard visible, let current = labels.last else { return }
+        folderBack.contentTintColor = ink
+        folderBar.addArrangedSubview(folderBack)
+        addBreadcrumb(labels[0], depth: 0)
+        if labels.count > 2 {
+            addChevron()
+            addBreadcrumb(labels.count == 3 ? labels[1] : "…", depth: labels.count == 3 ? 1 : -1)
+        }
+        addChevron()
+        let name = NSTextField(labelWithString: current)
+        name.font = .systemFont(ofSize: 12, weight: .semibold)
+        name.textColor = ink
+        name.lineBreakMode = .byTruncatingTail
+        name.toolTip = current
+        name.setAccessibilityLabel("Current folder, " + current)
+        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        folderBar.addArrangedSubview(name)
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        folderBar.addArrangedSubview(spacer)
+    }
+
+    private func addBreadcrumb(_ name: String, depth: Int) {
+        let button = PanelButton(title: name, target: self, action: #selector(goToBreadcrumb(_:)))
+        button.tag = depth
+        button.isBordered = false
+        button.attributedTitle = NSAttributedString(string: name, attributes: [
+            .font: NSFont.systemFont(ofSize: 12),
+            .foregroundColor: ink
+        ])
+        (button.cell as? NSButtonCell)?.lineBreakMode = .byTruncatingTail
+        button.toolTip = depth < 0 ? "Parent folders" : "Go to " + name
+        button.setAccessibilityLabel(button.toolTip)
+        folderBar.addArrangedSubview(button)
+        button.widthAnchor.constraint(lessThanOrEqualToConstant: folderTrail.count == 1 ? 106 : 66).isActive = true
+    }
+
+    private func addChevron() {
+        let chevron = NSImageView(image: symbolImage("chevron.right"))
+        chevron.symbolConfiguration = .init(pointSize: 8, weight: .medium)
+        chevron.contentTintColor = ink.withAlphaComponent(0.69)
+        chevron.setAccessibilityElement(false)
+        folderBar.addArrangedSubview(chevron)
+    }
+
+    @objc private func goToParentFolder() {
+        if !folderTrail.isEmpty { navigate(toDepth: folderTrail.count - 1) }
+    }
+
+    @objc private func goToBreadcrumb(_ sender: NSButton) {
+        if sender.tag >= 0 {
+            navigate(toDepth: sender.tag)
+        } else {
+            let menu = NSMenu()
+            for (index, folder) in folderTrail.dropLast().enumerated() {
+                menu.addItem(makeMenuItem(folder, action: #selector(goToAncestor(_:)), value: index + 1))
+            }
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.minY), in: sender)
+        }
+    }
+
+    @objc private func goToAncestor(_ sender: NSMenuItem) {
+        if let depth = sender.representedObject as? Int { navigate(toDepth: depth) }
+    }
+
+    private func navigate(toDepth depth: Int) {
+        guard depth >= 0 && depth < folderTrail.count else { return }
+        let childName = folderTrail[depth]
+        folderTrail = Array(folderTrail.prefix(depth))
+        refreshFolder()
+        if let child = displayedURLs.first(where: { $0.lastPathComponent == childName }) {
+            selectItem(child, scrollToItem: true)
+        }
+        panel.makeFirstResponder(usesListView ? table : grid)
     }
 
     private func showItems(_ urls: [URL]) {
@@ -816,7 +993,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     private func refreshIconPositions() {
         freeIconLayout.positions = displayedURLs.enumerated().map { index, url in
-            module.iconPositions?[module.iconKey(at: index, url: url)]
+            module.iconPositions?[module.iconKey(at: index, url: url, subfolder: subfolder)]
         }
         freeIconLayout.invalidateLayout()
     }
@@ -849,7 +1026,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             let point = grid.convert(info.draggingLocation, from: nil)
             let maxX = max(4, gridScroll.contentView.bounds.width - module.iconSize.thumbnailSize.width - 4)
             let placed = CGPoint(x: min(max(4, point.x - offset.x), maxX), y: max(4, point.y - offset.y))
-            module.setIconPosition(placed, for: module.iconKey(at: index, url: displayedURLs[index]))
+            module.setIconPosition(placed, for: module.iconKey(at: index, url: displayedURLs[index], subfolder: subfolder))
             refreshIconPositions()
             onChange?(module)
         }
@@ -922,7 +1099,9 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
                 return false
             }
         }
-        FileMoveHistory.shared.move(urls, into: link) { [weak self] folderError, failures in
+        guard let folder = browsedFolder(), (try? folder.contents()) != nil else { return false }
+        let destination = folderTrail.isEmpty ? link : FileLink(url: folder.url, captureBookmark: false)
+        FileMoveHistory.shared.move(urls, into: destination) { [weak self] folderError, failures in
             self?.refreshFolder()
             if let folderError {
                 self?.showError("The linked folder couldn’t be opened", folderError)
@@ -996,8 +1175,26 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     private func openItem(at index: Int) {
         guard displayedURLs.indices.contains(index) else { return }
-        let url = module.linkedFolder == nil ? module.files[index].url : displayedURLs[index]
-        open(url, reveal: false)
+        openItem(module.linkedFolder == nil ? module.files[index].url : displayedURLs[index])
+    }
+
+    private func openSelection() -> Bool {
+        guard let item = selectedItems.first, let index = displayedURLs.firstIndex(of: item) else { return false }
+        openItem(at: index)
+        return true
+    }
+
+    private func openItem(_ url: URL) {
+        if let folder = browsedFolder(),
+           let child = LinkedFolder.browsingChild(named: url.lastPathComponent, in: folder.url),
+           (try? LinkedFolder.sourceLocation(for: url))?.path == child.path,
+           (try? LinkedFolder(url: child).contents()) != nil {
+            folderTrail.append(url.lastPathComponent)
+            refreshFolder()
+            panel.makeFirstResponder(usesListView ? table : grid)
+        } else {
+            open(url, reveal: false)
+        }
     }
 
     func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int {
@@ -1034,7 +1231,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private func reorder(_ info: NSDraggingInfo, in view: NSView, before target: Int) -> Bool {
         guard let index = reorderIndex(info, in: view) else { return false }
         let selection = displayedURLs[index]
-        guard module.reorderItems(displayedURLs, from: index, before: target) != nil else { return false }
+        guard module.reorderItems(displayedURLs, from: index, before: target, subfolder: subfolder) != nil else { return false }
         update()
         selectItem(selection, scrollToItem: true)
         onChange?(module)
@@ -1106,7 +1303,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             return menu
         }
         let item: Any = module.linkedFolder == nil ? module.files[row] : displayedURLs[row]
-        menu.addItem(makeMenuItem("Open", action: #selector(openFile(_:)), value: item))
+        menu.addItem(makeMenuItem("Open", action: #selector(openItemFromMenu(_:)), value: item))
         menu.addItem(makeMenuItem("Show in Finder", action: #selector(revealFile(_:)), value: item))
         menu.addItem(.separator())
         let isShortcut = module.linkedFolder == nil
@@ -1130,6 +1327,10 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     private func fileURL(for sender: NSMenuItem) -> URL? {
         (sender.representedObject as? FileLink)?.url ?? (sender.representedObject as? URL)
+    }
+
+    @objc private func openItemFromMenu(_ sender: NSMenuItem) {
+        if let url = fileURL(for: sender) { openItem(url) }
     }
 
     @objc private func openFile(_ sender: NSMenuItem) {
@@ -1163,11 +1364,12 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             if let file = sender.representedObject as? FileLink,
                let index = module.files.firstIndex(where: { $0.id == file.id }) {
                 module.files[index] = FileLink(url: renamed, id: file.id)
-            } else if let folder = module.linkedFolder {
-                module.folderItemOrder = module.folderItemOrder?.map { $0 == name ? renamed.lastPathComponent : $0 }
-                let prefix = folder.id.uuidString + "/"
-                if let point = module.iconPositions?.removeValue(forKey: prefix + name) {
-                    module.setIconPosition(point, for: prefix + renamed.lastPathComponent)
+            } else if let previous = module.linkedIconKey(name: name, subfolder: subfolder),
+                      let next = module.linkedIconKey(name: renamed.lastPathComponent, subfolder: subfolder) {
+                let order = module.itemOrder(in: subfolder)?.map { $0 == name ? renamed.lastPathComponent : $0 }
+                module.setItemOrder(order, in: subfolder)
+                if let point = module.iconPositions?.removeValue(forKey: previous) {
+                    module.setIconPosition(point, for: next)
                 }
             }
             update()
@@ -1197,10 +1399,11 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
                 try FileManager.default.trashItem(at: url, resultingItemURL: nil)
                 module.files.removeAll { matchingIDs.contains($0.id) }
                 for id in matchingIDs { module.iconPositions?.removeValue(forKey: id.uuidString) }
-                if let folder = module.linkedFolder {
-                    module.iconPositions?.removeValue(forKey: "\(folder.id.uuidString)/\(url.lastPathComponent)")
+                if let key = module.linkedIconKey(name: url.lastPathComponent, subfolder: subfolder) {
+                    module.iconPositions?.removeValue(forKey: key)
+                    let order = module.itemOrder(in: subfolder)?.filter { $0 != url.lastPathComponent }
+                    module.setItemOrder(order, in: subfolder)
                 }
-                module.folderItemOrder?.removeAll { $0 == url.lastPathComponent }
             } catch { failures.append("\(url.lastPathComponent): \(error.localizedDescription)") }
         }
         update()
@@ -1350,7 +1553,11 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     private func setLinkedFolder(_ folder: FileLink?) {
         module.linkOnFirstDrop = nil
-        if module.linkedFolder?.url != folder?.url { module.folderItemOrder = nil }
+        if module.linkedFolder?.url != folder?.url {
+            folderTrail.removeAll()
+            module.folderItemOrder = nil
+            module.subfolderItemOrder = nil
+        }
         module.linkedFolder = folder
         update()
         onChange?(module)

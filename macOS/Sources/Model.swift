@@ -38,6 +38,7 @@ struct DesktopModule: Codable, Identifiable {
     var linkOnFirstDrop: Bool? = nil
     var usesListView: Bool? = nil
     var folderItemOrder: [String]? = nil
+    var subfolderItemOrder: [String: [String]]? = nil
     var background: ModuleBackground? = nil
     var iconSizePercent: Int? = nil
     var scratchpad: ModuleScratchpad? = nil
@@ -46,9 +47,26 @@ struct DesktopModule: Codable, Identifiable {
     var positionLocked: Bool? = nil
     var stack: ModuleStackMembership? = nil
 
-    func iconKey(at index: Int, url: URL) -> String {
-        if let folder = linkedFolder { return "\(folder.id.uuidString)/\(url.lastPathComponent)" }
-        return files[index].id.uuidString
+    func iconKey(at index: Int, url: URL, subfolder: String = "") -> String {
+        linkedIconKey(name: url.lastPathComponent, subfolder: subfolder) ?? files[index].id.uuidString
+    }
+
+    func linkedIconKey(name: String, subfolder: String) -> String? {
+        guard let folder = linkedFolder else { return nil }
+        return [folder.id.uuidString, subfolder, name].filter { !$0.isEmpty }.joined(separator: "/")
+    }
+
+    func itemOrder(in subfolder: String) -> [String]? {
+        subfolder.isEmpty ? folderItemOrder : subfolderItemOrder?[subfolder]
+    }
+
+    mutating func setItemOrder(_ order: [String]?, in subfolder: String) {
+        if subfolder.isEmpty {
+            folderItemOrder = order
+        } else {
+            if subfolderItemOrder == nil { subfolderItemOrder = [:] }
+            subfolderItemOrder?[subfolder] = order
+        }
     }
 
     mutating func setIconPosition(_ point: CGPoint, for key: String) {
@@ -71,21 +89,21 @@ struct DesktopModule: Codable, Identifiable {
         return copy
     }
 
-    func orderedFolderItems(_ urls: [URL]) -> [URL] {
-        guard let folderItemOrder else { return urls }
+    func orderedFolderItems(_ urls: [URL], subfolder: String = "") -> [URL] {
+        guard let folderItemOrder = itemOrder(in: subfolder) else { return urls }
         var remaining = Dictionary(uniqueKeysWithValues: urls.map { ($0.lastPathComponent, $0) })
         let ordered = folderItemOrder.compactMap { remaining.removeValue(forKey: $0) }
         return ordered + urls.filter { remaining[$0.lastPathComponent] != nil }
     }
 
-    mutating func reorderItems(_ urls: [URL], from source: Int, before target: Int) -> Int? {
+    mutating func reorderItems(_ urls: [URL], from source: Int, before target: Int, subfolder: String = "") -> Int? {
         guard urls.indices.contains(source), (0...urls.count).contains(target) else { return nil }
         let index = target > source ? target - 1 : target
         if linkedFolder != nil {
             var names = urls.map(\.lastPathComponent)
             let name = names.remove(at: source)
             names.insert(name, at: index)
-            folderItemOrder = names
+            setItemOrder(names, in: subfolder)
         } else {
             let file = files.remove(at: source)
             files.insert(file, at: index)

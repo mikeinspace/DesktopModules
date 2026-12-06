@@ -89,6 +89,15 @@ private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: D
     try manager.createDirectory(at: photos, withIntermediateDirectories: false)
     try content.write(to: photos.appendingPathComponent("captions.txt"))
     let movedPhotos = try folder.moveHere(photos)
+    precondition(LinkedFolder.browsingChild(named: "Photos", in: destination)?.path == movedPhotos.path)
+    precondition(LinkedFolder.browsingChild(named: "..", in: destination) == nil)
+    precondition(LinkedFolder.browsingChild(named: "Notes.txt", in: destination) == nil)
+    var ordering = linkedModule
+    ordering.setItemOrder(["Notes.txt"], in: "")
+    ordering.setItemOrder(["captions.txt"], in: "Photos")
+    precondition(ordering.itemOrder(in: "") == ["Notes.txt"])
+    precondition(ordering.linkedIconKey(name: "Notes.txt", subfolder: "") !=
+        ordering.linkedIconKey(name: "Notes.txt", subfolder: "Photos"))
     precondition(!manager.fileExists(atPath: photos.path))
     precondition(manager.fileExists(atPath: movedPhotos.appendingPathComponent("captions.txt").path))
     precondition(try! folder.contents().map(\.lastPathComponent) == ["Notes.txt", "Photos"])

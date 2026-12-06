@@ -1,6 +1,7 @@
 import AppKit
 
 private final class DividerTabButton: NSButton {
+    private static let labelInset: CGFloat = 10
     private let ink: NSColor
     private let fill: NSColor
     private let edge: NSColor
@@ -21,13 +22,12 @@ private final class DividerTabButton: NSButton {
         let weight: NSFont.Weight = selected ? .bold : .medium
         let font = NSFont.systemFont(ofSize: 13, weight: weight)
         let labelWidth = (label as NSString).size(withAttributes: [.font: font]).width
-        let availableWidth = DividerTabs.tabWidth - 16
+        let availableWidth = DividerTabs.tabWidth - 2 * Self.labelInset
         let size = labelWidth > availableWidth ? font.pointSize * availableWidth / labelWidth : font.pointSize
         attributedTitle = NSAttributedString(string: label, attributes: [
             .font: NSFont.systemFont(ofSize: size, weight: weight),
             .foregroundColor: ink
         ])
-        (cell as? NSButtonCell)?.lineBreakMode = .byTruncatingTail
         setAccessibilityLabel(selected ? "\(title), selected tab" : "\(title), tab")
     }
 
@@ -55,7 +55,14 @@ private final class DividerTabButton: NSButton {
         edge.setStroke()
         shape.lineWidth = 1
         shape.stroke()
-        super.draw(dirtyRect)
+        let label = attributedTitle
+        let size = label.size()
+        let textArea = bounds.insetBy(dx: Self.labelInset, dy: 0)
+        let offset: CGFloat = selected ? (isFlipped ? -1 : 1) : 0
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(rect: textArea).addClip()
+        label.draw(at: CGPoint(x: textArea.midX - size.width / 2, y: textArea.midY - size.height / 2 + offset))
+        NSGraphicsContext.restoreGraphicsState()
         if selected {
             ink.setFill()
             let y = isFlipped ? bottom - 6 : bottom + 4

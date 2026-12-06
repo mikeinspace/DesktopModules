@@ -22,6 +22,7 @@ public sealed class Module
     public bool LinkOnFirstDrop { get; set; }
     public List<string> Shortcuts { get; set; } = [];
     public List<string> FolderOrder { get; set; } = [];
+    public Dictionary<string, List<string>>? SubfolderOrders { get; set; }
     public bool NotesOpen { get; set; }
     public string? NoteColor { get; set; }
     public double NoteWidth { get; set; } = 218;
@@ -33,14 +34,36 @@ public sealed class Module
     public Dictionary<string, IconPosition> IconPositions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     internal Module Copy() => (Module)MemberwiseClone();
 
-    public string[] Items()
+    public static string? BrowsingChild(string parent, string name)
+    {
+        if (string.IsNullOrEmpty(name) || name is "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            return null;
+        string path = Path.Combine(parent, name);
+        try
+        {
+            return Directory.Exists(path) && new DirectoryInfo(path).LinkTarget is null ? path : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    public List<string> OrderFor(string? folder, bool create = false)
+    {
+        if (Folder is null || folder is null || string.Equals(folder, Folder, StringComparison.OrdinalIgnoreCase)) return FolderOrder;
+        string relative = Path.GetRelativePath(Folder, folder);
+        if (SubfolderOrders?.TryGetValue(relative, out List<string>? order) == true && order is not null) return order;
+        order = [];
+        if (create) (SubfolderOrders ??= new(StringComparer.OrdinalIgnoreCase))[relative] = order;
+        return order;
+    }
+
+    public string[] Items(string? currentFolder = null)
     {
         if (Folder is null) return Shortcuts.ToArray();
-        var actual = Directory.EnumerateFileSystemEntries(Folder)
+        var actual = Directory.EnumerateFileSystemEntries(currentFolder ?? Folder)
             .Where(path => (File.GetAttributes(path) & FileAttributes.Hidden) == 0)
             .OrderBy(path => Path.GetFileName(path), StringComparer.CurrentCultureIgnoreCase).ToArray();
         var remaining = actual.ToDictionary(path => Path.GetFileName(path)!, path => path, StringComparer.Ordinal);
-        var ordered = FolderOrder.Where(remaining.ContainsKey).Select(name => remaining[name]).ToList();
+        var ordered = OrderFor(currentFolder).Where(remaining.ContainsKey).Select(name => remaining[name]).ToList();
         var listed = ordered.ToHashSet(StringComparer.OrdinalIgnoreCase);
         ordered.AddRange(actual.Where(path => !listed.Contains(path)));
         return ordered.ToArray();
@@ -51,6 +74,7 @@ public sealed class Module
         Folder = folder;
         LinkOnFirstDrop = false;
         FolderOrder.Clear();
+        SubfolderOrders = null;
     }
 
     public static string FolderForDrop(IEnumerable<string> paths)
@@ -76,7 +100,7 @@ public sealed class Module
         Shortcuts.AddRange(paths.Select(Path.GetFullPath).Where(known.Add));
     }
 
-    public void Reorder(IReadOnlyList<string> items, string source, string target, bool after)
+    public void Reorder(IReadOnlyList<string> items, string source, string target, bool after, string? currentFolder = null)
     {
         var order = items.ToList();
         if (string.Equals(source, target, StringComparison.OrdinalIgnoreCase)
@@ -85,7 +109,12 @@ public sealed class Module
         if (index < 0) return;
         order.Insert(index + (after ? 1 : 0), source);
         if (Folder is null) Shortcuts = order;
-        else FolderOrder = order.Select(path => Path.GetFileName(path)!).ToList();
+        else
+        {
+            var stored = OrderFor(currentFolder, create: true);
+            stored.Clear();
+            stored.AddRange(order.Select(path => Path.GetFileName(path)!));
+        }
     }
 }
 
@@ -174,6 +203,9 @@ public sealed record LayoutBackup(int Version, string Platform, string Home, str
             if (module.Folder is not null) module.Folder = Rebase(module.Folder);
             module.Shortcuts = module.Shortcuts.Select(Rebase).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             module.FolderOrder = [..module.FolderOrder];
+            module.SubfolderOrders = module.SubfolderOrders?
+                .Where(entry => entry.Value is not null)
+                .ToDictionary(entry => entry.Key, entry => entry.Value.ToList(), StringComparer.Ordinal);
             module.Notes = module.Notes.Select(line => new NoteLine(line.Runs
                 .Select(run => run.Path is null ? run : run with { Path = Rebase(run.Path) }).ToList())).ToList();
             var positions = new Dictionary<string, IconPosition>(StringComparer.OrdinalIgnoreCase);

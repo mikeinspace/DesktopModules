@@ -236,7 +236,7 @@ internal sealed class App : Application
         _preview.Show();
     }
 
-    internal async Task Receive(Module module, string[] paths)
+    internal async Task Receive(Module module, string[] paths, string? currentFolder)
     {
         if (_busy) return;
         if (module.Folder is null)
@@ -260,11 +260,11 @@ internal sealed class App : Application
             QueueSave();
             return;
         }
-        string folder = module.Folder;
+        if (currentFolder is null) return;
         _busy = true;
         try
         {
-            var errors = await Task.Run(() => _moves.MoveInto(paths, folder));
+            var errors = await Task.Run(() => _moves.MoveInto(paths, currentFolder));
             ReportFailures("Some items couldn’t be moved", errors);
         }
         finally
