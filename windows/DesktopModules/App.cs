@@ -15,13 +15,18 @@ namespace DesktopModules.Windows;
 
 internal sealed class App : Application
 {
-    private readonly LayoutStore _store = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Desktop Modules", "layout.json"));
+    private static readonly string Settings = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Desktop Modules");
+    private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    private static string Desktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    private static string ThemeFile => Path.Combine(Settings, "themes.json");
+    private readonly LayoutStore _store = new(Path.Combine(Settings, "layout.json"));
     private readonly FileMoves _moves = new(WindowsShell.Identity);
     private readonly Dictionary<Guid, ModuleWindow> _windows = [];
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private List<Module> _modules = [];
+    private List<SavedModuleTheme> _themes = [];
     private Forms.NotifyIcon? _tray;
     private bool _visible = true;
     private bool _busy;
@@ -61,6 +66,11 @@ internal sealed class App : Application
             return;
         }
         _save.Tick += (_, _) => SaveNow();
+        TryAction(() =>
+        {
+            if (File.Exists(ThemeFile))
+                _themes = JsonSerializer.Deserialize<List<SavedModuleTheme>>(File.ReadAllText(ThemeFile)) ?? [];
+        }, "Couldn’t load saved themes");
         _refresh.Tick += (_, _) => RefreshDesktop();
         CreateTray();
         foreach (Module module in _modules) AddWindow(module);
@@ -71,10 +81,13 @@ internal sealed class App : Application
     {
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("New Module…", null, (_, _) => CreateModule());
+        menu.Items.Add("Find a File…", null, (_, _) => FindFile());
         var visibility = menu.Items.Add("Hide Modules", null, (_, _) => ToggleVisibility());
         var restore = menu.Items.Add("Bring Modules Into View", null, (_, _) => RestoreModules());
         menu.Items.Add(new Forms.ToolStripSeparator());
         var undo = menu.Items.Add("Undo Last File Move", null, async (_, _) => await UndoMoves());
+        menu.Items.Add("Export Layout…", null, (_, _) => TryAction(ExportLayout, "Couldn’t export layout"));
+        var import = menu.Items.Add("Import Layout…", null, (_, _) => TryAction(ImportLayout, "Couldn’t import layout"));
         menu.Items.Add(new Forms.ToolStripSeparator());
         var quit = menu.Items.Add("Quit Desktop Modules", null, (_, _) => Quit());
         menu.Opening += (_, _) =>
@@ -82,6 +95,7 @@ internal sealed class App : Application
             visibility.Text = _visible ? "Hide Modules" : "Show Modules";
             undo.Enabled = !_busy && _moves.CanUndo;
             restore.Enabled = _windows.Count > 0;
+            import.Enabled = !_busy;
             quit.Enabled = !_busy;
         };
         _tray = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Text = "Desktop Modules",
@@ -180,6 +194,96 @@ internal sealed class App : Application
         }
     }
 
+    internal IEnumerable<Module> TransferTargets(Module source) => _modules.Where(target => target.Id != source.Id &&
+        (source.Folder is null || !string.Equals(source.Folder, target.Folder, StringComparison.OrdinalIgnoreCase)));
+
+    internal async Task Transfer(Module source, Module? target, string[] paths)
+    {
+        if (_busy || !_windows.ContainsKey(source.Id) || (target is not null && !_windows.ContainsKey(target.Id))) return;
+        if (target is { Folder: null })
+        {
+            target.AddShortcuts(paths);
+            RemoveTransferredShortcuts(source, paths);
+            _windows[target.Id].RefreshFiles(true);
+            _windows[source.Id].RefreshFiles(true);
+            QueueSave();
+            return;
+        }
+        string folder = target?.Folder ?? Desktop;
+        _busy = true;
+        try
+        {
+            var result = await Task.Run(() =>
+            {
+                var errors = _moves.MoveInto(paths, folder, out List<string> moved);
+                return (errors, moved);
+            });
+            RemoveTransferredShortcuts(source, result.moved);
+            RefreshDesktop();
+            QueueSave();
+            ReportFailures("Some items couldn’t be moved", result.errors);
+        }
+        finally { _busy = false; }
+    }
+
+    private static void RemoveTransferredShortcuts(Module source, IEnumerable<string> paths)
+    {
+        if (source.Folder is not null) return;
+        var moved = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        source.Shortcuts.RemoveAll(moved.Contains);
+        foreach (string path in moved) source.IconPositions.Remove(path);
+    }
+
+    internal IEnumerable<SavedModuleTheme> SavedThemes => _themes.OrderBy(theme => theme.Name, StringComparer.CurrentCultureIgnoreCase);
+
+    internal void SaveTheme(Module module, Window owner)
+    {
+        string? name = Prompt.Text("Save as Theme", "Theme name", "", owner)?.Trim();
+        if (string.IsNullOrWhiteSpace(name)) return;
+        if (_themes.Any(theme => string.Equals(theme.Name, name, StringComparison.CurrentCultureIgnoreCase)))
+            throw new ArgumentException("That theme name is already in use. Choose another name.");
+        var updated = new List<SavedModuleTheme>(_themes) { SavedModuleTheme.Capture(name, module) };
+        LayoutStore.Write(ThemeFile, updated);
+        _themes = updated;
+    }
+
+    private void FindFile()
+    {
+        var results = _modules.SelectMany(module => _windows[module.Id].SearchFiles()
+            .Select(path => new Prompt.FileResult(module.Id, module.Name, path))).ToArray();
+        if (Prompt.FindFile(results) is not Prompt.FileResult result) return;
+        if (!_visible) ToggleVisibility();
+        if (_windows.TryGetValue(result.Module, out ModuleWindow? window)) window.ShowSearchResult(result.Path);
+    }
+
+    private LayoutBackup Snapshot() => new(1, "Windows", Home, Desktop, _modules);
+
+    private void ExportLayout()
+    {
+        var picker = new Microsoft.Win32.SaveFileDialog { Filter = "Desktop Modules layout (*.json)|*.json",
+            FileName = "Desktop Modules Layout.json", AddExtension = true };
+        if (picker.ShowDialog() == true) LayoutStore.Write(picker.FileName, Snapshot());
+    }
+
+    private void ImportLayout()
+    {
+        if (_busy) return;
+        var picker = new Microsoft.Win32.OpenFileDialog { Filter = "Desktop Modules layout (*.json)|*.json" };
+        if (picker.ShowDialog() != true) return;
+        var backup = JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(picker.FileName))
+            ?? throw new InvalidDataException("The backup is empty.");
+        List<Module> restored = backup.Restore(Home, Desktop);
+        if (MessageBox.Show("Replace the current layout? Desktop Modules will save a recovery copy first.", "Import Layout",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes || _busy) return;
+        LayoutStore.Write(Path.Combine(Settings, $"Layout before import {Guid.NewGuid()}.json"), Snapshot());
+        _store.Save(restored);
+        _save.Stop();
+        foreach (ModuleWindow window in _windows.Values) { window.AllowClose = true; window.Close(); }
+        _windows.Clear();
+        _modules = restored;
+        foreach (Module module in _modules) AddWindow(module);
+    }
+
     private async Task UndoMoves()
     {
         if (_busy || !_moves.CanUndo) return;
@@ -241,7 +345,7 @@ internal sealed class App : Application
     {
         try { action(); }
         catch (OperationCanceledException) { }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException or JsonException)
         {
             if (owner is { IsVisible: true }) MessageBox.Show(owner, error.Message, title);
             else MessageBox.Show(error.Message, title);

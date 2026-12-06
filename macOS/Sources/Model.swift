@@ -7,10 +7,10 @@ struct FileLink: Codable, Identifiable {
 
     enum CodingKeys: String, CodingKey { case id, path, bookmark }
 
-    init(url: URL, id: UUID = UUID()) {
+    init(url: URL, id: UUID = UUID(), captureBookmark: Bool = true) {
         self.id = id
         path = url.standardizedFileURL.path
-        bookmark = try? url.bookmarkData(options: [.minimalBookmark])
+        bookmark = captureBookmark ? try? url.bookmarkData(options: [.minimalBookmark]) : nil
     }
 
     init(from decoder: Decoder) throws {
@@ -42,6 +42,7 @@ struct DesktopModule: Codable, Identifiable {
     var scratchpad: ModuleScratchpad? = nil
     var freePlacement: Bool? = nil
     var iconPositions: [String: CGPoint]? = nil
+    var positionLocked: Bool? = nil
 
     func iconKey(at index: Int, url: URL) -> String {
         if let folder = linkedFolder { return "\(folder.id.uuidString)/\(url.lastPathComponent)" }
@@ -54,6 +55,19 @@ struct DesktopModule: Codable, Identifiable {
     }
 
     var iconSize: ModuleIconSize { iconSizePercent.map(ModuleIconSize.init) ?? .standard }
+
+    func remappingFileLinks(_ transform: (FileLink) -> FileLink) -> DesktopModule {
+        var copy = self
+        copy.linkedFolder = linkedFolder.map(transform)
+        copy.files = files.map(transform)
+        if var state = scratchpad {
+            state.note.references = state.note.references.map {
+                ScratchpadNote.Reference(location: $0.location, length: $0.length, file: transform($0.file))
+            }
+            copy.scratchpad = state
+        }
+        return copy
+    }
 
     func orderedFolderItems(_ urls: [URL]) -> [URL] {
         guard let folderItemOrder else { return urls }
@@ -85,6 +99,64 @@ struct DesktopModule: Codable, Identifiable {
                 files.append(FileLink(url: standardized))
             }
         }
+    }
+}
+
+struct SavedModuleTheme: Codable {
+    let name: String
+    let background: ModuleBackground?
+    let noteColor: ModuleBackground.Color?
+}
+
+struct LayoutBackup: Codable {
+    let version: Int
+    let platform: String
+    let home: String
+    let desktop: String
+    let modules: [DesktopModule]
+
+    init(modules: [DesktopModule], home: URL = .homeDirectory, desktop: URL = .desktopDirectory) {
+        version = 1
+        platform = "macOS"
+        self.home = home.resolvingSymlinksInPath().path
+        self.desktop = desktop.resolvingSymlinksInPath().path
+        self.modules = modules.map { module in
+            module.remappingFileLinks { link in
+                let url = link.url
+                let path = url.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(url.lastPathComponent)
+                return FileLink(url: path, id: link.id, captureBookmark: false)
+            }
+        }
+    }
+
+    func restored(home targetHome: URL = .homeDirectory, desktop targetDesktop: URL = .desktopDirectory) throws -> [DesktopModule] {
+        guard version == 1, platform == "macOS", home.hasPrefix("/"), desktop.hasPrefix("/"),
+              Set(modules.map(\.id)).count == modules.count,
+              modules.allSatisfy({ $0.color >= 0 && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                  && $0.frame.width > 0 && $0.frame.height > 0
+                  && [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height].allSatisfy(\.isFinite) }) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        func remap(_ link: FileLink) -> FileLink {
+            var newURL = URL(fileURLWithPath: link.path)
+            for (source, target) in [(desktop, targetDesktop), (home, targetHome)] {
+                let prefix = URL(fileURLWithPath: source).standardizedFileURL.pathComponents
+                let parts = newURL.standardizedFileURL.pathComponents
+                if parts.starts(with: prefix) {
+                    newURL = parts.dropFirst(prefix.count).reduce(target) { $0.appendingPathComponent($1) }
+                    break
+                }
+            }
+            return FileLink(url: newURL, id: link.id)
+        }
+        let restored = modules.map { $0.remappingFileLinks(remap) }
+        let root = targetDesktop.standardizedFileURL.pathComponents
+        guard restored.allSatisfy({ module in
+            guard let folder = module.linkedFolder else { return true }
+            let path = URL(fileURLWithPath: folder.path).standardizedFileURL.pathComponents
+            return path.count > root.count && path.starts(with: root)
+        }) else { throw CocoaError(.fileReadCorruptFile) }
+        return restored
     }
 }
 

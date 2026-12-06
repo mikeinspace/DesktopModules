@@ -3,10 +3,10 @@ import Foundation
 struct DesktopFolder {
     let url: URL
 
-    init(url: URL, desktop: URL = .desktopDirectory) throws {
+    init(url: URL, desktop: URL = .desktopDirectory, allowDesktopRoot: Bool = false) throws {
         let desktop = desktop.resolvingSymlinksInPath().standardizedFileURL
         let folder = url.resolvingSymlinksInPath().standardizedFileURL
-        guard url.isFileURL, folder.path != desktop.path,
+        guard url.isFileURL, allowDesktopRoot || folder.path != desktop.path,
               folder.pathComponents.starts(with: desktop.pathComponents) else {
             throw FolderError.outsideDesktop
         }

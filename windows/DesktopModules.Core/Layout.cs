@@ -27,7 +27,9 @@ public sealed class Module
     public double NoteHeight { get; set; } = 121;
     public List<NoteLine> Notes { get; set; } = [];
     public bool FreePlacement { get; set; }
+    public bool PositionLocked { get; set; }
     public Dictionary<string, IconPosition> IconPositions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    internal Module Copy() => (Module)MemberwiseClone();
 
     public string[] Items()
     {
@@ -95,6 +97,76 @@ public sealed record IconPosition(double X, double Y);
 public sealed record NoteRun(string Text, string? Path = null);
 public sealed record NoteLine(List<NoteRun> Runs);
 
+public sealed record SavedModuleTheme(string Name, string Color, string? Theme, BackgroundStyle Style,
+    int Strength, int Transparency, byte[]? Image, string? NoteColor)
+{
+    public static SavedModuleTheme Capture(string name, Module module) => new(name, module.Color, module.Theme,
+        module.BackgroundStyle, module.GradientStrength, module.Transparency, module.BackgroundImage, module.NoteColor);
+
+    public void ApplyTo(Module module)
+    {
+        module.Color = Color;
+        module.Theme = Theme;
+        module.BackgroundStyle = Style;
+        module.GradientStrength = Strength;
+        module.Transparency = Transparency;
+        module.BackgroundImage = Image;
+        module.NoteColor = NoteColor;
+    }
+}
+
+public sealed record LayoutBackup(int Version, string Platform, string Home, string Desktop, List<Module> Modules)
+{
+    public List<Module> Restore(string home, string desktop)
+    {
+        if (Version != 1 || Platform != "Windows" || !Path.IsPathFullyQualified(Home) ||
+            !Path.IsPathFullyQualified(Desktop) || Modules is null || Modules.Exists(module =>
+                module is null || string.IsNullOrWhiteSpace(module.Name) || string.IsNullOrWhiteSpace(module.Color) || module.Shortcuts is null ||
+                module.FolderOrder is null || module.Notes is null || module.IconPositions is null ||
+                module.Width <= 0 || module.Height <= 0 || !double.IsFinite(module.Top) ||
+                !double.IsFinite(module.Left) || !double.IsFinite(module.Width) || !double.IsFinite(module.Height) ||
+                !double.IsFinite(module.NoteHeight) || !double.IsFinite(module.NoteWidth) ||
+                module.Notes.Exists(line => line?.Runs is null || line.Runs.Exists(run => run?.Text is null))) ||
+            Modules.Select(module => module.Id).Distinct().Count() != Modules.Count)
+            throw new InvalidDataException("Choose a valid Desktop Modules backup exported on Windows.");
+
+        string Rebase(string path)
+        {
+            if (!Path.IsPathFullyQualified(path)) throw new InvalidDataException("The backup contains an invalid file path.");
+            foreach (var (source, target) in new[] { (Desktop, desktop), (Home, home) })
+            {
+                string relative = Path.GetRelativePath(source, path);
+                if (!Path.IsPathRooted(relative) && relative != ".." &&
+                    !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                    return Path.GetFullPath(Path.Combine(target, relative));
+            }
+            return Path.GetFullPath(path);
+        }
+        var restored = Modules.Select(module => module.Copy()).ToList();
+        foreach (Module module in restored)
+        {
+            if (module.Folder is not null)
+            {
+                module.Folder = Rebase(module.Folder);
+                string relative = Path.GetRelativePath(desktop, module.Folder);
+                if (relative is "." or ".." || Path.IsPathRooted(relative) ||
+                    relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                    throw new InvalidDataException("A linked folder in the backup is outside the Desktop.");
+            }
+            module.Shortcuts = module.Shortcuts.Select(Rebase).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            module.FolderOrder = [..module.FolderOrder];
+            module.Notes = module.Notes.Select(line => new NoteLine(line.Runs
+                .Select(run => run.Path is null ? run : run with { Path = Rebase(run.Path) }).ToList())).ToList();
+            var positions = new Dictionary<string, IconPosition>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (path, position) in module.IconPositions)
+                if (position is not null && double.IsFinite(position.X) && double.IsFinite(position.Y))
+                    positions[Rebase(path)] = position;
+            module.IconPositions = positions;
+        }
+        return restored;
+    }
+}
+
 public sealed class LayoutStore(string file)
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
@@ -104,13 +176,15 @@ public sealed class LayoutStore(string file)
             ?? throw new InvalidDataException("The saved layout is empty.")
         : null;
 
-    public void Save(List<Module> modules)
+    public void Save(List<Module> modules) => Write(file, modules);
+
+    public static void Write<T>(string file, T value)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         string temp = file + ".writing";
         try
         {
-            File.WriteAllText(temp, JsonSerializer.Serialize(modules, Options));
+            File.WriteAllText(temp, JsonSerializer.Serialize(value, Options));
             File.Move(temp, file, true);
         }
         finally

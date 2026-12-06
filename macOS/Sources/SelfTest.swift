@@ -154,6 +154,24 @@ private func testItemControls(in fixture: URL, storage: ModuleStorage, module: D
     let later = directory.appendingPathComponent("Third.txt")
     precondition(restored[0].orderedFolderItems([renamed, second, later]) == [second, renamed, later])
     precondition(restored[1].files.map(\.id) == shortcuts.files.map(\.id))
+
+    let targetDesktop = fixture.appendingPathComponent("New Desktop")
+    var portable = linked
+    portable.positionLocked = true
+    portable.scratchpad?.note.text = "Notes from the original computer"
+    portable.scratchpad?.note.references = [.init(location: 0, length: 5, file: FileLink(url: renamed))]
+    shortcuts.id = UUID()
+    let backup = LayoutBackup(modules: [portable, shortcuts], home: fixture, desktop: directory.deletingLastPathComponent())
+    let decoded = try JSONDecoder().decode(LayoutBackup.self, from: JSONEncoder().encode(backup))
+    let imported = try decoded.restored(home: fixture, desktop: targetDesktop)
+    let mappedFolder = targetDesktop.appendingPathComponent(directory.lastPathComponent)
+    precondition(imported[0].positionLocked == true && imported[0].frame == portable.frame)
+    precondition(imported[0].linkedFolder?.path == mappedFolder.path)
+    precondition(imported[0].scratchpad?.note.text == portable.scratchpad?.note.text)
+    precondition(imported[0].scratchpad?.note.references.first?.file.path == mappedFolder.appendingPathComponent(renamed.lastPathComponent).path)
+    precondition(imported[1].files.first?.path == mappedFolder.appendingPathComponent(second.lastPathComponent).path)
+    let duplicate = LayoutBackup(modules: [portable, portable], home: fixture, desktop: directory.deletingLastPathComponent())
+    precondition((try? duplicate.restored(home: fixture, desktop: targetDesktop)) == nil)
 }
 
 private func testScratchpad(in fixture: URL, storage: ModuleStorage, module: DesktopModule) throws {

@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private static let showInDockKey = "ShowInDock"
@@ -10,6 +11,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private var modulesVisible = true
     private var writeErrorReported = false
     private var folderRefreshTimer: Timer?
+    private var themes: [SavedModuleTheme] = []
+    private var themeFile: URL { storage.file.deletingLastPathComponent().appendingPathComponent("themes.json") }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         let mainMenu = NSMenu()
@@ -26,6 +29,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         configureMenu()
+        do { themes = try JSONDecoder().decode([SavedModuleTheme].self, from: Data(contentsOf: themeFile)) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile {}
+        catch { showError("Couldn’t load saved themes", error.localizedDescription) }
         do {
             if let saved = try storage.load() {
                 modules = saved
@@ -68,6 +74,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         menu.addItem(header)
         menu.addItem(.separator())
         menu.addItem(menuItem("New Module…", #selector(createModule), "n"))
+        menu.addItem(menuItem("Find a File…", #selector(findFile), "f"))
         let visibility = menuItem("Hide Modules", #selector(toggleModules), "")
         menu.addItem(visibility)
         visibilityItem = visibility
@@ -76,6 +83,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         menu.addItem(showInDock)
         menu.addItem(.separator())
         menu.addItem(menuItem("Undo Last File Move", #selector(undoFileMove), ""))
+        menu.addItem(menuItem("Export Layout…", #selector(exportLayout), ""))
+        menu.addItem(menuItem("Import Layout…", #selector(importLayout), ""))
         menu.addItem(.separator())
         menu.addItem(menuItem("Quit Desktop Modules", #selector(quit), "q"))
         item.menu = menu
@@ -133,6 +142,11 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         }
         let id = module.id
         controller.onDelete = { [weak self] in self?.deleteModule(id) }
+        controller.transferMenu = { [weak self] urls in self?.transferMenu(urls, from: id) }
+        controller.savedThemesMenu = { [weak self] in self?.savedThemesMenu(for: id) }
+        controller.onSaveTheme = { [weak self] background, noteColor in
+            self?.saveTheme(background: background, noteColor: noteColor)
+        }
         panels[id] = controller
         if modulesVisible { controller.panel.orderFrontRegardless() }
     }
@@ -159,15 +173,14 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         }
     }
 
-    private func askName(existingName: String? = nil) -> String? {
+    private func askName(existingName: String? = nil, title: String? = nil, placeholder: String = "Module name") -> String? {
         let alert = NSAlert()
-        alert.messageText = existingName == nil ? "New Desktop Module" : "Rename Module"
-        alert.informativeText = "Enter a name for this module."
+        alert.messageText = title ?? (existingName == nil ? "New Desktop Module" : "Rename Module")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         field.stringValue = existingName ?? ""
-        field.placeholderString = "Module name"
+        field.placeholderString = placeholder
         alert.accessoryView = field
-        alert.addButton(withTitle: existingName == nil ? "Create" : "Rename")
+        alert.addButton(withTitle: title == nil ? (existingName == nil ? "Create" : "Rename") : "Save")
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
         NSApp.activate()
@@ -221,7 +234,150 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        menuItem.action != #selector(undoFileMove) || FileMoveHistory.shared.canUndo
+        if menuItem.action == #selector(importLayout) { return !FileMoveHistory.shared.isMoving }
+        return menuItem.action != #selector(undoFileMove) || FileMoveHistory.shared.canUndo
+    }
+
+    private struct Transfer {
+        let from: UUID
+        let to: UUID
+        let urls: [URL]
+    }
+
+    private func transferMenu(_ urls: [URL], from id: UUID) -> NSMenu {
+        let menu = NSMenu()
+        let sourceFolder = modules.first { $0.id == id }?.linkedFolder?.url
+        for target in modules where target.id != id {
+            if let sourceFolder, target.linkedFolder?.url == sourceFolder { continue }
+            let title = target.linkedFolder == nil
+                ? (sourceFolder == nil ? "Move shortcuts to \(target.name)" : "Add shortcuts to \(target.name)")
+                : "Move files to \(target.name)"
+            let item = menuItem(title, #selector(transferFiles(_:)), "")
+            item.representedObject = Transfer(from: id, to: target.id, urls: urls)
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func transferFiles(_ sender: NSMenuItem) {
+        guard let transfer = sender.representedObject as? Transfer, !FileMoveHistory.shared.isMoving,
+              let source = modules.first(where: { $0.id == transfer.from }),
+              let target = modules.first(where: { $0.id == transfer.to }) else { return }
+        if let folder = target.linkedFolder {
+            FileMoveHistory.shared.move(transfer.urls, into: folder, allowDesktopRoot: false) { [weak self] error, failures, moved in
+                self?.removeTransferredShortcuts(moved, from: source.id)
+                self?.refreshLinkedFolders()
+                let details = ([error].compactMap { $0 } + failures).joined(separator: "\n")
+                if !details.isEmpty { self?.showError("Some items couldn’t be moved", details) }
+            }
+        } else {
+            panels[target.id]?.receiveShortcuts(transfer.urls)
+            removeTransferredShortcuts(transfer.urls, from: source.id)
+        }
+    }
+
+    private func removeTransferredShortcuts(_ urls: [URL], from id: UUID) {
+        guard !urls.isEmpty, let source = modules.first(where: { $0.id == id }), source.linkedFolder == nil else { return }
+        let paths = Set(urls.map(\.path))
+        panels[id]?.replaceShortcuts(source.files.filter { !paths.contains($0.path) && !paths.contains($0.url.path) })
+    }
+
+    private func saveTheme(background: ModuleBackground?, noteColor: ModuleBackground.Color?) {
+        guard let name = askName(title: "Save as Theme", placeholder: "Theme name") else { return }
+        guard !themes.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+            showError("That theme name is already in use", "Choose another name.")
+            return
+        }
+        let updated = themes + [SavedModuleTheme(name: name, background: background, noteColor: noteColor)]
+        do {
+            try FileManager.default.createDirectory(at: themeFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(updated).write(to: themeFile, options: .atomic)
+            themes = updated
+        } catch { showError("Couldn’t save theme", error.localizedDescription) }
+    }
+
+    private struct ThemeChoice {
+        let module: UUID
+        let theme: SavedModuleTheme
+    }
+
+    private func savedThemesMenu(for id: UUID) -> NSMenu {
+        let menu = NSMenu()
+        for theme in themes.sorted(by: { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) {
+            let item = menuItem(theme.name, #selector(applySavedTheme(_:)), "")
+            item.representedObject = ThemeChoice(module: id, theme: theme)
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func applySavedTheme(_ sender: NSMenuItem) {
+        if let choice = sender.representedObject as? ThemeChoice {
+            panels[choice.module]?.applySavedTheme(choice.theme)
+        }
+    }
+
+    @objc private func findFile() {
+        let results = modules.flatMap { module in
+            (panels[module.id]?.searchFiles() ?? []).map { ModuleSearch.Result(moduleID: module.id, module: module.name, url: $0) }
+        }
+        guard let result = ModuleSearch(results: results).pick() else { return }
+        if !modulesVisible { toggleModules() }
+        panels[result.moduleID]?.showSearchResult(result.url)
+    }
+
+    @objc private func exportLayout() {
+        let picker = NSSavePanel()
+        picker.allowedContentTypes = [.json]
+        picker.nameFieldStringValue = "Desktop Modules Layout.json"
+        NSApp.activate()
+        guard picker.runModal() == .OK, let url = picker.url else { return }
+        do { try writeBackup(to: url) }
+        catch { showError("Couldn’t export layout", error.localizedDescription) }
+    }
+
+    private func writeBackup(to url: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(LayoutBackup(modules: modules)).write(to: url, options: .atomic)
+    }
+
+    @objc private func importLayout() {
+        guard !FileMoveHistory.shared.isMoving else { return }
+        let picker = NSOpenPanel()
+        picker.allowedContentTypes = [.json]
+        NSApp.activate()
+        guard picker.runModal() == .OK, let url = picker.url else { return }
+        do {
+            let backup = try JSONDecoder().decode(LayoutBackup.self, from: Data(contentsOf: url))
+            let restored = try backup.restored()
+            let alert = NSAlert()
+            alert.messageText = "Replace the current layout?"
+            alert.informativeText = "Desktop Modules will save a recovery copy of the current modules and scratchpads before importing."
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: "Import Layout")
+            guard alert.runModal() == .alertSecondButtonReturn, !FileMoveHistory.shared.isMoving else { return }
+            try FileManager.default.createDirectory(at: storage.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try writeBackup(to: storage.file.deletingLastPathComponent().appendingPathComponent("Layout before import \(UUID().uuidString).json"))
+            try storage.save(restored)
+            let oldPanels = Array(panels.values)
+            panels.removeAll()
+            for panel in oldPanels {
+                panel.onChange = nil
+                panel.closeAppearanceEditor()
+                panel.panel.close()
+            }
+            modules = restored
+            for module in modules { installPanel(module) }
+        } catch { showError("Couldn’t import this layout", error.localizedDescription) }
+    }
+
+    private func showError(_ message: String, _ details: String) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = details
+        NSApp.activate()
+        alert.runModal()
     }
 
     @objc private func undoFileMove() {

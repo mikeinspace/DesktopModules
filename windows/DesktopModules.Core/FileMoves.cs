@@ -6,8 +6,11 @@ public sealed class FileMoves(Func<string, string?> identity)
     private List<Receipt> latest = [];
     public bool CanUndo => latest.Count > 0;
 
-    public IReadOnlyList<string> MoveInto(IEnumerable<string> items, string folder)
+    public IReadOnlyList<string> MoveInto(IEnumerable<string> items, string folder) => MoveInto(items, folder, out _);
+
+    public IReadOnlyList<string> MoveInto(IEnumerable<string> items, string folder, out List<string> successful)
     {
+        successful = [];
         var recorded = new List<Receipt>();
         var errors = new List<string>();
         foreach (string original in items.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -19,6 +22,7 @@ public sealed class FileMoves(Func<string, string?> identity)
                 if (string.Equals(source, target, StringComparison.OrdinalIgnoreCase)) continue;
                 string? parent = identity(Path.GetDirectoryName(source)!);
                 Move(source, target);
+                successful.Add(source);
                 if (identity(target) is string item && parent is not null)
                     recorded.Add(new Receipt(source, target, item, parent));
             }

@@ -42,6 +42,7 @@ private final class PanelButton: NSButton {
 
 private final class PanelHandle: NSView {
     let imageView: NSImageView?
+    var positionLocked = false
     private weak var trackingWindow: NSWindow?
     private var startingFrame = CGRect.zero
     private var startingMouse = CGPoint.zero
@@ -63,7 +64,7 @@ private final class PanelHandle: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
-        guard let window else { return }
+        guard !positionLocked, let window else { return }
         guard imageView != nil else {
             window.performDrag(with: event)
             return
@@ -114,7 +115,9 @@ private final class FileTable: NSTableView {
 
     override func menu(for event: NSEvent) -> NSMenu? {
         let index = row(at: convert(event.locationInWindow, from: nil))
-        if index >= 0 { selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false) }
+        if index >= 0, !selectedRowIndexes.contains(index) {
+            selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+        }
         return fileMenu?(index)
     }
 }
@@ -137,7 +140,7 @@ private final class FileGrid: NSCollectionView {
         guard let path = indexPathForItem(at: convert(event.locationInWindow, from: nil)) else {
             return nil
         }
-        selectionIndexPaths = [path]
+        if !selectionIndexPaths.contains(path) { selectionIndexPaths = [path] }
         return fileMenu?(path.item)
     }
 
@@ -260,6 +263,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private let gridScroll = NSScrollView()
     private let viewToggle = PanelButton()
     private let more = PanelButton()
+    private let header = PanelHandle()
     private let resize = PanelHandle(symbol: "arrow.up.left.and.arrow.down.right")
     private let surface = ModuleSurface()
     private var appearanceEditor: ModuleAppearanceEditor?
@@ -277,6 +281,9 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     var onChange: ((DesktopModule) -> Void)?
     var onRename: (() -> Void)?
     var onDelete: (() -> Void)?
+    var transferMenu: (([URL]) -> NSMenu?)?
+    var savedThemesMenu: (() -> NSMenu?)?
+    var onSaveTheme: ((ModuleBackground?, ModuleBackground.Color?) -> Void)?
 
     init(module: DesktopModule) {
         self.module = module
@@ -307,7 +314,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         panel.contentView = surface
         surface.onResize = { [weak self] size in self?.updateScratchpadLayout(for: size) }
 
-        let header = PanelHandle()
+        updatePositionLock()
         headerIcon.contentTintColor = .labelColor
         title.textColor = .labelColor
         title.font = .systemFont(ofSize: 15, weight: .semibold)
@@ -377,6 +384,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         table.target = self
         table.doubleAction = #selector(openSelectedFile)
         table.fileMenu = { [weak self] in self?.fileMenu(at: $0) }
+        table.allowsMultipleSelection = true
         table.onPreview = { [weak self] in self?.previewSelectedItem() ?? false }
         configureScroll(scroll, showing: table)
         table.registerForDraggedTypes([moduleReorderType])
@@ -394,6 +402,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         grid.delegate = self
         grid.dataSource = self
         grid.fileMenu = { [weak self] in self?.fileMenu(at: $0) }
+        grid.allowsMultipleSelection = true
         grid.onOpen = { [weak self] in self?.openItem(at: $0) }
         grid.onPreview = { [weak self] in self?.previewSelectedItem() ?? false }
         grid.onFreeDrop = { [weak self] info, apply in self?.freeDrop(info, apply: apply) ?? false }
@@ -578,6 +587,55 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     private var usesListView: Bool { module.usesListView == true }
+
+    private func updatePositionLock() {
+        let locked = module.positionLocked == true
+        header.positionLocked = locked
+        resize.positionLocked = locked
+        resize.toolTip = locked ? "Module position is locked" : "Resize module"
+        resize.imageView?.alphaValue = locked ? 0.4 : 1
+    }
+
+    @objc private func togglePositionLock() {
+        module.positionLocked = module.positionLocked == true ? nil : true
+        updatePositionLock()
+        onChange?(module)
+    }
+
+    @objc private func saveTheme() { onSaveTheme?(module.background, module.scratchpad?.color) }
+
+    func applySavedTheme(_ preset: SavedModuleTheme) {
+        appearanceEditor?.close()
+        module.scratchpad = module.scratchpad ?? ModuleScratchpad()
+        module.scratchpad?.color = preset.noteColor
+        updateAppearance(background: preset.background ?? ModuleBackground(), size: module.iconSize)
+        scratchpad.applyAppearance(theme: theme, color: preset.noteColor)
+    }
+
+    func replaceShortcuts(_ files: [FileLink]) {
+        guard module.linkedFolder == nil else { return }
+        module.files = files
+        update()
+        onChange?(module)
+    }
+
+    func receiveShortcuts(_ urls: [URL]) {
+        guard module.linkedFolder == nil else { return }
+        addFiles(urls)
+    }
+
+    func searchFiles() -> [URL] {
+        refreshFolder()
+        return displayedURLs
+    }
+
+    func showSearchResult(_ url: URL) {
+        refreshFolder()
+        selectItem(url, scrollToItem: true)
+        panel.orderFrontRegardless()
+        panel.makeKey()
+        panel.makeFirstResponder(usesListView ? table : grid)
+    }
     private var theme: ModuleTheme? { module.background?.theme }
     private var ink: NSColor { theme?.textColor ?? .labelColor }
 
@@ -603,10 +661,10 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     @objc private func toggleView() {
-        let selection = selectedItem
+        let selection = selectedItems
         module.usesListView = !usesListView
         updateViewMode()
-        selectItem(selection, scrollToItem: true)
+        selectItems(selection, scrollToItem: true)
         onChange?(module)
     }
 
@@ -683,12 +741,12 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         }
         empty.isHidden = !urls.isEmpty
         if urls != displayedURLs {
-            let selection = selectedItem
+            let selection = selectedItems
             displayedURLs = urls
             refreshIconPositions()
             table.reloadData()
             grid.reloadData()
-            selectItem(selection)
+            selectItems(selection)
         }
         scroll.isHidden = urls.isEmpty || !usesListView
         gridScroll.isHidden = urls.isEmpty || usesListView
@@ -706,11 +764,11 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     @objc private func toggleIconPlacement() {
-        let selection = selectedItem
+        let selection = selectedItems
         module.freePlacement = module.freePlacement != true
         if usesListView { module.usesListView = false; updateViewMode() }
         updateIconLayout()
-        selectItem(selection)
+        selectItems(selection)
         onChange?(module)
     }
 
@@ -737,8 +795,12 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     private var selectedItem: URL? {
-        let item = usesListView ? table.selectedRow : grid.selectionIndexPaths.first?.item ?? -1
-        return displayedURLs.indices.contains(item) ? displayedURLs[item] : nil
+        selectedItems.first
+    }
+
+    private var selectedItems: [URL] {
+        let indices = usesListView ? Array(table.selectedRowIndexes) : grid.selectionIndexPaths.map(\.item).sorted()
+        return indices.compactMap { displayedURLs.indices.contains($0) ? displayedURLs[$0] : nil }
     }
 
     private func previewSelectedItem() -> Bool {
@@ -748,18 +810,23 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     private func selectItem(_ url: URL?, scrollToItem: Bool = false) {
-        guard let url, let item = displayedURLs.firstIndex(of: url) else {
+        selectItems(url.map { [$0] } ?? [], scrollToItem: scrollToItem)
+    }
+
+    private func selectItems(_ urls: [URL], scrollToItem: Bool = false) {
+        let selected = Set(urls)
+        let indexes = displayedURLs.indices.filter { selected.contains(displayedURLs[$0]) }
+        guard let first = indexes.first else {
             table.deselectAll(nil)
             grid.selectionIndexPaths = []
             return
         }
-        let path = IndexPath(item: item, section: 0)
         if usesListView {
-            table.selectRowIndexes(IndexSet(integer: item), byExtendingSelection: false)
-            if scrollToItem { table.scrollRowToVisible(item) }
+            table.selectRowIndexes(IndexSet(indexes), byExtendingSelection: false)
+            if scrollToItem { table.scrollRowToVisible(first) }
         } else {
-            grid.selectionIndexPaths = [path]
-            if scrollToItem { grid.scrollToItems(at: [path], scrollPosition: .nearestVerticalEdge) }
+            grid.selectionIndexPaths = Set(indexes.map { IndexPath(item: $0, section: 0) })
+            if scrollToItem { grid.scrollToItems(at: [IndexPath(item: first, section: 0)], scrollPosition: .nearestVerticalEdge) }
         }
     }
 
@@ -884,6 +951,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     private func reorderIndex(_ info: NSDraggingInfo, in view: NSView) -> Int? {
         guard info.draggingSource as? NSView === view,
+              (info.draggingPasteboard.pasteboardItems?.count ?? 0) <= 1,
               let value = info.draggingPasteboard.string(forType: moduleReorderType) else { return nil }
         return displayedURLs.firstIndex(where: { $0.absoluteString == value })
     }
@@ -946,6 +1014,22 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private func fileMenu(at row: Int) -> NSMenu? {
         guard displayedURLs.indices.contains(row) else { return nil }
         let menu = NSMenu()
+        let urls = selectedItems.contains(displayedURLs[row]) ? selectedItems : [displayedURLs[row]]
+        if let submenu = transferMenu?(urls), !submenu.items.isEmpty {
+            let move = NSMenuItem(title: "Move or Add to Module", action: nil, keyEquivalent: "")
+            move.submenu = submenu
+            menu.addItem(move)
+        }
+        if module.linkedFolder != nil {
+            menu.addItem(makeMenuItem("Move to Desktop", action: #selector(returnToDesktop(_:)), value: urls))
+        }
+        if urls.count > 1 {
+            menu.addItem(makeMenuItem("Move \(urls.count) Items to Trash…", action: #selector(trashFile(_:)), value: urls))
+            if module.linkedFolder == nil {
+                menu.addItem(makeMenuItem("Remove \(urls.count) Shortcuts", action: #selector(removeShortcuts(_:)), value: urls))
+            }
+            return menu
+        }
         let item: Any = module.linkedFolder == nil ? module.files[row] : displayedURLs[row]
         menu.addItem(makeMenuItem("Open", action: #selector(openFile(_:)), value: item))
         menu.addItem(makeMenuItem("Show in Finder", action: #selector(revealFile(_:)), value: item))
@@ -1020,9 +1104,10 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     @objc private func trashFile(_ sender: NSMenuItem) {
-        guard let url = fileURL(for: sender) else { return }
+        let urls = sender.representedObject as? [URL] ?? fileURL(for: sender).map { [$0] } ?? []
+        guard !urls.isEmpty, !FileMoveHistory.shared.isMoving else { return }
         let alert = NSAlert()
-        alert.messageText = "Move “\(url.lastPathComponent)” to Trash?"
+        alert.messageText = urls.count == 1 ? "Move “\(urls[0].lastPathComponent)” to Trash?" : "Move \(urls.count) items to Trash?"
         alert.informativeText = "You can put it back from the Trash in Finder."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Move to Trash")
@@ -1030,18 +1115,37 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         NSApp.activate()
         guard alert.runModal() == .alertSecondButtonReturn else { return }
 
-        do {
-            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
-            if let file = sender.representedObject as? FileLink {
-                module.files.removeAll { $0.id == file.id }
-            } else {
+        var failures: [String] = []
+        for url in urls {
+            let matchingIDs = Set(module.files.filter { $0.url.path == url.path }.map(\.id))
+            do {
+                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+                module.files.removeAll { matchingIDs.contains($0.id) }
+                for id in matchingIDs { module.iconPositions?.removeValue(forKey: id.uuidString) }
+                if let folder = module.linkedFolder {
+                    module.iconPositions?.removeValue(forKey: "\(folder.id.uuidString)/\(url.lastPathComponent)")
+                }
                 module.folderItemOrder?.removeAll { $0 == url.lastPathComponent }
-            }
-            update()
-            onChange?(module)
-        } catch {
-            showError("Couldn’t move “\(url.lastPathComponent)” to Trash", error.localizedDescription)
+            } catch { failures.append("\(url.lastPathComponent): \(error.localizedDescription)") }
         }
+        update()
+        onChange?(module)
+        if !failures.isEmpty { showError("Some items couldn’t be moved to Trash", failures.joined(separator: "\n")) }
+    }
+
+    @objc private func returnToDesktop(_ sender: NSMenuItem) {
+        guard let urls = sender.representedObject as? [URL], !FileMoveHistory.shared.isMoving else { return }
+        FileMoveHistory.shared.move(urls, into: FileLink(url: .desktopDirectory), allowDesktopRoot: true) { [weak self] error, failures, _ in
+            self?.refreshFolder()
+            let details = ([error].compactMap { $0 } + failures).joined(separator: "\n")
+            if !details.isEmpty { self?.showError("Some items couldn’t be moved", details) }
+        }
+    }
+
+    @objc private func removeShortcuts(_ sender: NSMenuItem) {
+        guard let urls = sender.representedObject as? [URL] else { return }
+        let paths = Set(urls.map(\.path))
+        replaceShortcuts(module.files.filter { !paths.contains($0.url.path) })
     }
 
     @objc private func removeFile(_ sender: NSMenuItem) {
@@ -1055,6 +1159,14 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         let menu = NSMenu()
         menu.addItem(makeMenuItem("Rename…", action: #selector(renameModule)))
         menu.addItem(makeMenuItem("Appearance…", action: #selector(editAppearance)))
+        menu.addItem(makeMenuItem("Save as Theme…", action: #selector(saveTheme)))
+        if let submenu = savedThemesMenu?(), !submenu.items.isEmpty {
+            let saved = NSMenuItem(title: "Saved Themes", action: nil, keyEquivalent: "")
+            saved.submenu = submenu
+            menu.addItem(saved)
+        }
+        menu.addItem(makeMenuItem(module.positionLocked == true ? "Unlock Module Position" : "Lock Module Position",
+                                  action: #selector(togglePositionLock)))
         menu.addItem(makeMenuItem(module.freePlacement == true ? "Use Thumbnail Grid" : "Freely Place Thumbnails",
                                   action: #selector(toggleIconPlacement)))
         let scratchpadAction = module.scratchpad?.isOpen == true ? "Hide Scratchpad" : "Show Scratchpad"
@@ -1090,15 +1202,15 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             surface.applyBackground(background)
         }
         if themeChanged {
-            let selection = selectedItem
+            let selection = selectedItems
             applyTheme()
             showItems(displayedURLs)
             table.reloadData()
-            if usesListView { selectItem(selection) }
+            if usesListView { selectItems(selection) }
             for case let thumbnail as ModuleThumbnail in grid.visibleItems() { thumbnail.applyTheme(theme) }
         }
         if size != module.iconSize {
-            let selection = selectedItem
+            let selection = selectedItems
             module.iconSizePercent = size == .standard ? nil : size.percentage
             thumbnailLayout.itemSize = size.thumbnailSize
             freeIconLayout.itemSize = size.thumbnailSize
@@ -1109,7 +1221,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             thumbnailLayout.invalidateLayout()
             table.rowHeight = size.listRowHeight
             table.reloadData()
-            if usesListView { selectItem(selection) }
+            if usesListView { selectItems(selection) }
         }
         onChange?(module)
     }

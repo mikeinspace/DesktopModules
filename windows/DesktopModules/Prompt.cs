@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -11,6 +12,42 @@ namespace DesktopModules.Windows;
 
 internal static class Prompt
 {
+    internal sealed record FileResult(Guid Module, string Name, string Path);
+
+    internal static FileResult? FindFile(FileResult[] results)
+    {
+        var window = Window("Find a File", null);
+        var stack = new StackPanel { Margin = new Thickness(16), Width = 350 };
+        var search = new TextBox { Padding = new Thickness(5), Margin = new Thickness(0, 0, 0, 8) };
+        System.Windows.Automation.AutomationProperties.SetName(search, "File or folder name");
+        var files = new ListBox { MinHeight = 120, MaxHeight = 270 };
+        stack.Children.Add(new TextBlock { Text = "File or folder name", Margin = new Thickness(0, 0, 0, 4) });
+        stack.Children.Add(search);
+        stack.Children.Add(files);
+        var go = Buttons(stack, window, "Show in Module");
+        go.Click += (_, _) => window.DialogResult = true;
+        files.MouseDoubleClick += (_, _) => { if (files.SelectedItem is ListBoxItem) window.DialogResult = true; };
+        files.SelectionChanged += (_, _) => go.IsEnabled = files.SelectedItem is ListBoxItem;
+        void Filter()
+        {
+            files.Items.Clear();
+            string query = search.Text.Trim();
+            foreach (var item in results.Where(item => Path.GetFileName(item.Path).Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                         .OrderBy(item => Path.GetFileName(item.Path), StringComparer.CurrentCultureIgnoreCase).Take(150))
+            {
+                files.Items.Add(new ListBoxItem { Tag = item, ToolTip = item.Path,
+                    Content = $"{Path.GetFileName(item.Path)}    —    {item.Name}" });
+            }
+            if (files.Items.Count > 0) files.SelectedIndex = 0;
+            go.IsEnabled = files.SelectedItem is ListBoxItem;
+        }
+        search.TextChanged += (_, _) => Filter();
+        Filter();
+        window.Content = stack;
+        window.Loaded += (_, _) => search.Focus();
+        return window.ShowDialog() == true ? (files.SelectedItem as ListBoxItem)?.Tag as FileResult : null;
+    }
+
     internal static string? Text(string title, string label, string initial, Window? owner = null)
     {
         var window = Window(title, owner);

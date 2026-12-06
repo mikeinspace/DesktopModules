@@ -28,7 +28,10 @@ internal sealed class ModuleWindow : Window
     private readonly Grid _body = new();
     private readonly Border _fileArea = new() { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), AllowDrop = true };
     private readonly GridSplitter _divider = new() { ResizeBehavior = GridResizeBehavior.PreviousAndNext, ShowsPreview = true };
-    private readonly ListBox _files = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
+    private readonly ListBox _files = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent,
+        SelectionMode = SelectionMode.Extended };
+    private readonly Thumb _resizeGrip = new() { Width = 26, Height = 26, Cursor = Cursors.SizeNWSE,
+        ToolTip = "Resize module", VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, FontSize = 16, VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _folder = new() { FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 15,
@@ -99,8 +102,7 @@ internal sealed class ModuleWindow : Window
         Grid.SetRow(_body, 1);
         content.Children.Add(_body);
         var footer = new DockPanel { Margin = new Thickness(4, 0, 2, 0) };
-        var resize = new Thumb { Width = 26, Height = 26, Cursor = Cursors.SizeNWSE, ToolTip = "Resize module",
-            VerticalAlignment = VerticalAlignment.Center };
+        var resize = _resizeGrip;
         var template = new ControlTemplate(typeof(Thumb));
         var presenter = new FrameworkElementFactory(typeof(Border));
         presenter.SetValue(Border.BackgroundProperty, Brushes.Transparent);
@@ -108,6 +110,7 @@ internal sealed class ModuleWindow : Window
         resize.Template = template;
         resize.DragDelta += (_, e) =>
         {
+            if (_module.PositionLocked) return;
             Width = Math.Max(MinWidth, ActualWidth + e.HorizontalChange);
             Height = Math.Max(MinHeight, ActualHeight + e.VerticalChange);
         };
@@ -155,6 +158,7 @@ internal sealed class ModuleWindow : Window
             }
         };
         ApplyAppearance();
+        UpdatePositionLock();
         Reflow();
         RefreshFiles(true);
     }
@@ -179,7 +183,7 @@ internal sealed class ModuleWindow : Window
         header.Children.Add(_title);
         header.MouseLeftButtonDown += (_, e) =>
         {
-            if (e.ButtonState == MouseButtonState.Pressed && e.Source is not Button)
+            if (!_module.PositionLocked && e.ButtonState == MouseButtonState.Pressed && e.Source is not Button)
                 try { DragMove(); } catch (InvalidOperationException) { }
         };
         return header;
@@ -357,6 +361,34 @@ internal sealed class ModuleWindow : Window
         _app.QueueSave();
     }
 
+    private void UpdatePositionLock()
+    {
+        _resizeGrip.IsEnabled = !_module.PositionLocked;
+        _resizeGlyph.Opacity = _module.PositionLocked ? 0.4 : 1;
+    }
+
+    internal string[] SearchFiles()
+    {
+        try { return _module.Items(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    internal void ShowSearchResult(string path)
+    {
+        RefreshFiles();
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        WindowsShell.SendBehindApps(this, restore: true);
+        Activate();
+        if (_files.Items.OfType<ListBoxItem>().FirstOrDefault(item => string.Equals(item.Tag as string, path, StringComparison.OrdinalIgnoreCase)) is ListBoxItem result)
+        {
+            _files.SelectedItems.Clear();
+            result.IsSelected = true;
+            _files.ScrollIntoView(result);
+            result.Focus();
+        }
+    }
+
     private void ApplyAppearance()
     {
         Color color = Visuals.ReadColor(_module.Color);
@@ -433,13 +465,14 @@ internal sealed class ModuleWindow : Window
         _snapshot = items;
         var panel = new FrameworkElementFactory(_module.ListView ? typeof(StackPanel) : UsesFreePlacement ? typeof(FreeTilePanel) : typeof(WrapPanel));
         _files.ItemsPanel = new ItemsPanelTemplate(panel);
-        string? selected = (_files.SelectedItem as ListBoxItem)?.Tag as string;
+        var selected = _files.SelectedItems.OfType<ListBoxItem>().Select(item => (string)item.Tag)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         _files.Items.Clear();
         foreach (string path in items)
         {
             var item = BuildItem(path);
             _files.Items.Add(item);
-            if (path == selected) _files.SelectedItem = item;
+            if (selected.Contains(path)) item.IsSelected = true;
         }
     }
 
@@ -473,7 +506,17 @@ internal sealed class ModuleWindow : Window
             Canvas.SetLeft(item, position.X);
             Canvas.SetTop(item, position.Y);
         }
-        item.ContextMenu = FileMenu(path);
+        item.ContextMenu = new ContextMenu();
+        item.ContextMenuOpening += (_, _) =>
+        {
+            if (!item.IsSelected)
+            {
+                _files.SelectedItems.Clear();
+                item.IsSelected = true;
+            }
+            string[] selection = _files.SelectedItems.OfType<ListBoxItem>().Select(row => (string)row.Tag).ToArray();
+            BuildFileMenu(item.ContextMenu, path, selection);
+        };
         item.ContextMenuOpening += (_, _) => item.IsSelected = true;
         item.Loaded += async (_, _) => await LoadIcon(path, list, (int)Math.Ceiling(renderSize * 2), icon, symbol);
         return item;
@@ -498,31 +541,81 @@ internal sealed class ModuleWindow : Window
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { }
     }
 
-    private ContextMenu FileMenu(string path)
+    private void BuildFileMenu(ContextMenu menu, string path, string[] selection)
     {
-        var menu = new ContextMenu();
+        menu.Items.Clear();
+        var targets = _app.TransferTargets(_module).ToArray();
+        if (targets.Length > 0)
+        {
+            var move = new MenuItem { Header = "Move or Add to Module" };
+            foreach (Module target in targets)
+            {
+                string verb = target.Folder is not null ? "Move files to" : _module.Folder is null ? "Move shortcuts to" : "Add shortcuts to";
+                var destination = new MenuItem { Header = $"{verb} {target.Name}" };
+                destination.Click += async (_, _) => await _app.Transfer(_module, target, selection);
+                move.Items.Add(destination);
+            }
+            menu.Items.Add(move);
+        }
+        if (_module.Folder is not null)
+        {
+            var desktop = new MenuItem { Header = "Move to Desktop" };
+            desktop.Click += async (_, _) => await _app.Transfer(_module, null, selection);
+            menu.Items.Add(desktop);
+        }
+        if (selection.Length > 1)
+        {
+            Add(menu, $"Move {selection.Length} Items to Recycle Bin", () => Recycle(selection));
+            if (_module.Folder is null) Add(menu, $"Remove {selection.Length} Shortcuts", () => RemoveShortcuts(selection));
+            return;
+        }
         Add(menu, "Preview", () => _app.Preview(path));
         Add(menu, "Open", () => WindowsShell.Open(path));
         Add(menu, "Show in File Explorer", () => WindowsShell.Reveal(path));
         menu.Items.Add(new Separator());
         Add(menu, _module.Folder is null ? "Rename Original…" : "Rename…", () => RenameItem(path));
-        Add(menu, _module.Folder is null ? "Move Original to Recycle Bin" : "Move to Recycle Bin", () =>
-        {
-            if (_app.IsMoving) return;
-            if (MessageBox.Show(this, $"Move “{Path.GetFileName(path)}” to the Recycle Bin?", "Desktop Modules",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            WindowsShell.Recycle(path);
-            _module.Shortcuts.Remove(path);
-            _module.FolderOrder.Remove(Path.GetFileName(path));
-            _app.QueueSave();
-            RefreshFiles(true);
-        });
+        Add(menu, _module.Folder is null ? "Move Original to Recycle Bin" : "Move to Recycle Bin", () => Recycle([path]));
         if (_module.Folder is null)
         {
             menu.Items.Add(new Separator());
-            Add(menu, "Remove Shortcut", () => { _module.Shortcuts.Remove(path); _app.QueueSave(); RefreshFiles(true); });
+            Add(menu, "Remove Shortcut", () => RemoveShortcuts([path]));
         }
-        return menu;
+    }
+
+    private void Recycle(string[] paths)
+    {
+        if (_app.IsMoving) return;
+        string label = paths.Length == 1 ? $"“{Path.GetFileName(paths[0])}”" : $"{paths.Length} items";
+        if (MessageBox.Show(this, $"Move {label} to the Recycle Bin?", "Desktop Modules",
+            MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        var failures = new List<string>();
+        foreach (string path in paths)
+        {
+            try
+            {
+                WindowsShell.Recycle(path);
+                _module.Shortcuts.Remove(path);
+                _module.FolderOrder.Remove(Path.GetFileName(path));
+                _module.IconPositions.Remove(path);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException
+                or System.ComponentModel.Win32Exception or ArgumentException)
+            {
+                failures.Add($"{Path.GetFileName(path)}: {error.Message}");
+            }
+        }
+        _app.QueueSave();
+        RefreshFiles(true);
+        if (failures.Count > 0) MessageBox.Show(this, string.Join("\n", failures), "Some items couldn’t be recycled");
+    }
+
+    private void RemoveShortcuts(string[] paths)
+    {
+        var removed = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _module.Shortcuts.RemoveAll(removed.Contains);
+        foreach (string path in removed) _module.IconPositions.Remove(path);
+        _app.QueueSave();
+        RefreshFiles(true);
     }
 
     private void RenameItem(string path)
@@ -567,6 +660,27 @@ internal sealed class ModuleWindow : Window
                 }
                 _app.QueueSave();
             });
+        });
+        Add(menu, "Save as Theme…", () => _app.SaveTheme(_module, this));
+        var saved = new MenuItem { Header = "Saved Themes" };
+        foreach (SavedModuleTheme preset in _app.SavedThemes)
+        {
+            var item = new MenuItem { Header = preset.Name };
+            item.Click += (_, _) =>
+            {
+                preset.ApplyTo(_module);
+                ApplyAppearance();
+                RefreshFiles(true);
+                _app.QueueSave();
+            };
+            saved.Items.Add(item);
+        }
+        if (saved.Items.Count > 0) menu.Items.Add(saved);
+        Add(menu, _module.PositionLocked ? "Unlock Module Position" : "Lock Module Position", () =>
+        {
+            _module.PositionLocked = !_module.PositionLocked;
+            UpdatePositionLock();
+            _app.QueueSave();
         });
         Add(menu, _module.FreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails", () =>
         {

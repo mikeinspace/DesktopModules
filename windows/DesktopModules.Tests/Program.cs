@@ -51,6 +51,26 @@ try
     restored.AddShortcuts([first, second, first]);
     restored.Reorder(restored.Items(), first, second, true);
     Check(restored.Items().SequenceEqual([second, first]));
+    layout.PositionLocked = true;
+    string newDesktop = Path.Combine(fixture, "Other Desktop");
+    var backup = new LayoutBackup(1, "Windows", fixture, desktop, [layout]);
+    string file = Path.Combine(fixture, "backup.json");
+    LayoutStore.Write(file, backup);
+    var decoded = System.Text.Json.JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(file))!;
+    Module imported = decoded.Restore(fixture, newDesktop).Single();
+    Check(imported.PositionLocked && imported.Folder == Path.Combine(newDesktop, "Projects"));
+    Check(imported.Notes[0].Runs[1].Path == Path.Combine(newDesktop, "One.txt"));
+    Check(imported.IconPositions.ContainsKey(Path.Combine(newDesktop, "One.txt")));
+    var preset = SavedModuleTheme.Capture("My theme", imported);
+    var appearanceOnly = new Module { NoteWidth = 240, PositionLocked = true };
+    preset.ApplyTo(appearanceOnly);
+    Check(appearanceOnly.NoteColor == imported.NoteColor && appearanceOnly.BackgroundImage!.SequenceEqual(layout.BackgroundImage));
+    Check(appearanceOnly.NoteWidth == 240 && appearanceOnly.PositionLocked && appearanceOnly.Notes.Count == 0);
+    Check(service.MoveInto([first, second], folder, out List<string> moved).Count == 0 && moved.Count == 2);
+    File.WriteAllText(first, "existing");
+    var failures = service.MoveInto([Path.Combine(folder, "One.txt"), Path.Combine(folder, "Two.txt")], desktop, out moved);
+    Check(failures.Count == 1 && moved.SequenceEqual([Path.Combine(folder, "Two.txt")]) && File.ReadAllText(first) == "existing");
+    Check(service.Undo().Count == 0 && File.Exists(Path.Combine(folder, "Two.txt")));
     Console.WriteLine("Passed layout, checklist and link persistence, file ordering, and move/undo conflict checks.");
 }
 finally { Directory.Delete(fixture, true); }
