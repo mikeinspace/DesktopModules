@@ -416,8 +416,6 @@ internal sealed class ModuleWindow : Window
         _resizeGlyph.Foreground = _folder.Foreground = _linkedLabel.Foreground = _folderPath.Foreground = _title.Foreground = palette.ink;
         _linkedFolderIcon.Stroke = palette.ink;
         _noteGlyph.Stroke = palette.ink;
-        var font = theme?.UsesSpaceMono == true ? Visuals.SpaceMono : SystemFonts.MessageFontFamily;
-        _title.FontFamily = _footer.FontFamily = _linkedLabel.FontFamily = _folderPath.FontFamily = _empty.FontFamily = font;
         _notes.ApplyAppearance();
         _footer.Foreground = _empty.Foreground = palette.quiet;
         foreach (var button in new[] { _view, _noteButton, _more }) button.Foreground = palette.ink;
@@ -492,7 +490,6 @@ internal sealed class ModuleWindow : Window
         iconCell.Children.Add(symbol);
         iconCell.Children.Add(icon);
         var name = new TextBlock { Text = Path.GetFileName(path), Foreground = foreground, TextTrimming = TextTrimming.CharacterEllipsis,
-            FontFamily = theme?.UsesSpaceMono == true ? Visuals.SpaceMono : SystemFonts.MessageFontFamily,
             VerticalAlignment = VerticalAlignment.Center, TextAlignment = list ? TextAlignment.Left : TextAlignment.Center };
         var contents = new StackPanel { Orientation = list ? Orientation.Horizontal : Orientation.Vertical,
             Margin = list ? new Thickness(3, 0, 4, 0) : new Thickness(3), Width = list ? double.NaN : Math.Max(65, renderSize + 13) };

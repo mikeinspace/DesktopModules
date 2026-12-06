@@ -274,17 +274,17 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     private let rule = NSView()
     private static let yellow = NSColor(srgbRed: 1, green: 0.94, blue: 0.69, alpha: 1)
     private static let checkboxFont = NSFont(name: "AppleSymbols", size: 21) ?? .systemFont(ofSize: 21)
+    private static let bodyFont = NSFont.systemFont(ofSize: 13)
     private var paper = yellow
     private var appliedColor: ModuleBackground.Color?
     private var theme: ModuleTheme?
     private var ink = NSColor.black
-    private var bodyFont = NSFont.systemFont(ofSize: 13)
     private let noteUndo = UndoManager()
     private var draggingFiles = false
     private var isEmpty = true
 
     private var plainAttributes: [NSAttributedString.Key: Any] {
-        [.font: bodyFont, .foregroundColor: ink]
+        [.font: Self.bodyFont, .foregroundColor: ink]
     }
 
     override init(frame: CGRect) {
@@ -310,7 +310,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         editor.autoresizingMask = [.width]
         editor.textContainer?.widthTracksTextView = true
         editor.textContainerInset = NSSize(width: 4, height: 4)
-        editor.font = .systemFont(ofSize: 13)
+        editor.font = Self.bodyFont
         editor.textColor = .labelColor
         editor.linkTextAttributes = [.foregroundColor: NSColor.linkColor,
                                      .underlineStyle: NSUnderlineStyle.single.rawValue]
@@ -396,7 +396,6 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     }
 
     func applyAppearance(theme: ModuleTheme?, color: ModuleBackground.Color?) {
-        let oldFont = bodyFont
         self.theme = theme
         appliedColor = color
         let colors = theme?.scratchpadColors
@@ -416,11 +415,6 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
             let band = paper.blended(withFraction: 0.14, of: .black) ?? paper
             headerColor = !dark && ModuleBackground.Color(band)?.prefersLightText == true ? paper : band
         }
-        let vaporwave = theme?.usesSpaceMono == true
-        bodyFont = vaporwave ? SpaceMono.font(size: 13) : .systemFont(ofSize: 13)
-        title.font = vaporwave ? SpaceMono.font(size: 15, bold: true)
-            : NSFont(name: "Noteworthy-Bold", size: 17) ?? .systemFont(ofSize: 17, weight: .semibold)
-        status.font = vaporwave ? SpaceMono.font(size: 10) : .systemFont(ofSize: 10)
         header.layer?.backgroundColor = headerColor.cgColor
         rule.layer?.backgroundColor = ink.withAlphaComponent(0.22).cgColor
         title.textColor = ink
@@ -429,10 +423,6 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         editor.insertionPointColor = ink
         editor.linkTextAttributes = [.foregroundColor: ink, .underlineStyle: NSUnderlineStyle.single.rawValue]
         editor.typingAttributes = plainAttributes
-        if oldFont != bodyFont {
-            updateStoredFont()
-            updateCheckboxFonts()
-        }
         updateTextColor()
         needsDisplay = true
     }
@@ -442,7 +432,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
             palette.performClose(nil)
             return
         }
-        let label = NSTextField(labelWithString: "Sticky note colors")
+        let label = NSTextField(labelWithString: "Background colour")
         label.font = .systemFont(ofSize: 12, weight: .semibold)
         let swatches = stickyColors.enumerated().map { index, swatch in
             let color = ModuleBackground.Color(hex: swatch.hex)
@@ -482,11 +472,24 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 6
-        stack.edgeInsets = NSEdgeInsets(top: 11, left: 12, bottom: 12, right: 12)
+        let horizontalPadding: CGFloat = 22
+        let topPadding: CGFloat = 11
+        let bottomPadding: CGFloat = 12
+        let size = stack.fittingSize
+        let content = NSView(frame: CGRect(x: 0, y: 0, width: size.width + horizontalPadding * 2,
+                                          height: size.height + topPadding + bottomPadding))
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: horizontalPadding),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -horizontalPadding),
+            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: topPadding),
+            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -bottomPadding)
+        ])
         let controller = NSViewController()
-        controller.view = stack
+        controller.view = content
         palette.contentViewController = controller
-        palette.contentSize = stack.fittingSize
+        palette.contentSize = content.frame.size
         NSApp.activate()
         palette.show(relativeTo: colorButton.bounds, of: colorButton, preferredEdge: .minY)
     }
@@ -509,11 +512,6 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         super.viewWillMove(toWindow: newWindow)
     }
 
-    private func updateStoredFont() {
-        guard let storage = editor.textStorage, storage.length > 0 else { return }
-        storage.addAttribute(.font, value: bodyFont, range: NSRange(location: 0, length: storage.length))
-    }
-
     private func updateCheckboxFonts() {
         guard let storage = editor.textStorage, storage.length > 0 else { return }
         let text = storage.string as NSString
@@ -525,7 +523,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
             let symbol = text.rangeOfCharacter(from: symbols, options: [], range: remainder)
             guard symbol.location != NSNotFound else { break }
             let line = text.lineRange(for: symbol)
-            let font = line.location == symbol.location ? Self.checkboxFont : bodyFont
+            let font = line.location == symbol.location ? Self.checkboxFont : Self.bodyFont
             if storage.attribute(.font, at: symbol.location, effectiveRange: nil) as? NSFont != font {
                 storage.addAttribute(.font, value: font, range: symbol)
             }
@@ -593,7 +591,6 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     func textDidChange(_ notification: Notification) {
         guard let storage = editor.textStorage else { return }
         editor.typingAttributes = plainAttributes
-        if noteUndo.isUndoing || noteUndo.isRedoing { updateStoredFont() }
         updateCheckboxFonts()
         updateTextColor()
         isEmpty = storage.length == 0

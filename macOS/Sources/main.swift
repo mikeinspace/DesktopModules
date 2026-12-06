@@ -23,7 +23,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         mainMenu.addItem(appItem)
         NSApp.mainMenu = mainMenu
 
-        let showInDock = UserDefaults.standard.bool(forKey: Self.showInDockKey)
+        let preferences = UserDefaults.standard
+        preferences.register(defaults: [Self.showInDockKey: true])
+        let showInDock = preferences.bool(forKey: Self.showInDockKey)
         NSApp.setActivationPolicy(showInDock ? .regular : .accessory)
     }
 

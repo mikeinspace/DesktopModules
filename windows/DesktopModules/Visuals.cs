@@ -125,7 +125,6 @@ internal static class Visuals
 
     internal static readonly ControlTemplate FileSelection = CreateFileSelection();
     internal static readonly DrawingImage ColorWheel = CreateColorWheel();
-    internal static readonly FontFamily SpaceMono = new(new Uri(AppContext.BaseDirectory), "./Fonts/#Space Mono");
     internal static readonly Geometry OutlinedFolder = Geometry.Parse(
         "M 2,13 L 2,4 A 2,2 0 0 1 4,2 L 7,2 L 9,4 L 16,4 A 2,2 0 0 1 18,6 L 18,13 A 2,2 0 0 1 16,15 L 4,15 A 2,2 0 0 1 2,13 Z");
     internal static readonly Geometry FoldedNote = Geometry.Parse(

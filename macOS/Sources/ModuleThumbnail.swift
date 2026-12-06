@@ -191,7 +191,6 @@ final class ModuleThumbnail: NSCollectionViewItem {
         _ = view
         let ink = theme?.textColor ?? .labelColor
         filename.textColor = ink
-        filename.font = theme?.usesSpaceMono == true ? SpaceMono.font(size: 11) : .systemFont(ofSize: 11)
         (view as? ThumbnailFrame)?.ink = ink
     }
 

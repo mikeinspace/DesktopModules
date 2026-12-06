@@ -349,6 +349,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         linkedCount.font = count.font
         linkedCount.textColor = .secondaryLabelColor
         linkedCount.setContentCompressionResistancePriority(.required, for: .horizontal)
+        linkedLabel.font = .systemFont(ofSize: 10)
         linkedLabel.setContentHuggingPriority(.required, for: .horizontal)
         linkedLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         folderPath.isBordered = false
@@ -640,18 +641,12 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private var ink: NSColor { theme?.textColor ?? .labelColor }
 
     private func applyTheme() {
-        let vaporwave = theme?.usesSpaceMono == true
         let secondary = theme?.textColor ?? .secondaryLabelColor
         title.textColor = ink
-        title.font = vaporwave ? SpaceMono.font(size: 15, bold: true) : .systemFont(ofSize: 15, weight: .semibold)
-        count.font = vaporwave ? SpaceMono.font(size: 10) : .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
-        linkedCount.font = count.font
         count.textColor = secondary
         linkedCount.textColor = secondary
-        linkedLabel.font = vaporwave ? SpaceMono.font(size: 10) : .systemFont(ofSize: 10)
         linkedLabel.textColor = ink
         dropLabel.textColor = secondary
-        dropLabel.font = vaporwave ? SpaceMono.font(size: 12) : .systemFont(ofSize: 12, weight: .medium)
         headerIcon.contentTintColor = ink
         viewToggle.contentTintColor = theme?.textColor
         more.contentTintColor = theme?.textColor
@@ -730,7 +725,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             let path = link.url.path
             let label = (path as NSString).abbreviatingWithTildeInPath
             folderPath.attributedTitle = NSAttributedString(string: label, attributes: [
-                .font: theme?.usesSpaceMono == true ? SpaceMono.font(size: 10) : NSFont.systemFont(ofSize: 10),
+                .font: NSFont.systemFont(ofSize: 10),
                 .foregroundColor: ink,
                 .underlineStyle: NSUnderlineStyle.single.rawValue
             ])
@@ -895,7 +890,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         let iconSize = module.iconSize.listIconSize
         let name = NSTextField(labelWithString: FileManager.default.displayName(atPath: url.path))
         name.lineBreakMode = .byTruncatingMiddle
-        name.font = theme?.usesSpaceMono == true ? SpaceMono.font(size: 12) : .systemFont(ofSize: 12)
+        name.font = .systemFont(ofSize: 12)
         name.textColor = ink
         name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         cell.toolTip = url.path

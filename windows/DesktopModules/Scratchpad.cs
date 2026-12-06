@@ -33,6 +33,7 @@ internal sealed class Scratchpad : Border
     private readonly Border _band = new() { CornerRadius = new CornerRadius(11, 11, 0, 0),
         BorderThickness = new Thickness(0, 0, 0, 1), Height = 34, Padding = new Thickness(9, 0, 6, 0) };
     private readonly TextBlock _title = new() { Text = "Scratchpad", FontWeight = FontWeights.Bold,
+        FontFamily = new FontFamily("Segoe Print"), FontSize = 16,
         TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _checklist = Visuals.IconButton("\uE9D5", "Add or toggle checklist item");
     private (string? Theme, string? NoteColor)? _lastAppearance;
@@ -189,21 +190,17 @@ internal sealed class Scratchpad : Border
         if (!dark && Visuals.IsDark(customBand)) customBand = paper;
         _band.Background = custom is null ? Visuals.Brush(theme?.Scratchpad.Header ?? "#FFE382") : new SolidColorBrush(customBand);
         _band.BorderBrush = new SolidColorBrush(dark ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(56, 0, 0, 0));
-        bool vaporwave = theme?.UsesSpaceMono == true;
-        _title.FontFamily = vaporwave ? Visuals.SpaceMono : new FontFamily("Segoe Print");
-        _title.FontSize = vaporwave ? 15 : 16;
-        _status.FontFamily = _editor.FontFamily = vaporwave ? Visuals.SpaceMono : SystemFonts.MessageFontFamily;
     }
 
     private void AttachColorPopup(Button colorButton)
     {
         var popup = new Popup { PlacementTarget = colorButton, Placement = PlacementMode.Bottom,
             StaysOpen = false, AllowsTransparency = true };
-        var contents = new StackPanel { Margin = new Thickness(11) };
+        var contents = new StackPanel { Margin = new Thickness(22, 11, 22, 12) };
         var chrome = new Border { Background = SystemColors.WindowBrush, BorderBrush = SystemColors.ActiveBorderBrush,
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Child = contents };
         popup.Child = chrome;
-        contents.Children.Add(new TextBlock { Text = "Sticky note colors", FontWeight = FontWeights.SemiBold,
+        contents.Children.Add(new TextBlock { Text = "Background colour", FontWeight = FontWeights.SemiBold,
             Foreground = SystemColors.WindowTextBrush, Margin = new Thickness(0, 0, 0, 7) });
         var chips = new UniformGrid { Columns = 5 };
         contents.Children.Add(chips);

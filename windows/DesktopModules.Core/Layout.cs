@@ -81,7 +81,6 @@ public sealed record ModuleTheme(string Name, string Color, BackgroundStyle Styl
     ]);
 
     public static ModuleTheme? Find(string? name) => All.FirstOrDefault(theme => theme.Name == name);
-    public bool UsesSpaceMono => TextColor is not null;
 
     public void ApplyTo(Module module)
     {

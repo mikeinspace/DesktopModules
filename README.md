@@ -4,7 +4,7 @@ Movable, resizable desktop panels for files, folders, and notes.
 
 ## Arrange your modules
 
-- In **Appearance**, choose Vaporwave, Deep Ocean, Matcha, Terracotta, or Graphite from **Theme**. Each module remembers its choice, and the scratchpad follows the theme by default. Vaporwave uses neon-green Space Mono.
+- In **Appearance**, choose Vaporwave, Deep Ocean, Matcha, Terracotta, or Graphite from **Theme**. Each module remembers its choice, and the scratchpad follows the theme by default. Vaporwave uses neon-green text.
 - Open **Appearance** from a module’s menu to choose a background. Adjust **Gradient strength** for either gradient, or use **Choose Image** to set a photo. The app saves a copy of the image with the layout.
 - Use the rainbow pinwheel in the scratchpad header to pick one of ten pastel colors. Choose **Match theme** to clear a custom color.
 - In thumbnail view, choose **Freely Place Thumbnails** to drag files and folders to any position in the module. The module remembers those positions.
@@ -48,10 +48,8 @@ dotnet publish windows/DesktopModules/DesktopModules.csproj -c Release -r win-x6
 
 ### macOS
 
-Choose **Show in Dock** from the menu bar icon to keep Desktop Modules in the Dock. Clicking its Dock icon brings back modules that you’ve hidden.
+Desktop Modules appears in the Dock by default. Use **Show in Dock** in the menu bar menu to change this. Clicking its Dock icon brings back modules that you’ve hidden.
 
 On a Mac with Apple command-line development tools and Python 3, run `./macOS/build.sh`. The app archive appears under `dist`.
 
 Each platform stores its own local layout and notes.
-
-Space Mono is bundled under the [SIL Open Font License](assets/SpaceMono/OFL.txt).
