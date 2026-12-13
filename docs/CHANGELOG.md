@@ -1,0 +1,67 @@
+# Desktop Modules release notes
+
+[Back to the current guide](../README.md)
+
+These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
+
+## macOS 0.18.8
+
+- Hidden cards keep their positions when you rearrange visible cards.
+- System Monitor compares traffic per adapter and skips stale samples after a long pause.
+- Blockfall rotations respect occupied cells and still fit against the right wall.
+
+## macOS 0.18.7
+
+- Open a Home card’s chevron to choose **Pixel Garden** or **Blockfall**. Use **Settings → Cards** to change their order, hide them or select double width.
+- Water Pixel Garden once per local day. Three watering days unlock a harvest. Missed days never remove progress. Click the landscape or day counter to choose unlocked seeds and decorations or turn off the compact watering reminder. The sky follows your Mac’s clock. Rain, snow and the seasonal hemisphere use the existing Weather city when available.
+- Press **Play** on Blockfall. Fill a horizontal strip of ten cells between dividers to clear that strip. Clearing several at once scores a bonus. A new game uses two sections at normal width and three at double width. The board stays the same size until the next game.
+- Drag to aim or use the on-card controls. Left and Right move, Up rotates, Down lowers, Space drops, and P pauses. Pausing returns the arrow keys to dashboard navigation. Leaving the card pauses the game. Garden progress and the best Blockfall score are saved locally. The current Blockfall round lasts for the app session.
+
+## macOS 0.18.5
+
+- Under **Settings → Island**, choose Small, Medium or Large separately for **Collapsed width** and **Expanded width**. Both start at the previous shared width, or Medium for a new installation. These settings work in both Island and Notch modes.
+- Battery now aligns two devices with the first row of the three- and four-device layouts. The full grid has 10 points of padding along the bottom and sides.
+
+## macOS 0.18.4
+
+- Choose **Settings → Island → Width** for Small, Medium or Large. Medium preserves the original dimensions. The setting applies to the compact and expanded Island and Notch. Card rows and double-width settings remain independent.
+- Internet Monitor shows download and upload traffic across the Mac’s Wi-Fi and Ethernet adapters, including local traffic. Each chart scales to its own peak and shows up to 60 seconds of samples while the card is open. Hover over either graph to compare rates at the same point in time.
+- Choose **Wi-Fi → Show Wi-Fi name** on the card to allow the network name to appear. macOS may ask for Location Services access. Desktop Modules reads the name locally and does not request coordinates or save the network name. Choose **Hide Wi-Fi name** before sharing your screen.
+- Click **Latency** for a timed HTTPS request to Apple. Click the result to test again.
+
+## macOS 0.18.3
+
+- Open the chevron on any Home card and choose **Hide this card**. Choose **Manage cards…** or open **Settings → Cards** to bring cards back. At least one card stays visible.
+- **Game of Life** starts paused. Click or drag to draw, or start on a live square to erase. Play runs Conway's rules with wrapping edges. Step advances one generation. Reset restores the last starting pattern, the trash button clears the grid, and the grid menu loads a new pattern. The simulation pauses when you leave the card. The board is kept for the current session. Switching from double width to single width crops the outer columns.
+- Reminders now centers each checkbox and title together between red rules that scroll with their rows.
+- Downloads shows the four most recently modified items with file type icons. Click a name to open it or the magnifying glass to reveal it in Finder. Right-click the list to open Downloads.
+- Photo Frame shows the full image and cycles every 20 seconds. Use the arrows to browse, click the photo to open it, or right-click to remove it from the rotation.
+- Quick Launch has separate buttons for local items and websites. Once you've added a shortcut, use the plus menu to add more. Right-click a shortcut to remove it.
+- Package Tracker and Habit Tracker are temporarily disabled. Their saved entries and card settings remain on your Mac.
+
+## macOS 0.18.0
+
+- Double-click a module header to collapse or restore it. Choose a tab symbol, a quick filter or persistent smart rules in the module menu. Rules match the current folder by kind, filename, Finder tag and modification date. Click a list heading to reverse the sort order. Hover over a folder while dragging to open it.
+- Use **Workspaces** in the menu bar to save window positions, tab groups and collapsed states. Switching workspaces leaves files and notes intact.
+- Open **Settings → Cards** to change individual themes and give a card two columns. **Appearance** offers custom colors, corner radius, translucency and a scheduled nighttime theme. Existing theme choices carry over.
+- The Home picker includes Calendar, Reminders, Quick Launch, Downloads, Quick Capture, Photo Frame, Habit Tracker, System Monitor, Internet Monitor, Stock Watchlist, Unit Converter and Package Tracker. Calendar and Reminders ask for access when connected. Quick Capture saves to Pictures/Desktop Modules and adds the result to the Tray.
+- Package Tracker supports manual updates or existing EasyPost tracker IDs with a session-only key. Quotes use Yahoo Finance and may be rate-limited. Currency conversion uses Frankfurter reference rates. The Internet Monitor latency test makes a request to Apple.
+- In **Settings → Island**, choose rotating content and optional live activities. Next Up uses Calendar. Live scores use ESPN and a team abbreviation. Charging, AirPods battery, brightness and volume depend on what the Mac reports. Transfer progress covers moves within Desktop Modules. Live audio levels require macOS capture permission. The app does not save the audio.
+- Start a Pomodoro from Focus for a 25-minute session followed by a five-minute break. The Island outline shows progress.
+
+## macOS 0.17.1
+
+In **Settings → Island → At Rest**, choose Digital Clock, Calendar (default), Local Weather, BTC Ticker or Battery. The preview uses sample values. Both the floating Island and the Notch use this setting. Playback, Focus and drops temporarily replace it.
+
+Local Weather uses the Weather card’s city. BTC Ticker shows a one-day BTC/CAD chart regardless of the Home range. A small clock marks last-known weather or prices. Battery shows percentages for one or two devices, rings for up to four, and a bolt for charging. Only the selected idle source refreshes while at rest.
+
+## macOS 0.17.0
+
+Open **Settings** with **⌘,** or the menu bar. General offers login launch and the optional **⌥⌘I** global Island shortcut. Under **Appearance → Island theme**, choose **Default**, **Vaporwave**, **Deep Ocean**, or **Graphite** for both the Notch and floating Island. Default retains the original look and your selected accent. Appearance also controls opacity and motion. Island includes opening and closing delays, full-screen visibility, rows and pointer-following while collapsed. Modules sets defaults for newly created desktop panels.
+
+- **Home** remembers the card page across launches. Click the page dots, swipe or turn a mouse wheel to page through cards. With the Island focused, use the arrow keys for pages and ⌘1 through ⌘4 for Home, Tray, Clipboard and Selfie Camera. Click compact artwork for dedicated Playback. Active Focus timers and file drops still have priority.
+- In **Settings → Cards**, hide or reorder cards, choose three clock time zones, turn on headline rotation or enable the three-second shutter. Last-shot previews disappear when the camera turns off. Word Clues remains hidden.
+- Hover a BTC/CAD graph to inspect a point and use the day, week, month and year controls for history. Weather and BTC can show a cached result after relaunch, marked as stale until refreshed. The internal battery tooltip includes a time estimate when available.
+- Type numbers, arithmetic operators and Return with Calculator visible and the Island focused. The history button lists the last 30 results. In Notepad, use + for a new note, the arrows or a horizontal drag on the note preview to switch, and **B** for whole-note bold. Use the trash can to delete a note. Nonempty notes require confirmation, and clearing the last note leaves a blank page. Notes save locally.
+- **Tray** supports grid and list views. Click names or icons to select files, then drag a selected icon to copy the group. Press Space for Quick Look. Pin frequently used items, share a selection or choose AirDrop.
+- **Clipboard** is opt-in each session. Pins move to the top and count toward the configured 10–200 limit. In Settings, optionally include copied images up to 16 MB each and 64 MB total. Comma-separated exclusions match the active application name or bundle ID at polling time. Background writers and rapid app switches may be misattributed. Pause capture before copying sensitive material. Clear removes pins too. **Paste Plain** copies text and can send ⌘V to the previous app with Accessibility permission.
