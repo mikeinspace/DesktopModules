@@ -1,0 +1,129 @@
+<Window x:Class="DesktopModules.Windows.IslandWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Desktop Modules Island"
+        WindowStyle="None" ResizeMode="NoResize" WindowStartupLocation="Manual"
+        AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        SizeToContent="Height" Width="184" AllowDrop="True"
+        PreviewKeyDown="IslandKeyDown" PreviewDragOver="IslandDragOver" PreviewDrop="IslandDrop">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Ink" Color="#F6F5F3"/>
+        <SolidColorBrush x:Key="Muted" Color="#B5B3B0"/>
+        <SolidColorBrush x:Key="Accent" Color="#EEB768"/>
+        <SolidColorBrush x:Key="Heading" Color="#F6F5F3"/>
+        <SolidColorBrush x:Key="Card" Color="#222223"/>
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="Background" Value="#303032"/>
+            <Setter Property="Padding" Value="9,4"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent" BorderThickness="1" CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#929294"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#EEB768"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Border x:Name="IslandSurface" Background="#101113" CornerRadius="16" BorderBrush="#343437" BorderThickness="1"
+            Padding="8,4" TextElement.Foreground="{StaticResource Ink}">
+        <StackPanel>
+            <Button x:Name="ClockToggle" Click="ToggleExpanded" AutomationProperties.Name="Expand Island"
+                    Background="Transparent" Padding="6" Margin="0" FontSize="14" FontWeight="SemiBold">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Grid x:Name="FocusRing" Width="18" Height="18" Margin="0,0,7,0" Visibility="Collapsed">
+                        <Ellipse Stroke="#55504A" StrokeThickness="2"/>
+                        <Path x:Name="FocusArc" Stroke="{DynamicResource Accent}" StrokeThickness="2"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    </Grid>
+                    <TextBlock x:Name="CompactCheck" Text="✓" Foreground="{DynamicResource Accent}" Margin="0,0,7,0" Visibility="Collapsed"/>
+                    <TextBlock x:Name="CompactTime" Foreground="{DynamicResource Heading}" TextAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <StackPanel x:Name="Dashboard" Visibility="Collapsed" Margin="0,4,0,3">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,7">
+                    <Button x:Name="HomeTab" Content="Home" Click="ShowHome"/>
+                    <Button x:Name="TrayTab" Content="Tray" Click="ShowTray"/>
+                </StackPanel>
+                <Grid>
+                    <Grid x:Name="HomePane">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Background="{DynamicResource Card}" CornerRadius="8" Padding="10" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="World Clock" Foreground="{DynamicResource Heading}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <Grid Margin="0,0,0,5">
+                                    <TextBlock Text="Toronto" Foreground="{StaticResource Muted}"/>
+                                    <TextBlock x:Name="TorontoTime" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Grid Margin="0,0,0,5">
+                                    <TextBlock Text="London" Foreground="{StaticResource Muted}"/>
+                                    <TextBlock x:Name="LondonTime" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Grid>
+                                    <TextBlock Text="Tokyo" Foreground="{StaticResource Muted}"/>
+                                    <TextBlock x:Name="TokyoTime" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <TextBlock x:Name="FocusStatus" Foreground="{DynamicResource Heading}" Text="Focus" FontWeight="SemiBold" Margin="0,12,0,5"/>
+                                <WrapPanel>
+                                    <Button Content="5m" Tag="5" Click="StartFocus" AutomationProperties.Name="Start five minutes"/>
+                                    <Button Content="15m" Tag="15" Click="StartFocus" AutomationProperties.Name="Start fifteen minutes"/>
+                                    <Button Content="25m" Tag="25" Click="StartFocus" AutomationProperties.Name="Start twenty-five minutes"/>
+                                    <Button x:Name="StopButton" Content="Stop" Click="StopFocus" Visibility="Collapsed"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Background="#FFE17D" CornerRadius="8" Padding="10">
+                            <DockPanel TextElement.Foreground="#3E2A11">
+                                <TextBlock DockPanel.Dock="Top" Text="Notepad" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <Grid>
+                                    <TextBox x:Name="Note" AutomationProperties.Name="Notepad" BorderThickness="0"
+                                             Background="Transparent" Foreground="#3E2A11" CaretBrush="#3E2A11"
+                                             AcceptsReturn="True" TextWrapping="Wrap" Padding="0,2"
+                                             VerticalScrollBarVisibility="Auto" TextChanged="NoteChanged"/>
+                                    <TextBlock x:Name="NotePrompt" Text="Write a note…" Foreground="#795E2D"
+                                               IsHitTestVisible="False" Margin="2,3,0,0"/>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                    <Border x:Name="TrayPane" Visibility="Collapsed" Background="{DynamicResource Card}" CornerRadius="8" Padding="10">
+                        <StackPanel>
+                            <TextBlock x:Name="TrayStatus" Text="Drop files or folders here" TextWrapping="Wrap"
+                                       Foreground="{StaticResource Muted}" Margin="0,0,0,6"/>
+                            <ListBox x:Name="TrayItems" DisplayMemberPath="Name" AutomationProperties.Name="Tray items"
+                                     Background="#18181A" Foreground="{StaticResource Ink}" BorderThickness="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" MaxHeight="126" MinHeight="68"
+                                     SelectionChanged="TraySelectionChanged" MouseDoubleClick="OpenTrayItem"/>
+                            <WrapPanel Margin="0,7,0,0">
+                                <Button x:Name="OpenItem" Content="Open" Click="OpenTrayItem"/>
+                                <Button x:Name="RevealItem" Content="Show in Explorer" Click="RevealTrayItem"/>
+                                <Button x:Name="RemoveItem" Content="Remove" Click="RemoveTrayItem"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

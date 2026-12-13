@@ -7,11 +7,19 @@
     <key>CFBundleExecutable</key><string>DesktopModules</string>
     <key>CFBundleIdentifier</key><string>local.desktopmodules.app</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.16.2</string>
-    <key>CFBundleVersion</key><string>30</string>
+    <key>CFBundleShortVersionString</key><string>0.18.8</string>
+    <key>CFBundleVersion</key><string>61</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSLocationUsageDescription</key><string>Allow Desktop Modules to show the connected Wi-Fi network name on the Internet Monitor card.</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>Allow Desktop Modules to show the connected Wi-Fi network name on the Internet Monitor card.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Show upcoming events and meeting links in Calendar and Next Up.</string>
+    <key>NSRemindersFullAccessUsageDescription</key><string>Display, add and complete items in Apple Reminders.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key><string>Show connected AirPods and available charge information.</string>
+    <key>NSAudioCaptureUsageDescription</key><string>Measure playback levels for the live visualizer. Audio is never saved.</string>
+    <key>NSCameraUsageDescription</key><string>Desktop Modules uses the camera when you turn on the Selfie Camera card to preview yourself and take a photo.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Desktop Modules reads track information and controls playback to automatically show audio playing in Music or Spotify.</string>
 </dict>
 </plist>

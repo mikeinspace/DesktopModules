@@ -1,0 +1,136 @@
+import SwiftUI
+
+enum CardArtwork {
+    static func color(_ hex: UInt32) -> Color {
+        Color(nsColor: ModuleBackground.Color(hex: hex).appKitColor)
+    }
+
+    static func ink(_ module: IslandDashboardModule) -> Color? {
+        switch module {
+        case .calculator: color(0x36332d)
+        case .monitor: color(0x7ff3bd)
+        case .capture: color(0xffd896)
+        case .worldClock: color(0xffe7bb)
+        case .downloads: color(0x123d6a)
+        case .photos: color(0xffe1ae)
+        case .blockfall: color(0x87f5ed)
+        case .life: color(0xc7ff83)
+        case .launch: color(0xe6d9ff)
+        case .calendar: .white
+        case .reminders: color(0x573979)
+        case .packages: color(0x482f20)
+        case .habits: color(0xd5f5ac)
+        case .convert: color(0xd5f0ff)
+        case .internet: color(0x80eefb)
+        default: nil
+        }
+    }
+
+    static func stationery(_ module: IslandDashboardModule) -> Bool {
+        [.calendar, .reminders, .packages, .downloads].contains(module) && CardLayout.override(module) == nil
+    }
+
+    @ViewBuilder static func surface(_ module: IslandDashboardModule, fallback: Color) -> some View {
+        switch module {
+        case .calculator:
+            LinearGradient(colors: [color(0xf5efe1), color(0xd2c9b8)], startPoint: .top, endPoint: .bottom)
+        case .monitor:
+            RadialGradient(colors: [color(0x133931), color(0x061a18)], center: .leading, startRadius: 0, endRadius: 215)
+            Canvas { context, size in
+                var grid = Path()
+                for x in stride(from: 5.0, to: size.width, by: 7) {
+                    for y in stride(from: 4.0, to: size.height, by: 7) {
+                        grid.addRect(CGRect(x: x, y: y, width: 1, height: 1))
+                    }
+                }
+                context.fill(grid, with: .color(.mint.opacity(0.15)))
+            }
+        case .capture:
+            LinearGradient(colors: [color(0x42243a), color(0x231e2c)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .worldClock:
+            LinearGradient(colors: [color(0x101737), color(0x363468), color(0x824d63)], startPoint: .top, endPoint: .bottomTrailing)
+            Canvas { context, size in
+                for i in 0..<Int(size.width / 4) {
+                    let x = CGFloat((i * 97) % Int(max(1, size.width)))
+                    let seed: Int = i * i * 11 + 7 * i + 3
+                    let y = CGFloat(seed % 89)
+                    let r: CGFloat = i.isMultiple(of: 6) ? 1.8 : 1
+                    context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
+                                 with: .color(.white.opacity(i.isMultiple(of: 3) ? 0.54 : 0.28)))
+                }
+            }
+        case .calendar:
+            VStack(spacing: 0) {
+                color(0xc43337).frame(height: IslandDashboardModule.headerHeight)
+                color(0xfff8ec)
+            }
+        case .reminders:
+            color(0xf1eafc)
+        case .packages:
+            color(0xe6c69a)
+            Canvas { context, size in
+                let y = IslandDashboardModule.headerHeight - 6
+                for x in stride(from: -8.0, to: size.width, by: 16) {
+                    var stripe = Path()
+                    stripe.move(to: CGPoint(x: x, y: y + 3))
+                    stripe.addLine(to: CGPoint(x: x + 4, y: y))
+                    context.stroke(stripe, with: .color(color(0x99432c)), lineWidth: 3)
+                }
+            }
+        case .habits:
+            LinearGradient(colors: [color(0x194e3b), color(0x102f2d)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .convert:
+            color(0x164579)
+            Canvas { context, size in
+                var grid = Path()
+                for x in stride(from: 0.0, to: size.width, by: 12) {
+                    grid.addRect(CGRect(x: x, y: 0, width: 0.6, height: size.height))
+                }
+                for y in stride(from: 0.0, to: size.height, by: 12) {
+                    grid.addRect(CGRect(x: 0, y: y, width: size.width, height: 0.6))
+                }
+                context.fill(grid, with: .color(.white.opacity(0.15)))
+                for i in 0..<Int(size.width / 5) {
+                    let height: CGFloat = i.isMultiple(of: 5) ? 7 : 3
+                    let tick = CGRect(x: CGFloat(i * 5), y: size.height - height, width: 1, height: height)
+                    context.fill(Path(tick), with: .color(.white.opacity(0.7)))
+                }
+            }
+        case .internet:
+            LinearGradient(colors: [color(0x123248), color(0x071521)], startPoint: .top, endPoint: .bottom)
+        case .downloads:
+            LinearGradient(colors: [color(0x9fd8ff), color(0x559add)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Canvas { context, size in
+                var tab = Path()
+                tab.move(to: .zero)
+                tab.addLine(to: CGPoint(x: 111, y: 0))
+                tab.addLine(to: CGPoint(x: 127, y: 17))
+                tab.addLine(to: CGPoint(x: size.width, y: 17))
+                tab.addLine(to: CGPoint(x: size.width, y: 0))
+                tab.closeSubpath()
+                context.fill(tab, with: .color(color(0x6fb4ef)))
+            }
+        case .photos:
+            LinearGradient(colors: [color(0x6c4237), color(0x33222a)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Canvas { context, size in
+                for i in 0..<32 {
+                    let y = CGFloat(i) * 5
+                    var line = Path()
+                    line.move(to: CGPoint(x: 0, y: y))
+                    line.addCurve(to: CGPoint(x: size.width, y: y - 7),
+                                  control1: CGPoint(x: size.width * 0.3, y: y - CGFloat(i % 7)),
+                                  control2: CGPoint(x: size.width * 0.6, y: y + CGFloat(i % 4)))
+                    context.stroke(line, with: .color(.black.opacity(0.12)), lineWidth: 1)
+                }
+            }
+        case .launch:
+            LinearGradient(colors: [color(0x39346c), color(0x211934), color(0x402847)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .blockfall:
+            LinearGradient(colors: [color(0x243354), color(0x1d1736)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .life:
+            LinearGradient(colors: [color(0x22383a), color(0x101827)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        default: fallback
+        }
+    }
+}

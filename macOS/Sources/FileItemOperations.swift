@@ -1,6 +1,21 @@
 import Foundation
 
 enum FileItemOperations {
+    static func create(in folder: URL, name: String, directory: Bool) throws -> URL {
+        var leaf = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !leaf.isEmpty, leaf != ".", leaf != "..", !leaf.contains("/"), !leaf.contains("\0") else {
+            throw OperationError.invalidName
+        }
+        if !directory && !leaf.lowercased().hasSuffix(".txt") { leaf += ".txt" }
+        let item = folder.appendingPathComponent(leaf, isDirectory: directory)
+        if directory {
+            try FileManager.default.createDirectory(at: item, withIntermediateDirectories: false)
+        } else {
+            try Data().write(to: item, options: .withoutOverwriting)
+        }
+        return item
+    }
+
     static func rename(_ item: URL, to name: String) throws -> URL {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               name != ".", name != "..", !name.contains("/"), !name.contains("\0") else {

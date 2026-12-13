@@ -14,6 +14,7 @@ struct ModuleStackTab: Equatable {
     let selected: Bool
     let color: ModuleBackground.Color?
     let theme: ModuleTheme?
+    var symbol: String? = nil
 }
 
 enum ModuleStacks {
@@ -27,6 +28,9 @@ enum ModuleStacks {
     }
 
     static func normalize(_ modules: inout [DesktopModule]) {
+        for index in modules.indices where modules[index].kind == .dynamicIsland {
+            modules[index].stack = nil
+        }
         for id in Set(modules.compactMap { $0.stack?.id }) {
             let indices = members(id, in: modules)
             if indices.count == 1, let remaining = indices.first {
@@ -47,7 +51,8 @@ enum ModuleStacks {
 
     static func attach(_ guest: UUID, to host: UUID, in modules: inout [DesktopModule]) -> Bool {
         guard guest != host, let base = modules.firstIndex(where: { $0.id == host }),
-              let added = modules.firstIndex(where: { $0.id == guest }), modules[added].stack == nil else { return false }
+              let added = modules.firstIndex(where: { $0.id == guest }),
+              modules[base].kind == nil, modules[added].kind == nil, modules[added].stack == nil else { return false }
         var frame = modules[base].frame
         frame.size.height += tabHeight
         let stack = modules[base].stack ?? ModuleStackMembership(id: UUID(), order: 0, selected: true,
@@ -57,6 +62,17 @@ enum ModuleStacks {
         for index in current { modules[index].stack?.selected = false }
         modules[added].stack = ModuleStackMembership(id: stack.id, order: current.count, selected: true,
             frame: stack.frame, locked: stack.locked)
+        return true
+    }
+
+    static func move(_ id: UUID, to destination: Int, in modules: inout [DesktopModule]) -> Bool {
+        guard let stack = modules.first(where: { $0.id == id })?.stack else { return false }
+        var order = members(stack.id, in: modules)
+        guard order.indices.contains(destination), let source = order.firstIndex(where: { modules[$0].id == id }),
+              source != destination else { return false }
+        let item = order.remove(at: source)
+        order.insert(item, at: destination)
+        for (position, index) in order.enumerated() { modules[index].stack?.order = position }
         return true
     }
 

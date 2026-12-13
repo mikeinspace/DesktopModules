@@ -33,6 +33,37 @@ private final class DividerTabButton: NSButton {
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
+    var onDrag: ((NSEvent, Bool) -> Void)?
+    private var start: CGPoint?
+    private var dragging = false { didSet { needsDisplay = true } }
+    var dragDistance: CGFloat = 0
+
+    override func mouseDown(with event: NSEvent) {
+        start = event.locationInWindow
+        dragging = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start, dragging || abs(event.locationInWindow.x - start.x) >= 5 else { return }
+        if !dragging {
+            NSCursor.closedHand.push()
+            dragging = true
+        }
+        dragDistance = event.locationInWindow.x - start.x
+        onDrag?(event, false)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard start != nil else { return }
+        start = nil
+        if dragging {
+            dragging = false
+            NSCursor.pop()
+            onDrag?(event, true)
+        }
+        else if bounds.contains(convert(event.locationInWindow, from: nil)) { performClick(nil) }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let horizontal = bounds.insetBy(dx: 0.5, dy: 0)
         let top = isFlipped ? bounds.minY + 0.5 : bounds.maxY - 0.5
@@ -55,13 +86,26 @@ private final class DividerTabButton: NSButton {
         edge.setStroke()
         shape.lineWidth = 1
         shape.stroke()
+        if dragging {
+            NSColor.controlAccentColor.withAlphaComponent(0.22).setFill()
+            shape.fill()
+            NSColor.controlAccentColor.setStroke()
+            let border = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 9, yRadius: 9)
+            border.lineWidth = 3
+            border.stroke()
+        }
         let label = attributedTitle
         let size = label.size()
         let textArea = bounds.insetBy(dx: Self.labelInset, dy: 0)
         let offset: CGFloat = selected ? (isFlipped ? -1 : 1) : 0
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(rect: textArea).addClip()
-        label.draw(at: CGPoint(x: textArea.midX - size.width / 2, y: textArea.midY - size.height / 2 + offset))
+        let scale = min(1, textArea.width / max(1,size.width))
+        let transform = NSAffineTransform()
+        transform.translateX(by:textArea.midX,yBy:textArea.midY + offset)
+        transform.scale(by:scale)
+        transform.concat()
+        label.draw(at: CGPoint(x:-size.width/2,y:-size.height/2))
         NSGraphicsContext.restoreGraphicsState()
         if selected {
             ink.setFill()
@@ -78,9 +122,10 @@ final class DividerTabs: NSView {
     private let scroll = NSScrollView()
     private let document = NSView()
     private var tabs: [ModuleStackTab] = []
-    private var buttons: [NSButton] = []
+    private var buttons: [DividerTabButton] = []
     private var revealSelection = false
     private var previousViewportWidth: CGFloat = 0
+    var onMove: ((UUID, Int) -> Void)?
     var onSelect: ((UUID) -> Void)?
 
     override init(frame: CGRect) {
@@ -116,12 +161,46 @@ final class DividerTabs: NSView {
             let button = DividerTabButton(title: entry.name,
                 ink: ink, fill: fill, edge: edge,
                 selected: entry.selected, target: self, action: #selector(selectModule(_:)))
+            if let symbol = entry.symbol, let icon = NSImage(systemSymbolName:symbol,accessibilityDescription:nil) {
+                let attachment = NSTextAttachment()
+                attachment.image = icon
+                let text = NSMutableAttributedString(attachment: attachment)
+                text.append(NSAttributedString(string:" "))
+                text.append(button.attributedTitle)
+                text.addAttribute(.foregroundColor,value:ink,range:NSRange(location:0,length:text.length))
+                button.attributedTitle = text
+            }
             button.tag = index
+            button.wantsLayer = true
+            button.onDrag = { [weak self] event, ended in
+                self?.trackTab(index, event: event, ended: ended)
+            }
             document.addSubview(button)
             return button
         }
         revealSelection = true
         needsLayout = true
+    }
+
+    private func trackTab(_ source: Int, event: NSEvent, ended: Bool) {
+        guard buttons.indices.contains(source) else { return }
+        if !ended { document.autoscroll(with: event) }
+        let point = document.convert(event.locationInWindow, from: nil)
+        let stride = Self.tabWidth + 4
+        let target = document.visibleRect.insetBy(dx: -16, dy: -16).contains(point)
+            ? min(buttons.count - 1, max(0, Int(point.x / stride))) : source
+        for (index, button) in buttons.enumerated() {
+            let slot = index == source ? target :
+                (index > source && index <= target ? index - 1 :
+                    (index < source && index >= target ? index + 1 : index))
+            button.frame.origin.x = CGFloat(ended ? index : slot) * stride
+            if source == index {
+                if !ended { button.frame.origin.x = CGFloat(source) * stride + button.dragDistance }
+                button.layer?.zPosition = ended ? 0 : 2
+                button.alphaValue = ended ? 1 : 0.94
+            }
+        }
+        if ended && target != source { onMove?(tabs[source].id, target) }
     }
 
     override func viewDidChangeEffectiveAppearance() {

@@ -38,10 +38,13 @@ internal sealed class ModuleWindow : Window
     private string? _browsedFolder;
     private string? _browsedRoot;
     private string[] _breadcrumbLabels = [];
-    private readonly TextBlock _dropDestination = new() { HorizontalAlignment = HorizontalAlignment.Stretch,
-        TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(6),
-        VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold,
-        Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+    private readonly Border _dropBadge = new() { HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(12), Margin = new Thickness(6),
+        Background = Visuals.Brush("#F7242B40"), BorderBrush = Visuals.Brush("#40FFFFFF"),
+        BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+    private readonly TextBlock _dropDestination = new() { Foreground = Brushes.White, FontSize = 13,
+        TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(13, 7, 13, 7),
+        TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 54, FontWeight = FontWeights.SemiBold };
     private readonly Border _fileArea = new() { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1),
         Background = Brushes.Transparent, AllowDrop = true };
     private readonly StackPanel _emptyState = new() { HorizontalAlignment = HorizontalAlignment.Center,
@@ -63,14 +66,18 @@ internal sealed class ModuleWindow : Window
     private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(12) };
     private Guid? _noticeBatch;
     private readonly GridSplitter _divider = new() { ResizeBehavior = GridResizeBehavior.PreviousAndNext, ShowsPreview = true };
+    private readonly Grid _listHeader = ListColumns();
     private readonly ListBox _files = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent,
         SelectionMode = SelectionMode.Extended };
     private readonly Thumb _resizeGrip = new() { Width = 26, Height = 26, Cursor = Cursors.SizeNWSE,
         ToolTip = "Resize module", VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, FontSize = 16, VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _folder = new() { FontFamily = new FontFamily("Segoe Fluent Icons"), FontSize = 15,
-        VerticalAlignment = VerticalAlignment.Center, Text = "\uE8A9" };
+    private readonly System.Windows.Shapes.Path _folder = new()
+    {
+        Data = Geometry.Parse("M2,15 Q2,6 11,6 L11,2 L18,9 L11,16 L11,12 Q5,11 2,15 Z"),
+        Width = 17, Height = 15, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center
+    };
     private readonly System.Windows.Shapes.Path _linkedFolderIcon = new()
     {
         Data = Visuals.OutlinedFolder, Width = 17, Height = 15, StrokeThickness = 1.4, StrokeLineJoin = PenLineJoin.Round,
@@ -107,6 +114,7 @@ internal sealed class ModuleWindow : Window
     };
     private readonly Button _more = Visuals.IconButton("\uE712", "Module options");
     private string[] _snapshot = [];
+    private readonly List<Action> _refreshDetails = [];
     private bool _sideBySide;
     private bool _layoutApplied;
     private Point? _dragStart;
@@ -138,6 +146,8 @@ internal sealed class ModuleWindow : Window
             Math.Max(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100));
         Top = Math.Clamp(module.Top, SystemParameters.VirtualScreenTop,
             Math.Max(SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 60));
+        if (!SystemParameters.HighContrast)
+            Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/DesktopModules;component/ModuleScroll.xaml", UriKind.Relative) });
         var shell = new Grid();
         shell.RowDefinitions.Add(_tabRow);
         shell.RowDefinitions.Add(new RowDefinition());
@@ -288,6 +298,7 @@ internal sealed class ModuleWindow : Window
                 button.Template = DividerTabTemplate;
                 System.Windows.Automation.AutomationProperties.SetName(button, selected ? $"{module.Name}, selected tab" : $"{module.Name}, tab");
                 button.Click += (_, _) => _app.SelectTab(module);
+                EnableTabDrag(button, module, _tabButtons.Children.Count);
                 _tabButtons.Children.Add(button);
             }
             RevealSelectedTab();
@@ -310,6 +321,64 @@ internal sealed class ModuleWindow : Window
         finally { _settingStackFrame = false; }
         UpdatePositionLock();
         Reflow();
+    }
+
+    private void EnableTabDrag(Button button, Module module, int source)
+    {
+        const double stride = StackTabWidth + 4;
+        double start = 0;
+        Brush originalBorder = button.BorderBrush;
+        var shadow = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 9, ShadowDepth = 2, Opacity = .5 };
+        bool dragging = false;
+        int Target(Point point) => point.Y < -16 || point.Y > StackTabHeight + 16 ||
+            point.X < _tabBand.HorizontalOffset - 16 || point.X > _tabBand.HorizontalOffset + _tabBand.ViewportWidth + 16
+            ? source : Math.Clamp((int)(point.X / stride), 0, _tabButtons.Children.Count - 1);
+        button.PreviewMouseLeftButtonDown += (_, e) => start = e.GetPosition(_tabButtons).X;
+        button.PreviewMouseMove += (_, e) =>
+        {
+            if (!button.IsMouseCaptured || e.LeftButton != MouseButtonState.Pressed) return;
+            Point point = e.GetPosition(_tabButtons);
+            if (!dragging && Math.Abs(point.X - start) < SystemParameters.MinimumHorizontalDragDistance) return;
+            if (!dragging)
+            {
+                button.Cursor = Cursors.SizeWE;
+                button.BorderBrush = SystemColors.HighlightBrush;
+                button.BorderThickness = new Thickness(2);
+                button.Effect = shadow;
+                Panel.SetZIndex(button, 1);
+                button.Opacity = .93;
+                dragging = true;
+            }
+            double edge = point.X - _tabBand.HorizontalOffset;
+            if (edge < 15) _tabBand.LineLeft();
+            else if (edge > _tabBand.ViewportWidth - 15) _tabBand.LineRight();
+            int target = Target(point);
+            for (int i = 0; i < _tabButtons.Children.Count; i++)
+            {
+                int shift = i == source ? target - i : i > source && i <= target ? -1 : i < source && i >= target ? 1 : 0;
+                _tabButtons.Children[i].RenderTransform = new TranslateTransform(i == source ? point.X - start : shift * stride, 0);
+            }
+        };
+        button.LostMouseCapture += (_, _) =>
+        {
+            if (!dragging) return;
+            dragging = false;
+            button.Opacity = 1;
+            button.ClearValue(CursorProperty);
+            button.BorderBrush = originalBorder;
+            button.BorderThickness = new Thickness(1, 1, 1, 0);
+            button.Effect = null;
+            Panel.SetZIndex(button, 0);
+            foreach (UIElement tab in _tabButtons.Children) tab.RenderTransform = Transform.Identity;
+        };
+        button.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            if (!dragging) return;
+            int target = Target(e.GetPosition(_tabButtons));
+            e.Handled = true;
+            button.ReleaseMouseCapture();
+            _app.MoveTab(module, target);
+        };
     }
 
     private static readonly ControlTemplate DividerTabTemplate = CreateDividerTabTemplate();
@@ -376,10 +445,41 @@ internal sealed class ModuleWindow : Window
         return header;
     }
 
+    private static Grid ListColumns()
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        var modified = new ColumnDefinition { Width = new GridLength(0) };
+        grid.ColumnDefinitions.Add(modified);
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
+        grid.SizeChanged += (_, e) =>
+        {
+            bool wide = e.NewSize.Width >= 390;
+            modified.Width = new GridLength(wide ? 138 : 0);
+            grid.Children[1].Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+        };
+        return grid;
+    }
+
     private void BuildFileArea()
     {
         var content = new Grid { Margin = new Thickness(4) };
-        content.Children.Add(_files);
+        var fileList = new DockPanel();
+        DockPanel.SetDock(_listHeader, Dock.Top);
+        _listHeader.Margin = new Thickness(6, 2, 7, 4);
+        _listHeader.HorizontalAlignment = HorizontalAlignment.Left;
+        _listHeader.IsHitTestVisible = false;
+        foreach (string title in new[] { "Name", "Modified", "Size" })
+        {
+            var label = new TextBlock { Text = title, FontSize = 11, FontWeight = FontWeights.SemiBold,
+                Opacity = .78, TextAlignment = title == "Name" ? TextAlignment.Left : TextAlignment.Right,
+                TextTrimming = TextTrimming.CharacterEllipsis };
+            Grid.SetColumn(label, _listHeader.Children.Count);
+            _listHeader.Children.Add(label);
+        }
+        fileList.Children.Add(_listHeader);
+        fileList.Children.Add(_files);
+        content.Children.Add(fileList);
         _emptyState.Children.Add(_emptyIcon);
         _emptyState.Children.Add(_empty);
         _emptyState.Children.Add(_emptyNote);
@@ -390,7 +490,8 @@ internal sealed class ModuleWindow : Window
             else EnableLinkOnDrop();
         };
         content.Children.Add(_emptyState);
-        content.Children.Add(_dropDestination);
+        _dropBadge.Child = _dropDestination;
+        content.Children.Add(_dropBadge);
         var noticeContent = new DockPanel();
         DockPanel.SetDock(_undoMove, Dock.Right);
         noticeContent.Children.Add(_undoMove);
@@ -408,6 +509,8 @@ internal sealed class ModuleWindow : Window
             _moveNotice.Visibility = Visibility.Collapsed;
         };
         Closed += (_, _) => _noticeTimer.Stop();
+        _fileArea.ContextMenu = new ContextMenu();
+        AddCreationOptions(_fileArea.ContextMenu);
         _fileArea.Child = content;
         _folderNavigation.Child = _breadcrumbs;
         DockPanel.SetDock(_folderNavigation, Dock.Top);
@@ -451,13 +554,17 @@ internal sealed class ModuleWindow : Window
         _fileArea.PreviewDragOver += (_, e) =>
         {
             if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0) return;
-            bool reorder = IsOwnDrag(e);
+            var folder = FolderAt(e, paths);
+            bool reorder = folder is null && IsOwnDrag(e);
             e.Effects = reorder ? DragDropEffects.Move :
                 !_fileDropReady || _app.IsMoving ? DragDropEffects.None : SafeExternalEffect(e.AllowedEffects);
             bool active = e.Effects != DragDropEffects.None;
             _fileArea.Background = active ? new SolidColorBrush(Color.FromArgb(30, 110, 140, 220)) : Brushes.Transparent;
-            if (active && !reorder) _dropDestination.Text = DropTitle(paths);
-            _dropDestination.Visibility = active && !reorder ? Visibility.Visible : Visibility.Collapsed;
+            HighlightFolder(active ? folder : null);
+            _dropBadge.VerticalAlignment = folder is null ? VerticalAlignment.Center : VerticalAlignment.Bottom;
+            if (active && !reorder) _dropDestination.Text = folder?.Tag is string destination
+                ? "Move into " + Path.GetFileName(destination) : DropTitle(paths);
+            _dropBadge.Visibility = active && !reorder ? Visibility.Visible : Visibility.Collapsed;
             e.Handled = true;
         };
         _fileArea.PreviewDragLeave += (_, _) => ClearDropHighlight();
@@ -466,6 +573,20 @@ internal sealed class ModuleWindow : Window
             ClearDropHighlight();
             if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
             e.Handled = true;
+            if (FolderAt(e, paths)?.Tag is string subfolder)
+            {
+                e.Effects = SafeExternalEffect(e.AllowedEffects);
+                if (e.Effects == DragDropEffects.None) return;
+                if (_module.Folder is null && MessageBox.Show(this,
+                    $"Move the original items into {subfolder}?", "Move originals", MessageBoxButton.OKCancel,
+                    MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK)
+                {
+                    e.Effects = DragDropEffects.None;
+                    return;
+                }
+                await _app.DropIntoFolder(_module, subfolder, paths);
+                return;
+            }
             if (IsOwnDrag(e))
             {
                 Point location = e.GetPosition(_files);
@@ -499,6 +620,29 @@ internal sealed class ModuleWindow : Window
                 RefreshFiles();
             }
         };
+    }
+
+    private ListBoxItem? _folderHighlight;
+
+    private ListBoxItem? FolderAt(DragEventArgs e, string[] paths)
+    {
+        if (!_fileDropReady || _app.IsMoving || ItemAt(e.GetPosition(_files)) is not ListBoxItem item ||
+            item.Tag is not string path || paths.Contains(path, StringComparer.OrdinalIgnoreCase)) return null;
+        Point point = e.GetPosition(item);
+        double fraction = _module.ListView ? point.Y / item.ActualHeight : point.X / item.ActualWidth;
+        if (fraction < .17 || fraction > .83) return null;
+        if (Path.GetDirectoryName(path) is not string parent ||
+            Module.BrowsingChild(parent, Path.GetFileName(path)) is null) return null;
+        return item;
+    }
+
+    private void HighlightFolder(ListBoxItem? item)
+    {
+        if (_folderHighlight == item) return;
+        if (_folderHighlight is not null) _folderHighlight.Effect = null;
+        _folderHighlight = item;
+        if (item is not null) item.Effect = new System.Windows.Media.Effects.DropShadowEffect
+            { Color = Colors.DodgerBlue, BlurRadius = 8, ShadowDepth = 0, Opacity = 1 };
     }
 
     private bool IsOwnDrag(DragEventArgs e) => Equals(e.Data.GetData(ReorderFormat), _module.Id.ToString());
@@ -545,8 +689,9 @@ internal sealed class ModuleWindow : Window
 
     private void ClearDropHighlight()
     {
+        HighlightFolder(null);
         _fileArea.Background = Brushes.Transparent;
-        _dropDestination.Visibility = Visibility.Collapsed;
+        _dropBadge.Visibility = Visibility.Collapsed;
     }
 
     // Only this app moves the file. Explorer must keep the original when a move fails.
@@ -698,15 +843,16 @@ internal sealed class ModuleWindow : Window
         _folderNavigation.Background = palette.line;
         TextElement.SetForeground(_breadcrumbs, palette.ink);
         _folderBack.Foreground = palette.ink;
-        _dropDestination.Foreground = palette.ink;
-        _dropDestination.Background = new SolidColorBrush(color);
+        TextElement.SetForeground(_listHeader, palette.ink);
+        _files.Foreground = palette.ink;
+        _empty.FontWeight = FontWeights.SemiBold;
         _moveNotice.Background = new SolidColorBrush(color);
         _moveNotice.BorderBrush = palette.line;
         _moveMessage.Foreground = palette.ink;
         _breadcrumbLabels = [];
         UpdateFolderBar();
         _divider.Background = palette.line;
-        _resizeGlyph.Foreground = _folder.Foreground = _linkedLabel.Foreground = _folderPath.Foreground = _title.Foreground = palette.ink;
+        _resizeGlyph.Foreground = _folder.Fill = _linkedLabel.Foreground = _folderPath.Foreground = _title.Foreground = palette.ink;
         _linkedFolderIcon.Stroke = palette.ink;
         _noteGlyph.Stroke = palette.ink;
         _notes.ApplyAppearance();
@@ -749,9 +895,10 @@ internal sealed class ModuleWindow : Window
         FocusFile(child);
     }
 
-    private void FocusFile(string? name = null)
+    private void FocusFile(string? name = null, string? fullPath = null)
     {
         if (_files.Items.OfType<ListBoxItem>().FirstOrDefault(item =>
+            fullPath is not null ? string.Equals((string)item.Tag, fullPath, StringComparison.OrdinalIgnoreCase) :
             name is null || string.Equals(Path.GetFileName((string)item.Tag), name, StringComparison.OrdinalIgnoreCase)) is ListBoxItem item)
         {
             _files.SelectedItem = item;
@@ -850,8 +997,11 @@ internal sealed class ModuleWindow : Window
         _fileDropReady = folderError is null;
         _title.Text = _module.Name;
         Title = _module.Name;
-        _folder.Visibility = _module.Folder is null ? Visibility.Visible : Visibility.Collapsed;
-        _linkedFolderIcon.Visibility = _module.Folder is null ? Visibility.Collapsed : Visibility.Visible;
+        bool shortcuts = _module.Folder is null && !_module.LinkOnFirstDrop;
+        _folder.Visibility = shortcuts ? Visibility.Visible : Visibility.Collapsed;
+        _linkedFolderIcon.Visibility = shortcuts ? Visibility.Collapsed : Visibility.Visible;
+        _folder.ToolTip = "Shortcuts";
+        _linkedFolderIcon.ToolTip = _module.Folder ?? "Link a folder";
         _view.Content = _module.ListView ? "\uE80A" : "\uE8FD";
         _view.ToolTip = _module.ListView ? "Switch to thumbnails" : "Switch to list view";
         string count = items.Length == 1 ? "1 item" : $"{items.Length} items";
@@ -872,8 +1022,14 @@ internal sealed class ModuleWindow : Window
         }
         _emptyState.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (items.Length == 0) UpdateEmptyState(folderError);
+        _listHeader.Visibility = items.Length > 0 && _module.ListView ? Visibility.Visible : Visibility.Collapsed;
         _files.Visibility = items.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        if (!force && folderError == _folderError && items.SequenceEqual(_snapshot, StringComparer.Ordinal)) return;
+        if (!force && folderError == _folderError && items.SequenceEqual(_snapshot, StringComparer.Ordinal))
+        {
+            foreach (var refresh in _refreshDetails) refresh();
+            return;
+        }
+        _refreshDetails.Clear();
         _folderError = folderError;
         _snapshot = items;
         var panel = new FrameworkElementFactory(_module.ListView ? typeof(StackPanel) : UsesFreePlacement ? typeof(FreeTilePanel) : typeof(WrapPanel));
@@ -906,13 +1062,53 @@ internal sealed class ModuleWindow : Window
         iconCell.Children.Add(icon);
         var name = new TextBlock { Text = Path.GetFileName(path), Foreground = foreground, TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center, TextAlignment = list ? TextAlignment.Left : TextAlignment.Center };
-        var contents = new StackPanel { Orientation = list ? Orientation.Horizontal : Orientation.Vertical,
-            Margin = list ? new Thickness(3, 0, 4, 0) : new Thickness(3), Width = list ? double.NaN : Math.Max(65, renderSize + 13) };
-        if (list) name.MaxWidth = Math.Max(60, Width - renderSize - 51 - (_module.NotesOpen && _sideBySide ? _module.NoteWidth : 0));
-        contents.Children.Add(iconCell);
-        contents.Children.Add(name);
-        var item = new ListBoxItem { Tag = path, Content = contents, ToolTip = path, Template = Visuals.FileSelection,
+        Panel contents;
+        var item = new ListBoxItem { Tag = path, ToolTip = path, Template = Visuals.FileSelection,
             Foreground = foreground, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        if (list)
+        {
+            var row = ListColumns();
+            row.Margin = new Thickness(3, 0, 4, 0);
+            if (_files.Items.Count == 0)
+                row.SizeChanged += (_, e) => _listHeader.Width = e.NewSize.Width;
+            TextBlock Column() => new() { FontSize = 11,
+                Foreground = foreground, Opacity = .8, VerticalAlignment = VerticalAlignment.Center,
+                TextAlignment = TextAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis };
+            var bytes = Column();
+            var date = Column();
+            void RefreshDetails()
+            {
+                var (size, modified) = ModuleItems.Details(path);
+                if (bytes.Text == size && date.Text == modified) return;
+                bytes.Text = size;
+                date.Text = modified;
+                item.ToolTip = path + "\n" + size + " · Modified " + modified;
+            }
+            RefreshDetails();
+            _refreshDetails.Add(() =>
+            {
+                if (!row.IsVisible) return;
+                double y = row.TranslatePoint(new Point(), _files).Y;
+                if (y >= -row.ActualHeight && y <= _files.ActualHeight) RefreshDetails();
+            });
+            var file = new DockPanel();
+            file.Children.Add(iconCell);
+            file.Children.Add(name);
+            Grid.SetColumn(date, 1);
+            Grid.SetColumn(bytes, 2);
+            row.Children.Add(file);
+            row.Children.Add(date);
+            row.Children.Add(bytes);
+            contents = row;
+        }
+        else
+        {
+            var tiles = new StackPanel { Margin = new Thickness(3), Width = Math.Max(65, renderSize + 13) };
+            tiles.Children.Add(iconCell);
+            tiles.Children.Add(name);
+            contents = tiles;
+        }
+        item.Content = contents;
         if (UsesFreePlacement && _module.IconPositions.TryGetValue(path, out IconPosition? position))
         {
             Canvas.SetLeft(item, position.X);
@@ -956,6 +1152,8 @@ internal sealed class ModuleWindow : Window
     private void BuildFileMenu(ContextMenu menu, string path, string[] selection)
     {
         menu.Items.Clear();
+        AddCreationOptions(menu);
+        menu.Items.Add(new Separator());
         var targets = _app.TransferTargets(_module).ToArray();
         if (targets.Length > 0)
         {
@@ -1121,6 +1319,8 @@ internal sealed class ModuleWindow : Window
         });
         Add(menu, _module.NotesOpen ? "Hide Scratchpad" : "Show Scratchpad", ToggleNotes);
         menu.Items.Add(new Separator());
+        AddCreationOptions(menu);
+        menu.Items.Add(new Separator());
         if (_module.Folder is not null) Add(menu, "Open Linked Folder", () => WindowsShell.Open(_module.Folder));
         Add(menu, _module.Folder is null ? "Link to Folder…" : "Change Linked Folder…", ChooseFolder);
         if (_module.Folder is not null) Add(menu, "Unlink Folder", () => SetFolder(null));
@@ -1157,6 +1357,34 @@ internal sealed class ModuleWindow : Window
         if (_app.IsMoving) return;
         _module.LinkOnFirstDrop = true;
         RefreshFiles();
+        _app.QueueSave();
+    }
+
+    private void AddCreationOptions(ContextMenu menu)
+    {
+        Add(menu, "New Folder…", () => CreateItem(true));
+        Add(menu, "New Text File…", () => CreateItem(false));
+    }
+
+    private void CreateItem(bool directory)
+    {
+        if (_app.IsMoving) return;
+        string parent;
+        if (_module.Folder is null)
+        {
+            using var picker = new Forms.FolderBrowserDialog { Description = "Choose where to create the item. This module will keep a shortcut.",
+                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) };
+            if (picker.ShowDialog() != Forms.DialogResult.OK) return;
+            parent = picker.SelectedPath;
+        }
+        else parent = ResolveBrowsedFolder() ?? throw new DirectoryNotFoundException("Folder unavailable.");
+        string? name = Prompt.Text(directory ? "New Folder" : "New Text File", "Create in " + parent,
+            directory ? "Untitled Folder" : "Untitled.txt", this);
+        if (name is null) return;
+        string path = ModuleItems.Create(parent, name, directory);
+        if (_module.Folder is null) _module.AddShortcuts([path]);
+        RefreshFiles(true);
+        FocusFile(Path.GetFileName(path), path);
         _app.QueueSave();
     }
 

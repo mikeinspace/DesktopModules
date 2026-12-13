@@ -1,11 +1,71 @@
 import AppKit
+import SwiftUI
+#if canImport(Sparkle)
+import Sparkle
+#endif
 import UniformTypeIdentifiers
 
+extension NSMenu {
+    func addDesktopModulesVersion() {
+        guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { return }
+        addItem(NSMenuItem(title: "Version \(version)", action: nil, keyEquivalent: ""))
+    }
+}
+
+@MainActor
 final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private static let showInDockKey = "ShowInDock"
     private let storage = ModuleStorage()
     private var modules: [DesktopModule] = []
     private var panels: [UUID: ModulePanelController] = [:]
+    private let shortcut = IslandShortcut()
+    private var settingsWindow: NSWindow?
+    private let settingsNavigation = SettingsNavigation()
+
+    func showCardSettings() {
+        settingsNavigation.section = 3
+        showSettings()
+    }
+
+    func hideCard(_ module: IslandDashboardModule) {
+        IslandOptions.hide(module)
+        island?.preferencesChanged()
+    }
+    #if canImport(Sparkle)
+    private lazy var updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    #endif
+
+    @objc private func showSettings() {
+        if settingsWindow == nil {
+            let apply: () -> Void = { [weak self] in
+                self?.island?.preferencesChanged()
+                if let options = self?.statusItem?.menu?.item(withTitle: "Dynamic Island Settings")?.submenu {
+                    options.item(withTitle: "Open on Hover")?.state = IslandModuleController.opensOnHover ? .on : .off
+                    options.item(withTitle: "Show as Notch")?.state = IslandModuleController.usesNotch ? .on : .off
+                    options.item(withTitle: "Card Rows")?.submenu?.items.forEach {
+                        $0.state = $0.tag == IslandModuleController.rows() ? .on : .off
+                    }
+                }
+            }
+            #if canImport(Sparkle)
+            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, changed: apply, updater: updater)
+            #else
+            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, changed: apply)
+            #endif
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.title = "Desktop Modules Settings"
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            settingsWindow = window
+        }
+        NSApp.activate()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private let clipboard = IslandClipboard()
+    private var island: IslandModuleController?
+    private var islandItem: NSMenuItem?
     private var statusItem: NSStatusItem?
     private var visibilityItem: NSMenuItem?
     private var modulesVisible = true
@@ -18,9 +78,20 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         let mainMenu = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu(title: "Desktop Modules")
+        IslandOptions.register()
+        appMenu.addDesktopModulesVersion()
+        appMenu.addItem(menuItem("Settings…", #selector(showSettings), ","))
         appMenu.addItem(menuItem("Quit Desktop Modules", #selector(quit), "q"))
         appItem.submenu = appMenu
         mainMenu.addItem(appItem)
+        let edit = NSMenu(title: "Edit")
+        let editItem = NSMenuItem()
+        for (title, action, key) in [("Undo","undo:","z"), ("Redo","redo:","Z"), ("Cut","cut:","x"),
+                                     ("Copy","copy:","c"), ("Paste","paste:","v"), ("Select All","selectAll:","a")] {
+            edit.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
+        }
+        editItem.submenu = edit
+        mainMenu.addItem(editItem)
         NSApp.mainMenu = mainMenu
 
         let preferences = UserDefaults.standard
@@ -31,6 +102,18 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         configureMenu()
+        #if canImport(Sparkle)
+        _ = updater
+        #endif
+        shortcut.toggle = { [weak self] in
+            guard let self else { return }
+            if !modulesVisible { toggleModules() }
+            if island == nil { toggleIslandModule() }
+            island?.toggleExpanded()
+        }
+        if !shortcut.enable(UserDefaults.standard.bool(forKey: "IslandShortcut")) {
+            UserDefaults.standard.set(false, forKey: "IslandShortcut")
+        }
         do { themes = try JSONDecoder().decode([SavedModuleTheme].self, from: Data(contentsOf: themeFile)) }
         catch let error as CocoaError where error.code == .fileReadNoSuchFile {}
         catch { showError("Couldn’t load saved themes", error.localizedDescription) }
@@ -66,6 +149,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     func applicationWillTerminate(_ notification: Notification) {
         folderRefreshTimer?.invalidate()
+        clipboard.setEnabled(false)
+        island?.close()
     }
 
     private func configureMenu() {
@@ -76,8 +161,38 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         let menu = NSMenu()
         let header = NSMenuItem(title: "Desktop Modules", action: nil, keyEquivalent: "")
         menu.addItem(header)
+        menu.addDesktopModulesVersion()
+        menu.addItem(menuItem("Settings…", #selector(showSettings), ","))
         menu.addItem(.separator())
+        let work = NSMenuItem(title:"Workspaces",action:nil,keyEquivalent:"")
+        work.submenu = workspacesMenu
+        rebuildWorkspaces()
+        menu.addItem(work)
         menu.addItem(menuItem("New Module…", #selector(createModule), "n"))
+        let islandAction = menuItem("Add Dynamic Island", #selector(toggleIslandModule), "")
+        menu.addItem(islandAction)
+        islandItem = islandAction
+        let presentation = NSMenuItem(title: "Dynamic Island Settings", action: nil, keyEquivalent: "")
+        let options = NSMenu()
+        let hoverOption = menuItem("Open on Hover", #selector(toggleIslandHover(_:)), "")
+        hoverOption.state = IslandModuleController.opensOnHover ? .on : .off
+        options.addItem(hoverOption)
+        let rowsOption = NSMenuItem(title: "Card Rows", action: nil, keyEquivalent: "")
+        let rowsMenu = NSMenu()
+        for (index, title) in ["One Row", "Two Rows", "Three Rows"].enumerated() {
+            let option = menuItem(title, #selector(setIslandRows(_:)), "")
+            option.tag = index + 1
+            option.state = IslandModuleController.rows() == option.tag ? .on : .off
+            rowsMenu.addItem(option)
+        }
+        rowsOption.submenu = rowsMenu
+        options.addItem(rowsOption)
+        let notchOption = menuItem("Show as Notch", #selector(toggleIslandNotch(_:)), "")
+        notchOption.state = IslandModuleController.usesNotch ? .on : .off
+        options.addItem(notchOption)
+        presentation.submenu = options
+        menu.addItem(presentation)
+        menu.addItem(menuItem("Clipboard History…", #selector(showClipboardHistory), ""))
         menu.addItem(menuItem("Find a File…", #selector(findFile), "f"))
         let visibility = menuItem("Hide Modules", #selector(toggleModules), "")
         menu.addItem(visibility)
@@ -136,6 +251,14 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     private func installPanel(_ saved: DesktopModule) {
+        if saved.kind == .dynamicIsland {
+            guard island == nil else { return }
+            let controller = IslandModuleController(module: saved, clipboard: clipboard)
+            controller.onChange = { [weak self] in self?.update($0) }
+            island = controller
+            islandItem?.title = "Remove Dynamic Island"
+            return
+        }
         var module = saved
         module.frame = adjustedFrame(saved.frame)
         if let frame = saved.stack?.frame { module.stack?.frame = adjustedFrame(frame) }
@@ -154,6 +277,11 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             self?.saveTheme(background: background, noteColor: noteColor)
         }
         controller.addToStackMenu = { [weak self] in self?.stackMenu(for: id) }
+        controller.onMoveTab = { [weak self] id, target in
+            guard let self, ModuleStacks.move(id, to: target, in: &self.modules) else { return }
+            self.syncStackWindows()
+            self.save()
+        }
         controller.onSelectTab = { [weak self] in self?.selectStackTab($0) }
         controller.onDetachTab = { [weak self] in self?.detachStackTab(id) }
         controller.panel.onCycleStack = { [weak self] offset in
@@ -178,13 +306,14 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         }
         let tabAppearanceChanged = module.stack != nil &&
             (module.background?.color != previous.background?.color || module.background?.theme != previous.background?.theme)
-        if module.name != previous.name || module.stack?.locked != previous.stack?.locked || tabAppearanceChanged {
+        if module.tabSymbol != previous.tabSymbol || module.name != previous.name || module.stack?.locked != previous.stack?.locked || tabAppearanceChanged {
             syncStackWindows()
         }
         save()
     }
 
     private func syncStackWindows() {
+        island?.setVisible(modulesVisible)
         for module in modules where !modulesVisible || module.stack?.selected == false {
             guard let controller = panels[module.id], controller.panel.isVisible else { continue }
             controller.closeAppearanceEditor()
@@ -199,7 +328,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                 ModuleStacks.members(membership.id, in: modules).map { index in
                     let tab = modules[index]
                     return ModuleStackTab(id: tab.id, name: tab.name, selected: tab.stack?.selected == true,
-                                          color: tab.background?.color, theme: tab.background?.theme)
+                                          color: tab.background?.color, theme: tab.background?.theme, symbol:tab.tabSymbol)
                 }
             } ?? []
             controller.configureStack(stack, tabs: tabs, soloFrame: adjustedFrame(module.frame))
@@ -213,7 +342,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     private func stackMenu(for host: UUID) -> NSMenu {
         let menu = NSMenu()
-        for guest in modules where guest.id != host && guest.stack == nil {
+        for guest in modules where guest.id != host && guest.stack == nil && guest.kind == nil {
             let item = menuItem(guest.name, #selector(attachStackTab(_:)), "")
             item.representedObject = StackChoice(host: host, guest: guest.id)
             menu.addItem(item)
@@ -240,6 +369,60 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         guard ModuleStacks.detach(id, in: &modules) else { return }
         syncStackWindows()
         panels[id]?.panel.makeKey()
+        save()
+    }
+
+    private let workspacesMenu = NSMenu()
+    private var workspaces: [String:[WorkspacePlacement]] {
+        get {
+            guard let data = UserDefaults.standard.data(forKey:"WorkspaceLayouts") else { return [:] }
+            return (try? JSONDecoder().decode([String:[WorkspacePlacement]].self,from:data)) ?? [:]
+        }
+        set {
+            if let data = try? JSONEncoder().encode(newValue) { UserDefaults.standard.set(data,forKey:"WorkspaceLayouts") }
+            rebuildWorkspaces()
+        }
+    }
+    private func rebuildWorkspaces() {
+        workspacesMenu.removeAllItems()
+        workspacesMenu.addItem(menuItem("Save Current Layout…",#selector(saveWorkspace),""))
+        let remove = NSMenu()
+        for name in workspaces.keys.sorted() {
+            workspacesMenu.addItem(menuItem(name,#selector(loadWorkspace(_:)),""))
+            remove.addItem(menuItem(name,#selector(removeWorkspace(_:)),""))
+        }
+        if !remove.items.isEmpty {
+            let item = NSMenuItem(title:"Delete Workspace",action:nil,keyEquivalent:"")
+            item.submenu = remove
+            workspacesMenu.addItem(item)
+        }
+    }
+    @objc private func saveWorkspace() {
+        guard let name = askName(title:"Save Workspace",placeholder:"Workspace name") else { return }
+        if workspaces[name] != nil && !confirmWorkspace("Replace “\(name)”?") { return }
+        workspaces[name] = modules.filter { $0.kind == nil }.map(WorkspacePlacement.init)
+    }
+    private func confirmWorkspace(_ title:String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.addButton(withTitle:"Cancel")
+        alert.addButton(withTitle:"Continue")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+    @objc private func removeWorkspace(_ item:NSMenuItem) {
+        if confirmWorkspace("Delete layout “\(item.title)”?") { workspaces.removeValue(forKey:item.title) }
+    }
+    @objc private func loadWorkspace(_ item:NSMenuItem) {
+        guard let saved = workspaces[item.title], !FileMoveHistory.shared.isMoving else { return }
+        for i in modules.indices {
+            guard let place = saved.first(where:{ $0.id == modules[i].id }) else { continue }
+            modules[i].frame = adjustedFrame(place.frame)
+            modules[i].stack = place.stack
+            modules[i].collapsed = place.collapsed
+        }
+        ModuleStacks.normalize(&modules)
+        for module in modules { panels[module.id]?.restorePlacement(module) }
+        if !modulesVisible { toggleModules() } else { syncStackWindows() }
         save()
     }
 
@@ -278,11 +461,63 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     @objc private func createModule() {
         guard let name = askName() else { return }
         if !modulesVisible { toggleModules() }
-        let module = DesktopModule(name: name, frame: newFrame(at: modules.count),
-                                   color: modules.count % moduleColors.count, linkOnFirstDrop: true)
+        let count = panels.count
+        let defaults = UserDefaults.standard
+        var module = DesktopModule(name: name, frame: newFrame(at: count), color: count % moduleColors.count,
+                                   linkOnFirstDrop: !defaults.bool(forKey: "NewShortcuts"),
+                                   usesListView: defaults.bool(forKey: "NewList"),
+                                   positionLocked: defaults.bool(forKey: "NewLocked"))
+        if let theme = ModuleTheme(rawValue: defaults.string(forKey: "NewTheme") ?? "") {
+            var background = ModuleBackground()
+            background.applyTheme(theme)
+            module.background = background
+        }
         modules.append(module)
         installPanel(module)
         syncStackWindows()
+        save()
+    }
+
+    @objc private func toggleIslandHover(_ sender: NSMenuItem) {
+        let enabled = sender.state != .on
+        UserDefaults.standard.set(enabled, forKey: IslandModuleController.hoverPreference)
+        sender.state = enabled ? .on : .off
+        island?.hoverPreferenceChanged()
+    }
+
+    @objc private func setIslandRows(_ sender: NSMenuItem) {
+        UserDefaults.standard.set(sender.tag, forKey: IslandModuleController.rowPreference)
+        for item in sender.menu?.items ?? [] { item.state = item == sender ? .on : .off }
+        island?.rowPreferenceChanged()
+    }
+
+    @objc private func toggleIslandNotch(_ sender: NSMenuItem) {
+        let enabled = sender.state != .on
+        UserDefaults.standard.set(enabled, forKey: IslandModuleController.notchPreference)
+        sender.state = enabled ? .on : .off
+        island?.appearancePreferenceChanged()
+    }
+
+    @objc private func showClipboardHistory() {
+        if island == nil { toggleIslandModule() }
+        if !modulesVisible { toggleModules() }
+        island?.showClipboard()
+    }
+
+    @objc private func toggleIslandModule() {
+        if let island {
+            island.close()
+            clipboard.setEnabled(false)
+            self.island = nil
+            modules.removeAll { $0.kind == .dynamicIsland }
+            islandItem?.title = "Add Dynamic Island"
+        } else {
+            if !modulesVisible { toggleModules() }
+            let module = DesktopModule.dynamicIsland()
+            modules.append(module)
+            installPanel(module)
+            island?.setVisible(true)
+        }
         save()
     }
 
@@ -329,7 +564,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private func transferMenu(_ urls: [URL], from id: UUID) -> NSMenu {
         let menu = NSMenu()
         let sourceFolder = modules.first { $0.id == id }?.linkedFolder?.url
-        for target in modules where target.id != id {
+        for target in modules where target.id != id && target.kind == nil {
             if let sourceFolder, target.linkedFolder?.url == sourceFolder { continue }
             let title = target.linkedFolder == nil
                 ? (sourceFolder == nil ? "Move shortcuts to \(target.name)" : "Add shortcuts to \(target.name)")
@@ -401,7 +636,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     @objc private func findFile() {
-        let sources = modules.map {
+        let sources = modules.filter { $0.kind == nil }.map {
             ModuleSearch.Source(moduleID: $0.id, module: $0.name, folder: $0.linkedFolder?.url,
                                 shortcuts: $0.linkedFolder == nil ? $0.files.map(\.url) : [])
         }
@@ -453,6 +688,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                 panel.closeAppearanceEditor()
                 panel.panel.close()
             }
+            island?.close()
+            island = nil
+            islandItem?.title = "Add Dynamic Island"
             modules = restored
             for module in modules { installPanel(module) }
             syncStackWindows()
@@ -484,11 +722,13 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     @objc private func quit() { NSApp.terminate(nil) }
 }
 
-if CommandLine.arguments.contains("--self-test") {
-    try runSelfTest()
-} else {
-    let application = NSApplication.shared
-    let delegate = DesktopModulesApp()
-    application.delegate = delegate
-    withExtendedLifetime(delegate) { application.run() }
+try MainActor.assumeIsolated {
+    if CommandLine.arguments.contains("--self-test") {
+        try runSelfTest()
+    } else {
+        let application = NSApplication.shared
+        let delegate = DesktopModulesApp()
+        application.delegate = delegate
+        withExtendedLifetime(delegate) { application.run() }
+    }
 }

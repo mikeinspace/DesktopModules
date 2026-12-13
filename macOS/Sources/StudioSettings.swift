@@ -1,0 +1,208 @@
+import SwiftUI
+
+enum CardLayout {
+    typealias Card = IslandDashboardModule
+    static var savedWide: Set<Card> {
+        Set(Card.available.filter { UserDefaults.standard.bool(forKey: "Wide." + $0.rawValue) })
+    }
+    static func override(_ item: Card) -> IslandTheme? {
+        IslandTheme(rawValue: UserDefaults.standard.string(forKey: "Surface." + item.rawValue) ?? "")
+    }
+    static func slots(_ cards: [Card], wide: Set<Card>) -> [Int] {
+        var cursor = 0
+        return cards.map { card in
+            let double = wide.contains(card)
+            if double && cursor % 3 == 2 { cursor += 1 }
+            defer { cursor += double ? 2 : 1 }
+            return cursor
+        }
+    }
+    static func pages(_ cards: [Card], rows: Int, wide: Set<Card>) -> [[Card]] {
+        var pages: [[Card]] = [[]]
+        var used = 0
+        for card in cards {
+            let span = wide.contains(card) ? 2 : 1
+            if span == 2 && used % 3 == 2 { used += 1 }
+            if used + span > 3 * max(1, rows) {
+                pages.append([])
+                used = 0
+            }
+            pages[pages.count - 1].append(card)
+            used += span
+        }
+        return pages
+    }
+    static func destination(_ cards: [Card], from index: Int, delta: CGSize, wide: Set<Card>, cardWidth: CGFloat = IslandWidth.medium.card) -> Int {
+        guard !wide.isEmpty else { return Card.destination(from: index, count: cards.count, translation: delta, cardWidth: cardWidth) }
+        let positions = slots(cards, wide: wide)
+        guard positions.indices.contains(index) else { return index }
+        let x = CGFloat(positions[index] % 3) + delta.width / (cardWidth + Card.cardSpacing)
+        let y = CGFloat(positions[index] / 3) + delta.height / (Card.cardHeight + Card.cardSpacing)
+        func distance(_ i: Int) -> CGFloat {
+            abs(x - CGFloat(positions[i] % 3)) + 3 * abs(y - CGFloat(positions[i] / 3))
+        }
+        return positions.indices.min { distance($0) < distance($1) } ?? index
+    }
+}
+
+enum StudioColor {
+    static func read(_ key: String, fallback: UInt32) -> Color {
+        let value = UserDefaults.standard.object(forKey: key) as? NSNumber
+        return Color(nsColor: ModuleBackground.Color(hex: value?.uint32Value ?? fallback).appKitColor)
+    }
+    static func number(_ color: Color) -> Int {
+        guard let c = NSColor(color).usingColorSpace(.sRGB) else { return 0 }
+        return (Int(c.redComponent * 255) << 16) | (Int(c.greenComponent * 255) << 8) | Int(c.blueComponent * 255)
+    }
+}
+
+enum StudioSettings {
+    static let defaultCornerRadius = 30.0
+
+    static func effective(_ base: IslandTheme, at date: Date) -> IslandTheme {
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "AutoSurface") else { return base }
+        let hour = Calendar.current.component(.hour, from: date)
+        let day = (d.object(forKey: "DayHour") as? Int) ?? 7
+        let night = (d.object(forKey: "NightHour") as? Int) ?? 19
+        let light = day <= night ? hour >= day && hour < night : hour >= day || hour < night
+        return light ? base : IslandTheme(rawValue: d.string(forKey: "NightSurface") ?? "") ?? .graphite
+    }
+    static func rotated(_ style: IslandRestStyle, at date: Date) -> IslandRestStyle {
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "RotateRest") else { return style }
+        let available = IslandRestStyle.allCases.filter {
+            d.object(forKey: "Cycle." + $0.rawValue) as? Bool ?? true
+        }
+        guard !available.isEmpty else { return style }
+        return available[
+            Int(date.timeIntervalSince1970) / max(5, d.object(forKey: "CycleTime") as? Int ?? 15) % available.count
+        ]
+    }
+}
+
+struct CardOptions: View {
+    let card: IslandDashboardModule
+    let changed: () -> Void
+    @AppStorage private var wide: Bool
+    @AppStorage private var surface: String
+    init(card: IslandDashboardModule, changed: @escaping () -> Void) {
+        self.card = card
+        self.changed = changed
+        _wide = AppStorage(wrappedValue: false, "Wide." + card.rawValue)
+        _surface = AppStorage(wrappedValue: "", "Surface." + card.rawValue)
+    }
+    var body: some View {
+        Toggle("2×", isOn: $wide).toggleStyle(.checkbox).help("Double width")
+            .onChange(of: wide) { changed() }
+        Picker("Card theme", selection: $surface) {
+            Text("Inherit").tag("")
+            ForEach(IslandTheme.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) }
+        }.labelsHidden().frame(width: 108).onChange(of: surface) { changed() }
+    }
+}
+
+struct StudioAppearance: View {
+    let changed: () -> Void
+    @AppStorage("StudioCorner") var corner = StudioSettings.defaultCornerRadius
+    @AppStorage("StudioGlass") var glass = 1.0
+    @AppStorage("AutoSurface") var automatic = false
+    @AppStorage("NightSurface") var night = IslandTheme.graphite
+    @AppStorage("DayHour") var dayHour = 7
+    @AppStorage("NightHour") var nightHour = 19
+    @AppStorage("StudioStart") var start = 0x13385e
+    @AppStorage("StudioEnd") var end = 0x4a275e
+    @AppStorage("StudioAccent") var accent = 0x65ffe1
+    func color(_ value: Binding<Int>) -> Binding<Color> {
+        Binding(
+            get: { Color(nsColor: ModuleBackground.Color(hex: UInt32(clamping: value.wrappedValue)).appKitColor) },
+            set: {
+                value.wrappedValue = StudioColor.number($0)
+                changed()
+            })
+    }
+    var body: some View {
+        HStack {
+            Slider(value: $corner, in: 6...36) { Text("Corner radius") }
+            Button("Default") { corner = StudioSettings.defaultCornerRadius }
+                .disabled(corner == StudioSettings.defaultCornerRadius)
+                .accessibilityLabel("Reset corner radius to default")
+                .help("Restore the default corner radius of 30 points")
+        }
+        Slider(value: $glass, in: 0.35...1) { Text("Card opacity") }
+        DisclosureGroup("Custom gradient") {
+            ColorPicker("Start", selection: color($start), supportsOpacity: false)
+            ColorPicker("End", selection: color($end), supportsOpacity: false)
+            ColorPicker("Accent", selection: color($accent), supportsOpacity: false)
+            Text("Choose Custom for the Island or an individual card. Dark backgrounds work best.").font(.caption)
+        }
+        Toggle("Use a different theme at night", isOn: $automatic)
+        if automatic {
+            Picker("Night theme", selection: $night) {
+                ForEach(IslandTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            Stepper("Day starts at \(dayHour):00", value: $dayHour, in: 0...23)
+            Stepper("Night starts at \(nightHour):00", value: $nightHour, in: 0...23)
+        }
+    }
+}
+
+struct StudioNotchSettings: View {
+    @ObservedObject private var live = IslandLive.shared
+    @ObservedObject private var meter = LiveMeter.shared
+    @AppStorage("RotateRest") var rotate = false
+    @AppStorage("CycleTime") var seconds = 15
+    @AppStorage("ShowAgenda") var agenda = false
+    @AppStorage("ShowLevels") var levels = false
+    @AppStorage("ShowPower") var power = false
+    @AppStorage("ShowAirPods") var pods = false
+    @AppStorage("ShowTransfer") var transfers = true
+    @AppStorage("ShowSports") var sports = false
+    @AppStorage("LiveBars") var visual = false
+    @AppStorage("TeamCode") var team = "TOR"
+    @AppStorage("TeamLeague") var league = "hockey/nhl"
+    var body: some View {
+        Section("At Rest") {
+            Toggle("Rotate displays", isOn: $rotate)
+            if rotate {
+                Stepper("Every \(seconds) seconds", value: $seconds, in: 5...300, step: 5)
+                ForEach(IslandRestStyle.allCases, id: \.self) { style in CycleOption(style: style) }
+            }
+        }
+        Section("Live activity") {
+            Toggle("Next Up • next 15 minutes", isOn: $agenda)
+                .onChange(of: agenda) { if agenda { Agenda.shared.connect(false) } }
+            Toggle("Volume and display brightness", isOn: $levels)
+            Toggle("Charging animation", isOn: $power)
+            Toggle("AirPods connection and battery", isOn: $pods)
+            Toggle("File move progress", isOn: $transfers)
+            Toggle("Live system audio bars during playback", isOn: $visual)
+            if visual {
+                Text(
+                    meter.status.isEmpty
+                        ? "Uses macOS system audio capture permission. Levels stay on this Mac." : meter.status
+                ).font(.caption)
+            }
+            Toggle("Live scores", isOn: $sports)
+            if sports {
+                Picker("League", selection: $league) {
+                    ForEach(
+                        ["hockey/nhl", "baseball/mlb", "basketball/nba", "football/nfl", "soccer/eng.1"],
+                        id: \.self
+                    ) { Text($0.split(separator: "/").last!.uppercased()).tag($0) }
+                }
+                TextField("Team abbreviation", text: $team)
+                Text("ESPN • " + live.sportsStatus).font(.caption)
+            }
+        }
+    }
+}
+private struct CycleOption: View {
+    let style: IslandRestStyle
+    @AppStorage var included: Bool
+    init(style: IslandRestStyle) {
+        self.style = style
+        _included = AppStorage(wrappedValue: true, "Cycle." + style.rawValue)
+    }
+    var body: some View { Toggle(style.rawValue, isOn: $included) }
+}

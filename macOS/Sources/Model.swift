@@ -28,6 +28,10 @@ struct FileLink: Codable, Identifiable {
     }
 }
 
+enum DesktopModuleKind: String, Codable {
+    case dynamicIsland
+}
+
 struct DesktopModule: Codable, Identifiable {
     var id = UUID()
     var name: String
@@ -46,9 +50,22 @@ struct DesktopModule: Codable, Identifiable {
     var iconPositions: [String: CGPoint]? = nil
     var positionLocked: Bool? = nil
     var stack: ModuleStackMembership? = nil
+    var kind: DesktopModuleKind? = nil
+    var tabSymbol: String?
+    var collapsed: Bool?
+    var rules: ModuleRules?
+    var sortColumn: String?
+    var descending: Bool?
+
+    static let dynamicIslandFrame = CGRect(x: 0, y: 0, width: 210, height: 40)
+
+    static func dynamicIsland() -> DesktopModule {
+        DesktopModule(name: "Dynamic Island", frame: dynamicIslandFrame,
+                      color: 0, kind: .dynamicIsland)
+    }
 
     func iconKey(at index: Int, url: URL, subfolder: String = "") -> String {
-        linkedIconKey(name: url.lastPathComponent, subfolder: subfolder) ?? files[index].id.uuidString
+        linkedIconKey(name: url.lastPathComponent, subfolder: subfolder) ?? files.first(where: { $0.url.path == url.path })?.id.uuidString ?? url.path
     }
 
     func linkedIconKey(name: String, subfolder: String) -> String? {

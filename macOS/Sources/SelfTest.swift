@@ -1,5 +1,9 @@
 import AppKit
+import SwiftUI
+import ImageIO
+import UniformTypeIdentifiers
 
+@MainActor
 func runSelfTest() throws {
     let fixture = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
         .appendingPathComponent(UUID().uuidString)
@@ -8,6 +12,14 @@ func runSelfTest() throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let file = folder.appendingPathComponent("Notes.txt")
     try Data("Desktop Modules".utf8).write(to: file)
+    let captureTime = Date(timeIntervalSince1970: 1_800_000_000)
+    let firstSelfie = try IslandSelfieFile.save(Data([1]), in: fixture, at: captureTime)
+    let secondSelfie = try IslandSelfieFile.save(Data([2]), in: fixture, at: captureTime)
+    precondition(firstSelfie.lastPathComponent.range(of: #"^selfie-\d{4}(-\d{2}){5}\.jpg$"#,
+                                                     options: .regularExpression) != nil)
+    precondition(secondSelfie.lastPathComponent == firstSelfie.deletingPathExtension().lastPathComponent + "-2.jpg")
+    precondition(try! Data(contentsOf: firstSelfie) == Data([1]) && Data(contentsOf: secondSelfie) == Data([2]))
+    try testStudioFeatures(in:folder,file:file)
     let storage = ModuleStorage(file: fixture.appendingPathComponent("config/layout.json"))
     precondition(try! storage.load() == nil)
 
@@ -38,8 +50,334 @@ func runSelfTest() throws {
     try testItemControls(in: fixture, storage: storage, module: restored[0])
     try testScratchpad(in: fixture, storage: storage, module: restored[0])
     try testMoveUndo(in: fixture)
+    let created = try FileItemOperations.create(in: fixture, name: "Created", directory: true)
+    let text = try FileItemOperations.create(in: created, name: "Note", directory: false)
+    try Data("keep".utf8).write(to: text)
+    precondition(text.lastPathComponent == "Note.txt")
+    precondition((try? FileItemOperations.create(in: created, name: "Note.txt", directory: false)) == nil)
+    precondition((try? Data(contentsOf: text)) == Data("keep".utf8))
+    precondition((try? FileItemOperations.create(in: created, name: "../escape", directory: true)) == nil)
     try testModuleStacks(in: fixture)
-    print("Passed layout, appearance, file actions, scratchpad storage, and move undo checks.")
+    var island = DesktopModule.dynamicIsland()
+    island.frame = island.frame.offsetBy(dx: 430, dy: 720)
+    island.add([folder, moved, moved])
+    try storage.save([restored[0], island])
+    let mixedLayout = try storage.load()!
+    precondition(mixedLayout[0].kind == nil && mixedLayout[0].files.count == 2)
+    precondition(mixedLayout[1].id == island.id && mixedLayout[1].kind == .dynamicIsland)
+
+    precondition(mixedLayout[1].frame == island.frame)
+    precondition(mixedLayout[1].files.map(\.path) == [folder.path, moved.path])
+
+    let idle = IslandModuleState()
+    let startIdle = Date()
+    precondition(idle.atRest(playing: false) && !idle.atRest(playing: true))
+    idle.expanded = true
+    precondition(!idle.atRest(playing: false))
+    idle.expanded = false
+    idle.start(minutes: 1, at: startIdle)
+    precondition(!idle.atRest(playing: false))
+    idle.tick(at: startIdle.addingTimeInterval(60))
+    precondition(!idle.atRest(playing: false))
+    idle.tick(at: startIdle.addingTimeInterval(64))
+    precondition(idle.atRest(playing: false))
+    precondition(IslandRestContent.example(.weather).summary.contains("Toronto"))
+    precondition(IslandRestContent.example(.bitcoin).summary.contains("Canadian dollars"))
+    precondition(IslandTheme.standard.accent == nil && IslandTheme.standard.panel == IslandColors.footer)
+    for theme in IslandTheme.allCases where theme != .standard {
+        precondition((theme == .custom || ModuleTheme(rawValue: theme.rawValue) != nil) && theme.accent != nil)
+    }
+    precondition(IslandRestContent.example(.battery).summary.contains("72% charging"))
+    for (name, label) in [("Magic Mouse", "Mouse"), ("Magic Keyboard", "Keyboard"),
+                          ("Magic Trackpad", "Trackpad"), ("AirPods", "AirPods"), ("My Magic Mouse", "My Magic Mouse")] {
+        let device = IslandBattery(id: name, name: name, icon: "battery.100", percent: 80, charging: false)
+        precondition(device.cardName == label && device.name == name)
+    }
+    precondition(IslandBattery(id: "mouse", name: "Mouse", icon: "computermouse", percent: 21, charging: false).accent == IslandColors.green)
+    precondition(IslandBattery(id: "mouse", name: "Mouse", icon: "computermouse", percent: 20, charging: false).accent == .red)
+    precondition(IslandBattery(id: "mouse", name: "Mouse", icon: "computermouse", percent: 20, charging: true).accent == IslandColors.green)
+    let grip = IslandGripDots().path(in: CGRect(x: 0, y: 0, width: 10, height: 10))
+    for y: CGFloat in [1.25, 5, 8.75] {
+        for x: CGFloat in [1.25, 5, 8.75] { precondition(grip.contains(CGPoint(x: x, y: y))) }
+    }
+    let noteSuite = "DesktopModules.NotepadTests." + UUID().uuidString
+    let noteStore = UserDefaults(suiteName: noteSuite)!
+    defer { noteStore.removePersistentDomain(forName: noteSuite) }
+    for (i, text) in ["First", "Second", "Third", ""].enumerated() {
+        noteStore.set(text, forKey: IslandNotes.key(i))
+    }
+    let middle = IslandNotes.remove(at: 1, count: 4, styles: "[0][2]", defaults: noteStore)
+    precondition(middle == (1, 3, "[0][1]"))
+    precondition(noteStore.string(forKey: IslandNotes.key(1)) == "Third")
+    precondition(noteStore.object(forKey: IslandNotes.key(3)) == nil)
+    let empty = IslandNotes.remove(at: 2, count: 3, styles: middle.styles, defaults: noteStore)
+    precondition(empty == (1, 2, "[0][1]"))
+    let firstDeletion = IslandNotes.remove(at: 0, count: 2, styles: empty.styles, defaults: noteStore)
+    precondition(firstDeletion == (0, 1, "[0]") && noteStore.string(forKey: "IslandNotepadText") == "Third")
+    let cleared = IslandNotes.remove(at: 0, count: 1, styles: firstDeletion.styles, defaults: noteStore)
+    precondition(cleared == (0, 1, "") && noteStore.object(forKey: "IslandNotepadText") == nil)
+
+    let focus = IslandModuleState()
+    let focusStart = Date(timeIntervalSince1970: 100)
+    focus.start(minutes: 5, at: focusStart)
+    precondition(focus.remaining == "05:00" && focus.focusProgress == 0)
+    focus.tick(at: focusStart.addingTimeInterval(150))
+    precondition(focus.remaining == "02:30" && focus.focusProgress == 0.5)
+    focus.tick(at: focus.end!)
+    precondition(focus.finished && focus.end == nil && focus.focusProgress == 1)
+    focus.tick(at: focusStart.addingTimeInterval(303))
+    precondition(!focus.finished && focus.remaining == "00:00")
+    focus.start(minutes: 15, at: focusStart)
+    focus.reset()
+    precondition(focus.end == nil && !focus.finished && focus.focusProgress == 0)
+    var stackCandidates = mixedLayout
+    precondition(!ModuleStacks.attach(island.id, to: restored[0].id, in: &stackCandidates))
+    let backup = LayoutBackup(modules: mixedLayout)
+    let backedUpIsland = try backup.restored().last
+    precondition(backedUpIsland?.kind == .dynamicIsland && backedUpIsland?.frame == island.frame)
+    precondition(backedUpIsland?.files.map(\.path) == [folder.path, moved.path])
+
+    let copy = fixture.appendingPathComponent("Copy.txt")
+    try TrayExport.write(moved, to: copy, as: nil, replaceExisting: false)
+    let expected = try Data(contentsOf: moved)
+    precondition(try! Data(contentsOf: copy) == expected)
+    try Data("Old copy".utf8).write(to: copy)
+    try TrayExport.write(moved, to: copy, as: nil, replaceExisting: true)
+    precondition(try! Data(contentsOf: copy) == expected)
+
+    let image = fixture.appendingPathComponent("Pixel.png")
+    let pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP476AAAAOhAWAv9IBkAAAAAElFTkSuQmCC"
+    try Data(base64Encoded: pixel)!.write(to: image)
+    let jpeg = fixture.appendingPathComponent("Pixel.jpg")
+    try TrayExport.write(image, to: jpeg, as: .jpeg, replaceExisting: false)
+    let exportedImage = CGImageSourceCreateWithURL(jpeg as CFURL, nil)!
+    precondition(CGImageSourceGetType(exportedImage) as String? == UTType.jpeg.identifier)
+    precondition(CGImageSourceCreateImageAtIndex(exportedImage, 0, nil)?.width == 1)
+
+    precondition(IslandDashboardModule.restored(from: nil) == [.playback, .battery, .weather])
+    precondition(IslandDashboardModule.restored(from: []) == [])
+    precondition(IslandDashboardModule.restored(from: ["Weather", "Old card", "Battery", "Weather"])
+                 == [.weather, .battery])
+
+    let cards = IslandDashboardModule.defaults
+    let cardTarget = IslandDashboardModule.destination(from: 0, count: cards.count, translation: CGSize(width: 500, height: 0))
+    precondition(cardTarget == 2)
+    precondition(IslandDashboardModule.moving(cards, from: 0, to: cardTarget) == [.battery, .weather, .playback])
+    precondition(IslandDashboardModule.destination(from: 2, count: cards.count, translation: CGSize(width: -130, height: 0)) == 1)
+
+    precondition(IslandDashboardModule.slots(from: ["Stocks", "Battery", "Notepad", "Weather"])
+                 == [.bitcoin, .battery, .notepad])
+    precondition(IslandDashboardModule.restored(from: ["Stocks", "BTC Price"]) == [.bitcoin])
+    precondition(IslandDashboardModule.slots(from: ["World Clock", "Unknown", "World Clock"])
+                 == [.worldClock, .playback, .battery])
+    let six = IslandDashboardModule.slots(from: nil, count: 6)
+    precondition(six == [.playback, .battery, .weather, .calculator, .notepad, .worldClock])
+    let twoRowTarget = IslandDashboardModule.destination(from: 0, count: six.count,
+                                                         translation: CGSize(width: 234, height: 190))
+    precondition(twoRowTarget == 4)
+    precondition(IslandDashboardModule.preservingHiddenSlots(visible: [.playback, .notepad, .weather], stored: six)
+                 == [.playback, .notepad, .weather, .calculator, .battery, .worldClock])
+    precondition(IslandDashboardModule.preservingHiddenSlots(visible: [.playback, .calculator, .worldClock],
+                                                               stored: six, startingAt: 3)
+                 == [.notepad, .battery, .weather, .playback, .calculator, .worldClock])
+    precondition(IslandPage.status.nextTab(forward: false) == .camera)
+    precondition(IslandPage.camera.nextTab(forward: true) == .status)
+    precondition(IslandPage.clipboard.nextTab(forward: true) == .camera)
+    precondition(IslandDashboardModule.replacing(cards, at: 0, with: .calculator)
+                 == [.calculator, .battery, .weather])
+    precondition(IslandDashboardModule.replacing(cards, at: 0, with: .weather)
+                 == [.weather, .battery, .playback])
+    precondition(IslandDashboardModule.replacing(cards, at: 3, with: .bitcoin) == cards)
+
+    precondition(IslandDashboardModule.slots(from: ["Selfie Camera", "Word Clues", "News"])
+                 == [.selfieCamera, .news, .playback])
+    precondition(IslandDashboardModule.slots(from: nil, count: 9).count == 9 && !IslandDashboardModule.available.contains(.wordClues))
+    let torontoZone = TimeZone(identifier: "America/Toronto")!
+    let dateReader = ISO8601DateFormatter()
+    let beforeMidnight = dateReader.date(from: "2026-03-08T04:59:00Z")!
+    let afterMidnight = dateReader.date(from: "2026-03-08T05:01:00Z")!
+    let followingMidnight = dateReader.date(from: "2026-03-09T04:01:00Z")!
+    let day = IslandWordPuzzle.day(for: afterMidnight, timeZone: torontoZone)
+    precondition(IslandWordPuzzle.day(for: beforeMidnight, timeZone: torontoZone) == day - 1)
+    precondition(IslandWordPuzzle.day(for: followingMidnight, timeZone: torontoZone) == day + 1)
+    precondition(IslandWordPuzzle.puzzles.allSatisfy {
+        $0.answer.count == 5 && $0.answer.allSatisfy { $0.isASCII && $0.isUppercase } && $0.clues.count == 3
+    })
+    var word = IslandWordProgress(day: day)
+    let puzzle = IslandWordPuzzle.forDay(day)
+    word.type("a-1bcdef")
+    precondition(word.entry == "ABCDE" && !word.submit(puzzle))
+    for _ in 0..<4 { word.reveal() }
+    precondition(word.clue == 2)
+    word.type(puzzle.answer.lowercased())
+    precondition(word.submit(puzzle))
+    word.type("XXXXX")
+    precondition(word.entry == puzzle.answer)
+    let savedWord = try JSONEncoder().encode(word)
+    precondition(IslandWordProgress.load(savedWord, forDay: day) == word)
+    precondition(IslandWordProgress.load(savedWord, forDay: day + 1) == IslandWordProgress(day: day + 1))
+    word.reset()
+    precondition(word == IslandWordProgress(day: day))
+
+    var calculator = IslandCalculator()
+    ["9", "6", "+", "3", "2", "="].forEach { calculator.press($0) }
+    precondition(calculator.display == "128" && calculator.expression == "96 + 32")
+    ["÷", "0", "="].forEach { calculator.press($0) }
+    precondition(calculator.display == "Error")
+    ["0", ".", "1", "+", "0", ".", "2", "="].forEach { calculator.press($0) }
+    precondition(calculator.display == "0.3")
+
+    precondition(calculator.history.first == "0.1 + 0.2 = 0.3")
+    calculator.press("C")
+    precondition(calculator.history.count == 3 && calculator.display == "0")
+    ["2","*","4","\r"].compactMap(IslandCalculator.key).forEach { calculator.press($0) }
+    precondition(calculator.display == "8")
+    precondition(IslandCalculator.key(" ") == nil)
+    precondition(IslandClipboard.excluded("Mail, com.apple.Safari", name: "mail", bundle: nil))
+    precondition(IslandClipboard.excluded("Mail, com.apple.Safari", name: nil, bundle: "com.apple.safari"))
+    precondition(!IslandClipboard.excluded("Mail", name: "Mail Helper", bundle: nil))
+    precondition(IslandClipboard.Clip(text: "#f6a", source: nil).swatch != nil)
+    precondition(IslandClipboard.Clip(text: "a@example.com", source: nil).symbol == "envelope")
+    precondition(IslandClipboard.Clip(text: "+1 (416) 555-0123", source: nil).symbol == "phone")
+    precondition(IslandClipboard.Clip(text: "https://example.org", source: nil).symbol == "link")
+    let instant = Date(timeIntervalSince1970: 1_800_000_000)
+    let toronto = IslandWorldClockCard.localTime(at: instant, in: TimeZone(identifier: "America/Toronto")!)
+    let london = IslandWorldClockCard.localTime(at: instant, in: TimeZone(identifier: "Europe/London")!)
+    let tokyo = IslandWorldClockCard.localTime(at: instant, in: TimeZone(identifier: "Asia/Tokyo")!)
+    precondition(Set([toronto, london, tokyo]).count == 3)
+    let noon = ISO8601DateFormatter().date(from: "2026-07-01T12:20:35Z")!
+    let torontoHands = IslandWorldClockCard.localClock(at: noon, in: TimeZone(identifier: "America/Toronto")!)
+    let tokyoHands = IslandWorldClockCard.localClock(at: noon, in: TimeZone(identifier: "Asia/Tokyo")!)
+    precondition(torontoHands == (8, 20, 35) && tokyoHands == (21, 20, 35))
+
+    let chart = """
+        {"chart":{"result":[{"meta":{"currency":"CAD","regularMarketPrice":125000,"chartPreviousClose":100000,
+                                    "regularMarketTime":123456},"timestamp":[100,200,300],
+                            "indicators":{"quote":[{"close":[100000,null,125000]}]}}]}}
+        """
+    let quote = try IslandBitcoin.decode(Data(chart.utf8))
+    precondition(quote.price == 125000 && quote.change == 25)
+    precondition(quote.series == [100000, 125000])
+    precondition(quote.times.map { $0?.timeIntervalSince1970 } == [100,300])
+    precondition(IslandBitcoin.Span.allCases.map { $0.query.0 } == ["1d","7d","1mo","1y"])
+    precondition(quote.timestamp == Date(timeIntervalSince1970: 123456))
+    precondition((try? IslandBitcoin.decode(Data(#"{"chart":{"result":null}}"#.utf8))) == nil)
+    precondition((try? IslandBitcoin.decode(Data(chart.replacingOccurrences(of: "CAD", with: "USD").utf8))) == nil)
+    let accessoryPower = """
+        Now drawing from 'AC Power'
+         -Master Controller (id=26476544)\t12%; charging present: true
+         -Magic Keyboard (id=26476545)\t80%; charging present: false
+         -Unknown (id=26476546)\t70%
+        """
+    precondition(IslandAccessoryPower.chargingStates(from: accessoryPower)
+                 == ["Master Controller": true, "Magic Keyboard": false])
+
+    precondition(IslandDashboardModule.slots(from: ["News", "Battery", "Weather"]) == [.news, .battery, .weather])
+    let newsFeed = """
+        <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
+        <item><title>Toronto &amp; its libraries</title><link>https://www.cbc.ca/story/first</link>
+        <pubDate>Thu, 10 Dec 2026 20:50:20 EST</pubDate>
+        <description><![CDATA[<img src='https://i.cbc.ca/lead.jpg?a=1&amp;b=2'/>]]></description></item>
+        <item><title>Duplicate story</title><link>https://www.cbc.ca/story/first</link></item>
+        <item><title>Unexpected host</title><link>javascript:alert(1)</link></item>
+        <item><title>Another article</title><link>https://www.cbc.ca/story/second</link>
+        <media:group><media:content url="https://i.cbc.ca/video.mp4" medium="video"/>
+        <media:thumbnail url="https://i.cbc.ca/second.jpg"/></media:group></item>
+        <item><title>Third article</title><link>https://www.cbc.ca/story/third</link></item>
+        </channel></rss>
+        """
+    let headlines = try IslandNews.decode(Data(newsFeed.utf8))
+    precondition(headlines.map(\.title) == ["Toronto & its libraries", "Another article", "Third article"])
+    precondition(headlines[0].published == ISO8601DateFormatter().date(from: "2026-12-11T01:50:20Z")!)
+    precondition(headlines[0].thumbnail?.absoluteString == "https://i.cbc.ca/lead.jpg?a=1&b=2")
+    precondition(headlines[1].thumbnail?.absoluteString == "https://i.cbc.ca/second.jpg")
+    precondition(headlines[1].published == nil && headlines[2].thumbnail == nil)
+    precondition((try? IslandNews.decode(Data("<rss/>".utf8))) == nil)
+
+    let untypedImage = newsFeed.replacingOccurrences(of: "media:thumbnail url=", with: "media:content url=")
+    let pictures = try IslandNews.decode(Data(untypedImage.utf8))
+    precondition(pictures[1].thumbnail == headlines[1].thumbnail)
+    let apFeed = """
+        <rss><channel>
+        <item><title>Sample report - AP News</title><link>https://news.google.com/rss/articles/one</link>
+        <source url="https://apnews.com">AP News</source></item>
+        <item><title>Another outlet</title><link>https://news.google.com/rss/articles/two</link>
+        <source url="https://example.com">Other</source></item>
+        </channel></rss>
+        """
+    let apItems = try IslandNews.decode(Data(apFeed.utf8), feed: .ap)
+    precondition(apItems.map(\.title) == ["Sample report"])
+    precondition(IslandNewsFeed.allCases.filter { $0 != .custom }.allSatisfy { $0.url(custom: "")?.scheme == "https" })
+    precondition(IslandNewsFeed.bbcTech.publisher == "BBC News" && IslandNewsFeed.guardianWorld.publisher == "The Guardian")
+    let display = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    for scale: CGFloat in [1, 2] {
+        let compact = IslandPlacement.frame(for: CGSize(width: 176, height: 40), in: display,
+                                            scale: scale, cameraInset: 0)
+        let expanded = IslandPlacement.frame(for: CGSize(width: 716, height: 213), in: display,
+                                             scale: scale, cameraInset: 0)
+        precondition(compact.midX == display.midX && expanded.midX == display.midX)
+        precondition(compact.maxY == expanded.maxY)
+        precondition((display.maxY - expanded.maxY + IslandPlacement.edgeInset) * scale == 10)
+        for cameraInset: CGFloat in [0, 32] {
+            let notch = IslandPlacement.frame(for: CGSize(width: 176, height: 40), in: display,
+                                              scale: scale, cameraInset: cameraInset, notch: true)
+            let expandedNotch = IslandPlacement.frame(for: CGSize(width: 716, height: 213), in: display,
+                                                      scale: scale, cameraInset: cameraInset, notch: true)
+            precondition(notch.maxY == display.maxY && expandedNotch.maxY == display.maxY)
+            precondition(notch.midX == display.midX && expandedNotch.midX == display.midX)
+            precondition(notch.height == 40 + cameraInset + IslandPlacement.edgeInset)
+        }
+    }
+    precondition(!IslandWeatherView.showsCloud(for: nil) && !IslandWeatherView.showsCloud(for: 1))
+    precondition(IslandWeatherView.showsCloud(for: 2) && IslandWeatherView.showsCloud(for: 3))
+
+    func track(playing: Bool) -> IslandPlayback.Track {
+        IslandPlayback.Track(title: "Track", artist: "", playing: playing, elapsed: 0,
+                             duration: 30, artworkData: nil, artworkURL: nil)
+    }
+    let playing = track(playing: true)
+    let paused = track(playing: false)
+    precondition(IslandPlayback.activePlayer(in: [.music: paused, .spotify: playing],
+                                             previous: [:], selected: .music) == .spotify)
+    precondition(IslandPlayback.activePlayer(in: [.music: playing, .spotify: playing],
+                                             previous: [.music: playing, .spotify: paused],
+                                             selected: .music) == .spotify)
+    precondition(IslandPlayback.activePlayer(in: [.music: playing, .spotify: playing],
+                                             previous: [.music: playing, .spotify: playing],
+                                             selected: .spotify) == .spotify)
+
+    let mediaStarted = Date(timeIntervalSince1970: 100)
+    let mediaPaused = mediaStarted.addingTimeInterval(1)
+    let islandState = IslandModuleState()
+    islandState.tick(at: mediaStarted)
+    islandState.observePlayback(isPlaying: true, hasTrack: true, at: mediaStarted)
+    islandState.observePlayback(isPlaying: false, hasTrack: true, at: mediaPaused)
+    islandState.tick(at: mediaPaused.addingTimeInterval(2))
+    precondition(islandState.compactRetainsPlayback)
+    islandState.observePlayback(isPlaying: false, hasTrack: true, at: mediaPaused.addingTimeInterval(2))
+    islandState.tick(at: mediaPaused.addingTimeInterval(3))
+    precondition(!islandState.compactRetainsPlayback)
+    islandState.observePlayback(isPlaying: true, hasTrack: true, at: mediaPaused.addingTimeInterval(4))
+    islandState.observePlayback(isPlaying: false, hasTrack: false, at: mediaPaused.addingTimeInterval(5))
+    precondition(!islandState.compactRetainsPlayback)
+
+    let weatherJSON = """
+        {
+          "current": {"time":"2026-12-10T23:30","temperature_2m":1,"weather_code":3},
+          "daily": {
+            "time":["2026-12-10","2026-12-11","2026-12-12","2026-12-13","2026-12-14","2026-12-15","2026-12-16"],
+            "temperature_2m_max":[8,7,6,5,4,3,2],"temperature_2m_min":[0,-1,-2,-3,-4,-5,null],
+            "weather_code":[3,2,1,0,3,61,null]
+          }
+        }
+        """
+    let forecast = try JSONDecoder().decode(IslandWeather.Forecast.self, from: Data(weatherJSON.utf8))
+    precondition(forecast.current.temperature == 1 && forecast.current.code == 3)
+    let days = forecast.daily.days
+    precondition(days.count == 7 && days[0].high == 8 && days[1].code == 2)
+    precondition(days[6].id == "2026-12-16" && days[6].high == 2 && days[6].low == nil && days[6].code == nil)
+
+    print("Passed layout, appearance, file actions, scratchpad storage, move undo, and Dynamic Island checks.")
 }
 
 private func testModuleStacks(in fixture: URL) throws {
@@ -55,10 +393,13 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(stack.frame.height == frame.height + ModuleStacks.tabHeight && stack.locked && stack.selected)
     precondition(ModuleStacks.adjacent(to: archive.id, offset: 1, in: modules) == studio.id)
     precondition(ModuleStacks.select(reference.id, in: &modules))
+    precondition(ModuleStacks.move(archive.id, to: 0, in: &modules))
+    precondition(!ModuleStacks.move(studio.id, to: 3, in: &modules))
     let backup = LayoutBackup(modules: modules, home: fixture, desktop: fixture.appendingPathComponent("Desktop"))
     let decoded = try JSONDecoder().decode(LayoutBackup.self, from: JSONEncoder().encode(backup))
     var restored = try decoded.restored(home: fixture, desktop: fixture.appendingPathComponent("Desktop"))
     ModuleStacks.normalize(&restored)
+    precondition(ModuleStacks.members(stack.id, in: restored).map { restored[$0].id } == [archive.id, studio.id, reference.id])
     precondition(restored.filter { $0.stack?.selected == true }.map(\.id) == [reference.id])
     precondition(ModuleStacks.detach(reference.id, in: &restored) && restored[1].frame == reference.frame)
     precondition(ModuleStacks.detach(archive.id, in: &restored) && restored[2].frame == archive.frame)
@@ -288,4 +629,184 @@ private func testMoveUndo(in fixture: URL) throws {
     precondition((try? changed.restore()) == nil)
     precondition(!manager.fileExists(atPath: source.path))
     precondition(try! Data(contentsOf: moved) == replacement)
+}
+
+@MainActor
+private func testStudioFeatures(in folder:URL,file:URL) throws {
+    precondition(IslandWidth.medium.compact == 210 && IslandWidth.medium.grid == 692)
+    for width in IslandWidth.allCases {
+        let delta = CGSize(width: (width.card + IslandDashboardModule.cardSpacing) * 0.51, height: 0)
+        precondition(CardLayout.destination([.internet, .battery], from: 0, delta: delta, wide: [], cardWidth: width.card) == 1)
+    }
+    let initialTraffic = ["en0": InterfaceTraffic(received: UInt32.max - 99, sent: 50)]
+    let nextTraffic = ["en0": InterfaceTraffic(received: 100, sent: 70), "en1": InterfaceTraffic(received: 5000, sent: 90)]
+    precondition(InterfaceTraffic.rate(from: initialTraffic, to: nextTraffic, seconds: 8) == nil)
+    precondition(InterfaceTraffic.rate(from: nextTraffic, to: ["en0": nextTraffic["en0"]!],
+                                       seconds: 2)?.down == 0)
+    let speed = InterfaceTraffic.rate(from: initialTraffic, to: nextTraffic, seconds: 2)
+    precondition(speed?.down == 100 && speed?.up == 10)
+    precondition(InterfaceTraffic.rate(from: [:], to: nextTraffic, seconds: 1) == nil)
+    precondition(InterfaceTraffic.rate(from: ["en0": InterfaceTraffic(received: 5000, sent: 100)],
+                                        to: nextTraffic, seconds: 1)?.down == 0)
+    precondition(TrafficRate.display(1_200_000).unit == "MB/s")
+    var oscillator = LifeBoard(columns: 34)
+    oscillator.live = [33, 0, 1]
+    oscillator.advance()
+    precondition(oscillator.live == [374, 0, 34])
+    oscillator.advance()
+    precondition(oscillator.live == [33, 0, 1])
+    precondition(oscillator.resized(74).resized(34) == oscillator)
+    var garden = GardenProgress()
+    let noon = Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 7, hour: 12))!
+    func gardenDate(_ days: Int) -> Date { Calendar.current.date(byAdding: .day, value: days, to: noon)! }
+    precondition(garden.canWater(noon) && garden.day(noon) == 1)
+    garden.water(noon)
+    garden.water(noon.addingTimeInterval(3600))
+    garden.harvest()
+    precondition(garden.growth == 1 && garden.harvests == 0 && !garden.canWater(noon))
+    garden.water(gardenDate(1))
+    precondition(garden.day(gardenDate(9)) == 10 && garden.growth == 2)
+    garden.water(gardenDate(9))
+    precondition(garden.growth == 3 && !garden.canWater(gardenDate(10)))
+    garden.harvest()
+    precondition(garden.harvests == 1 && garden.seed == 1 && garden.decoration == 1)
+    precondition(garden.growth == 0 && !garden.canWater(gardenDate(9)))
+    let storedGarden = try JSONEncoder().encode(garden)
+    precondition(GardenProgress(data: storedGarden) == garden)
+    for cycle in 0..<6 {
+        for i in 0..<3 { garden.water(gardenDate(10 + cycle*3 + i)) }
+        garden.harvest()
+    }
+    precondition(garden.unlocked.count == 7 && garden.decoration == 2 && garden.harvests == 7)
+    let life = LifeSession()
+    life.load(.glider)
+    let seed = life.board
+    for _ in 0..<4 { life.step() }
+    precondition(life.board.live == Set(seed.live.map { $0 + 35 }))
+    life.reset()
+    precondition(life.board == seed && life.generation == 0)
+    life.load(.empty)
+    precondition(life.board.live.isEmpty)
+    let domain = "DesktopModules.CardTest." + UUID().uuidString
+    let preferences = UserDefaults(suiteName: domain)!
+    defer { preferences.removePersistentDomain(forName: domain) }
+    precondition(IslandWidth.saved(.collapsed, in: preferences) == .medium)
+    precondition(IslandWidth.saved(.expanded, in: preferences) == .medium)
+    preferences.set("Large", forKey: "IslandWidth")
+    precondition(IslandWidth.saved(.collapsed, in: preferences) == .large)
+    preferences.set("Small", forKey: IslandWidth.Mode.collapsed.rawValue)
+    precondition(IslandWidth.saved(.expanded, in: preferences) == .large)
+    for collapsed in IslandWidth.allCases {
+        preferences.set(collapsed.rawValue, forKey: IslandWidth.Mode.collapsed.rawValue)
+        for expanded in IslandWidth.allCases {
+            preferences.set(expanded.rawValue, forKey: IslandWidth.Mode.expanded.rawValue)
+            precondition(IslandWidth.saved(.collapsed, in: preferences) == collapsed)
+            precondition(IslandWidth.saved(.expanded, in: preferences) == expanded)
+        }
+    }
+    for wide in [false,true] {
+        var board = BlockBoard(wide:wide)
+        let width = board.columns
+        precondition(width == (wide ? 30 : 20))
+        let original = board.shape
+        var blocked = board
+        blocked.tiles[2 * width + board.x + 1] = .beam
+        blocked.rotate()
+        precondition(blocked.shape == original && blocked.x == board.x)
+        var wall = board
+        wall.rotate()
+        wall.aim(at: width)
+        wall.rotate()
+        precondition(wall.x == width - 3 && wall.fits(wall.shape, wall.x, wall.y))
+        for _ in 0..<4 { board.rotate() }
+        precondition(board.shape == original)
+        board.aim(at:0)
+        precondition(board.x == 0)
+        board.advance(drop:true)
+        precondition(board.tiles.compactMap { $0 }.count == 5)
+        board.aim(at:width)
+        precondition(board.fits(board.shape,board.x,board.y))
+        for _ in 0..<60 { board.advance(drop:true) }
+        precondition(board.over)
+        var strips = BlockBoard(wide:wide)
+        let floor = (BlockBoard.height-1)*width
+        for x in 0..<20 { strips.tiles[floor+x] = .hook }
+        strips.tiles[floor-width+2] = .step
+        if wide { strips.tiles[floor+20] = .cross }
+        strips.clearStrips()
+        precondition(strips.lines == 2 && strips.score == 400 && strips.tiles[floor+2] == .step)
+        if wide { precondition(strips.tiles[floor+20] == .cross) }
+    }
+    let blockGame = BlockSession(defaults:preferences)
+    precondition(!blockGame.handle(123,repeating:false))
+    blockGame.play(wide:false)
+    let initialX = blockGame.board.x
+    precondition(blockGame.handle(124,repeating:false) && blockGame.board.x == initialX+1)
+    precondition(blockGame.handle(49,repeating:false) && blockGame.best > 0)
+    precondition(BlockSession(defaults:preferences).best == blockGame.best)
+    precondition(blockGame.handle(35,repeating:false) && !blockGame.running && !blockGame.handle(123,repeating:false))
+    let cards=IslandDashboardModule.available
+    preferences.set(cards.map(\.rawValue), forKey: IslandDashboardModule.preference)
+    preferences.set(["Habit Tracker"], forKey: "HiddenCards")
+    IslandOptions.hide(.life, in: preferences)
+    precondition(!IslandOptions.visibleCards(in: preferences).contains(.life))
+    precondition(preferences.stringArray(forKey: "HiddenCards") == ["Habit Tracker", "Game of Life"])
+    preferences.set([], forKey: "HiddenCards")
+    precondition(IslandOptions.visibleCards(in: preferences) == cards)
+    for card in cards { IslandOptions.hide(card, in: preferences) }
+    precondition(IslandOptions.visibleCards(in: preferences) == [.blockfall])
+    let saved: [IslandDashboardModule] = [.habits, .launch, .wordClues, .packages, .photos, .downloads]
+    precondition(IslandDashboardModule.storedOrder([.downloads, .launch], previous: saved)
+                 == [.habits, .downloads, .wordClues, .packages, .photos, .launch])
+    let active = IslandDashboardModule.slots(from: saved.map(\.rawValue), count: 3)
+    precondition(active == [.launch, .photos, .downloads])
+    precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
+                 == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
+    precondition(cards.count==22 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    for rows in 1...3 {
+        for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
+            let pages=CardLayout.pages(cards,rows:rows,wide:wide)
+            precondition(pages.flatMap{$0} == cards)
+            for page in pages {
+                let offsets=CardLayout.slots(page,wide:wide)
+                var occupied=Set<Int>()
+                for (offset,card) in zip(offsets,page) {
+                    let width=wide.contains(card) ? 2 : 1
+                    precondition(offset%3+width<=3 && offset+width<=rows*3)
+                    for cell in offset..<(offset+width) { precondition(occupied.insert(cell).inserted) }
+                }
+            }
+        }
+    }
+    let start=Date()
+    let state=IslandModuleState()
+    state.startPomodoro(at:start)
+    state.tick(at:start.addingTimeInterval(1500))
+    precondition(state.resting && state.remaining=="05:00")
+    state.tick(at:start.addingTimeInterval(1800))
+    precondition(state.finished)
+    state.reset()
+    precondition(!state.pomodoro && !state.resting)
+    var habit=TrackedItem(name:"Walk")
+    habit.dates=[0,-1,-2,-4].map{ TrackedItem.day(Calendar.current.date(byAdding:.day,value:$0,to:start)!) }
+    precondition(habit.streak(start)==3)
+    precondition(ConverterCard.convert(32,"°F","°C")==0)
+    precondition(ConverterCard.convert(2,"km","m")==2000)
+    precondition(ConverterCard.convert(3,"USD","CAD")==nil)
+    precondition(StockCard.clean("TSLA, aapl AAPL,, shop.to /path")=="TSLA,AAPL,SHOP.TO")
+    let delivery=try JSONDecoder().decode(DeliveryUpdate.self,from:Data(#"{"status":"out_for_delivery","est_delivery_date":"2026-12-14T10:00:00Z"}"#.utf8))
+    precondition(delivery.stage==3 && delivery.date != nil)
+    let game=try JSONDecoder().decode(Scoreboard.self,from:Data(#"{"events":[{"status":{"type":{"state":"in"}},"competitions":[{"competitors":[{"team":{"abbreviation":"TOR"},"score":"2"},{"team":{"abbreviation":"BOS"},"score":"1"}]}]}]}"#.utf8))
+    precondition(game.line(team:"tor")=="TOR 2  ·  BOS 1" && game.line(team:"NY")==nil)
+    let pods=try IslandLive.parsePods(Data(#"{"SPBluetoothDataType":[{"device_connected":[{"AirPods Pro":{"device_batteryLevelLeft":"80%","device_batteryLevelRight":"70%"}}]}]}"#.utf8))
+    precondition(pods=="L80%  R70%")
+    var smart=DesktopModule(name:"Smart",frame:CGRect(x:0,y:0,width:290,height:220),color:0)
+    smart.rules=ModuleRules(kind:"Documents",name:"notes",days:7)
+    smart.tabSymbol="folder"
+    smart.collapsed=true
+    precondition(smart.visibleItems([folder,file])==[file])
+    let restored=try JSONDecoder().decode(DesktopModule.self,from:JSONEncoder().encode(smart))
+    precondition(restored.rules==smart.rules && restored.tabSymbol=="folder" && restored.collapsed==true)
+    let scene=try JSONDecoder().decode(WorkspacePlacement.self,from:JSONEncoder().encode(WorkspacePlacement(smart)))
+    precondition(scene.frame==smart.frame && scene.id==smart.id)
 }

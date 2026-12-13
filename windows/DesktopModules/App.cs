@@ -19,6 +19,7 @@ internal sealed class App : Application
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Desktop Modules");
     private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     private static string Desktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    private static string IslandFile => Path.Combine(Settings, "island.json");
     private static string ThemeFile => Path.Combine(Settings, "themes.json");
     private readonly LayoutStore _store = new(Path.Combine(Settings, "layout.json"));
     private readonly FileMoves _moves = new(WindowsShell.Identity);
@@ -34,6 +35,8 @@ internal sealed class App : Application
     private bool _canSave;
     private bool _reportedSaveError;
     private PreviewWindow? _preview;
+    private IslandWindow? _island;
+    private IslandSettings _islandSettings = new();
 
     internal bool Exiting { get; private set; }
     internal bool IsMoving => _busy;
@@ -76,6 +79,18 @@ internal sealed class App : Application
         ModuleStacks.Normalize(_modules);
         foreach (Module module in _modules) AddWindow(module);
         SyncStackWindows();
+        TryAction(() =>
+        {
+            if (File.Exists(IslandFile))
+            {
+                _islandSettings = JsonSerializer.Deserialize<IslandSettings>(File.ReadAllText(IslandFile)) ?? new();
+                _islandSettings.Note ??= "";
+                _islandSettings.Tray = (_islandSettings.Tray ?? [])
+                    .Where(path => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path))
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            }
+            if (_islandSettings.Enabled) ShowIsland();
+        }, "Couldn’t restore the Island");
         _refresh.Start();
     }
 
@@ -86,8 +101,29 @@ internal sealed class App : Application
         menu.Items.Add("Find a File…", null, (_, _) => FindFile());
         var visibility = menu.Items.Add("Hide Modules", null, (_, _) => ToggleVisibility());
         var restore = menu.Items.Add("Bring Modules Into View", null, (_, _) => RestoreModules());
+        var island = menu.Items.Add("Show Island", null, (_, _) => ToggleIsland());
+        var themes = new Forms.ToolStripMenuItem("Island Theme");
+        foreach (string name in IslandSettings.Themes)
+        {
+            var option = new Forms.ToolStripMenuItem(name);
+            option.Click += (_, _) =>
+            {
+                _islandSettings.Theme = name;
+                _island?.ApplyTheme();
+                SaveIsland();
+            };
+            themes.DropDownItems.Add(option);
+        }
+        themes.DropDownOpening += (_, _) =>
+        {
+            foreach (Forms.ToolStripMenuItem option in themes.DropDownItems)
+                option.Checked = option.Text == _islandSettings.Theme;
+        };
+        menu.Items.Add(themes);
         menu.Items.Add(new Forms.ToolStripSeparator());
         var undo = menu.Items.Add("Undo Last File Move", null, async (_, _) => await UndoMoves());
+        menu.Items.Add("Create Desktop Shortcut", null, (_, _) =>
+            TryAction(CreateDesktopShortcut, "Couldn’t create desktop shortcut"));
         menu.Items.Add("Export Layout…", null, (_, _) => TryAction(ExportLayout, "Couldn’t export layout"));
         var import = menu.Items.Add("Import Layout…", null, (_, _) => TryAction(ImportLayout, "Couldn’t import layout"));
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -97,13 +133,50 @@ internal sealed class App : Application
             visibility.Text = _visible ? "Hide Modules" : "Show Modules";
             undo.Enabled = !_busy && _moves.CanUndo;
             restore.Enabled = _windows.Count > 0;
+            island.Text = _island is null ? "Show Island" : "Hide Island";
             import.Enabled = !_busy;
             quit.Enabled = !_busy;
         };
-        _tray = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Text = "Desktop Modules",
+        _tray = new Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath) ?? System.Drawing.SystemIcons.Application, Text = "Desktop Modules",
             Visible = true, ContextMenuStrip = menu };
         _tray.DoubleClick += (_, _) => RestoreModules();
     }
+
+    private static void CreateDesktopShortcut()
+    {
+        string path = Path.Combine(Desktop, "Desktop Modules.lnk");
+        if (Path.Exists(path)) throw new IOException("A Desktop Modules shortcut already exists.");
+        var type = Type.GetTypeFromProgID("WScript.Shell") ?? throw new IOException("Windows Script Host is unavailable.");
+        try
+        {
+            dynamic shell = Activator.CreateInstance(type)!;
+            dynamic shortcut = shell.CreateShortcut(path);
+            shortcut.TargetPath = Forms.Application.ExecutablePath;
+            shortcut.WorkingDirectory = AppContext.BaseDirectory;
+            shortcut.IconLocation = Forms.Application.ExecutablePath + ",0";
+            shortcut.Save();
+        }
+        catch (System.Runtime.InteropServices.COMException error) { throw new IOException(error.Message, error); }
+    }
+
+    private void ToggleIsland()
+    {
+        if (_island is null) ShowIsland();
+        else _island.Close();
+        _islandSettings.Enabled = _island is not null;
+        SaveIsland();
+    }
+
+    private void ShowIsland()
+    {
+        var island = new IslandWindow(_islandSettings, SaveIsland);
+        island.Closed += (_, _) => _island = null;
+        island.Show();
+        _island = island;
+    }
+
+    private void SaveIsland() =>
+        TryAction(() => LayoutStore.Write(IslandFile, _islandSettings), "Couldn’t save the Island", _island);
 
     private void RefreshDesktop()
     {
@@ -192,6 +265,13 @@ internal sealed class App : Application
         if (ModuleStacks.Attach(_modules, host, guest)) ShowStackTab(guest);
     }
 
+    internal void MoveTab(Module module, int destination)
+    {
+        if (!ModuleStacks.Move(_modules, module, destination)) return;
+        SyncStackWindows();
+        QueueSave();
+    }
+
     internal void SelectTab(Module module)
     {
         if (ModuleStacks.Select(_modules, module)) ShowStackTab(module);
@@ -262,6 +342,12 @@ internal sealed class App : Application
         }
         if (currentFolder is null) return;
         await MoveIntoFolder(module, currentFolder, paths);
+    }
+
+    internal async Task DropIntoFolder(Module module, string folder, string[] paths)
+    {
+        if (_busy || !Directory.Exists(folder)) return;
+        await MoveIntoFolder(module, folder, paths, module.Folder is null ? module : null);
     }
 
     private async Task MoveIntoFolder(Module? target, string folder, string[] paths, Module? source = null)

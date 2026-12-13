@@ -75,6 +75,7 @@ final class FileMoveHistory: NSObject {
     func move(_ urls: [URL], into link: FileLink,
               completion: @escaping (String?, [String], [URL], UUID?) -> Void) {
         pending += 1
+        Task { @MainActor in IslandLive.shared.transfer(0.02) }
         notify()
         queue.async {
             var folderError: String?
@@ -84,7 +85,12 @@ final class FileMoveHistory: NSObject {
             do {
                 let folder = try LinkedFolder(url: link.url)
                 var seen = Set<URL>()
-                for url in urls {
+                for (index,url) in urls.enumerated() {
+                    defer {
+                        if index % max(1,urls.count/100)==0 {
+                            DispatchQueue.main.async { IslandLive.shared.transfer(Double(index+1)/Double(urls.count)) }
+                        }
+                    }
                     do {
                         let source = try LinkedFolder.sourceLocation(for: url)
                         guard seen.insert(source).inserted else { continue }
@@ -107,6 +113,7 @@ final class FileMoveHistory: NSObject {
             let movedSources = successful
             DispatchQueue.main.async {
                 self.pending -= 1
+                if self.pending==0 { IslandLive.shared.transfer(nil) }
                 if let batch { self.undoBatch = batch }
                 self.notify()
                 completion(reportedFolderError, reportedFailures, movedSources, batch)

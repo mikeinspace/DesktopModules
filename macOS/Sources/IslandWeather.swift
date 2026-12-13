@@ -1,0 +1,361 @@
+import SwiftUI
+
+@MainActor
+final class IslandWeather: ObservableObject {
+    struct Place: Codable, Identifiable {
+        let id: Int
+        let name: String
+        let admin1: String?
+        let country: String?
+        let latitude: Double
+        let longitude: Double
+
+        var label: String { [name, admin1, country].compactMap { $0 }.joined(separator: ", ") }
+    }
+
+    struct Forecast: Codable {
+        struct Current: Codable {
+            let isDay: Int?
+            let time: String
+            let temperature: Double
+            let code: Int
+
+            enum CodingKeys: String, CodingKey {
+                case isDay = "is_day", time, temperature = "temperature_2m", code = "weather_code"
+            }
+        }
+
+        struct Daily: Codable {
+            struct Day: Identifiable {
+                let id: String
+                let high: Double?
+                let low: Double?
+                let code: Int?
+            }
+
+            let time: [String]
+            let maximum: [Double?]
+            let minimum: [Double?]
+            let code: [Int?]
+
+            enum CodingKeys: String, CodingKey {
+                case time, maximum = "temperature_2m_max", minimum = "temperature_2m_min", code = "weather_code"
+            }
+
+            var days: [Day] {
+                time.prefix(7).enumerated().map { index, date in
+                    Day(id: date, high: maximum.indices.contains(index) ? maximum[index] : nil,
+                        low: minimum.indices.contains(index) ? minimum[index] : nil,
+                        code: code.indices.contains(index) ? code[index] : nil)
+                }
+            }
+        }
+
+        let current: Current
+        let daily: Daily
+    }
+
+    private struct Matches: Decodable { let results: [Place]? }
+    private static let placeKey = "IslandWeatherPlace"
+    @Published private(set) var place = UserDefaults.standard.data(forKey: placeKey)
+        .flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
+    private struct Snapshot: Codable {
+        let location: Int
+        let date: Date
+        let forecast: Forecast
+    }
+    private static let cacheKey = "IslandWeatherLast"
+    init() {
+        if let data = UserDefaults.standard.data(forKey: Self.cacheKey),
+           let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data),
+           snapshot.location == place?.id, Date().timeIntervalSince(snapshot.date) < 86400 {
+            forecast = snapshot.forecast
+            unavailable = true
+        }
+    }
+
+    @Published private(set) var forecast: Forecast?
+    @Published private(set) var unavailable = false
+    private var task: Task<Void, Never>?
+    private var nextRefresh = Date.distantPast
+
+    func select(_ place: Place?) {
+        task?.cancel()
+        task = nil
+        self.place = place
+        UserDefaults.standard.set(place.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.placeKey)
+        UserDefaults.standard.removeObject(forKey: Self.cacheKey)
+        forecast = nil
+        unavailable = false
+        nextRefresh = .distantPast
+        refresh()
+    }
+
+    func refresh() {
+        guard let place, task == nil, Date() >= nextRefresh else { return }
+        task = Task {
+            defer { if !Task.isCancelled { task = nil } }
+            do {
+                let value: Forecast = try await Self.fetch("api.open-meteo.com", path: "/v1/forecast", [
+                    "latitude": String(place.latitude),
+                    "longitude": String(place.longitude),
+                    "current": "temperature_2m,weather_code,is_day",
+                    "daily": "temperature_2m_max,temperature_2m_min,weather_code",
+                    "forecast_days": "7",
+                    "timezone": "auto"
+                ])
+                guard !Task.isCancelled else { return }
+                forecast = value
+                let snapshot = Snapshot(location: place.id, date: Date(), forecast: value)
+                UserDefaults.standard.set(try? JSONEncoder().encode(snapshot), forKey: Self.cacheKey)
+                unavailable = false
+                nextRefresh = Date().addingTimeInterval(900)
+            } catch {
+                guard !Task.isCancelled else { return }
+                unavailable = true
+                nextRefresh = Date().addingTimeInterval(120)
+            }
+        }
+    }
+
+    func search(_ city: String) async throws -> [Place] {
+        let matches: Matches = try await Self.fetch("geocoding-api.open-meteo.com", path: "/v1/search", [
+            "name": city.trimmingCharacters(in: .whitespacesAndNewlines),
+            "count": "5",
+            "language": Locale.current.language.languageCode?.identifier ?? "en"
+        ])
+        return matches.results ?? []
+    }
+
+    private nonisolated static func fetch<Value: Decodable>(_ host: String, path: String,
+                                                           _ fields: [String: String]) async throws -> Value {
+        var address = URLComponents()
+        address.scheme = "https"
+        address.host = host
+        address.path = path
+        address.queryItems = fields.map { URLQueryItem(name: $0.key, value: $0.value) }
+        guard let url = address.url else { throw URLError(.badURL) }
+        let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 10))
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try JSONDecoder().decode(Value.self, from: data)
+    }
+}
+
+struct IslandWeatherView: View {
+    @ObservedObject var weather: IslandWeather
+    let activateEditor: () -> Void
+    @FocusState private var cityFieldFocused: Bool
+    @State private var editing = false
+    @State private var query = ""
+    @State private var matches: [IslandWeather.Place] = []
+    @State private var searchStatus: String?
+    @State private var searching = false
+
+    private static let cloud = Bundle.main.url(forResource: "IslandWeatherCloud", withExtension: "png")
+        .flatMap { NSImage(contentsOf: $0) }
+
+    static func showsCloud(for code: Int?) -> Bool { code == 2 || code == 3 }
+
+    static func cardColor(for code: Int?) -> Color {
+        switch code {
+        case 0, 1: Color(red: 0.16, green: 0.38, blue: 0.69)
+        case 2, 3: Color(red: 0.19, green: 0.35, blue: 0.55)
+        case 45, 48: Color(red: 0.32, green: 0.38, blue: 0.47)
+        default: Color(red: 0.15, green: 0.22, blue: 0.32)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                if let city = weather.place?.name {
+                    Text(city).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                }
+                Spacer(minLength: 2)
+                if weather.forecast != nil && !editing {
+                    Link(destination: URL(string: "https://open-meteo.com/")!) {
+                        Text(weather.unavailable ? "Last forecast" : "Open-Meteo")
+                            .help(weather.forecast?.current.time.replacingOccurrences(of: "T", with: " ") ?? "")
+                    }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 8))
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                }
+                Button(editing ? "Done" : "Change City") {
+                    if editing {
+                        editing = false
+                    } else {
+                        openCityEditor()
+                    }
+                }
+                .buttonStyle(.plain)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(.black.opacity(0.17), in: Capsule())
+                .fixedSize()
+            }
+            if editing {
+                HStack(spacing: 5) {
+                    TextField("City", text: $query)
+                        .focused($cityFieldFocused)
+                        .onAppear { cityFieldFocused = true }
+                        .onSubmit(search)
+                    Button("Search", action: search)
+                        .disabled(searching || query.trimmingCharacters(in: .whitespacesAndNewlines).count < 2)
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(matches) { place in
+                            Button {
+                                weather.select(place)
+                                editing = false
+                            } label: {
+                                Text(place.label).font(.caption2).lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if let searchStatus { Text(searchStatus).font(.caption2).foregroundStyle(.secondary) }
+                        if weather.place != nil {
+                            Button("Clear city") {
+                                weather.select(nil)
+                                editing = false
+                            }
+                            .buttonStyle(.plain).font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } else if let forecast = weather.forecast {
+                conditions(forecast)
+            } else {
+                Spacer(minLength: 0)
+                if weather.place == nil {
+                    Text("Choose a city for local weather.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if weather.unavailable {
+                    Text("Weather unavailable").font(.caption2).foregroundStyle(.secondary)
+                } else {
+                    ProgressView().controlSize(.small).accessibilityLabel("Loading weather")
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, 11)
+        .padding(.top, 3)
+        .padding(.bottom, 9)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(alignment: .topTrailing) {
+            if !editing, Self.showsCloud(for: weather.forecast?.current.code), let cloud = Self.cloud {
+                Image(nsImage: cloud)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 153)
+                    .mask(alignment: .trailing) {
+                        LinearGradient(colors: [.clear, .white, .white], startPoint: .leading, endPoint: .trailing)
+                    }
+                    .offset(x: 12, y: -13)
+                    .opacity(0.85)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .clipped()
+    }
+
+    private func openCityEditor() {
+        activateEditor()
+        query = weather.place?.name ?? ""
+        matches = []
+        searchStatus = nil
+        editing = true
+    }
+
+    private func conditions(_ forecast: IslandWeather.Forecast) -> some View {
+        let current = Self.condition(forecast.current.code)
+        let days = forecast.daily.days
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 6) {
+                Text(Self.degrees(forecast.current.temperature))
+                    .font(.system(size: 28, weight: .semibold, design: .rounded))
+                    .accessibilityLabel("\(Self.degrees(forecast.current.temperature)) Celsius")
+                Spacer(minLength: 0)
+                Image(systemName: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars.fill" : current.icon).font(.system(size: 19, weight: .medium))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(current.name).font(.caption2.weight(.medium)).lineLimit(1)
+                    if let today = days.first, let high = today.high, let low = today.low {
+                        Text("H: \(Self.degrees(high))  L: \(Self.degrees(low))").font(.caption2)
+                    }
+                }
+            }
+            HStack(spacing: 2) {
+                ForEach(days) { day in
+                    let title = weekday(day.id)
+                    let outlook = day.code.map(Self.condition)
+                    let high = day.high.map(Self.degrees)
+                    let low = day.low.map(Self.degrees)
+                    VStack(spacing: 2) {
+                        Text(title).lineLimit(1).minimumScaleFactor(0.7)
+                        Image(systemName: outlook?.icon ?? "minus")
+                        Text(high ?? "—").lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .font(.system(size: 9, weight: .medium))
+                    .monospacedDigit()
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(title), \(outlook?.name ?? "Conditions unavailable"), high \(high ?? "unavailable"), low \(low ?? "unavailable")")
+                    .help("\(title)  H: \(high ?? "—")  L: \(low ?? "—")")
+                }
+            }
+        }
+    }
+
+    private static let dayParser: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withFullDate]
+        return formatter
+    }()
+
+    private func weekday(_ day: String) -> String {
+        guard let date = Self.dayParser.date(from: day) else { return day }
+        return date.formatted(Date.FormatStyle(timeZone: .gmt).weekday(.abbreviated))
+    }
+
+    static func degrees(_ temperature: Double) -> String {
+        let value = temperature.rounded() == 0 ? 0 : temperature
+        return value.formatted(.number.precision(.fractionLength(0))) + "°"
+    }
+
+    static func condition(_ code: Int) -> (name: String, icon: String) {
+        switch code {
+        case 0: ("Clear", "sun.max")
+        case 1: ("Mostly sunny", "sun.max")
+        case 2: ("Partly cloudy", "cloud.sun")
+        case 3: ("Cloudy", "cloud")
+        case 45, 48: ("Fog", "cloud.fog")
+        case 51...67, 80...82: ("Rain", "cloud.rain")
+        case 71...77, 85, 86: ("Snow", "cloud.snow")
+        case 95...99: ("Thunder", "cloud.bolt.rain")
+        default: ("Unknown", "cloud")
+        }
+    }
+
+    private func search() {
+        guard !searching, query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else { return }
+        searching = true
+        matches = []
+        searchStatus = "Searching…"
+        Task {
+            defer { searching = false }
+            do {
+                matches = try await weather.search(query)
+                searchStatus = matches.isEmpty ? "No matching cities" : nil
+            } catch {
+                searchStatus = "Search unavailable"
+            }
+        }
+    }
+}

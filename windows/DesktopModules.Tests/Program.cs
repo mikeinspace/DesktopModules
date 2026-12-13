@@ -4,6 +4,14 @@ string fixture = Directory.CreateTempSubdirectory("desktop-modules-").FullName;
 try
 {
     string desktop = Directory.CreateDirectory(Path.Combine(fixture, "Desktop")).FullName;
+    string created = ModuleItems.Create(fixture, "Created", true);
+    string note = ModuleItems.Create(created, "Note", false);
+    File.WriteAllText(note, "keep");
+    Check(note.EndsWith("Note.txt") && ModuleItems.Details(note).Size == "4 B");
+    Check(ModuleItems.Details(created).Size == "—");
+    try { ModuleItems.Create(created, "Note.txt", false); Check(false); } catch (IOException) { }
+    try { ModuleItems.Create(created, "../escape", true); Check(false); } catch (ArgumentException) { }
+    Check(File.ReadAllText(note) == "keep");
     string folder = Directory.CreateDirectory(Path.Combine(desktop, "Projects")).FullName;
     string first = Path.Combine(desktop, "One.txt");
     string second = Path.Combine(desktop, "Two.txt");
@@ -117,10 +125,12 @@ try
     Check(!ModuleStacks.Attach(stack, archive, reference));
     Check(archive.Stack?.Selected == true && archive.Stack.Locked && archive.Stack.Height == studio.Height + ModuleStacks.TabHeight);
     Check(ModuleStacks.Adjacent(stack, archive, 1) == studio && ModuleStacks.Select(stack, reference));
+    Check(ModuleStacks.Move(stack, archive, 0) && !ModuleStacks.Move(stack, studio, 3));
     var storedStack = System.Text.Json.JsonSerializer.Deserialize<LayoutBackup>(
         System.Text.Json.JsonSerializer.Serialize(new LayoutBackup(1, "Windows", fixture, desktop, stack)))!;
     List<Module> reopenedStack = storedStack.Restore(fixture, newDesktop);
     ModuleStacks.Normalize(reopenedStack);
+    Check(ModuleStacks.Members(reopenedStack, archive.Stack!.Id).Select(m => m.Id).SequenceEqual([archive.Id, studio.Id, reference.Id]));
     Check(reopenedStack.Single(module => module.Stack?.Selected == true).Id == reference.Id);
     Check(ModuleStacks.Detach(reopenedStack, reopenedStack[1]) && reopenedStack[1].Left == reference.Left);
     Check(reopenedStack[1].NoteColor == reference.NoteColor && ModuleStacks.Detach(reopenedStack, reopenedStack[2]));

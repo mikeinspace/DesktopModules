@@ -1,0 +1,340 @@
+import SwiftUI
+import ServiceManagement
+import Carbon.HIToolbox
+#if canImport(Sparkle)
+import Sparkle
+#endif
+
+@MainActor
+enum IslandOptions {
+    static func register() {
+        UserDefaults.standard.register(defaults: [
+            "HoverOpen": 320, "HoverClose": 450, "IslandMotion": true, "IslandOpacity": 1.0,
+            "ClipLimit": 50, "IslandAccent": "Orange", "HideInFullscreen": true
+        ])
+    }
+
+    nonisolated static func color(_ name: String) -> Color {
+        switch name {
+        case "Mint": .mint
+        case "Blue": .blue
+        case "Pink": .pink
+        case "Purple": .purple
+        default: .orange
+        }
+    }
+    nonisolated static var accent: Color { color(UserDefaults.standard.string(forKey: "IslandAccent") ?? "") }
+    static var order: [IslandDashboardModule] {
+        IslandDashboardModule.slots(from: UserDefaults.standard.stringArray(forKey: IslandDashboardModule.preference),
+                                    count: IslandDashboardModule.available.count)
+    }
+    static var cards: [IslandDashboardModule] { visibleCards(in: .standard) }
+
+    static func visibleCards(in defaults: UserDefaults) -> [IslandDashboardModule] {
+        let ordered = IslandDashboardModule.slots(from: defaults.stringArray(forKey: IslandDashboardModule.preference),
+                                                   count: IslandDashboardModule.available.count)
+        let hidden = defaults.stringArray(forKey: "HiddenCards") ?? []
+        let visible = ordered.filter { !hidden.contains($0.rawValue) }
+        return visible.isEmpty ? Array(ordered.prefix(1)) : visible
+    }
+
+    static func hide(_ module: IslandDashboardModule, in defaults: UserDefaults = .standard) {
+        let current = visibleCards(in: defaults)
+        guard current.count > 1, current.contains(module) else { return }
+        let hidden = defaults.stringArray(forKey: "HiddenCards") ?? []
+        defaults.set(hidden + [module.rawValue], forKey: "HiddenCards")
+    }
+    static var initialGroup: Int {
+        max(0, min(UserDefaults.standard.integer(forKey: "IslandGroup"), CardLayout.pages(cards,rows:IslandModuleController.rows(),wide:CardLayout.savedWide).count - 1))
+    }
+}
+
+@MainActor
+final class IslandShortcut {
+    private var hotkey: EventHotKeyRef?
+    private var handler: EventHandlerRef?
+    var toggle: () -> Void = {}
+    init() {
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+            guard let context, let event else { return OSStatus(eventNotHandledErr) }
+            var id = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                              nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
+            guard id.signature == 0x444D4953 else { return OSStatus(eventNotHandledErr) }
+            MainActor.assumeIsolated { Unmanaged<IslandShortcut>.fromOpaque(context).takeUnretainedValue().toggle() }
+            return noErr
+        }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &handler)
+    }
+    func enable(_ enabled: Bool) -> Bool {
+        if let hotkey { UnregisterEventHotKey(hotkey); self.hotkey = nil }
+        guard enabled else { return true }
+        return handler != nil && RegisterEventHotKey(UInt32(kVK_ANSI_I), UInt32(cmdKey | optionKey),
+            EventHotKeyID(signature: 0x444D4953, id: 1), GetApplicationEventTarget(), 0, &hotkey) == noErr
+    }
+    deinit {
+        if let hotkey { UnregisterEventHotKey(hotkey) }
+        if let handler { RemoveEventHandler(handler) }
+    }
+}
+
+@MainActor
+final class SettingsNavigation: ObservableObject {
+    @Published var section = 0
+}
+
+@MainActor
+struct IslandSettings: View {
+    @ObservedObject var navigation: SettingsNavigation
+    @ObservedObject var clipboard: IslandClipboard
+    let shortcut: IslandShortcut
+    let changed: () -> Void
+    #if canImport(Sparkle)
+    let updater: SPUStandardUpdaterController
+    #endif
+    @AppStorage("IslandOpenOnHover") var hover = true
+    @AppStorage(IslandWidth.Mode.collapsed.rawValue) var collapsedWidth = IslandWidth.saved(.collapsed)
+    @AppStorage(IslandWidth.Mode.expanded.rawValue) var expandedWidth = IslandWidth.saved(.expanded)
+    @AppStorage("IslandUsesNotch") var notch = false
+    @AppStorage("IslandCardRows") var rows = IslandModuleController.rows()
+    @AppStorage("HoverOpen") var open = 320
+    @AppStorage("HoverClose") var close = 450
+    @AppStorage("FollowPointer") var follow = false
+    @AppStorage("HideInFullscreen") var hide = true
+    @AppStorage(IslandTheme.key) var islandTheme = IslandTheme.standard
+    @AppStorage("IslandAccent") var accent = "Orange"
+    @AppStorage("IslandMotion") var motion = true
+    @AppStorage("IslandOpacity") var opacity = 1.0
+    @AppStorage("IslandShortcut") var hotkey = false
+    @AppStorage("RotateNews") var rotate = false
+    @AppStorage("SelfieDelay") var delay = false
+    @AppStorage("ClipLimit") var limit = 50
+    @AppStorage("ClipExcluded") var excluded = ""
+    @AppStorage("ClipImages") var images = false
+    @AppStorage("NewTheme") var theme = ""
+    @AppStorage("NewList") var list = false
+    @AppStorage("NewLocked") var locked = false
+    @AppStorage("NewShortcuts") var shortcuts = false
+    @State private var login = SMAppService.mainApp.status == .enabled
+    @State private var issue = ""
+    @State private var order = IslandOptions.order
+    @State private var visible = Set(IslandOptions.cards)
+
+    private var section: Int { navigation.section }
+    private let pages = [("General","gearshape"), ("Appearance","paintbrush"), ("Island","capsule"),
+                         ("Cards","square.grid.3x3"), ("Clipboard","list.clipboard"), ("Modules","macwindow"),
+                         ("About","info.circle")]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(pages.indices, id: \.self) { index in
+                    Button { navigation.section = index } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: pages[index].1).frame(width: 18).foregroundStyle(IslandOptions.color(accent))
+                            Text(pages[index].0)
+                        }.padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                        .background(section == index ? Color.primary.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 7))
+                        .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityAddTraits(section == index ? .isSelected : [])
+                }
+                Spacer()
+            }.padding(12).frame(width: 166).background(.thinMaterial)
+            Divider()
+            VStack(alignment: .leading, spacing: 0) {
+                Text(pages[section].0).font(.title2.weight(.semibold)).padding(.leading, 20).padding(.top, 20)
+                Group {
+                    switch section {
+                    case 1: appearance
+                    case 2: island
+                    case 3: cards
+                    case 4: history
+                    case 5: modules
+                    case 6: about
+                    default: general
+                    }
+                }.formStyle(.grouped)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }.frame(width: 700, height: 515).background(Color(nsColor: .windowBackgroundColor))
+        .onChange(of: [collapsedWidth.rawValue, expandedWidth.rawValue, String(rows), String(notch), String(hover), String(follow), String(hide), accent, islandTheme.rawValue, String(motion)]) { changed() }
+    }
+
+    private var general: some View {
+        Form {
+            Toggle("Launch at login", isOn: $login).onChange(of: login) { _, enabled in
+                let service = SMAppService.mainApp
+                guard enabled != (service.status == .enabled) else { return }
+                do {
+                    if enabled { try service.register() } else { try service.unregister() }
+                    issue = service.status == .requiresApproval ? "Allow Desktop Modules in Login Items in System Settings." : ""
+                } catch { issue = error.localizedDescription }
+                login = service.status == .enabled
+            }
+            Toggle("Toggle the Island with ⌥⌘I", isOn: $hotkey).onChange(of: hotkey) {
+                if !shortcut.enable(hotkey) { hotkey = false; issue = "This shortcut is unavailable." }
+            }
+            if !issue.isEmpty { Text(issue).foregroundStyle(.secondary) }
+            Section("When the Island has keyboard focus") {
+                LabeledContent("Home, Tray, Clipboard, Camera", value: "⌘1 – ⌘4")
+                LabeledContent("Previous or next card page", value: "←   →")
+                LabeledContent("Preview selected Tray item", value: "Space")
+                LabeledContent("Collapse", value: "Esc")
+            }
+            updates
+        }
+    }
+
+    @ViewBuilder private var updates: some View {
+        #if canImport(Sparkle)
+        Toggle("Automatically check for updates", isOn: Binding(get: { updater.updater.automaticallyChecksForUpdates },
+            set: { updater.updater.automaticallyChecksForUpdates = $0 }))
+        Button("Check for Updates…") { updater.checkForUpdates(nil) }
+        #else
+        Text("Local build • Automatic updates require a signed release feed.").foregroundStyle(.secondary)
+        #endif
+    }
+
+    private var appearance: some View {
+        Form {
+            Picker("Island theme", selection: $islandTheme) {
+                ForEach(IslandTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            IslandThemePreview(theme: StudioSettings.effective(islandTheme,at:Date()), notch: notch, style: .calendar)
+            StudioAppearance(changed:changed)
+            Picker("Island accent", selection: $accent) {
+                ForEach(["Orange","Mint","Blue","Pink","Purple"], id: \.self) { Text($0) }
+            }.disabled(islandTheme != .standard)
+            if islandTheme != .standard {
+                Text("This theme has its own accent. Choose Default to use your saved accent.").foregroundStyle(.secondary)
+            }
+            Slider(value: $opacity, in: 0.8...1) { Text("Island opacity") }
+            Toggle("Animate the Island", isOn: $motion)
+            Text("System Reduce Motion and Reduce Transparency take priority.").foregroundStyle(.secondary)
+        }
+    }
+
+    private var island: some View {
+        Form {
+            Picker("Collapsed width", selection: $collapsedWidth) {
+                ForEach(IslandWidth.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented)
+            Picker("Expanded width", selection: $expandedWidth) {
+                ForEach(IslandWidth.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented)
+            IslandRestPicker()
+            StudioNotchSettings()
+            Toggle("Show as Notch", isOn: $notch)
+            Toggle("Follow the pointer between displays when collapsed", isOn: $follow)
+            Toggle("Hide in full-screen spaces", isOn: $hide)
+            Picker("Card rows", selection: $rows) {
+                ForEach(1...3, id: \.self) { Text(String($0)) }
+            }.pickerStyle(.segmented)
+            Toggle("Open on hover", isOn: $hover)
+            Stepper("Open after \(open) ms", value: $open, in: 100...1500, step: 50).disabled(!hover)
+            Stepper("Close after \(close) ms", value: $close, in: 100...2000, step: 50).disabled(!hover)
+        }
+    }
+
+    private func storeCards() {
+        let previous = IslandDashboardModule.restored(from: UserDefaults.standard.stringArray(forKey: IslandDashboardModule.preference))
+        let updated = IslandDashboardModule.storedOrder(order, previous: previous)
+        let hidden = UserDefaults.standard.stringArray(forKey: "HiddenCards") ?? []
+        let paused = IslandDashboardModule.paused.map(\.rawValue).filter(hidden.contains)
+        UserDefaults.standard.set(order.filter { !visible.contains($0) }.map(\.rawValue) + paused, forKey: "HiddenCards")
+        UserDefaults.standard.set(updated.map(\.rawValue), forKey: IslandDashboardModule.preference)
+        changed()
+    }
+
+    private var cards: some View {
+        Form {
+            Section("Home • visibility and order") {
+                Text("Turn off a card to remove it from Home and the card picker. Keep at least one card on.")
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach(order) { item in
+                    HStack {
+                        Toggle(item.rawValue, isOn: Binding(get: { visible.contains(item) }, set: { value in
+                            if value { visible.insert(item) } else { visible.remove(item) }
+                            storeCards()
+                        })).toggleStyle(.checkbox).disabled(visible.count == 1 && visible.contains(item))
+                        Spacer()
+                        CardOptions(card:item,changed:changed)
+                        ForEach([-1,1], id: \.self) { direction in
+                            Button {
+                                if let i = order.firstIndex(of: item), order.indices.contains(i+direction) {
+                                    order.swapAt(i, i+direction)
+                                    storeCards()
+                                }
+                            } label: { Image(systemName: direction < 0 ? "chevron.up" : "chevron.down") }
+                            .disabled(item == (direction < 0 ? order.first : order.last))
+                            .accessibilityLabel("Move \(item.rawValue) " + (direction < 0 ? "up" : "down"))
+                        }
+                    }
+                }
+            }
+            Toggle("Rotate headlines every 15 seconds", isOn: $rotate)
+            Toggle("Use a three-second selfie timer", isOn: $delay)
+            ForEach(0..<3) { index in ZoneSetting(index: index) }
+        }
+        .onAppear { syncCards() }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+            syncCards()
+        }
+    }
+
+    private func syncCards() {
+        if order != IslandOptions.order { order = IslandOptions.order }
+        let current = Set(IslandOptions.cards)
+        if visible != current { visible = current }
+    }
+
+    private var history: some View {
+        Form {
+            Toggle("Capture clipboard this session", isOn: Binding(get: { clipboard.enabled }, set: { clipboard.setEnabled($0) }))
+            Toggle("Include copied images and screenshots", isOn: $images)
+            Stepper("Keep \(limit) recent clips", value: $limit, in: 10...200, step: 10).onChange(of: limit) { clipboard.trim() }
+            TextField("Excluded apps", text: $excluded, prompt: Text("Mail, Safari, com.example.app"))
+            Text("Images up to 16 MB each, 64 MB total. Pins count toward the limit.").font(.caption).foregroundStyle(.secondary)
+            Text("Separate app names or bundle identifiers with commas. Exclusions use the active app at capture time. History and pinned clips stay in memory until cleared or you quit.").foregroundStyle(.secondary)
+            Button("Clear All Clips", role: .destructive) { clipboard.clear() }
+        }
+    }
+
+    private var modules: some View {
+        Form {
+            Section("New desktop modules") {
+                Picker("Theme", selection: $theme) {
+                    Text("Default").tag("")
+                    ForEach(ModuleTheme.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
+                }
+                Toggle("Use list view", isOn: $list)
+                Toggle("Collect shortcuts on first drop", isOn: $shortcuts)
+                Toggle("Lock position", isOn: $locked)
+            }
+        }
+    }
+
+    private var about: some View {
+        Form {
+            LabeledContent("Desktop Modules", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+            Section("What’s new") {
+                Text("Smart modules, saved workspaces, wider cards, custom themes, live activity and twelve new Home cards.")
+            }
+            updates
+        }
+    }
+}
+
+private struct ZoneSetting: View {
+    let index: Int
+    @AppStorage private var zone: String
+    init(index: Int) {
+        self.index = index
+        _zone = AppStorage(wrappedValue: ["America/Toronto","Europe/London","Asia/Tokyo"][index], "WorldZone\(index)")
+    }
+    var body: some View {
+        Picker("Clock \(index+1)", selection: $zone) {
+            ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ")).tag($0) }
+        }
+    }
+}

@@ -52,6 +52,7 @@ internal sealed class Scratchpad : Border
         DockPanel.SetDock(_status, Dock.Right);
         var color = Visuals.IconButton("", "Scratchpad colors");
         color.Content = new Image { Width = 18, Height = 18, Source = Visuals.ColorWheel };
+        color.FontFamily = new FontFamily("Segoe UI");
         color.Width = 25;
         AttachColorPopup(color);
         DockPanel.SetDock(color, Dock.Right);
@@ -199,6 +200,8 @@ internal sealed class Scratchpad : Border
         var contents = new StackPanel { Margin = new Thickness(22, 11, 22, 12) };
         var chrome = new Border { Background = SystemColors.WindowBrush, BorderBrush = SystemColors.ActiveBorderBrush,
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Child = contents };
+        TextElement.SetFontFamily(chrome, new FontFamily("Segoe UI"));
+        TextElement.SetFontSize(chrome, 12);
         popup.Child = chrome;
         contents.Children.Add(new TextBlock { Text = "Background colour", FontWeight = FontWeights.SemiBold,
             Foreground = SystemColors.WindowTextBrush, Margin = new Thickness(0, 0, 0, 7) });
@@ -215,11 +218,12 @@ internal sealed class Scratchpad : Border
             }
             _editor.Focus();
         }
-        var labels = new List<(string Hex, Button Button, TextBlock Check)>();
+        var labels = new List<(string Hex, Button Button, System.Windows.Shapes.Path Check)>();
         foreach (var (name, hex) in StickyColors)
         {
-            var mark = new TextBlock { Foreground = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center };
+            var mark = new System.Windows.Shapes.Path { Data = Geometry.Parse("M 1,6 L 5,10 L 13,1"),
+                Stroke = Brushes.Black, StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var chip = new Button { ToolTip = name, Margin = new Thickness(2), Padding = new Thickness(1),
                 Content = new Border { Width = 32, Height = 28, CornerRadius = new CornerRadius(5),
                     Background = Visuals.Brush(hex), Child = mark } };
@@ -239,7 +243,7 @@ internal sealed class Scratchpad : Border
             foreach (var (hex, chip, mark) in labels)
             {
                 bool active = string.Equals(_module.NoteColor, hex, StringComparison.OrdinalIgnoreCase);
-                mark.Text = active ? "✓" : "";
+                mark.Visibility = active ? Visibility.Visible : Visibility.Hidden;
                 if (active) selected = chip;
             }
             follow.IsChecked = _module.NoteColor is null;

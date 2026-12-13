@@ -1,0 +1,1920 @@
+import AppKit
+import SwiftUI
+import QuartzCore
+import IOKit
+import IOKit.ps
+
+enum IslandTheme: String, CaseIterable {
+    case standard = "Default"
+    case vaporwave = "Vaporwave"
+    case deepOcean = "Deep Ocean"
+    case graphite = "Graphite"
+    case custom = "Custom"
+
+    static let key = "IslandTheme"
+
+    var accent: Color? {
+        switch self {
+        case .standard: nil
+        case .vaporwave: ModuleTheme.vaporwave.textColor.map { Color(nsColor: $0) }
+        case .deepOcean: .cyan
+        case .graphite: .white
+        case .custom: StudioColor.read("StudioAccent",fallback:0x65ffe1)
+        }
+    }
+
+    var panel: Color { self == .standard ? IslandColors.footer : .black.opacity(0.30) }
+}
+
+struct IslandSurface: View {
+    let theme: IslandTheme
+    let notch: Bool
+
+    var body: some View {
+        if theme == .custom {
+            LinearGradient(colors:[StudioColor.read("StudioStart",fallback:0x13385e),StudioColor.read("StudioEnd",fallback:0x4a275e)],startPoint:.topLeading,endPoint:.bottomTrailing)
+        } else if let preset = ModuleTheme(rawValue: theme.rawValue) {
+            let colors = ([preset.color] + preset.gradientStops).map { Color(nsColor: $0.appKitColor) }
+            if let pattern = preset.patternColor {
+                colors[0].overlay {
+                    Canvas { context, size in
+                        let dot = GraphicsContext.Shading.color(Color(nsColor: pattern))
+                        for x in stride(from: CGFloat.zero, to: size.width, by: 7) {
+                            for y in stride(from: CGFloat.zero, to: size.height, by: 7) {
+                                context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1.5, height: 1.5)), with: dot)
+                            }
+                        }
+                    }
+                }
+            } else {
+                LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+        } else {
+            notch ? Color.black : Color(red: 0.04, green: 0.05, blue: 0.07)
+        }
+    }
+}
+
+enum IslandColors {
+    static let footer = Color(red: 0.06, green: 0.07, blue: 0.09)
+    static let green = Color(red: 0.25, green: 0.91, blue: 0.41)
+    static var accent: Color { IslandOptions.accent }
+}
+
+struct IslandBattery: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let icon: String
+    let percent: Int
+    let charging: Bool
+    var minutes: Int? = nil
+
+    var cardName: String {
+        let prefix = "Magic "
+        guard name.hasPrefix(prefix), name.count > prefix.count else { return name }
+        return String(name.dropFirst(prefix.count))
+    }
+
+    var accent: Color {
+        percent <= 20 && !charging ? .red : IslandColors.green
+    }
+
+    static func read() -> [IslandBattery] {
+        var readings: [IslandBattery] = []
+        let accessoryCharging = IslandAccessoryPower.readChargingStates()
+        for serviceClass in ["AppleDeviceManagementHIDEventService", "AppleBluetoothHIDMouse",
+                             "AppleBluetoothHIDKeyboard", "AppleBluetoothHIDTrackpad"] {
+            var iterator: io_iterator_t = 0
+            guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(serviceClass), &iterator)
+                    == KERN_SUCCESS else { continue }
+            defer { IOObjectRelease(iterator) }
+            while case let service = IOIteratorNext(iterator), service != 0 {
+                defer { IOObjectRelease(service) }
+                func property(_ key: String) -> Any? {
+                    IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?
+                        .takeRetainedValue()
+                }
+                guard let percent = (property("BatteryPercent") as? NSNumber)?.intValue,
+                      (0...100).contains(percent), let name = property("Product") as? String, !name.isEmpty,
+                      !readings.contains(where: { $0.id == name }) else { continue }
+                let vendor = (property("VendorID") as? NSNumber)?.intValue
+                let product = (property("ProductID") as? NSNumber)?.intValue
+                let usagePage = (property("PrimaryUsagePage") as? NSNumber)?.intValue
+                let usage = (property("PrimaryUsage") as? NSNumber)?.intValue
+                let appleMouse = vendor == 0x004c && product == 0x0269
+                let icon: String
+                if appleMouse || serviceClass == "AppleBluetoothHIDMouse" || (usagePage == 1 && usage == 2)
+                    || name.localizedCaseInsensitiveContains("mouse") {
+                    icon = "computermouse"
+                } else if name.localizedCaseInsensitiveContains("keyboard") {
+                    icon = "keyboard"
+                } else if name.localizedCaseInsensitiveContains("trackpad") {
+                    icon = "rectangle"
+                } else if name.localizedCaseInsensitiveContains("headphone") || name.localizedCaseInsensitiveContains("airpods") {
+                    icon = "headphones"
+                } else if usagePage == 1 && (usage == 4 || usage == 5) {
+                    icon = "gamecontroller"
+                } else {
+                    icon = "battery.100"
+                }
+                let reportedCharging = ["BatteryCharging", "IsCharging", kIOPSIsChargingKey]
+                    .compactMap { (property($0) as? NSNumber)?.boolValue }.first
+                let charging = accessoryCharging[name] ?? reportedCharging ?? false
+                readings.append(IslandBattery(id: name, name: appleMouse && name == "Master Controller" ? "Magic Mouse" : name,
+                                              icon: icon, percent: percent, charging: charging))
+            }
+        }
+        if let internalBattery = internalBattery() { readings.append(internalBattery) }
+        return readings.sorted { $0.percent == $1.percent ? $0.name < $1.name : $0.percent < $1.percent }
+    }
+
+    static func internalBattery() -> IslandBattery? {
+        guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let sources = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef]
+        else { return nil }
+        for source in sources {
+            guard let details = IOPSGetPowerSourceDescription(snapshot, source)?
+                .takeUnretainedValue() as? [String: Any],
+                  details[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
+                  let capacity = details[kIOPSCurrentCapacityKey] as? Int,
+                  let maximum = details[kIOPSMaxCapacityKey] as? Int,
+                  maximum > 0 else { continue }
+            return IslandBattery(id: "internal", name: "Mac battery", icon: "laptopcomputer", percent: min(100, max(0, Int((100 * Double(capacity) / Double(maximum)).rounded()))),
+                           charging: details[kIOPSIsChargingKey] as? Bool ?? false,
+                           minutes: details[(details[kIOPSIsChargingKey] as? Bool == true ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey)] as? Int)
+        }
+        return nil
+    }
+}
+
+enum IslandAccessoryPower {
+    static func readChargingStates() -> [String: Bool] {
+        let command = Process()
+        let output = Pipe()
+        command.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
+        command.arguments = ["-g", "accps"]
+        command.environment = ["LC_ALL": "C"]
+        command.standardOutput = output
+        command.standardError = FileHandle.nullDevice
+        do { try command.run() } catch { return [:] }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        command.waitUntilExit()
+        guard command.terminationStatus == 0 else { return [:] }
+        return chargingStates(from: String(decoding: data, as: UTF8.self))
+    }
+
+    static func chargingStates(from output: String) -> [String: Bool] {
+        var states: [String: Bool] = [:]
+        for line in output.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: ";", maxSplits: 1)
+            guard parts.count == 2, let id = parts[0].range(of: " (id=", options: .backwards) else { continue }
+            let item = parts[0][..<id.lowerBound].trimmingCharacters(in: .whitespaces)
+            guard item.hasPrefix("-") else { continue }
+            let name = item.dropFirst().trimmingCharacters(in: .whitespaces)
+            switch parts[1].trimmingCharacters(in: .whitespaces) {
+            case "charging present: true": states[name] = true
+            case "charging present: false": states[name] = false
+            default: break
+            }
+        }
+        return states
+    }
+}
+
+enum IslandPage: String, CaseIterable, Identifiable {
+    case status = "Home"
+    case tray = "Tray"
+    case clipboard = "Clipboard"
+    case camera = "Selfie Camera"
+    case focus = "Focus"
+    case playback = "Playback"
+
+    static let tabs: [Self] = [.status, .tray, .clipboard, .camera]
+
+    func nextTab(forward: Bool) -> Self {
+        guard let index = Self.tabs.firstIndex(of: self) else { return .status }
+        let offset = forward ? 1 : -1
+        return Self.tabs[(index + offset + Self.tabs.count) % Self.tabs.count]
+    }
+
+    var id: Self { self }
+
+    var icon: String {
+        switch self {
+        case .status: "house"
+        case .tray: "tray"
+        case .clipboard: "list.clipboard"
+        case .camera: "camera"
+        case .focus: "timer"
+        case .playback: "music.note"
+        }
+    }
+}
+
+enum IslandDashboardModule: String, CaseIterable, Identifiable {
+    case playback = "Playback"
+    case battery = "Battery"
+    case weather = "Weather"
+    case calculator = "Calculator"
+    case notepad = "Notepad"
+    case worldClock = "World Clock"
+    case bitcoin = "BTC Price"
+    case news = "News"
+    case selfieCamera = "Selfie Camera"
+    case wordClues = "Word Clues"
+    case calendar = "Calendar"
+    case monitor = "System Monitor"
+    case launch = "Quick Launch"
+    case reminders = "Reminders"
+    case downloads = "Downloads"
+    case stocks = "Stock Watchlist"
+    case packages = "Package Tracker"
+    case convert = "Unit Converter"
+    case capture = "Quick Capture"
+    case habits = "Habit Tracker"
+    case photos = "Photo Frame"
+    case internet = "Internet Monitor"
+    case life = "Game of Life"
+    case garden = "Pixel Garden"
+    case blockfall = "Blockfall"
+
+    static let defaults: [Self] = [.playback, .battery, .weather]
+    static let paused: Set<Self> = [.wordClues, .packages, .habits]
+    static let available = allCases.filter { !paused.contains($0) }
+
+    // Keep both paused and user-hidden cards in their saved slots during dashboard edits.
+    static func storedOrder(_ active: [Self], previous: [Self]) -> [Self] {
+        var result = active.filter { !paused.contains($0) }
+        let moving = Set(result)
+        for (index, card) in previous.enumerated() where !moving.contains(card) {
+            result.insert(card, at: min(index, result.count))
+        }
+        return result
+    }
+    static let preference = "IslandDashboardModules"
+    var id: Self { self }
+    static let columns = 3
+    static let cardSpacing: CGFloat = 10
+    static let dashboardInset: CGFloat = 10
+    static let cardRadius: CGFloat = 16
+    static let gripInset: CGFloat = 10
+    static let gripSize: CGFloat = 10
+    static let headerHeight = 2 * gripInset + gripSize
+    static let footerHeight: CGFloat = 42
+    static let cardHeight: CGFloat = 140
+    static func gridHeight(rows: Int) -> CGFloat {
+        CGFloat(rows) * cardHeight + CGFloat(rows - 1) * cardSpacing
+    }
+
+    static func destination(from index: Int, count: Int, translation: CGSize, cardWidth: CGFloat = IslandWidth.medium.card) -> Int {
+        let column = min(CGFloat(columns - 1), max(0, CGFloat(index % columns)
+            + (translation.width / (cardWidth + cardSpacing)).rounded()))
+        let row = min(CGFloat((count - 1) / columns), max(0, CGFloat(index / columns)
+            + (translation.height / (cardHeight + cardSpacing)).rounded()))
+        return min(count - 1, Int(row) * columns + Int(column))
+    }
+
+    static func moving(_ modules: [Self], from index: Int, to destination: Int) -> [Self] {
+        guard modules.indices.contains(index), modules.indices.contains(destination), index != destination
+        else { return modules }
+        var reordered = modules
+        let module = reordered.remove(at: index)
+        reordered.insert(module, at: destination)
+        return reordered
+    }
+
+    static func restored(from value: [String]?) -> [Self] {
+        guard let value else { return defaults }
+        var seen = Set<Self>()
+        return value.compactMap { $0 == "Stocks" ? .bitcoin : $0 == "Stock Watchlist" ? .stocks : Self(rawValue:$0) }
+            .filter { seen.insert($0).inserted }
+    }
+
+    static func slots(from value: [String]?, count: Int = columns) -> [Self] {
+        let saved = restored(from: value).filter(available.contains)
+        return Array((saved + available.filter { !saved.contains($0) }).prefix(count))
+    }
+
+    static func preservingHiddenSlots(visible: [Self], stored: [Self], startingAt start: Int = 0) -> [Self] {
+        let range = start..<(start + visible.count)
+        guard range.lowerBound >= 0, range.upperBound <= stored.count else { return stored }
+        let hidden = stored.prefix(start) + stored.suffix(from: range.upperBound)
+        let displaced = stored[range].filter { !visible.contains($0) }
+        let unused = (displaced + available).filter { !visible.contains($0) && !hidden.contains($0) }
+        var replacements = unused.makeIterator()
+        var selection = stored
+        selection.replaceSubrange(range, with: visible)
+        for index in selection.indices where !range.contains(index) && visible.contains(selection[index]) {
+            if let replacement = replacements.next() { selection[index] = replacement }
+        }
+        return selection
+    }
+
+    static func replacing(_ modules: [Self], at index: Int, with module: Self) -> [Self] {
+        guard modules.indices.contains(index) else { return modules }
+        var updated = modules
+        if let existing = updated.firstIndex(of: module) {
+            updated.swapAt(index, existing)
+        } else {
+            updated[index] = module
+        }
+        return updated
+    }
+}
+
+@MainActor
+final class IslandModuleState: ObservableObject {
+    let life = LifeSession()
+    let blocks = BlockSession()
+    @Published var expanded = false
+    @Published fileprivate var notch = false
+    @Published fileprivate var notchContentInset: CGFloat = 0
+    @Published fileprivate var presented = false
+    @Published fileprivate var pinned = false
+    @Published fileprivate var dropConfirmation: String?
+    @Published private(set) var pausedUntil: Date?
+    private var wasPlaying = false
+
+    func atRest(playing: Bool) -> Bool {
+        !expanded && !dropTargeted && dropConfirmation == nil && !finished && end == nil
+            && !playing && !compactRetainsPlayback
+    }
+
+    var compactRetainsPlayback: Bool { pausedUntil.map { now < $0 } ?? false }
+
+    func observePlayback(isPlaying: Bool, hasTrack: Bool, at date: Date = Date()) {
+        if isPlaying || !hasTrack {
+            if pausedUntil != nil { pausedUntil = nil }
+        } else if wasPlaying {
+            pausedUntil = date.addingTimeInterval(2.5)
+        }
+        wasPlaying = isPlaying
+    }
+    @Published fileprivate var dropTargeted = false
+    @Published fileprivate var page = IslandPage.status
+    @Published fileprivate var files: [FileLink] = []
+    @Published fileprivate var batteries: [IslandBattery] = []
+    @Published fileprivate var dashboardSelection = IslandOptions.cards
+    @Published var calculator = IslandCalculator()
+    @Published fileprivate var expandedWidth = IslandWidth.saved(.expanded)
+    @Published fileprivate var collapsedWidth = IslandWidth.saved(.collapsed)
+    @Published fileprivate var dashboardRows = IslandModuleController.rows()
+    @Published fileprivate var dashboardGroup = IslandOptions.initialGroup {
+        didSet { UserDefaults.standard.set(dashboardGroup, forKey: "IslandGroup") }
+    }
+    @Published fileprivate var swipeForward: Bool?
+    @Published var wide = CardLayout.savedWide
+    private var pages: [[IslandDashboardModule]] { CardLayout.pages(dashboardSelection, rows:dashboardRows, wide:wide) }
+    fileprivate var dashboardGroupCount: Int { pages.count }
+    fileprivate var dashboardGroupStart: Int { pages.prefix(min(dashboardGroup,pages.count - 1)).reduce(0){ $0 + $1.count } }
+    fileprivate var dashboardModules: [IslandDashboardModule] { pages[min(dashboardGroup,pages.count - 1)] }
+    func locateCard(_ index:Int) {
+        var start = 0
+        for (page,cards) in pages.enumerated() {
+            start += cards.count
+            if index < start { dashboardGroup = page; return }
+        }
+        dashboardGroup = pages.count - 1
+    }
+    fileprivate var dashboardHorizontalInset: CGFloat {
+        // The expanded Notch gutter accounts for the rest of the shoulder width.
+        notch ? IslandDashboardModule.cardSpacing + IslandPlacement.notchShoulderWidth
+              : IslandDashboardModule.dashboardInset
+    }
+    fileprivate var dashboardContentWidth: CGFloat {
+        expandedWidth.grid + 2 * dashboardHorizontalInset
+    }
+    fileprivate var dashboardContentHeight: CGFloat {
+        IslandDashboardModule.gridHeight(rows: dashboardRows)
+            + 2 * IslandDashboardModule.dashboardInset
+    }
+    @Published var now = Date()
+    @Published private(set) var end: Date?
+    @Published private(set) var finished = false
+    @Published private(set) var pomodoro = false
+    @Published private(set) var resting = false
+    func startPomodoro(at date:Date=Date()) {
+        start(minutes:25,at:date)
+        pomodoro=true
+    }
+    private var focusDuration: TimeInterval = 0
+    private var completionUntil: Date?
+
+    var remaining: String {
+        let seconds = max(0, Int(ceil(end?.timeIntervalSince(now) ?? 0)))
+        return String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    }
+
+    var focusProgress: Double {
+        guard let end, focusDuration > 0 else { return finished ? 1 : 0 }
+        return min(1, max(0, 1 - end.timeIntervalSince(now) / focusDuration))
+    }
+
+    func start(minutes: Int, at date: Date = Date()) {
+        guard minutes > 0 else { return }
+        pomodoro=false
+        resting=false
+        now = date
+        finished = false
+        completionUntil = nil
+        focusDuration = Double(minutes) * 60
+        end = date.addingTimeInterval(focusDuration)
+    }
+
+    func reset() {
+        pomodoro=false
+        resting=false
+        end = nil
+        finished = false
+        completionUntil = nil
+    }
+
+    func tick(at date: Date = Date()) {
+        now = date
+        if let end, date >= end {
+            if pomodoro && !resting {
+                resting=true
+                focusDuration=300
+                self.end=end.addingTimeInterval(300)
+                if self.end! > date { return }
+            }
+            self.end = nil
+            finished = true
+            completionUntil = date.addingTimeInterval(3)
+        } else if let completionUntil, date >= completionUntil {
+            reset()
+        }
+    }
+
+}
+
+enum IslandWidth: String, CaseIterable {
+    case small = "Small", medium = "Medium", large = "Large"
+    enum Mode: String {
+        case collapsed = "IslandCollapsedWidth"
+        case expanded = "IslandExpandedWidth"
+    }
+
+    static func saved(_ mode: Mode, in defaults: UserDefaults = .standard) -> Self {
+        // Leave the previous shared preference untouched for either mode without an override.
+        let value = defaults.string(forKey: mode.rawValue) ?? defaults.string(forKey: "IslandWidth")
+        return Self(rawValue: value ?? "") ?? .medium
+    }
+
+    var compact: CGFloat {
+        switch self {
+        case .small: 178
+        case .medium: DesktopModule.dynamicIslandFrame.width
+        case .large: 270
+        }
+    }
+    var card: CGFloat {
+        switch self {
+        case .small: 194
+        case .medium: 224
+        case .large: 280
+        }
+    }
+    var grid: CGFloat {
+        let count = CGFloat(IslandDashboardModule.columns)
+        return count * card + (count - 1) * IslandDashboardModule.cardSpacing
+    }
+}
+
+enum IslandPlacement {
+    static let edgeInset: CGFloat = 1
+    static let notchShoulderWidth: CGFloat = 9
+    static let expandedNotchGutter: CGFloat = 13
+
+    static func frame(for size: CGSize, in screen: CGRect, scale: CGFloat, cameraInset: CGFloat,
+                      notch: Bool = false) -> CGRect {
+        let top = notch ? screen.maxY : screen.maxY - cameraInset - 10 / scale + edgeInset
+        let width = min(size.width + 2 * edgeInset, screen.width)
+        let height = min(size.height + edgeInset + (notch ? cameraInset : edgeInset), top - screen.minY)
+        let x = ((screen.midX - width / 2) * scale).rounded() / scale
+        return CGRect(x: x, y: top - height, width: width, height: height)
+    }
+}
+
+struct IslandOutline: Shape {
+    let notch: Bool
+    let expanded: Bool
+    var corner: CGFloat = StudioSettings.defaultCornerRadius
+
+    func path(in rect: CGRect) -> Path {
+        guard notch else {
+            return RoundedRectangle(cornerRadius: expanded ? corner : min(corner,20), style: .continuous).path(in: rect)
+        }
+        let shoulder = min(IslandPlacement.notchShoulderWidth + (expanded ? IslandPlacement.expandedNotchGutter : 0),
+                           rect.height / 4, rect.width / 6)
+        let radius = min(expanded ? corner : min(corner,17), rect.height / 2, (rect.width - 2 * shoulder) / 2)
+        let left = rect.minX + shoulder
+        let right = rect.maxX - shoulder
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addQuadCurve(to: CGPoint(x: right, y: rect.minY + shoulder),
+                          control: CGPoint(x: right, y: rect.minY))
+        path.addArc(tangent1End: CGPoint(x: right, y: rect.maxY),
+                    tangent2End: CGPoint(x: left, y: rect.maxY), radius: radius)
+        path.addArc(tangent1End: CGPoint(x: left, y: rect.maxY),
+                    tangent2End: CGPoint(x: left, y: rect.minY + shoulder), radius: radius)
+        path.addLine(to: CGPoint(x: left, y: rect.minY + shoulder))
+        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.minY),
+                          control: CGPoint(x: left, y: rect.minY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct IslandPageMotion: ViewModifier, Animatable {
+    @ObservedObject var state: IslandModuleState
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let forward = state.swipeForward
+        let offset = progress * (forward == false ? -1 : 1)
+        let distance = abs(progress)
+        return content.visualEffect { view, geometry in
+            view.offset(x: forward == nil ? 0 : geometry.size.width * offset,
+                        y: forward == nil ? 5 * distance : 0)
+                .opacity(forward == nil ? 1 - distance : 1)
+        }
+    }
+}
+
+// A single vector shape moves with the header during animated card reordering.
+struct IslandGripDots: Shape {
+    func path(in rect: CGRect) -> Path {
+        let diameter = min(rect.width, rect.height) / 4
+        var path = Path()
+        for row in 0..<3 {
+            for column in 0..<3 {
+                let x = rect.minX + CGFloat(column) * (rect.width - diameter) / 2
+                let y = rect.minY + CGFloat(row) * (rect.height - diameter) / 2
+                path.addEllipse(in: CGRect(x: x, y: y, width: diameter, height: diameter))
+            }
+        }
+        return path
+    }
+}
+
+private struct IslandModuleView: View {
+    @ObservedObject var state: IslandModuleState
+    let clipboard: IslandClipboard
+    @ObservedObject var playback: IslandPlayback
+    @ObservedObject var weather: IslandWeather
+    @ObservedObject var bitcoin: IslandBitcoin
+    @ObservedObject var news: IslandNews
+    let selfie: IslandSelfieCamera
+    @AppStorage(IslandRestStyle.key) private var restStyle = IslandRestStyle.calendar
+    @State private var hovering: IslandDashboardModule?
+    @AppStorage("IslandOpacity") private var opacity = 1.0
+    @AppStorage("IslandMotion") private var motion = true
+    @AppStorage("IslandAccent") private var accentName = "Orange"
+    @AppStorage(IslandTheme.key) private var selectedTheme = IslandTheme.standard
+    @AppStorage("StudioCorner") private var corner = StudioSettings.defaultCornerRadius
+    @ObservedObject private var live = IslandLive.shared
+    @AppStorage("ShowTransfer") private var showTransfer=true
+    @AppStorage("StudioGlass") private var glass = 1.0
+    private var theme:IslandTheme { StudioSettings.effective(selectedTheme,at:state.now) }
+    @AppStorage(GardenProgress.key) private var gardenData = Data()
+    @State private var reminderHover=false
+    private var highlight: Color { theme.accent ?? IslandOptions.color(accentName) }
+    let paste: (IslandClipboard.Clip) -> Bool
+    let jump: (Int) -> Void
+    @State private var chooser: IslandDashboardModule?
+    @Namespace private var artworkMotion
+    @GestureState private var cardDrag: CardDrag?
+
+    private struct CardDrag {
+        let module: IslandDashboardModule
+        let translation: CGSize
+    }
+    let keepOpen: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var systemReduced
+    private var reduceMotion: Bool { systemReduced || !motion }
+    let openCompact: () -> Void
+    let toggle: () -> Void
+    let togglePin: () -> Void
+    let interactionChanged: (Bool) -> Void
+    let select: (IslandPage) -> Void
+    let changeModules: ([IslandDashboardModule]) -> Void
+    let removeFile: (FileLink) -> Void
+
+    var body: some View {
+        Group {
+            if state.expanded {
+                GeometryReader { geometry in
+                    let footerHeight = IslandDashboardModule.footerHeight
+                    VStack(spacing: 0) {
+                        ZStack {
+                            expandedPage
+                                .frame(width: geometry.size.width, height: max(0, geometry.size.height - footerHeight))
+                                .id(state.page)
+                                .transition(pageTransition)
+                        }
+                        .clipped()
+                        navigation.frame(width: geometry.size.width, height: footerHeight)
+                    }
+                }
+            } else {
+                compactPill
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.top, state.notchContentInset)
+        .padding(.horizontal, state.notch && state.expanded ? IslandPlacement.expandedNotchGutter : 0)
+        .background { IslandSurface(theme: theme, notch: state.notch) }
+        .overlay {
+            if state.dropTargeted {
+                outline.stroke(highlight.opacity(0.9), lineWidth: 3)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay {
+            if !state.expanded, state.end != nil {
+                outline.trim(from:0,to:state.focusProgress)
+                    .stroke(state.resting ? Color.mint : highlight,style:StrokeStyle(lineWidth:4,lineCap:.round))
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment:.bottom) {
+            if showTransfer, let progress=live.progress {
+                GeometryReader { bounds in
+                    Capsule().fill(highlight).frame(width:bounds.size.width * progress,height:3)
+                }.frame(height:3).padding(.horizontal,22).allowsHitTesting(false)
+            }
+        }
+        .clipShape(outline)
+        .opacity(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : opacity)
+        .tint(highlight)
+        .padding([.horizontal, .bottom], IslandPlacement.edgeInset)
+        .padding(.top, state.notch ? 0 : IslandPlacement.edgeInset)
+        .environment(\.colorScheme, .dark)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.19), value: state.page)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: state.expanded)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: state.dropTargeted)
+    }
+
+    private var pageTransition: AnyTransition {
+        guard !reduceMotion else { return .identity }
+        let stationary = IslandPageMotion(state: state, progress: 0)
+        return .asymmetric(
+            insertion: .modifier(active: IslandPageMotion(state: state, progress: 1), identity: stationary),
+            removal: .modifier(active: IslandPageMotion(state: state, progress: -1), identity: stationary)
+        )
+    }
+
+    private var compactPill: some View {
+        let drop = state.dropTargeted || state.dropConfirmation != nil
+        let focus = state.finished || state.end != nil
+        let showingTrack = showsCompactTrack && !drop && !focus
+        let garden = GardenProgress(data: gardenData)
+        let sprout = state.dashboardSelection.contains(.garden) && garden.started != nil &&
+            garden.reminders && garden.canWater(state.now) && !reminderHover
+        let idle = IslandRestContent(style: StudioSettings.rotated(restStyle,at:state.now), date: state.now, weather: weather.forecast?.current,
+                                     city: weather.place?.name, weatherStale: weather.unavailable,
+                                     quote: bitcoin.tickerQuote, quoteStale: bitcoin.tickerStale,
+                                     batteries: state.batteries, accent: highlight)
+        return Button(action: openCompact) {
+            Group {
+                if let notice=live.notice, !drop {
+                    NoticeView(notice:notice)
+                } else if showingTrack, let track = playback.track {
+                    HStack(spacing: 8) {
+                        artwork(width: 26, height: 24)
+                        IslandTrackMarquee(text: track.compactTitle, playing: track.playing)
+                        IslandWaveform(playing: track.playing)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .padding(.horizontal, 19)
+                } else if !drop && !focus {
+                    HStack(spacing: 5) {
+                        if sprout {
+                            Image(systemName: "leaf.fill").font(.system(size: 12)).foregroundStyle(.mint)
+                        }
+                        idle
+                    }
+                    .padding(.horizontal, state.collapsedWidth == .small ? 12 : 0)
+                    .padding(.trailing, state.collapsedWidth == .small && reminderHover ? 20 : 0)
+                } else {
+                    Text(headline).lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()
+                        .padding(.horizontal, drop || focus ? 49 : 16)
+                        .frame(maxWidth: .infinity)
+                        .overlay(alignment: .leading) {
+                            Group {
+                                if state.dropTargeted {
+                                    Image(systemName: "tray.and.arrow.down.fill").foregroundStyle(highlight)
+                                } else if state.dropConfirmation != nil || state.finished {
+                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(highlight)
+                                } else if state.end != nil {
+                                    focusRing.frame(width: 17, height: 17)
+                                }
+                            }
+                            .frame(width: 26, height: 24)
+                            .padding(.leading, 19)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 13, weight: .semibold))
+        .accessibilityLabel(drop ? "Open Tray" : focus ? "Open Focus controls" :
+                            "Expand Dynamic Island")
+        .accessibilityValue(live.notice?.text ?? (drop || focus || showingTrack ? headline : idle.summary))
+        .onHover { reminderHover=$0 }
+        .overlay(alignment:.trailing) {
+            if reminderHover && !drop && !focus && !showingTrack && live.notice == nil {
+                Button { Agenda.shared.quickAdd() } label:{
+                    Image(systemName:"plus").font(.system(size:11,weight:.semibold)).frame(width:22,height:22).background(.black.opacity(0.75),in:Circle())
+                }.buttonStyle(.plain).padding(.trailing,12).help("New Reminder")
+            }
+        }
+        .overlay(alignment: .leading) {
+            if showingTrack && live.notice == nil {
+                Button { select(.playback); keepOpen() } label: {
+                    Color.clear.frame(width: 36, height: 36).contentShape(Rectangle())
+                }.buttonStyle(.plain).padding(.leading, 14).accessibilityLabel("Open playback controls")
+            }
+        }
+    }
+
+    private var focusRing: some View {
+        ZStack {
+            Circle().strokeBorder(highlight.opacity(0.24), lineWidth: 2)
+            Circle().inset(by: 1).trim(from: 0, to: state.focusProgress)
+                .stroke(highlight, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Image(systemName: "timer").font(.system(size: 8, weight: .semibold)).foregroundStyle(highlight)
+        }
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func artwork(width: CGFloat, height: CGFloat) -> some View {
+        let cover = IslandCover(playback: playback)
+        if reduceMotion {
+            cover.frame(width: width, height: height)
+        } else {
+            cover.matchedGeometryEffect(id: "Playback artwork", in: artworkMotion)
+                .frame(width: width, height: height)
+                .transition(.identity)
+        }
+    }
+
+    @ViewBuilder
+    private var expandedPage: some View {
+        switch state.page {
+        case .status:
+            GeometryReader { geometry in
+                let width = state.dashboardContentWidth
+                let height = state.dashboardContentHeight
+                ZStack {
+                    Group {
+                        if width <= geometry.size.width && height <= geometry.size.height {
+                            dashboardCards
+                                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+                        } else {
+                            let axes: Axis.Set = width > geometry.size.width
+                                ? (height > geometry.size.height ? [.horizontal, .vertical] : .horizontal)
+                                : .vertical
+                            ScrollView(axes) { dashboardCards }
+                        }
+                    }
+                    .id(state.dashboardGroup)
+                    .transition(pageTransition)
+                }
+                .clipped()
+                .animation(reduceMotion || state.swipeForward == nil ? nil : .easeInOut(duration: 0.24),
+                           value: state.dashboardGroup)
+            }
+        case .tray:
+            IslandTrayView(files: state.files, remove: removeFile, keepOpen: keepOpen)
+        case .clipboard:
+            IslandClipboardView(clipboard: clipboard, horizontalInset: state.dashboardHorizontalInset + 6, paste: paste)
+        case .camera:
+            selfieCamera(horizontalInset: 0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, state.dashboardHorizontalInset)
+                .padding(.top, IslandDashboardModule.dashboardInset)
+        case .focus:
+            focusControls
+        case .playback:
+            playbackControls
+                .frame(width: state.expandedWidth.card, height: 160)
+                .background(cardBackground(.playback), in: RoundedRectangle(cornerRadius: IslandDashboardModule.cardRadius))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var dashboardCards: some View {
+        let modules = state.dashboardModules
+        let preview = previewModules(modules)
+        let slots = CardLayout.slots(modules,wide:state.wide)
+        let next = CardLayout.slots(preview,wide:state.wide)
+        let width = state.expandedWidth.card
+        let height = IslandDashboardModule.cardHeight
+        let columns = IslandDashboardModule.columns
+        let spacing = IslandDashboardModule.cardSpacing
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array(modules.enumerated()), id: \.element) { index, module in
+                let dragging = cardDrag?.module == module
+                let previewIndex = preview.firstIndex(of: module) ?? index
+                let slot = dragging ? slots[index] : next[previewIndex]
+                let span = state.wide.contains(module) ? width + spacing : 0
+                let custom = CardLayout.override(module)
+                let offset = dragging ? cardDrag?.translation ?? .zero : .zero
+                let radius = min(IslandDashboardModule.cardRadius,corner)
+                dashboardCard(module)
+                    .tint(custom?.accent ?? highlight)
+                    .frame(height: height - IslandDashboardModule.headerHeight)
+                    .padding(.top, IslandDashboardModule.headerHeight)
+                    .frame(width: width + span, height: height)
+                    .background(alignment: .center) {
+                        ZStack {
+                            if let custom {
+                                IslandSurface(theme:custom,notch:false)
+                                Color.black.opacity(0.25)
+                            } else { CardArtwork.surface(module, fallback: cardBackground(module)) }
+                            if module == .playback, playback.track != nil {
+                                IslandCover(playback: playback).blur(radius: 32).opacity(0.16)
+                            }
+                            LinearGradient(colors: [.white.opacity(0.045), .clear], startPoint: .top, endPoint: .bottom)
+                        }.opacity(CardArtwork.stationery(module) ? 0.85 + glass * 0.15 : glass)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: radius))
+                    .overlay(alignment: .top) { cardHeader(module, index: index) }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: radius)
+                            .strokeBorder(LinearGradient(colors: [.white.opacity(dragging ? 0.26 : 0.12), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom))
+                            .allowsHitTesting(false)
+                    }
+                    .onHover { inside in
+                        if inside { hovering = module } else if hovering == module { hovering = nil }
+                    }
+                    // Keep the header, grip and border together as a card moves between rows.
+                    .compositingGroup()
+                    .scaleEffect(dragging && !reduceMotion ? 1.025 : 1)
+                    .shadow(color: .black.opacity(dragging ? 0.48 : 0), radius: 9, x: 0, y: 5)
+                    .offset(x: CGFloat(slot % columns) * (width + spacing) + offset.width,
+                            y: CGFloat(slot / columns) * (height + spacing) + offset.height)
+                    .zIndex(dragging ? 1 : 0)
+                    .animation(reduceMotion || dragging ? nil : .easeOut(duration: 0.15), value: previewIndex)
+            }
+        }
+        .frame(width: state.expandedWidth.grid,
+               height: IslandDashboardModule.gridHeight(rows: state.dashboardRows),
+               alignment: .topLeading)
+        .padding(.horizontal, state.dashboardHorizontalInset)
+        .padding(.vertical, IslandDashboardModule.dashboardInset)
+        .onChange(of: cardDrag != nil) { _, dragging in
+            interactionChanged(dragging || chooser != nil)
+            (dragging ? NSCursor.closedHand : NSCursor.arrow).set()
+        }
+        .onChange(of: chooser != nil) { _, showing in
+            interactionChanged(showing || cardDrag != nil)
+        }
+        .onDisappear {
+            if cardDrag != nil || chooser != nil { interactionChanged(false) }
+            chooser = nil
+            NSCursor.arrow.set()
+        }
+    }
+
+    private func headerInk(_ module: IslandDashboardModule) -> Color {
+        if let custom=CardLayout.override(module) { return custom.accent ?? .white }
+        return switch module {
+        case .garden: CardArtwork.color(GardenProgress.phase(state.now) == 2 ? 0xffedbb : 0x273354)
+        case .notepad: IslandNotepadCard.ink
+        case .news: IslandNewsCard.ink
+        default: CardArtwork.ink(module) ?? theme.accent ?? .white
+        }
+    }
+
+    private func cardHeader(_ module: IslandDashboardModule, index: Int) -> some View {
+        let ink = headerInk(module)
+        return HStack(spacing: 0) {
+            cardGrip(module, index: index)
+            Text(module.rawValue)
+                .font(.system(size: 13, weight: .semibold, design: module == .monitor ? .monospaced : module == .worldClock ? .serif : .rounded))
+                .foregroundStyle(ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button {
+                chooser = chooser == module ? nil : module
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: IslandDashboardModule.gripSize, weight: .semibold))
+                    .foregroundStyle(ink.opacity(hovering == module ? 0.92 : 0.48))
+                    .frame(width: IslandDashboardModule.headerHeight, height: IslandDashboardModule.headerHeight)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Choose, hide or manage cards")
+            .accessibilityLabel("Replace \(module.rawValue) card")
+            .popover(isPresented: Binding(
+                get: { chooser == module },
+                set: { if !$0, chooser == module { chooser = nil } }
+            ), arrowEdge: .bottom) {
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Button {
+                            chooser = nil
+                            DispatchQueue.main.async {
+                                (NSApp.delegate as? DesktopModulesApp)?.hideCard(module)
+                            }
+                        } label: {
+                            Label("Hide this card", systemImage: "eye.slash")
+                                .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }.disabled(state.dashboardSelection.count <= 1)
+                        .help(state.dashboardSelection.count <= 1 ? "Keep at least one card on" : "Restore this card in Settings → Cards")
+                        Button {
+                            chooser = nil
+                            DispatchQueue.main.async {
+                                (NSApp.delegate as? DesktopModulesApp)?.showCardSettings()
+                            }
+                        } label: {
+                            Label("Manage cards…", systemImage: "slider.horizontal.3")
+                                .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                    }.buttonStyle(.plain).font(.system(size: 12)).padding(.horizontal, 14).padding(.vertical, 7)
+                    Divider()
+                ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(state.dashboardSelection) { option in
+                        Button {
+                            chooser = nil
+                            let cards = IslandDashboardModule.replacing(state.dashboardModules, at: index, with: option)
+                            if cards != state.dashboardModules { changeModules(cards) }
+                        } label: {
+                            HStack {
+                                Text(option.rawValue)
+                                Spacer()
+                                if option == module {
+                                    Image(systemName: "checkmark").accessibilityHidden(true)
+                                } else if state.dashboardModules.contains(option) {
+                                    Image(systemName: "arrow.left.arrow.right").accessibilityLabel("Swap cards")
+                                }
+                            }
+                            .frame(minHeight: 22)
+                            .padding(.horizontal, 7)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(option == module)
+                    }
+                }
+                .font(.system(size: 12))
+                .foregroundStyle(.white)
+                .padding(7)
+                }.frame(height:min(260,CGFloat(state.dashboardSelection.count)*25+16))
+                }.frame(width: 190)
+                .background(Color(red: 0.11, green: 0.12, blue: 0.15))
+                .preferredColorScheme(.dark)
+            }
+        }
+        .frame(height: IslandDashboardModule.headerHeight)
+    }
+
+    private func cardGrip(_ module: IslandDashboardModule, index: Int) -> some View {
+        let ink = headerInk(module)
+        return IslandGripDots()
+            .fill(ink.opacity(module == .notepad ? 0.52 : 0.48))
+            .frame(width: IslandDashboardModule.gripSize, height: IslandDashboardModule.gripSize)
+            .padding(IslandDashboardModule.gripInset)
+            .contentShape(Rectangle())
+            .help("Drag to reorder \(module.rawValue)")
+            .onHover { inside in
+                guard cardDrag == nil else { return }
+                (inside ? NSCursor.openHand : NSCursor.arrow).set()
+            }
+            .gesture(
+                DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                    .updating($cardDrag) { value, drag, _ in
+                        drag = CardDrag(module: module, translation: value.translation)
+                    }
+                    .onEnded { value in
+                        let destination = CardLayout.destination(state.dashboardModules,from:index,delta:value.translation,wide:state.wide,cardWidth:state.expandedWidth.card)
+                        moveModule(from: index, to: destination)
+                    }
+            )
+            .accessibilityLabel("Reorder \(module.rawValue)")
+            .accessibilityAction(named: "Move Left") { moveModule(from: index, to: index - 1) }
+            .accessibilityAction(named: "Move Right") { moveModule(from: index, to: index + 1) }
+            .accessibilityAction(named: "Move Up") { moveModule(from: index, to: index - IslandDashboardModule.columns) }
+            .accessibilityAction(named: "Move Down") { moveModule(from: index, to: index + IslandDashboardModule.columns) }
+    }
+
+    private func previewModules(_ modules: [IslandDashboardModule]) -> [IslandDashboardModule] {
+        guard let cardDrag, let index = modules.firstIndex(of: cardDrag.module) else { return modules }
+        let destination = CardLayout.destination(modules,from:index,delta:cardDrag.translation,wide:state.wide,cardWidth:state.expandedWidth.card)
+        let moved = IslandDashboardModule.moving(modules, from: index, to: destination)
+        return CardLayout.pages(moved,rows:state.dashboardRows,wide:state.wide).count == 1 ? moved : modules
+    }
+
+    private func cardBackground(_ module: IslandDashboardModule) -> Color {
+        switch module {
+        case .weather: weather.forecast?.current.isDay == 0 ? Color(red: 0.08, green: 0.12, blue: 0.26) : IslandWeatherView.cardColor(for: weather.forecast?.current.code)
+        case .garden: GardenProgress.sky(state.now)
+        case .notepad: IslandNotepadCard.paper
+        case .news: IslandNewsCard.paper
+        default: theme.panel
+        }
+    }
+
+    @ViewBuilder
+    private func dashboardCard(_ module: IslandDashboardModule) -> some View {
+        switch module {
+        case .playback:
+            playbackControls
+        case .battery:
+            deviceStatus
+        case .weather:
+            IslandWeatherView(weather: weather) {
+                NSApp.activate()
+                keepOpen()
+            }
+        case .calculator:
+            IslandCalculatorCard(calculator: $state.calculator)
+        case .notepad:
+            IslandNotepadCard {
+                NSApp.activate()
+                keepOpen()
+            }
+        case .worldClock:
+            IslandWorldClockCard(now: state.now)
+        case .bitcoin:
+            IslandBitcoinCard(bitcoin: bitcoin)
+        case .news:
+            IslandNewsCard(news: news, now: state.now, activateEditor: {
+                NSApp.activate()
+                keepOpen()
+            }, interactionChanged: interactionChanged)
+        case .selfieCamera:
+            selfieCamera()
+        case .calendar, .monitor, .launch, .reminders, .downloads, .stocks, .packages, .convert, .capture, .habits, .photos, .internet:
+            UtilityCard(module:module,now:state.now,keepOpen:keepOpen)
+        case .blockfall:
+            BlockfallCard(session: state.blocks, wide: state.wide.contains(.blockfall), keepOpen: keepOpen)
+        case .garden:
+            PixelGardenCard(now: state.now, code: weather.unavailable ? 0 : (weather.forecast?.current.code ?? 0),
+                southern: (weather.place?.latitude ?? 0) < 0, animate: !reduceMotion && state.presented,
+                interaction: interactionChanged)
+        case .life:
+            LifeCard(session: state.life, wide: state.wide.contains(.life))
+        case .wordClues:
+            IslandWordCluesCard(day: IslandWordPuzzle.day(for: state.now)) {
+                NSApp.activate()
+                keepOpen()
+            }
+        }
+    }
+
+    private func selfieCamera(horizontalInset: CGFloat = 10) -> some View {
+        IslandSelfieCameraCard(presented: state.presented, keepOpen: {
+            NSApp.activate()
+            keepOpen()
+        }, camera: selfie, horizontalInset: horizontalInset)
+    }
+
+    private func moveModule(from index: Int, to newIndex: Int) {
+        let modules = IslandDashboardModule.moving(state.dashboardModules, from: index, to: newIndex)
+        if modules != state.dashboardModules { changeModules(modules) }
+    }
+
+    private var deviceStatus: some View {
+        Group {
+            if state.batteries.isEmpty {
+                Label("No battery data", systemImage: "battery.0")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if state.batteries.count == 1, let battery = state.batteries.first {
+                batteryReading(battery, prominent: true)
+                    .padding(.horizontal, 15)
+                    .padding(.bottom, 6)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 2), spacing: 7) {
+                    ForEach(state.batteries.prefix(4)) { battery in
+                        batteryReading(battery, prominent: false)
+                            .padding(.horizontal, 6)
+                            .frame(height: 43)
+                            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+                .padding(.horizontal, 10)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.top, 7)
+                .padding(.bottom, 10)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func batteryReading(_ battery: IslandBattery, prominent: Bool) -> some View {
+        VStack(alignment: .leading, spacing: prominent ? 12 : 0) {
+            HStack(spacing: prominent ? 12 : 5) {
+                Image(systemName: battery.icon)
+                    .font(.system(size: prominent ? 30 : 17, weight: .medium))
+                    .foregroundStyle(battery.accent)
+                    .frame(width: prominent ? 39 : 20)
+                VStack(alignment: .leading, spacing: prominent ? 4 : 1) {
+                    Text(battery.cardName)
+                        .font(.system(size: prominent ? 14 : 10, weight: .medium))
+                        .lineLimit(prominent ? 2 : 1)
+                        .minimumScaleFactor(0.85)
+                    HStack(spacing: prominent ? 7 : 4) {
+                        Text("\(battery.percent)%")
+                            .font(.system(size: prominent ? 32 : 14, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                        if battery.charging {
+                            Image(systemName: "bolt.fill")
+                                .font(.system(size: prominent ? 18 : 11, weight: .semibold))
+                        } else if battery.percent <= 20 {
+                            Image(systemName: "exclamationmark.circle.fill").font(.caption2)
+                        }
+                    }
+                    .foregroundStyle(battery.accent)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if prominent {
+                GeometryReader { geometry in
+                    Capsule().fill(.white.opacity(0.12))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(battery.accent)
+                                .frame(width: geometry.size.width * CGFloat(battery.percent) / 100)
+                        }
+                }
+                .frame(height: 6)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: battery.percent)
+        .help(battery.name + (battery.charging ? " • Charging" : "") + ((battery.minutes ?? 0) > 0 ? " • \(battery.minutes ?? 0) min " + (battery.charging ? "to full" : "remaining") : ""))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(battery.name), \(battery.percent) percent")
+        .accessibilityValue(battery.charging ? "Charging" : "")
+    }
+
+    private var playbackControls: some View {
+        IslandPlaybackView(playback: playback, interactionChanged: interactionChanged) {
+            artwork(width: 56, height: 56)
+        }
+    }
+
+    private var focusControls: some View {
+        VStack(spacing: 10) {
+            if state.finished {
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 31)).foregroundStyle(highlight)
+                    .accessibilityHidden(true)
+            } else if state.end != nil {
+                focusRing.frame(width: 30, height: 30)
+            }
+            if state.pomodoro && !state.finished { Text(state.resting ? "Break" : "Pomodoro").foregroundStyle(.secondary) }
+            Text(state.finished ? "Focus complete" : state.end != nil ? state.remaining : "Focus")
+                .font(.system(size: 24, weight: .semibold)).monospacedDigit()
+            if state.end != nil || state.finished {
+                Button(state.finished ? "Dismiss" : "Stop Focus", action: state.reset)
+            } else {
+                HStack(spacing: 10) {
+                    Button("Pomodoro • 25 + 5") { state.startPomodoro() }
+                    ForEach([5, 15, 25], id: \.self) { minutes in
+                        Button("\(minutes) minutes") { state.start(minutes: minutes) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var navigation: some View {
+        let edgeButtonWidth: CGFloat = 28
+        let focusButtonWidth: CGFloat = 24
+        let controlSpacing: CGFloat = 6
+        let iconInset = state.dashboardHorizontalInset + 4
+        return HStack(spacing: 10) {
+            ForEach(IslandPage.tabs) { page in
+                Button { select(page) } label: {
+                    Image(systemName: page.icon)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(state.page == page ? highlight : .white.opacity(0.48))
+                        .frame(width: edgeButtonWidth, height: 31)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(page.rawValue)
+                .accessibilityLabel(page.rawValue)
+                .accessibilityAddTraits(state.page == page ? .isSelected : [])
+            }
+            if let message = state.dropConfirmation {
+                Label(message, systemImage: "checkmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.82))
+                    .lineLimit(1)
+                    .frame(maxWidth: 132, alignment: .leading)
+                    .padding(.leading, 12)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        .padding(.leading, iconInset)
+        .padding(.trailing, focusButtonWidth + 2 * (edgeButtonWidth + controlSpacing) + iconInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .overlay(alignment: .center) {
+            if state.page == .status && state.dashboardGroupCount > 1 {
+                HStack(spacing: 0) {
+                    ForEach(0..<state.dashboardGroupCount, id: \.self) { index in
+                        Button { jump(index) } label: {
+                            Circle().fill(index == state.dashboardGroup ? highlight : .white.opacity(0.32))
+                                .frame(width: 6, height: 6)
+                                .frame(width:min(18,300/CGFloat(state.dashboardGroupCount)),height:30).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        .accessibilityLabel("Card page \(index + 1) of \(state.dashboardGroupCount)")
+                        .accessibilityAddTraits(index == state.dashboardGroup ? .isSelected : [])
+                    }
+                }
+            }
+        }
+        .overlay(alignment: .trailing) {
+            HStack(spacing: controlSpacing) {
+                Button { select(state.page == .focus ? .status : .focus) } label: {
+                    Image(systemName: state.finished ? "checkmark.circle.fill" : "timer")
+                        .foregroundStyle(state.page == .focus || state.end != nil || state.finished ? highlight : .secondary)
+                        .frame(width: focusButtonWidth, height: 28)
+                }
+                .buttonStyle(.plain)
+                .help("Focus timer")
+                .accessibilityLabel("Focus timer")
+                Button(action: togglePin) {
+                    Image(systemName: state.pinned ? "pin.fill" : "pin")
+                        .foregroundStyle(state.pinned ? highlight : .secondary)
+                        .frame(width: edgeButtonWidth, height: 28)
+                }
+                .buttonStyle(.plain)
+                .help(state.pinned ? "Unpin Island" : "Pin Island")
+                .accessibilityLabel(state.pinned ? "Unpin Island" : "Pin Island")
+                Button(action: toggle) {
+                    Image(systemName: "chevron.up")
+                        .foregroundStyle(.secondary)
+                        .frame(width: edgeButtonWidth, height: 28)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Collapse Dynamic Island")
+            }
+            .padding(.trailing, iconInset)
+        }
+        .background(alignment: .top) {
+            theme.panel
+                .overlay(alignment: .top) {
+                    Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
+                        .padding(.horizontal, state.dashboardHorizontalInset)
+                }
+        }
+    }
+
+    private var outline: IslandOutline {
+        IslandOutline(notch: state.notch, expanded: state.expanded, corner:corner)
+    }
+
+    private var showsCompactTrack: Bool {
+        guard let track = playback.track else { return false }
+        return track.playing || state.compactRetainsPlayback
+    }
+
+    private var headline: String {
+        if state.dropTargeted { return "Add to Tray" }
+        if let confirmation = state.dropConfirmation { return confirmation }
+        if state.finished { return "Focus complete" }
+        if state.end != nil { return (state.resting ? "Break " : "") + state.remaining }
+        if showsCompactTrack, let track = playback.track { return track.compactTitle }
+        return state.now.formatted(date: .omitted, time: .shortened)
+    }
+}
+
+private final class IslandHostingView<Content: View>: NSHostingView<Content> {
+    var onFilesDropped: (([URL]) -> Void)?
+    var onHover: ((Bool) -> Void)?
+    var onDropTarget: ((Bool) -> Void)?
+    var onHorizontalSwipe: ((Bool, Bool) -> Bool)?
+    private var swipeDistance: CGFloat = 0
+    private var handledSwipe = false
+    private var lastScrollTimestamp: TimeInterval = 0
+    private var hoverTracking: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverTracking { removeTrackingArea(hoverTracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited],
+                                  owner: self)
+        addTrackingArea(area)
+        hoverTracking = area
+    }
+
+    func handleHorizontalScroll(_ event: NSEvent) -> Bool {
+        if event.phase == .began || (event.phase == [] && event.momentumPhase == []
+                                    && event.timestamp - lastScrollTimestamp > 0.22) {
+            swipeDistance = 0
+            handledSwipe = false
+        }
+        lastScrollTimestamp = event.timestamp
+        if handledSwipe { return true }
+        guard event.momentumPhase == [],
+              event.phase == [] || event.phase == .began || event.phase == .changed,
+              abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) * 1.5 else {
+            return false
+        }
+        swipeDistance += event.scrollingDeltaX
+        if abs(swipeDistance) >= (event.hasPreciseScrollingDeltas ? 35 : 1) {
+            let point = convert(event.locationInWindow, from: nil)
+            let distanceFromBottom = isFlipped ? bounds.maxY - point.y : point.y - bounds.minY
+            let overFooter = distanceFromBottom <= IslandDashboardModule.footerHeight + IslandPlacement.edgeInset
+            handledSwipe = onHorizontalSwipe?(swipeDistance > 0, overFooter) == true
+            swipeDistance = 0
+            return handledSwipe
+        }
+        return true
+    }
+
+    override func mouseEntered(with event: NSEvent) { onHover?(true) }
+    override func mouseExited(with event: NSEvent) { onHover?(false) }
+
+    @objc private func addReminder() { Agenda.shared.quickAdd() }
+    override func menu(for event: NSEvent) -> NSMenu? {
+        if let existing = super.menu(for: event) { return existing }
+        let menu = NSMenu()
+        let quick=NSMenuItem(title:"New Reminder…",action:#selector(addReminder),keyEquivalent:"")
+        quick.target=self
+        menu.addItem(quick)
+        menu.addDesktopModulesVersion()
+        return menu.items.isEmpty ? nil : menu
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) { onDropTarget?(false) }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) { onDropTarget?(false) }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let mask = sender.draggingSourceOperationMask
+        let operation: NSDragOperation = mask.contains(.link) ? .link : mask.intersection(.copy)
+        let accepted = !operation.isEmpty && !fileURLs(from: sender).isEmpty
+        onDropTarget?(accepted)
+        return accepted ? operation : []
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        draggingEntered(sender)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        onDropTarget?(false)
+        let urls = fileURLs(from: sender)
+        guard !urls.isEmpty else { return false }
+        onFilesDropped?(urls)
+        return true
+    }
+
+    private func fileURLs(from sender: NSDraggingInfo) -> [URL] {
+        sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
+            options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    }
+}
+
+private final class IslandModulePanel: NSPanel {
+    var onKey: ((NSEvent) -> Bool)?
+    var onEscape: (() -> Void)?
+    var onScroll: ((NSEvent) -> Bool)?
+    override var canBecomeKey: Bool { true }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, !(firstResponder is NSTextView), onKey?(event) == true { return }
+        if event.type == .scrollWheel, onScroll?(event) == true { return }
+        super.sendEvent(event)
+    }
+
+    override func cancelOperation(_ sender: Any?) { onEscape?() }
+}
+
+@MainActor
+final class IslandModuleController: NSObject {
+    static let hoverPreference = "IslandOpenOnHover"
+    static let rowPreference = "IslandCardRows"
+    static let notchPreference = "IslandUsesNotch"
+    static func rows(from defaults: UserDefaults = .standard) -> Int {
+        let saved = defaults.integer(forKey: rowPreference)
+        if (1...3).contains(saved) { return saved }
+        return defaults.bool(forKey: "IslandUsesTwoRows") ? 2 : 1
+    }
+    static var usesNotch: Bool { UserDefaults.standard.bool(forKey: notchPreference) }
+    static var opensOnHover: Bool {
+        UserDefaults.standard.object(forKey: hoverPreference) as? Bool ?? true
+    }
+
+    private let state = IslandModuleState()
+    private let playback = IslandPlayback()
+    private let weather = IslandWeather()
+    private let bitcoin = IslandBitcoin()
+    private let news = IslandNews()
+    private let selfie = IslandSelfieCamera()
+    private var lastWheel: TimeInterval = 0
+    private var lastPlayerPoll = Date.distantPast
+    private var lastBatteryRead = Date.distantPast
+    private func updateBattery(idle: Bool = false) {
+        guard idle || state.dashboardModules.contains(.battery),
+              Date().timeIntervalSince(lastBatteryRead) >= (idle ? 30 : 10) else { return }
+        lastBatteryRead = Date()
+        Task { [weak self] in
+            let readings = await Task.detached(priority: .utility) { IslandBattery.read() }.value
+            guard let self, readings != state.batteries else { return }
+            state.batteries = readings
+        }
+    }
+    private var hoverTask: Task<Void, Never>?
+    private var hoverTaskSuppressed = false
+    private var interacting = false
+    private var dropTask: Task<Void, Never>?
+    private var confirmingDrop: Bool { state.dropConfirmation != nil }
+    private var frameAnimation = 0
+    private var animatingFrame = false
+    private let panel = IslandModulePanel(contentRect: DesktopModule.dynamicIslandFrame,
+        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    private var clock: Timer?
+    private var module: DesktopModule
+    private var displayedFrame = CGRect.zero
+    var onChange: ((DesktopModule) -> Void)?
+
+    private let clipboard: IslandClipboard
+
+    init(module: DesktopModule, clipboard: IslandClipboard) {
+        self.module = module
+        self.clipboard = clipboard
+        super.init()
+        state.files = module.files
+        state.notch = Self.usesNotch
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.hidesOnDeactivate = false
+        panel.level = .statusBar
+        applySpaceBehavior()
+        let hostingView = IslandHostingView(rootView: IslandModuleView(state: state, clipboard: clipboard,
+            playback: playback, weather: weather, bitcoin: bitcoin, news: news, selfie: selfie,
+            paste: { [weak self] clip in self?.pastePlain(clip) ?? false },
+            jump: { [weak self] in self?.jump($0) },
+            keepOpen: { [weak self] in self?.keepDashboardOpen() },
+            openCompact: { [weak self] in self?.openCompact() },
+            toggle: { [weak self] in self?.toggleExpanded() },
+            togglePin: { [weak self] in self?.togglePin() },
+            interactionChanged: { [weak self] in self?.setInteracting($0) },
+            select: { [weak self] in self?.showPage($0, pin: false) },
+            changeModules: { [weak self] in self?.changeDashboardModules($0) },
+            removeFile: { [weak self] in self?.removeFile($0) }))
+        NotificationCenter.default.addObserver(self,selector:#selector(capturing(_:)),name:.studioCapturing,object:nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(receiveCapture(_:)),name:.studioCapture,object:nil)
+        hostingView.registerForDraggedTypes([.fileURL])
+        hostingView.onFilesDropped = { [weak self] in self?.addFiles($0) }
+        hostingView.onHorizontalSwipe = { [weak self] positiveDelta, overFooter in
+            self?.swipe(positiveDelta: positiveDelta, overFooter: overFooter) ?? false
+        }
+        hostingView.onHover = { [weak self] in self?.pointerChanged($0) }
+        hostingView.onDropTarget = { [weak self] in self?.setFileDropTarget($0) }
+        hostingView.sizingOptions = []
+        panel.contentView = hostingView
+        panel.onScroll = { [weak hostingView, weak self] event in
+            guard let self else { return false }
+            if !event.hasPreciseScrollingDeltas, event.scrollingDeltaY != 0,
+               state.expanded, state.page == .status, state.dashboardGroupCount > 1, !interacting,
+               !(panel.firstResponder is NSTextView) {
+                if event.timestamp - lastWheel > 0.18 {
+                    lastWheel = event.timestamp
+                    return swipe(positiveDelta: event.scrollingDeltaY > 0, overFooter: false)
+                }
+                return true
+            }
+            return hostingView?.handleHorizontalScroll(event) ?? false
+        }
+        panel.onKey = { [weak self] event in
+            guard let self, state.expanded else { return false }
+            let flags = event.modifierFlags.intersection([.control, .command, .option])
+            if flags == .command, let n = Int(event.charactersIgnoringModifiers ?? ""), (1...4).contains(n) {
+                showPage(IslandPage.tabs[n-1]); return true
+            }
+            if state.page == .tray && isQuickLookKey(event) {
+                NotificationCenter.default.post(name: .previewTraySelection, object: nil)
+                return true
+            }
+            guard flags.isEmpty, state.page == .status else { return false }
+            if state.dashboardModules.contains(.blockfall),
+               state.blocks.handle(event.keyCode, repeating: event.isARepeat) { return true }
+            if [123,124].contains(event.keyCode), state.dashboardGroupCount > 1 {
+                return swipe(positiveDelta: event.keyCode == 123, overFooter: false)
+            }
+            if state.dashboardModules.contains(.calculator), let key = IslandCalculator.key(event.characters ?? "") {
+                state.calculator.press(key); return true
+            }
+            return false
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(pauseBlocks),
+            name: NSWindow.didResignKeyNotification, object: panel)
+        panel.onEscape = { [weak self] in
+            guard let self, state.expanded else { return }
+            toggleExpanded()
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(placePanel),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
+
+        let timer = Timer(timeInterval: 1, target: self, selector: #selector(update),
+                          userInfo: nil, repeats: true)
+        timer.tolerance = 0.15
+        RunLoop.main.add(timer, forMode: .common)
+        clock = timer
+    }
+
+    @objc private func pauseBlocks() { state.blocks.pause() }
+
+    func setVisible(_ visible: Bool) {
+        state.presented = visible
+        if !visible { state.life.playing = false; state.blocks.pause() }
+        if visible {
+            guard !panel.isVisible else { return }
+            placePanel()
+            playback.refresh()
+            panel.orderFrontRegardless()
+        } else {
+            selfie.turnOff()
+            hoverTask?.cancel()
+            dropTask?.cancel()
+            state.dropConfirmation = nil
+            if !state.pinned { state.expanded = false }
+            state.dropTargeted = false
+            interacting = false
+            hoverTaskSuppressed = false
+            LiveMeter.shared.setActive(false)
+            panel.orderOut(nil)
+        }
+    }
+
+    func close() {
+        state.presented = false
+        state.life.playing = false
+        state.blocks.pause()
+        selfie.turnOff()
+        hoverTask?.cancel()
+        dropTask?.cancel()
+        LiveMeter.shared.setActive(false)
+        clock?.invalidate()
+        clock = nil
+        NotificationCenter.default.removeObserver(self)
+        panel.close()
+    }
+
+    func rowPreferenceChanged() {
+        state.swipeForward = nil
+        let first = state.dashboardGroupStart
+        state.expandedWidth = .saved(.expanded)
+        state.collapsedWidth = .saved(.collapsed)
+        state.dashboardRows = Self.rows()
+        state.wide = CardLayout.savedWide
+        state.locateCard(first)
+        if state.page == .status && !state.dashboardModules.contains(.selfieCamera) { selfie.turnOff() }
+        layoutPanel(animated: true)
+    }
+
+    private func applySpaceBehavior() {
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle,
+            UserDefaults.standard.bool(forKey: "HideInFullscreen") ? .fullScreenNone : .fullScreenAuxiliary]
+    }
+
+    func appearancePreferenceChanged() {
+        applySpaceBehavior()
+        state.notch = Self.usesNotch
+        layoutPanel(animated: false)
+    }
+
+    func hoverPreferenceChanged() {
+        hoverTask?.cancel()
+        if state.expanded && !state.pinned && !Self.opensOnHover && !confirmingDrop {
+            collapse()
+        }
+    }
+
+    private func openCompact() {
+        guard !state.expanded else { return }
+        if IslandLive.shared.notice?.icon=="calendar",let index=state.dashboardSelection.firstIndex(of:.calendar) {
+            state.locateCard(index)
+            showPage(.status)
+            return
+        }
+        showPage(defaultPage())
+    }
+
+    func toggleExpanded() {
+        if state.expanded {
+            collapse()
+        } else {
+            showPage(defaultPage())
+        }
+    }
+
+    private func togglePin() {
+        state.pinned.toggle()
+        if state.pinned {
+            hoverTask?.cancel()
+            panel.makeKey()
+        } else {
+            scheduleHoverClose()
+        }
+    }
+
+    private func collapse() {
+        state.blocks.pause()
+        selfie.turnOff()
+        hoverTask?.cancel()
+        state.pinned = false
+        state.swipeForward = nil
+        state.expanded = false
+        interacting = false
+        hoverTaskSuppressed = panel.frame.contains(NSEvent.mouseLocation)
+        layoutPanel(animated: true)
+    }
+
+    func preferencesChanged() {
+        let selected=state.dashboardModules.first
+        state.dashboardSelection = IslandOptions.cards
+        rowPreferenceChanged()
+        if let selected,let index=state.dashboardSelection.firstIndex(of:selected) { state.locateCard(index) }
+        appearancePreferenceChanged()
+        hoverPreferenceChanged()
+        state.objectWillChange.send()
+    }
+
+    private func jump(_ index: Int) {
+        guard index != state.dashboardGroup, (0..<state.dashboardGroupCount).contains(index) else { return }
+        state.swipeForward = index > state.dashboardGroup
+        state.blocks.pause()
+        state.dashboardGroup = index
+        updateBattery()
+        if !state.dashboardModules.contains(.selfieCamera) { selfie.turnOff() }
+    }
+
+    private func swipe(positiveDelta: Bool, overFooter: Bool) -> Bool {
+        if state.expanded {
+            guard !interacting else { return false }
+            let forward = !positiveDelta
+            if state.page == .status && !overFooter && state.dashboardGroupCount > 1 {
+                let count = state.dashboardGroupCount
+                let offset = forward ? 1 : -1
+                jump((state.dashboardGroup + offset + count) % count)
+                state.swipeForward = forward
+            } else {
+                showPage(state.page.nextTab(forward: forward), pin: false, swipeForward: forward)
+            }
+            return true
+        }
+        guard !confirmingDrop, !state.dropTargeted, state.end == nil, !state.finished,
+              playback.track?.playing == true || state.compactRetainsPlayback else { return false }
+        playback.send(positiveDelta ? .next : .previous)
+        return true
+    }
+
+    private func defaultPage() -> IslandPage {
+        if state.dropTargeted || confirmingDrop { return .tray }
+        if state.end != nil || state.finished { return .focus }
+        return IslandPage.tabs.contains(state.page) ? state.page : .status
+    }
+
+    private func pointerChanged(_ inside: Bool) {
+        hoverTask?.cancel()
+        if !inside {
+            hoverTaskSuppressed = false
+            scheduleHoverClose()
+            return
+        }
+        guard Self.opensOnHover, !hoverTaskSuppressed, !state.expanded, !state.dropTargeted, !confirmingDrop else { return }
+        hoverTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(UserDefaults.standard.integer(forKey: "HoverOpen")))
+            guard let self, !Task.isCancelled, panel.isVisible, !state.expanded, !state.dropTargeted, !confirmingDrop,
+                  panel.frame.contains(NSEvent.mouseLocation) else { return }
+            state.swipeForward = nil
+            destination = NSWorkspace.shared.frontmostApplication
+            state.page = defaultPage()
+            state.expanded = true
+            if state.page == .status { updateBattery() }
+            layoutPanel(animated: true)
+        }
+    }
+
+    private func scheduleHoverClose() {
+        hoverTask?.cancel()
+        guard state.expanded, !state.pinned, !interacting, !confirmingDrop, !state.dropTargeted,
+              !panel.frame.contains(NSEvent.mouseLocation) else { return }
+        hoverTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(UserDefaults.standard.integer(forKey: "HoverClose")))
+            guard let self, !Task.isCancelled, panel.isVisible, !state.pinned, !interacting,
+                  !confirmingDrop, !state.dropTargeted, !panel.frame.contains(NSEvent.mouseLocation) else { return }
+            collapse()
+        }
+    }
+
+    private func setInteracting(_ active: Bool) {
+        interacting = active
+        if active { hoverTask?.cancel() }
+        else { scheduleHoverClose() }
+    }
+
+    private func setFileDropTarget(_ active: Bool) {
+        guard state.dropTargeted != active else { return }
+        state.dropTargeted = active
+        if active { hoverTask?.cancel() }
+        else { scheduleHoverClose() }
+    }
+
+    private var destination: NSRunningApplication?
+    private func pastePlain(_ clip: IslandClipboard.Clip) -> Bool {
+        clipboard.copy(clip)
+        let board = NSPasteboard.general.changeCount
+        guard AXIsProcessTrusted(), let app = destination, !app.isTerminated, app != NSRunningApplication.current,
+              let down = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false) else { return false }
+        collapse()
+        guard app.activate() else { return false }
+        down.flags = .maskCommand
+        up.flags = .maskCommand
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            guard app.isActive, NSPasteboard.general.changeCount == board else { return }
+            down.postToPid(app.processIdentifier)
+            up.postToPid(app.processIdentifier)
+        }
+        return true
+    }
+
+    func showClipboard() {
+        setVisible(true)
+        showPage(.clipboard)
+    }
+
+    private func showPage(_ page: IslandPage, pin: Bool = true, swipeForward: Bool? = nil) {
+        if let app = NSWorkspace.shared.frontmostApplication, app != NSRunningApplication.current { destination = app }
+        else if !state.expanded { destination = nil }
+        if state.page != page { selfie.turnOff(); state.blocks.pause() }
+        hoverTask?.cancel()
+        if pin { state.pinned = true }
+        state.swipeForward = swipeForward
+        state.page = page
+        state.expanded = true
+        if state.page == .status { updateBattery() }
+        layoutPanel(animated: true)
+        panel.makeKey()
+    }
+
+    private func keepDashboardOpen() {
+        guard !state.pinned || !panel.isKeyWindow else { return }
+        showPage(state.page)
+    }
+
+    private func changeDashboardModules(_ modules: [IslandDashboardModule]) {
+        if !modules.contains(.selfieCamera) { selfie.turnOff() }
+        state.dashboardSelection = IslandDashboardModule.preservingHiddenSlots(visible: modules,
+            stored: state.dashboardSelection, startingAt: state.dashboardGroupStart)
+        state.dashboardGroup = min(state.dashboardGroup,state.dashboardGroupCount - 1)
+        let key = IslandDashboardModule.preference
+        let previous = IslandDashboardModule.restored(from: UserDefaults.standard.stringArray(forKey: key))
+        let completeOrder = previous + IslandDashboardModule.available.filter { !previous.contains($0) }
+        let selection = IslandDashboardModule.storedOrder(state.dashboardSelection, previous: completeOrder)
+        UserDefaults.standard.set(selection.map(\.rawValue), forKey: key)
+        showPage(.status, pin: false)
+        scheduleHoverClose()
+    }
+
+    @objc private func capturing(_ note:Notification) { panel.alphaValue = note.object as? Bool == true ? 0 : 1 }
+
+    @objc private func receiveCapture(_ note:Notification) {
+        if let url = note.object as? URL { addFiles([url]); showPage(.tray) }
+    }
+
+    private func addFiles(_ urls: [URL]) {
+        let count = module.files.count
+        module.add(urls)
+        let added = module.files.count - count
+        if added > 0 {
+            state.files = module.files
+            onChange?(module)
+        }
+        state.dropTargeted = false
+        state.dropConfirmation = added == 0 ? "Already in Tray" : added == 1 ? "1 item added" : "\(added) items added"
+        if state.expanded { showPage(.tray, pin: false) }
+        dropTask?.cancel()
+        dropTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard let self, !Task.isCancelled else { return }
+            state.dropConfirmation = nil
+            scheduleHoverClose()
+        }
+    }
+
+    private func removeFile(_ file: FileLink) {
+        module.files.removeAll { $0.id == file.id }
+        state.files = module.files
+        onChange?(module)
+    }
+
+    private var targetScreen: NSScreen? {
+        if UserDefaults.standard.bool(forKey: "FollowPointer") {
+            if state.expanded, let screen = panel.screen { return screen }
+            return NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.screens.first
+        }
+        return NSScreen.screens.first
+    }
+
+    @objc private func placePanel() { layoutPanel(animated: false) }
+
+    private func layoutPanel(animated: Bool) {
+        guard let primary = targetScreen else { return }
+        let cameraInset = primary.safeAreaInsets.top
+        let contentInset = state.notch ? cameraInset : 0
+        if state.notchContentInset != contentInset { state.notchContentInset = contentInset }
+        let collapsed = DesktopModule.dynamicIslandFrame.size
+        let cardsWidth = state.dashboardContentWidth
+        let cardsHeight = state.dashboardContentHeight + IslandDashboardModule.footerHeight
+        let notchGutters = state.notch ? 2 * IslandPlacement.expandedNotchGutter : 0
+        let width = state.expanded ? max(465, cardsWidth) + notchGutters : state.collapsedWidth.compact
+        let horizontalInsets = notchGutters + 2 * (state.dashboardHorizontalInset + IslandPlacement.edgeInset)
+        let previewWidth = max(0, min(state.expandedWidth.grid, primary.frame.width - horizontalInsets))
+        let cameraHeight = previewWidth * 0.75
+            + 2 * IslandDashboardModule.dashboardInset + IslandDashboardModule.footerHeight
+        let expandedHeight: CGFloat = switch state.page {
+        case .camera: max(cardsHeight, cameraHeight)
+        case .tray, .clipboard: max(330, cardsHeight)
+        case .playback, .focus: 222
+        default: cardsHeight
+        }
+        let height = state.expanded ? expandedHeight : collapsed.height
+        let frame = IslandPlacement.frame(for: CGSize(width: width, height: height), in: primary.frame,
+                                          scale: primary.backingScaleFactor,
+                                          cameraInset: cameraInset, notch: state.notch)
+        guard frame != displayedFrame || (!animatingFrame && frame != panel.frame) else { return }
+        displayedFrame = frame
+        frameAnimation += 1
+        let generation = frameAnimation
+        let animate = animated && UserDefaults.standard.bool(forKey: "IslandMotion") && panel.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        animatingFrame = true
+        if animate {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.27
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.24, 0.75, 0.22, 1)
+                panel.animator().setFrame(frame, display: true)
+            } completionHandler: { [weak self] in
+                Task { @MainActor in
+                    guard let self, self.frameAnimation == generation else { return }
+                    self.animatingFrame = false
+                }
+            }
+        } else {
+            panel.setFrame(frame, display: true)
+            animatingFrame = false
+        }
+    }
+
+    @objc private func update() {
+        if state.presented && !state.expanded && !animatingFrame && panel.screen != targetScreen { placePanel() }
+        guard state.presented || state.end != nil || state.finished else { return }
+        let wasFinished = state.finished
+        state.tick()
+        if state.finished && !wasFinished { NSSound.beep() }
+        if !panel.isOnActiveSpace { LiveMeter.shared.setActive(false); state.blocks.pause() }
+        if panel.isVisible && panel.isOnActiveSpace {
+            if playback.track?.playing == true || state.now.timeIntervalSince(lastPlayerPoll) >= 3 {
+                lastPlayerPoll = state.now
+                playback.refresh()
+            }
+            IslandLive.shared.update(now:state.now,playing:playback.track?.playing == true)
+            state.observePlayback(isPlaying: playback.track?.playing == true, hasTrack: playback.track != nil, at: state.now)
+            if state.atRest(playing: playback.track?.playing == true) {
+                switch StudioSettings.rotated(IslandRestStyle.saved,at:state.now) {
+                case .weather: weather.refresh()
+                case .bitcoin: bitcoin.refreshTicker()
+                case .battery: updateBattery(idle: true)
+                case .clock, .calendar: break
+                }
+            } else if state.expanded && state.page == .status {
+                if state.dashboardModules.contains(.weather) || state.dashboardModules.contains(.garden) { weather.refresh() }
+                if state.dashboardModules.contains(.bitcoin) { bitcoin.refresh() }
+                if state.dashboardModules.contains(.news) { news.refresh() }
+                updateBattery()
+            }
+        }
+    }
+}

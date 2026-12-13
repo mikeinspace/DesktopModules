@@ -48,6 +48,18 @@ public static class ModuleStacks
         return true;
     }
 
+    public static bool Move(List<Module> modules, Module module, int destination)
+    {
+        if (module.Stack is not { } stack) return false;
+        var group = Members(modules, stack.Id).ToList();
+        int source = group.IndexOf(module);
+        if (source < 0 || destination < 0 || destination >= group.Count || source == destination) return false;
+        group.RemoveAt(source);
+        group.Insert(destination, module);
+        for (int i = 0; i < group.Count; i++) group[i].Stack = group[i].Stack! with { Order = i };
+        return true;
+    }
+
     public static bool Select(List<Module> modules, Module module)
     {
         if (module.Stack is not { Selected: false } stack || !modules.Contains(module)) return false;

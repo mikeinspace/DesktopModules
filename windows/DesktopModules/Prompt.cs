@@ -80,7 +80,7 @@ internal static class Prompt
     {
         var window = Window(title, owner);
         var stack = new StackPanel { Margin = new Thickness(18) };
-        stack.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 8) });
+        stack.Children.Add(new TextBlock { Text = label, MaxWidth = 380, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
         var text = new TextBox { Text = initial, Padding = new Thickness(5, 4, 5, 4), MinWidth = 260 };
         stack.Children.Add(text);
         var ok = Buttons(stack, window);
