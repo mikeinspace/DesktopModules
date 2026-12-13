@@ -382,8 +382,10 @@ struct IslandWorldClockCard: View {
             context.stroke(rim, with: .color(accent.opacity(0.30)), lineWidth: 1)
 
             func point(_ turn: Double, _ length: CGFloat) -> CGPoint {
-                let angle = turn * 2 * .pi
-                return CGPoint(x: center.x + sin(angle) * length, y: center.y - cos(angle) * length)
+                let angle: Double = turn * 2 * .pi
+                let dx: Double = sin(angle)
+                let dy: Double = cos(angle)
+                return CGPoint(x: center.x + CGFloat(dx) * length, y: center.y - CGFloat(dy) * length)
             }
 
             func stroke(from start: CGPoint, to end: CGPoint, color: Color, width: CGFloat) {
