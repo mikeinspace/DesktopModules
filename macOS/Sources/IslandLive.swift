@@ -329,6 +329,6 @@ struct NoticeView: View {
             } else {
                 Text(notice.text).lineLimit(1).minimumScaleFactor(0.78)
             }
-        }.frame(maxWidth: 174).help(notice.text)
+        }.padding(.horizontal, 16).help(notice.text)
     }
 }

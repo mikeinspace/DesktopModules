@@ -56,8 +56,8 @@ if [[ -n "${DESKTOP_MODULES_FEED_URL:-}" ]]; then
         codesign --force "${signing[@]}" --preserve-metadata=entitlements --sign "$identity" "$nested"
     done
 fi
+cp Resources/IslandWeatherCloud.png Resources/Sahur.png Resources/Sahur.wav Resources/SahurNight.wav "$contents/Resources/"
 "$contents/MacOS/DesktopModules" --self-test
-cp Resources/IslandWeatherCloud.png "$contents/Resources/"
 xcrun swift -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$module_cache" DrawIcon.swift "$build/icon.png"
 for points in 16 32 128 256 512; do
     sips -z "$points" "$points" "$build/icon.png" --out "$build/icon.iconset/icon_${points}x${points}.png" >/dev/null

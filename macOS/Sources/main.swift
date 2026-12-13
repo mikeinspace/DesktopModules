@@ -41,7 +41,10 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                 self?.island?.preferencesChanged()
                 if let options = self?.statusItem?.menu?.item(withTitle: "Dynamic Island Settings")?.submenu {
                     options.item(withTitle: "Open on Hover")?.state = IslandModuleController.opensOnHover ? .on : .off
-                    options.item(withTitle: "Show as Notch")?.state = IslandModuleController.usesNotch ? .on : .off
+                    let mode = IslandDisplayMode.saved()
+                    options.item(withTitle: "Display Mode")?.submenu?.items.forEach {
+                        $0.state = $0.title == mode.rawValue ? .on : .off
+                    }
                     options.item(withTitle: "Card Rows")?.submenu?.items.forEach {
                         $0.state = $0.tag == IslandModuleController.rows() ? .on : .off
                     }
@@ -187,9 +190,15 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         }
         rowsOption.submenu = rowsMenu
         options.addItem(rowsOption)
-        let notchOption = menuItem("Show as Notch", #selector(toggleIslandNotch(_:)), "")
-        notchOption.state = IslandModuleController.usesNotch ? .on : .off
-        options.addItem(notchOption)
+        let modeOption = NSMenuItem(title: "Display Mode", action: nil, keyEquivalent: "")
+        let modeMenu = NSMenu()
+        for mode in IslandDisplayMode.allCases {
+            let option = menuItem(mode.rawValue, #selector(setIslandDisplayMode(_:)), "")
+            option.state = mode == IslandDisplayMode.saved() ? .on : .off
+            modeMenu.addItem(option)
+        }
+        modeOption.submenu = modeMenu
+        options.addItem(modeOption)
         presentation.submenu = options
         menu.addItem(presentation)
         menu.addItem(menuItem("Clipboard History…", #selector(showClipboardHistory), ""))
@@ -255,6 +264,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             guard island == nil else { return }
             let controller = IslandModuleController(module: saved, clipboard: clipboard)
             controller.onChange = { [weak self] in self?.update($0) }
+            controller.onDisplayChanged = { [weak self] display in self?.settingsNavigation.display = display }
             island = controller
             islandItem?.title = "Remove Dynamic Island"
             return
@@ -491,10 +501,10 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         island?.rowPreferenceChanged()
     }
 
-    @objc private func toggleIslandNotch(_ sender: NSMenuItem) {
-        let enabled = sender.state != .on
-        UserDefaults.standard.set(enabled, forKey: IslandModuleController.notchPreference)
-        sender.state = enabled ? .on : .off
+    @objc private func setIslandDisplayMode(_ sender: NSMenuItem) {
+        guard let mode = IslandDisplayMode(rawValue: sender.title) else { return }
+        UserDefaults.standard.set(mode.rawValue, forKey: IslandDisplayMode.key)
+        for item in sender.menu?.items ?? [] { item.state = item == sender ? .on : .off }
         island?.appearancePreferenceChanged()
     }
 

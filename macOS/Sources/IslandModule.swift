@@ -191,6 +191,13 @@ enum IslandPage: String, CaseIterable, Identifiable {
 
     static let tabs: [Self] = [.status, .tray, .clipboard, .camera]
 
+    static func preferred(in defaults: UserDefaults = .standard) -> Self {
+        guard defaults.bool(forKey: "IslandRememberTab"),
+              let page = Self(rawValue: defaults.string(forKey: "IslandLastTab") ?? ""),
+              tabs.contains(page) else { return .status }
+        return page
+    }
+
     func nextTab(forward: Bool) -> Self {
         guard let index = Self.tabs.firstIndex(of: self) else { return .status }
         let offset = forward ? 1 : -1
@@ -237,6 +244,7 @@ enum IslandDashboardModule: String, CaseIterable, Identifiable {
     case life = "Game of Life"
     case garden = "Pixel Garden"
     case blockfall = "Blockfall"
+    case sahur = "Tung Tung Tung Sahur"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -327,6 +335,7 @@ final class IslandModuleState: ObservableObject {
     let life = LifeSession()
     let blocks = BlockSession()
     @Published var expanded = false
+    @Published fileprivate var expandedContentSize: CGSize = .zero
     @Published fileprivate var notch = false
     @Published fileprivate var notchContentInset: CGFloat = 0
     @Published fileprivate var presented = false
@@ -338,6 +347,30 @@ final class IslandModuleState: ObservableObject {
     func atRest(playing: Bool) -> Bool {
         !expanded && !dropTargeted && dropConfirmation == nil && !finished && end == nil
             && !playing && !compactRetainsPlayback
+    }
+
+    func compactWidth(track: IslandPlayback.Track?, notice: LiveNotice?) -> CGFloat {
+        let base = collapsedWidth.compact
+        let text: String
+        let padding: CGFloat
+        if dropTargeted || dropConfirmation != nil {
+            text = dropTargeted ? "Add to Tray" : dropConfirmation ?? ""
+            padding = 106
+        } else if let notice {
+            if notice.level != nil { return max(base, 210) }
+            text = notice.text
+            padding = 64
+        } else if finished || end != nil {
+            // Stable digit widths keep the panel still between timer ticks.
+            text = finished ? "Focus complete" : (resting ? "Break 00:00" : "00:00")
+            padding = 116
+        } else if let track, track.playing || compactRetainsPlayback {
+            text = track.compactTitle
+            padding = 104
+        } else { return base }
+        let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        let measured = (String(text.prefix(80)) as NSString).size(withAttributes: [.font: font]).width
+        return min(base + 88, max(base, ceil((measured + padding) / 2) * 2))
     }
 
     var compactRetainsPlayback: Bool { pausedUntil.map { now < $0 } ?? false }
@@ -354,6 +387,16 @@ final class IslandModuleState: ObservableObject {
     @Published fileprivate var page = IslandPage.status
     @Published fileprivate var files: [FileLink] = []
     @Published fileprivate var batteries: [IslandBattery] = []
+    private var hasBatterySnapshot = false
+
+    func needsInitialBattery(style: IslandRestStyle, playing: Bool) -> Bool {
+        style == .battery && !hasBatterySnapshot && atRest(playing: playing)
+    }
+
+    func applyBatterySnapshot(_ readings: [IslandBattery]) {
+        hasBatterySnapshot = true
+        if readings != batteries { batteries = readings }
+    }
     @Published fileprivate var dashboardSelection = IslandOptions.cards
     @Published var calculator = IslandCalculator()
     @Published fileprivate var expandedWidth = IslandWidth.saved(.expanded)
@@ -481,10 +524,69 @@ enum IslandWidth: String, CaseIterable {
     }
 }
 
+enum IslandDisplayMode: String, CaseIterable {
+    case automatic = "Automatic", island = "Island", notch = "Notch"
+    static let key = "IslandDisplayMode"
+
+    static func saved(in defaults: UserDefaults = .standard) -> Self {
+        if let value = defaults.string(forKey: key), let mode = Self(rawValue: value) { return mode }
+        if let legacy = defaults.object(forKey: "IslandUsesNotch") as? Bool { return legacy ? .notch : .island }
+        return .automatic
+    }
+
+    func usesNotch(on display: IslandDisplay) -> Bool {
+        switch self {
+        case .automatic: display.safeTop > 0 && !display.systemIsland
+        case .notch: true
+        case .island: false
+        }
+    }
+}
+
+struct IslandDisplay: Equatable {
+    let safeTop: CGFloat
+    let systemIsland: Bool
+    let clearance: CGFloat
+
+    // The top safe inset alone doesn't identify the camera housing.
+    // https://support.apple.com/en-ge/108052
+    private static let systemIslandModels: Set<String> = ["Mac17,10", "Mac17,11", "Mac17,12", "Mac17,13"]
+    private static let model: String = {
+        var length = 0
+        guard sysctlbyname("hw.model", nil, &length, nil, 0) == 0, length > 0 else { return "" }
+        var bytes = [CChar](repeating: 0, count: length)
+        guard sysctlbyname("hw.model", &bytes, &length, nil, 0) == 0 else { return "" }
+        return String(cString: bytes)
+    }()
+
+    init(safeTop: CGFloat, menuHeight: CGFloat, builtIn: Bool, model: String) {
+        self.safeTop = safeTop
+        systemIsland = builtIn && Self.systemIslandModels.contains(model)
+        // Retain clearance even if the user auto-hides the menu bar.
+        clearance = systemIsland ? max(40, safeTop, menuHeight) : safeTop
+    }
+
+    @MainActor init(_ screen: NSScreen) {
+        let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+        self.init(safeTop: screen.safeAreaInsets.top, menuHeight: screen.frame.maxY - screen.visibleFrame.maxY,
+                  builtIn: id.map { CGDisplayIsBuiltin($0.uint32Value) != 0 } ?? false, model: Self.model)
+    }
+}
+
 enum IslandPlacement {
     static let edgeInset: CGFloat = 1
     static let notchShoulderWidth: CGFloat = 9
     static let expandedNotchGutter: CGFloat = 13
+
+    static func settled(from start: CGPoint, to end: CGPoint) -> Bool {
+        hypot(end.x - start.x, end.y - start.y) <= 5
+    }
+
+    static func contentSize(in frame: CGRect, cameraInset: CGFloat, notch: Bool) -> CGSize {
+        let horizontal = 2 * (edgeInset + (notch ? expandedNotchGutter : 0))
+        let vertical = edgeInset + (notch ? cameraInset : edgeInset)
+        return CGSize(width: max(0, frame.width - horizontal), height: max(0, frame.height - vertical))
+    }
 
     static func frame(for size: CGSize, in screen: CGRect, scale: CGFloat, cameraInset: CGFloat,
                       notch: Bool = false) -> CGRect {
@@ -498,16 +600,29 @@ enum IslandPlacement {
 
 struct IslandOutline: Shape {
     let notch: Bool
-    let expanded: Bool
-    var corner: CGFloat = StudioSettings.defaultCornerRadius
+    var expansion: CGFloat
+    var corner: CGFloat
+
+    init(notch: Bool, expanded: Bool, corner: CGFloat = StudioSettings.defaultCornerRadius) {
+        self.notch = notch
+        self.expansion = expanded ? 1 : 0
+        self.corner = corner
+    }
+
+    var animatableData: CGFloat {
+        get { expansion }
+        set { expansion = newValue }
+    }
 
     func path(in rect: CGRect) -> Path {
+        let compact = min(corner, notch ? 17 : 20)
+        let current = compact + (corner - compact) * expansion
         guard notch else {
-            return RoundedRectangle(cornerRadius: expanded ? corner : min(corner,20), style: .continuous).path(in: rect)
+            return RoundedRectangle(cornerRadius: current, style: .continuous).path(in: rect)
         }
-        let shoulder = min(IslandPlacement.notchShoulderWidth + (expanded ? IslandPlacement.expandedNotchGutter : 0),
+        let shoulder = min(IslandPlacement.notchShoulderWidth + expansion * IslandPlacement.expandedNotchGutter,
                            rect.height / 4, rect.width / 6)
-        let radius = min(expanded ? corner : min(corner,17), rect.height / 2, (rect.width - 2 * shoulder) / 2)
+        let radius = min(current, rect.height / 2, (rect.width - 2 * shoulder) / 2)
         let left = rect.minX + shoulder
         let right = rect.maxX - shoulder
         var path = Path()
@@ -599,6 +714,7 @@ private struct IslandModuleView: View {
     let keepOpen: () -> Void
     @Environment(\.accessibilityReduceMotion) private var systemReduced
     private var reduceMotion: Bool { systemReduced || !motion }
+    let compactWidthChanged: () -> Void
     let openCompact: () -> Void
     let toggle: () -> Void
     let togglePin: () -> Void
@@ -623,14 +739,33 @@ private struct IslandModuleView: View {
                         navigation.frame(width: geometry.size.width, height: footerHeight)
                     }
                 }
+                // Reveal the settled layout as AppKit grows the window. Intermediate
+                // bounds would briefly force the dashboard into a scroll view.
+                .frame(width: state.expandedContentSize.width, height: state.expandedContentSize.height)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+                .clipped()
+                .transition(reduceMotion ? .identity : .asymmetric(
+                    insertion: .opacity.animation(.easeOut(duration: 0.15).delay(0.12)),
+                    removal: .opacity.animation(.easeOut(duration: 0.09))))
             } else {
                 compactPill
+                    .transition(reduceMotion ? .identity : .opacity.animation(.easeOut(duration: 0.10)))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.top, state.notchContentInset)
         .padding(.horizontal, state.notch && state.expanded ? IslandPlacement.expandedNotchGutter : 0)
         .background { IslandSurface(theme: theme, notch: state.notch) }
+        .overlay {
+            if !state.expanded && reminderHover {
+                outline.stroke(Color.white.opacity(0.23), lineWidth: 2)
+                    .allowsHitTesting(false)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: reminderHover)
+        .onChange(of: state.compactWidth(track: playback.track, notice: live.notice)) {
+            if !state.expanded { compactWidthChanged() }
+        }
         .overlay {
             if state.dropTargeted {
                 outline.stroke(highlight.opacity(0.9), lineWidth: 3)
@@ -658,7 +793,7 @@ private struct IslandModuleView: View {
         .padding(.top, state.notch ? 0 : IslandPlacement.edgeInset)
         .environment(\.colorScheme, .dark)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.19), value: state.page)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: state.expanded)
+        .animation(reduceMotion ? nil : .easeOut(duration: state.expanded ? 0.27 : 0.20), value: state.expanded)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: state.dropTargeted)
     }
 
@@ -908,6 +1043,7 @@ private struct IslandModuleView: View {
             cardGrip(module, index: index)
             Text(module.rawValue)
                 .font(.system(size: 13, weight: .semibold, design: module == .monitor ? .monospaced : module == .worldClock ? .serif : .rounded))
+                .lineLimit(1).minimumScaleFactor(0.82)
                 .foregroundStyle(ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -1028,6 +1164,7 @@ private struct IslandModuleView: View {
     private func cardBackground(_ module: IslandDashboardModule) -> Color {
         switch module {
         case .weather: weather.forecast?.current.isDay == 0 ? Color(red: 0.08, green: 0.12, blue: 0.26) : IslandWeatherView.cardColor(for: weather.forecast?.current.code)
+        case .sahur: CardArtwork.color(0x171c32)
         case .garden: GardenProgress.sky(state.now)
         case .notepad: IslandNotepadCard.paper
         case .news: IslandNewsCard.paper
@@ -1067,6 +1204,7 @@ private struct IslandModuleView: View {
             selfieCamera()
         case .calendar, .monitor, .launch, .reminders, .downloads, .stocks, .packages, .convert, .capture, .habits, .photos, .internet:
             UtilityCard(module:module,now:state.now,keepOpen:keepOpen)
+        case .sahur: SahurCard(presented: state.presented, interaction: interactionChanged)
         case .blockfall:
             BlockfallCard(session: state.blocks, wide: state.wide.contains(.blockfall), keepOpen: keepOpen)
         case .garden:
@@ -1411,13 +1549,13 @@ private final class IslandModulePanel: NSPanel {
 final class IslandModuleController: NSObject {
     static let hoverPreference = "IslandOpenOnHover"
     static let rowPreference = "IslandCardRows"
-    static let notchPreference = "IslandUsesNotch"
+    var onDisplayChanged: ((IslandDisplay) -> Void)?
+    private var currentDisplay: IslandDisplay?
     static func rows(from defaults: UserDefaults = .standard) -> Int {
         let saved = defaults.integer(forKey: rowPreference)
         if (1...3).contains(saved) { return saved }
         return defaults.bool(forKey: "IslandUsesTwoRows") ? 2 : 1
     }
-    static var usesNotch: Bool { UserDefaults.standard.bool(forKey: notchPreference) }
     static var opensOnHover: Bool {
         UserDefaults.standard.object(forKey: hoverPreference) as? Bool ?? true
     }
@@ -1437,13 +1575,17 @@ final class IslandModuleController: NSObject {
         lastBatteryRead = Date()
         Task { [weak self] in
             let readings = await Task.detached(priority: .utility) { IslandBattery.read() }.value
-            guard let self, readings != state.batteries else { return }
-            state.batteries = readings
+            guard let self else { return }
+            state.applyBatterySnapshot(readings)
+            if state.presented && !panel.isVisible { presentPanel() }
         }
     }
     private var hoverTask: Task<Void, Never>?
     private var hoverTaskSuppressed = false
     private var interacting = false
+    private var trackingMenus = Set<ObjectIdentifier>()
+    private var opening = false
+    private var closingOnHover = false
     private var dropTask: Task<Void, Never>?
     private var confirmingDrop: Bool { state.dropConfirmation != nil }
     private var frameAnimation = 0
@@ -1462,7 +1604,6 @@ final class IslandModuleController: NSObject {
         self.clipboard = clipboard
         super.init()
         state.files = module.files
-        state.notch = Self.usesNotch
         panel.isReleasedWhenClosed = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -1475,6 +1616,10 @@ final class IslandModuleController: NSObject {
             paste: { [weak self] clip in self?.pastePlain(clip) ?? false },
             jump: { [weak self] in self?.jump($0) },
             keepOpen: { [weak self] in self?.keepDashboardOpen() },
+            compactWidthChanged: { [weak self] in
+                guard let self, panel.isVisible, !state.expanded else { return }
+                layoutPanel(animated: true)
+            },
             openCompact: { [weak self] in self?.openCompact() },
             toggle: { [weak self] in self?.toggleExpanded() },
             togglePin: { [weak self] in self?.togglePin() },
@@ -1529,6 +1674,10 @@ final class IslandModuleController: NSObject {
         }
         NotificationCenter.default.addObserver(self, selector: #selector(pauseBlocks),
             name: NSWindow.didResignKeyNotification, object: panel)
+        NotificationCenter.default.addObserver(self, selector: #selector(menuBegan(_:)),
+            name: NSMenu.didBeginTrackingNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(menuEnded(_:)),
+            name: NSMenu.didEndTrackingNotification, object: nil)
         panel.onEscape = { [weak self] in
             guard let self, state.expanded else { return }
             toggleExpanded()
@@ -1545,14 +1694,26 @@ final class IslandModuleController: NSObject {
 
     @objc private func pauseBlocks() { state.blocks.pause() }
 
+    private func presentPanel() {
+        placePanel()
+        panel.contentView?.layoutSubtreeIfNeeded()
+        panel.orderFrontRegardless()
+    }
+
     func setVisible(_ visible: Bool) {
         state.presented = visible
         if !visible { state.life.playing = false; state.blocks.pause() }
         if visible {
             guard !panel.isVisible else { return }
-            placePanel()
             playback.refresh()
-            panel.orderFrontRegardless()
+            // Start the first read before ordering the window, even if the
+            // dashboard has no battery card. An empty result is still ready.
+            let style = StudioSettings.rotated(IslandRestStyle.saved, at: state.now)
+            if state.needsInitialBattery(style: style, playing: playback.track?.playing == true) {
+                updateBattery(idle: true)
+                return
+            }
+            presentPanel()
         } else {
             selfie.turnOff()
             hoverTask?.cancel()
@@ -1561,6 +1722,8 @@ final class IslandModuleController: NSObject {
             if !state.pinned { state.expanded = false }
             state.dropTargeted = false
             interacting = false
+            trackingMenus.removeAll()
+            closingOnHover = false
             hoverTaskSuppressed = false
             LiveMeter.shared.setActive(false)
             panel.orderOut(nil)
@@ -1600,7 +1763,6 @@ final class IslandModuleController: NSObject {
 
     func appearancePreferenceChanged() {
         applySpaceBehavior()
-        state.notch = Self.usesNotch
         layoutPanel(animated: false)
     }
 
@@ -1639,7 +1801,21 @@ final class IslandModuleController: NSObject {
         }
     }
 
-    private func collapse() {
+    @objc private func menuBegan(_ note: Notification) {
+        guard state.expanded, let menu = note.object as? NSMenu else { return }
+        trackingMenus.insert(ObjectIdentifier(menu))
+        hoverTask?.cancel()
+    }
+
+    @objc private func menuEnded(_ note: Notification) {
+        guard let menu = note.object as? NSMenu,
+              trackingMenus.remove(ObjectIdentifier(menu)) != nil else { return }
+        if trackingMenus.isEmpty { scheduleHoverClose() }
+    }
+
+    private func collapse(fromHover: Bool = false) {
+        closingOnHover = fromHover
+        trackingMenus.removeAll()
         state.blocks.pause()
         selfie.turnOff()
         hoverTask?.cancel()
@@ -1647,7 +1823,7 @@ final class IslandModuleController: NSObject {
         state.swipeForward = nil
         state.expanded = false
         interacting = false
-        hoverTaskSuppressed = panel.frame.contains(NSEvent.mouseLocation)
+        hoverTaskSuppressed = !fromHover && panel.frame.contains(NSEvent.mouseLocation)
         layoutPanel(animated: true)
     }
 
@@ -1693,7 +1869,7 @@ final class IslandModuleController: NSObject {
     private func defaultPage() -> IslandPage {
         if state.dropTargeted || confirmingDrop { return .tray }
         if state.end != nil || state.finished { return .focus }
-        return IslandPage.tabs.contains(state.page) ? state.page : .status
+        return IslandPage.preferred()
     }
 
     private func pointerChanged(_ inside: Bool) {
@@ -1704,10 +1880,27 @@ final class IslandModuleController: NSObject {
             return
         }
         guard Self.opensOnHover, !hoverTaskSuppressed, !state.expanded, !state.dropTargeted, !confirmingDrop else { return }
+        let reversing = closingOnHover && animatingFrame
+        let delay = UserDefaults.standard.integer(forKey: "HoverOpen")
         hoverTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(UserDefaults.standard.integer(forKey: "HoverOpen")))
-            guard let self, !Task.isCancelled, panel.isVisible, !state.expanded, !state.dropTargeted, !confirmingDrop,
+            // Sample the end of the dwell interval, so crossing the menu bar
+            // doesn't open the panel while the pointer is still moving.
+            if !reversing {
+                let sample = min(80, max(1, delay))
+                try? await Task.sleep(for: .milliseconds(max(0, delay - sample)))
+                while !Task.isCancelled {
+                    let start = NSEvent.mouseLocation
+                    try? await Task.sleep(for: .milliseconds(sample))
+                    guard !Task.isCancelled, let self, panel.isVisible,
+                          panel.frame.contains(NSEvent.mouseLocation) else { return }
+                    if IslandPlacement.settled(from: start, to: NSEvent.mouseLocation),
+                       NSEvent.pressedMouseButtons == 0 { break }
+                }
+            }
+            guard let self, !Task.isCancelled, panel.isVisible, !state.expanded,
+                  !state.dropTargeted, !confirmingDrop, Self.opensOnHover,
                   panel.frame.contains(NSEvent.mouseLocation) else { return }
+            closingOnHover = false
             state.swipeForward = nil
             destination = NSWorkspace.shared.frontmostApplication
             state.page = defaultPage()
@@ -1717,15 +1910,24 @@ final class IslandModuleController: NSObject {
         }
     }
 
+    private var canHoverClose: Bool {
+        state.expanded && !state.pinned && !interacting && trackingMenus.isEmpty &&
+            !confirmingDrop && !state.dropTargeted && !panel.frame.contains(NSEvent.mouseLocation)
+    }
+
     private func scheduleHoverClose() {
         hoverTask?.cancel()
-        guard state.expanded, !state.pinned, !interacting, !confirmingDrop, !state.dropTargeted,
-              !panel.frame.contains(NSEvent.mouseLocation) else { return }
+        guard canHoverClose else { return }
+        let delay = UserDefaults.standard.integer(forKey: "HoverClose")
+        let wait = opening ? min(70, delay) : delay
         hoverTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(UserDefaults.standard.integer(forKey: "HoverClose")))
-            guard let self, !Task.isCancelled, panel.isVisible, !state.pinned, !interacting,
-                  !confirmingDrop, !state.dropTargeted, !panel.frame.contains(NSEvent.mouseLocation) else { return }
-            collapse()
+            try? await Task.sleep(for: .milliseconds(wait))
+            // Native controls may track outside the window until mouse-up.
+            while !Task.isCancelled && NSEvent.pressedMouseButtons != 0 {
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+            guard let self, !Task.isCancelled, panel.isVisible, canHoverClose else { return }
+            collapse(fromHover: true)
         }
     }
 
@@ -1774,9 +1976,18 @@ final class IslandModuleController: NSObject {
         if pin { state.pinned = true }
         state.swipeForward = swipeForward
         state.page = page
+        if IslandPage.tabs.contains(page), UserDefaults.standard.bool(forKey: "IslandRememberTab"),
+           !confirmingDrop && !state.dropTargeted {
+            UserDefaults.standard.set(page.rawValue, forKey: "IslandLastTab")
+        }
         state.expanded = true
         if state.page == .status { updateBattery() }
-        layoutPanel(animated: true)
+        if state.presented && !panel.isVisible {
+            // A shortcut can open a page while the first battery read is in flight.
+            presentPanel()
+        } else {
+            layoutPanel(animated: true)
+        }
         panel.makeKey()
     }
 
@@ -1843,14 +2054,24 @@ final class IslandModuleController: NSObject {
 
     private func layoutPanel(animated: Bool) {
         guard let primary = targetScreen else { return }
-        let cameraInset = primary.safeAreaInsets.top
+        let display = IslandDisplay(primary)
+        if currentDisplay != display {
+            currentDisplay = display
+            onDisplayChanged?(display)
+        }
+        let notch = IslandDisplayMode.saved().usesNotch(on: display)
+        if state.notch != notch { state.notch = notch }
+        let level: NSWindow.Level = display.systemIsland ? .floating : .statusBar
+        if panel.level != level { panel.level = level }
+        let cameraInset = display.clearance
         let contentInset = state.notch ? cameraInset : 0
         if state.notchContentInset != contentInset { state.notchContentInset = contentInset }
         let collapsed = DesktopModule.dynamicIslandFrame.size
         let cardsWidth = state.dashboardContentWidth
         let cardsHeight = state.dashboardContentHeight + IslandDashboardModule.footerHeight
         let notchGutters = state.notch ? 2 * IslandPlacement.expandedNotchGutter : 0
-        let width = state.expanded ? max(465, cardsWidth) + notchGutters : state.collapsedWidth.compact
+        let width = state.expanded ? max(465, cardsWidth) + notchGutters :
+            state.compactWidth(track: playback.track, notice: IslandLive.shared.notice)
         let horizontalInsets = notchGutters + 2 * (state.dashboardHorizontalInset + IslandPlacement.edgeInset)
         let previewWidth = max(0, min(state.expandedWidth.grid, primary.frame.width - horizontalInsets))
         let cameraHeight = previewWidth * 0.75
@@ -1865,7 +2086,14 @@ final class IslandModuleController: NSObject {
         let frame = IslandPlacement.frame(for: CGSize(width: width, height: height), in: primary.frame,
                                           scale: primary.backingScaleFactor,
                                           cameraInset: cameraInset, notch: state.notch)
+        if state.expanded {
+            let size = IslandPlacement.contentSize(in: frame, cameraInset: cameraInset, notch: state.notch)
+            if state.expandedContentSize != size { state.expandedContentSize = size }
+        }
         guard frame != displayedFrame || (!animatingFrame && frame != panel.frame) else { return }
+        let resizingCompact = !state.expanded && displayedFrame.height == frame.height
+        opening = state.expanded && displayedFrame.height < frame.height && !resizingCompact
+        if state.expanded { closingOnHover = false }
         displayedFrame = frame
         frameAnimation += 1
         let generation = frameAnimation
@@ -1873,18 +2101,23 @@ final class IslandModuleController: NSObject {
         animatingFrame = true
         if animate {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.27
+                // AppKit retargets the in-flight frame animation from its current position.
+                context.duration = state.expanded ? 0.27 : (resizingCompact ? 0.18 : 0.20)
                 context.timingFunction = CAMediaTimingFunction(controlPoints: 0.24, 0.75, 0.22, 1)
                 panel.animator().setFrame(frame, display: true)
             } completionHandler: { [weak self] in
                 Task { @MainActor in
                     guard let self, self.frameAnimation == generation else { return }
                     self.animatingFrame = false
+                    self.opening = false
+                    self.closingOnHover = false
                 }
             }
         } else {
             panel.setFrame(frame, display: true)
             animatingFrame = false
+            opening = false
+            closingOnHover = false
         }
     }
 

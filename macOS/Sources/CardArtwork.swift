@@ -10,7 +10,7 @@ enum CardArtwork {
         case .calculator: color(0x36332d)
         case .monitor: color(0x7ff3bd)
         case .capture: color(0xffd896)
-        case .worldClock: color(0xffe7bb)
+        case .worldClock, .sahur: color(0xffe7bb)
         case .downloads: color(0x123d6a)
         case .photos: color(0xffe1ae)
         case .blockfall: color(0x87f5ed)

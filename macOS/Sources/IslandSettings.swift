@@ -81,6 +81,7 @@ final class IslandShortcut {
 @MainActor
 final class SettingsNavigation: ObservableObject {
     @Published var section = 0
+    @Published var display = NSScreen.screens.first.map { IslandDisplay($0) }
 }
 
 @MainActor
@@ -95,8 +96,12 @@ struct IslandSettings: View {
     @AppStorage("IslandOpenOnHover") var hover = true
     @AppStorage(IslandWidth.Mode.collapsed.rawValue) var collapsedWidth = IslandWidth.saved(.collapsed)
     @AppStorage(IslandWidth.Mode.expanded.rawValue) var expandedWidth = IslandWidth.saved(.expanded)
-    @AppStorage("IslandUsesNotch") var notch = false
+    @AppStorage(IslandDisplayMode.key) var displayMode = IslandDisplayMode.saved()
+    private var notch: Bool {
+        navigation.display.map { displayMode.usesNotch(on: $0) } ?? (displayMode == .notch)
+    }
     @AppStorage("IslandCardRows") var rows = IslandModuleController.rows()
+    @AppStorage("IslandRememberTab") var rememberTab = false
     @AppStorage("HoverOpen") var open = 320
     @AppStorage("HoverClose") var close = 450
     @AppStorage("FollowPointer") var follow = false
@@ -157,7 +162,7 @@ struct IslandSettings: View {
                 }.formStyle(.grouped)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }.frame(width: 700, height: 515).background(Color(nsColor: .windowBackgroundColor))
-        .onChange(of: [collapsedWidth.rawValue, expandedWidth.rawValue, String(rows), String(notch), String(hover), String(follow), String(hide), accent, islandTheme.rawValue, String(motion)]) { changed() }
+        .onChange(of: [collapsedWidth.rawValue, expandedWidth.rawValue, String(rows), displayMode.rawValue, String(hover), String(follow), String(hide), accent, islandTheme.rawValue, String(motion)]) { changed() }
     }
 
     private var general: some View {
@@ -222,14 +227,26 @@ struct IslandSettings: View {
             Picker("Expanded width", selection: $expandedWidth) {
                 ForEach(IslandWidth.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented)
-            IslandRestPicker()
+            IslandRestPicker(notch: notch)
             StudioNotchSettings()
-            Toggle("Show as Notch", isOn: $notch)
+            Section {
+                Picker("Display mode", selection: $displayMode) {
+                    ForEach(IslandDisplayMode.allCases, id: \.self) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }.pickerStyle(.segmented)
+            } footer: {
+                Text("Automatic attaches to a fixed notch and floats on other displays, including Macs with Dynamic Island.")
+            }
             Toggle("Follow the pointer between displays when collapsed", isOn: $follow)
             Toggle("Hide in full-screen spaces", isOn: $hide)
             Picker("Card rows", selection: $rows) {
                 ForEach(1...3, id: \.self) { Text(String($0)) }
             }.pickerStyle(.segmented)
+            Toggle("Remember the last Island tab", isOn: $rememberTab)
+                .onChange(of: rememberTab) {
+                    if !rememberTab { UserDefaults.standard.removeObject(forKey: "IslandLastTab") }
+                }
             Toggle("Open on hover", isOn: $hover)
             Stepper("Open after \(open) ms", value: $open, in: 100...1500, step: 50).disabled(!hover)
             Stepper("Close after \(close) ms", value: $close, in: 100...2000, step: 50).disabled(!hover)

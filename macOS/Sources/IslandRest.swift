@@ -129,7 +129,7 @@ struct IslandRestContent: View {
                 }
             case .battery:
                 if batteries.isEmpty {
-                    HStack(spacing: 10) { clock; divider; Image(systemName: "battery.0"); Text("—") }
+                    clock
                 } else {
                     HStack(spacing: batteries.count > 2 ? 12 : 9) {
                         ForEach(batteries.prefix(4)) { device in
@@ -204,7 +204,7 @@ struct IslandThemePreview: View {
 struct IslandRestPicker: View {
     @AppStorage(IslandTheme.key) private var theme = IslandTheme.standard
     @AppStorage(IslandRestStyle.key) private var style = IslandRestStyle.calendar
-    @AppStorage("IslandUsesNotch") private var notch = false
+    let notch: Bool
     var body: some View {
         Section {
             Picker("At Rest", selection: $style) {

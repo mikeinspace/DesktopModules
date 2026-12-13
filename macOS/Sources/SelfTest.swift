@@ -70,6 +70,17 @@ func runSelfTest() throws {
     precondition(mixedLayout[1].files.map(\.path) == [folder.path, moved.path])
 
     let idle = IslandModuleState()
+    precondition(idle.needsInitialBattery(style: .battery, playing: false))
+    precondition(!idle.needsInitialBattery(style: .clock, playing: false))
+    precondition(!idle.needsInitialBattery(style: .battery, playing: true))
+    idle.expanded = true
+    precondition(!idle.needsInitialBattery(style: .battery, playing: false))
+    idle.expanded = false
+    idle.applyBatterySnapshot([])
+    precondition(!idle.needsInitialBattery(style: .battery, playing: false))
+    let connected = IslandModuleState()
+    connected.applyBatterySnapshot(IslandRestContent.example(.battery).batteries)
+    precondition(!connected.needsInitialBattery(style: .battery, playing: false))
     let startIdle = Date()
     precondition(idle.atRest(playing: false) && !idle.atRest(playing: true))
     idle.expanded = true
@@ -180,6 +191,13 @@ func runSelfTest() throws {
     precondition(IslandDashboardModule.preservingHiddenSlots(visible: [.playback, .calculator, .worldClock],
                                                                stored: six, startingAt: 3)
                  == [.notepad, .battery, .weather, .playback, .calculator, .worldClock])
+    precondition(IslandPlacement.settled(from: .zero, to: CGPoint(x: 3, y: 4)))
+    precondition(!IslandPlacement.settled(from: .zero, to: CGPoint(x: 12, y: 7)))
+    var outline = IslandOutline(notch: true, expanded: false, corner: 30)
+    outline.animatableData = 0.5
+    let bounds = CGRect(x: 0, y: 0, width: 340, height: 140)
+    precondition(outline.path(in: bounds) != IslandOutline(notch: true, expanded: false, corner: 30).path(in: bounds))
+    precondition(outline.path(in: bounds) != IslandOutline(notch: true, expanded: true, corner: 30).path(in: bounds))
     precondition(IslandPage.status.nextTab(forward: false) == .camera)
     precondition(IslandPage.camera.nextTab(forward: true) == .status)
     precondition(IslandPage.clipboard.nextTab(forward: true) == .camera)
@@ -317,6 +335,11 @@ func runSelfTest() throws {
                                              scale: scale, cameraInset: 0)
         precondition(compact.midX == display.midX && expanded.midX == display.midX)
         precondition(compact.maxY == expanded.maxY)
+        precondition(IslandPlacement.contentSize(in: expanded, cameraInset: 0, notch: false)
+                     == CGSize(width: 716, height: 213))
+        let oversized = IslandPlacement.frame(for: display.size, in: display, scale: scale, cameraInset: 0)
+        let available = IslandPlacement.contentSize(in: oversized, cameraInset: 0, notch: false)
+        precondition(available.width < display.width && available.height < display.height)
         precondition((display.maxY - expanded.maxY + IslandPlacement.edgeInset) * scale == 10)
         for cameraInset: CGFloat in [0, 32] {
             let notch = IslandPlacement.frame(for: CGSize(width: 176, height: 40), in: display,
@@ -325,6 +348,8 @@ func runSelfTest() throws {
                                                       scale: scale, cameraInset: cameraInset, notch: true)
             precondition(notch.maxY == display.maxY && expandedNotch.maxY == display.maxY)
             precondition(notch.midX == display.midX && expandedNotch.midX == display.midX)
+            precondition(IslandPlacement.contentSize(in: expandedNotch, cameraInset: cameraInset, notch: true)
+                         == CGSize(width: 716 - 2 * IslandPlacement.expandedNotchGutter, height: 213))
             precondition(notch.height == 40 + cameraInset + IslandPlacement.edgeInset)
         }
     }
@@ -690,6 +715,42 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     let domain = "DesktopModules.CardTest." + UUID().uuidString
     let preferences = UserDefaults(suiteName: domain)!
     defer { preferences.removePersistentDomain(forName: domain) }
+    precondition(IslandDisplayMode.saved(in: preferences) == .automatic)
+    for enabled in [false, true] {
+        preferences.set(enabled, forKey: "IslandUsesNotch")
+        precondition(IslandDisplayMode.saved(in: preferences) == (enabled ? .notch : .island))
+    }
+    preferences.set("Automatic", forKey: IslandDisplayMode.key)
+    let auto = IslandDisplayMode.saved(in: preferences)
+    let display = CGRect(x: -1512, y: 240, width: 1512, height: 982)
+    let fixed = IslandDisplay(safeTop: 32, menuHeight: 38, builtIn: true, model: "Mac17,7")
+    precondition(auto.usesNotch(on: fixed) && !IslandDisplayMode.island.usesNotch(on: fixed))
+    for model in ["Mac17,10", "Mac17,11", "Mac17,12", "Mac17,13"] {
+        let external = IslandDisplay(safeTop: 0, menuHeight: 24, builtIn: false, model: model)
+        precondition(!auto.usesNotch(on: external) && external.clearance == 0 && !external.systemIsland)
+        precondition(IslandDisplayMode.notch.usesNotch(on: external))
+        for top: CGFloat in [0, 32, 48] {
+            let native = IslandDisplay(safeTop: top, menuHeight: 0, builtIn: true, model: model)
+            precondition(!auto.usesNotch(on: native) && native.clearance >= max(40, top))
+            let panel = IslandPlacement.frame(for: CGSize(width: 210, height: 40), in: display,
+                                              scale: 2, cameraInset: native.clearance)
+            precondition(panel.maxY < display.maxY - native.clearance)
+        }
+    }
+    preferences.set("Tray", forKey: "IslandLastTab")
+    precondition(IslandPage.preferred(in: preferences) == .status)
+    preferences.set(true, forKey: "IslandRememberTab")
+    precondition(IslandPage.preferred(in: preferences) == .tray)
+    preferences.set("Focus", forKey: "IslandLastTab")
+    precondition(IslandPage.preferred(in: preferences) == .status)
+    let sizing = IslandModuleState()
+    let base = sizing.compactWidth(track: nil, notice: nil)
+    let longNotice = LiveNotice(icon: "calendar", text: String(repeating: "Test", count: 60))
+    precondition(sizing.compactWidth(track: nil, notice: longNotice) == base + 88)
+    sizing.start(minutes: 10, at: Date(timeIntervalSince1970: 100))
+    let timerWidth = sizing.compactWidth(track: nil, notice: nil)
+    sizing.tick(at: Date(timeIntervalSince1970: 101))
+    precondition(sizing.compactWidth(track: nil, notice: nil) == timerWidth)
     precondition(IslandWidth.saved(.collapsed, in: preferences) == .medium)
     precondition(IslandWidth.saved(.expanded, in: preferences) == .medium)
     preferences.set("Large", forKey: "IslandWidth")
@@ -754,7 +815,21 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     preferences.set([], forKey: "HiddenCards")
     precondition(IslandOptions.visibleCards(in: preferences) == cards)
     for card in cards { IslandOptions.hide(card, in: preferences) }
-    precondition(IslandOptions.visibleCards(in: preferences) == [.blockfall])
+    precondition(IslandOptions.visibleCards(in: preferences) == Array(cards.suffix(1)))
+    precondition(cards.contains(.sahur))
+    precondition(SahurVideos.ids.count > 1 && Set(SahurVideos.ids).count == SahurVideos.ids.count)
+    for id in SahurVideos.ids {
+        precondition(id.count == 19 && id.allSatisfy(\.isNumber))
+        precondition(SahurVideos.url(for: id).absoluteString == "https://www.tiktok.com/@creativestorydiy/video/\(id)")
+        let next = SahurVideos.next(after: id)
+        precondition(next != id && SahurVideos.ids.contains(next))
+    }
+    if Bundle.main.bundleURL.pathExtension == "app" {
+        precondition(SahurCard.scene?.height == 110)
+        precondition(SahurCard.retinaScene?.height == 220)
+        precondition(SahurCard.night.flatMap { NSSound(contentsOf: $0, byReference: false) } != nil)
+        precondition(NSSound(named: "Sahur") != nil)
+    }
     let saved: [IslandDashboardModule] = [.habits, .launch, .wordClues, .packages, .photos, .downloads]
     precondition(IslandDashboardModule.storedOrder([.downloads, .launch], previous: saved)
                  == [.habits, .downloads, .wordClues, .packages, .photos, .launch])
@@ -762,7 +837,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==22 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==23 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)

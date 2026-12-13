@@ -42,13 +42,13 @@ Choose **Add Dynamic Island** from the menu bar. Hover to open it, click to pin 
 
 - **Arrange cards.** Drag a card by its grip. Use the chevron to swap it or choose **Hide this card**. Open **Settings → Cards** to restore cards, give a card two columns or change its theme. At least one card stays visible.
 - **Choose the size.** Under **Settings → Island**, set **Collapsed width** and **Expanded width** independently to Small, Medium or Large. Choose one to three rows. Swipe across Home or click the page dots to see more cards.
-- **Attach it to the screen.** Turn on **Show as Notch** to dock the Island to the top edge. Under **Settings → Appearance**, choose Default, Vaporwave, Deep Ocean, Graphite or Custom. The **Default** button beside the corner radius restores its original value.
+- **Choose a display mode.** In **Dynamic Island Settings → Display Mode**, Automatic attaches to a fixed notch, floats below the menu bar on 2026 PROLED MacBook Pro displays, and floats near the top on ordinary displays. Island and Notch override Automatic. Existing display choices are preserved. Under **Settings → Appearance**, choose Default, Vaporwave, Deep Ocean, Graphite or Custom. The **Default** button beside the corner radius restores its original value.
 
 ![Vaporwave Notch attached to the top edge with Quick Capture, Calculator and World Clock](docs/screenshots/macos-notch.png)
 
 ### What goes on Home?
 
-Choose from 22 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
+Choose from 23 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
 
 | Group | Available cards |
 | --- | --- |
@@ -56,7 +56,7 @@ Choose from 22 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 | Files and media | Quick Launch, Downloads, Quick Capture, Photo Frame, Playback, Selfie Camera |
 | Mac and network | Battery, System Monitor, Internet Monitor |
 | Numbers | Calculator, Unit Converter, BTC Price, Stock Watchlist |
-| Games and simulations | Pixel Garden, Blockfall, Game of Life |
+| Games and simulations | Pixel Garden, Blockfall, Game of Life, Tung Tung Tung Sahur |
 
 **Battery** shows up to four devices when macOS reports their charge. **Internet Monitor** charts traffic across Wi-Fi and Ethernet, including local transfers. Hover over a graph to compare upload and download rates. The optional Wi-Fi name may require Location Services. Click **Latency** to time an HTTPS request to Apple.
 
@@ -81,6 +81,7 @@ Choose from 22 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 - **Pixel Garden** — Water once a day and harvest after three watering days. Missed days keep your progress. Click the landscape to choose seeds and decorations.
 - **Blockfall** — Drag to aim or use the arrow keys. Press Space to drop and P to pause. Fill a ten-cell strip to clear it. A new double-width game gives you three strips instead of two.
 - **Game of Life** — Draw or erase cells, then press Play or advance a single generation. Reset returns to the starting pattern.
+- **Tung Tung Tung Sahur** — Tap the village scene to count taps and hear a wooden knock. The top-left play button opens a random clip from a saved selection by [@creativestorydiy](https://www.tiktok.com/@creativestorydiy). Right-click Play to browse the full TikTok profile. Click the music note to toggle the built-in night loop. Right-click the note to choose a local audio file. The loop stops when you leave the card. The speaker mutes card audio.
 
 ## Windows preview
 
