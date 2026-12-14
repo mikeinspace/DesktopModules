@@ -154,6 +154,7 @@ final class IslandBitcoin: ObservableObject {
 }
 
 struct IslandBitcoinCard: View {
+    @Environment(\.macAccent) private var macAccent
     @ObservedObject var bitcoin: IslandBitcoin
     @State private var point: Int?
 
@@ -170,7 +171,7 @@ struct IslandBitcoinCard: View {
                 ForEach(IslandBitcoin.Span.allCases, id: \.self) { range in
                     Button(range.rawValue) { point = nil; bitcoin.select(range) }
                         .buttonStyle(.plain).frame(width: 24, height: 16)
-                        .foregroundStyle(range == bitcoin.span ? IslandColors.accent : .secondary)
+                        .foregroundStyle(range == bitcoin.span ? (macAccent ?? IslandColors.accent) : .secondary)
                 }
             }.font(.system(size: 10, weight: .semibold))
             if let quote = bitcoin.quote {
@@ -196,7 +197,7 @@ struct IslandBitcoinCard: View {
                         Self.sparkline(quote.series, color: Self.changeColor(quote.change))
                             .overlay(alignment: .leading) {
                                 if let point, quote.series.indices.contains(point) {
-                                    Rectangle().fill(.white.opacity(0.6)).frame(width: 1)
+                                    Rectangle().fill(.primary.opacity(0.6)).frame(width: 1)
                                         .offset(x: geo.size.width * CGFloat(point) / CGFloat(quote.series.count - 1))
                                 }
                             }.contentShape(Rectangle())
@@ -214,7 +215,7 @@ struct IslandBitcoinCard: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 3) {
-                Text(stale ? "Last available price" : "Price may be delayed").foregroundStyle(stale ? IslandColors.accent : Color.secondary)
+                Text(stale ? "Last available price" : "Price may be delayed").foregroundStyle(stale ? (macAccent ?? IslandColors.accent) : Color.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Link("Yahoo Finance", destination: URL(string: "https://finance.yahoo.com/quote/BTC-CAD/")!)

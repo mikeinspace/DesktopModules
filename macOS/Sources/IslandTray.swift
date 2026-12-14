@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
 import SwiftUI
 
 struct IslandTrayView: View {
+    @Environment(\.macAccent) private var macAccent
     let files: [FileLink]
     let remove: (FileLink) -> Void
     let keepOpen: () -> Void
@@ -67,7 +68,7 @@ struct IslandTrayView: View {
                             ForEach(ordered) { file in
                                 row(for: file)
                                     .padding(6)
-                                    .background(selected.contains(file.id) ? IslandColors.accent.opacity(0.18) : .white.opacity(0.04),
+                                    .background(selected.contains(file.id) ? (macAccent ?? IslandColors.accent).opacity(0.18) : .primary.opacity(0.04),
                                                 in: RoundedRectangle(cornerRadius: 9))
                             }
                         }.padding(.horizontal, 14).padding(.bottom, 10)
@@ -106,7 +107,7 @@ struct IslandTrayView: View {
             }.buttonStyle(.plain).help(url.path).accessibilityAddTraits(active ? .isSelected : [])
             HStack(spacing: 9) {
             Button { pin(file) } label: {
-                Image(systemName: pinned ? "pin.fill" : "pin").foregroundStyle(pinned ? IslandColors.accent : Color.secondary)
+                Image(systemName: pinned ? "pin.fill" : "pin").foregroundStyle(pinned ? (macAccent ?? IslandColors.accent) : Color.secondary)
             }.accessibilityLabel(pinned ? "Unpin" : "Pin")
             Menu {
                 Button("Save Copy…") { export(url) }

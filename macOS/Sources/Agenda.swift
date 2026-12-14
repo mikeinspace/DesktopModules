@@ -123,6 +123,7 @@ final class Agenda: ObservableObject {
 }
 
 struct AgendaCard: View {
+    @Environment(\.macAccent) private var macAccent
     @ObservedObject private var agenda = Agenda.shared
     let tasks: Bool
     let now: Date
@@ -138,7 +139,7 @@ struct AgendaCard: View {
                     Text(now, format: .dateTime.month(.abbreviated))
                         .font(.system(size: 11, weight: .semibold)).textCase(.uppercase)
                 }
-                .foregroundStyle(CardArtwork.stationery(.calendar) ? CardArtwork.color(0xb42a2e) : .white)
+                .foregroundStyle(macAccent ?? (CardArtwork.stationery(.calendar) ? CardArtwork.color(0xb42a2e) : .white))
                 .frame(width: 50)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(now.formatted(date: .complete, time: .omitted))
@@ -158,7 +159,7 @@ struct AgendaCard: View {
             .frame(height: 20, alignment: .center)
             .contentShape(Rectangle())
             .overlay(alignment: .bottom) {
-                if CardArtwork.stationery(.reminders) {
+                if macAccent == nil && CardArtwork.stationery(.reminders) {
                     Rectangle().fill(CardArtwork.color(0xb84059).opacity(0.23)).frame(height: 1)
                         .allowsHitTesting(false)
                 }
@@ -193,7 +194,7 @@ struct AgendaCard: View {
                     }
                 }.foregroundStyle(.tint)
                 .overlay(alignment: .top) {
-                    if CardArtwork.stationery(.reminders) {
+                    if macAccent == nil && CardArtwork.stationery(.reminders) {
                         Rectangle().fill(CardArtwork.color(0xb84059).opacity(0.23)).frame(height: 1)
                             .allowsHitTesting(false)
                     }

@@ -2,6 +2,7 @@ import AppKit
 
 private final class DividerTabButton: NSButton {
     private static let labelInset: CGFloat = 10
+    var native = false
     private let ink: NSColor
     private let fill: NSColor
     private let edge: NSColor
@@ -81,11 +82,19 @@ private final class DividerTabButton: NSButton {
         shape.curve(to: CGPoint(x: right, y: shoulder), controlPoint1: CGPoint(x: right - radius * 0.45, y: top),
                     controlPoint2: CGPoint(x: right, y: top))
         shape.line(to: CGPoint(x: right, y: bottom))
-        fill.setFill()
-        shape.fill()
-        edge.setStroke()
-        shape.lineWidth = 1
-        shape.stroke()
+        if native {
+            if selected {
+                let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                NSColor.white.withAlphaComponent(dark ? 0.15 : 0.85).setFill()
+                NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 6), xRadius: 14, yRadius: 14).fill()
+            }
+        } else {
+            fill.setFill()
+            shape.fill()
+            edge.setStroke()
+            shape.lineWidth = 1
+            shape.stroke()
+        }
         if dragging {
             NSColor.controlAccentColor.withAlphaComponent(0.22).setFill()
             shape.fill()
@@ -107,7 +116,7 @@ private final class DividerTabButton: NSButton {
         transform.concat()
         label.draw(at: CGPoint(x:-size.width/2,y:-size.height/2))
         NSGraphicsContext.restoreGraphicsState()
-        if selected {
+        if selected && !native {
             ink.setFill()
             let y = isFlipped ? bottom - 6 : bottom + 4
             NSBezierPath(roundedRect: CGRect(x: bounds.midX - 6.5, y: y, width: 13, height: 2),
@@ -153,14 +162,17 @@ final class DividerTabs: NSView {
             systemFill = NSColor.windowBackgroundColor.usingColorSpace(.sRGB) ?? .white
         }
         buttons.forEach { $0.removeFromSuperview() }
+        let native = tabs.contains { $0.selected && $0.theme == .macOS }
         buttons = tabs.enumerated().map { index, entry in
             let fill = entry.color?.appKitColor ?? systemFill
             let dark = ModuleBackground.Color(fill)?.prefersLightText == true
-            let ink = entry.theme?.textColor ?? (dark ? .white : .black)
+            let ink: NSColor = native ? (entry.selected ? .controlAccentColor : .secondaryLabelColor)
+                : entry.theme?.textColor ?? (dark ? .white : .black)
             let edge = fill.blended(withFraction: 0.33, of: dark ? .white : .black) ?? ink
             let button = DividerTabButton(title: entry.name,
                 ink: ink, fill: fill, edge: edge,
                 selected: entry.selected, target: self, action: #selector(selectModule(_:)))
+            button.native = native
             if let symbol = entry.symbol, let icon = NSImage(systemSymbolName:symbol,accessibilityDescription:nil) {
                 let attachment = NSTextAttachment()
                 attachment.image = icon

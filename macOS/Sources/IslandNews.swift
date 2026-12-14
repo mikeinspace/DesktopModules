@@ -242,6 +242,8 @@ final class IslandNews: ObservableObject {
 
 struct IslandNewsCard: View {
     static let paper = Color(.sRGB, red: 246/255, green: 246/255, blue: 243/255)
+    @Environment(\.macAccent) private var macAccent
+    private var ink: Color { macAccent == nil ? Self.ink : .primary }
     static var ink:Color { CardLayout.override(.news) == nil ? Color(.sRGB, red: 32/255, green: 31/255, blue: 29/255) : .white }
     private static let rule = Color(.sRGB, red: 178/255, green: 29/255, blue: 37/255)
 
@@ -265,16 +267,16 @@ struct IslandNewsCard: View {
                 } else {
                     Text(news.unavailable ? "Headlines unavailable" : "Loading headlines…")
                         .font(.caption)
-                        .foregroundStyle(Self.ink.opacity(0.75))
+                        .foregroundStyle(ink.opacity(0.75))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Self.ink.opacity(0.35).frame(height: 0.5)
+            ink.opacity(0.35).frame(height: 0.5)
             feedControls.frame(height: 30)
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 5)
-        .foregroundStyle(Self.ink)
+        .foregroundStyle(ink)
         .onChange(of: pickerOpen) { _, open in interactionChanged(open) }
         .onDisappear { if pickerOpen { interactionChanged(false) } }
     }
@@ -295,7 +297,7 @@ struct IslandNewsCard: View {
                 }
                 .padding(.horizontal, 6)
                 .frame(height: 20)
-                .background(Self.ink.opacity(0.08), in: Capsule())
+                .background(ink.opacity(0.08), in: Capsule())
             }
             .buttonStyle(.plain)
             .help("Choose a news feed")
@@ -311,7 +313,7 @@ struct IslandNewsCard: View {
             }
         }
         .font(.system(size: 10, weight: .medium))
-        .foregroundStyle(Self.ink)
+        .foregroundStyle(ink)
     }
 
     private func pageButton(_ icon: String, _ label: String, offset: Int, disabled: Bool) -> some View {
@@ -388,13 +390,13 @@ struct IslandNewsCard: View {
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.title)
-                        .foregroundStyle(Self.ink)
+                        .foregroundStyle(ink)
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(byline(item.published))
                         .font(.system(size: 10))
-                        .foregroundStyle(news.unavailable ? Self.rule : Self.ink.opacity(0.73))
+                        .foregroundStyle(news.unavailable ? Self.rule : ink.opacity(0.73))
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -424,9 +426,9 @@ struct IslandNewsCard: View {
             } else {
                 Image(systemName: "newspaper")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Self.ink.opacity(0.65))
+                    .foregroundStyle(ink.opacity(0.65))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Self.ink.opacity(0.08))
+                    .background(ink.opacity(0.08))
             }
         }
         .frame(width: 72, height: 56)

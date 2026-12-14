@@ -125,6 +125,7 @@ final class IslandClipboard: NSObject, ObservableObject {
 }
 
 struct IslandClipboardView: View {
+    @Environment(\.macAccent) private var macAccent
     @ObservedObject var clipboard: IslandClipboard
     let horizontalInset: CGFloat
     let paste: (IslandClipboard.Clip) -> Bool
@@ -161,7 +162,7 @@ struct IslandClipboardView: View {
                 }
             } else {
                 VStack(spacing: 9) {
-                    Image(systemName: "list.clipboard").font(.title2).foregroundStyle(IslandColors.accent)
+                    Image(systemName: "list.clipboard").font(.title2).foregroundStyle((macAccent ?? IslandColors.accent))
                     Text("Keep recent text and links in memory until you quit. Manage images and exclusions in Settings.")
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -198,7 +199,7 @@ struct IslandClipboardView: View {
             }
             .padding(.horizontal, 9)
             .frame(height: 28)
-            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7))
+            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 7))
 
             Button(action: clipboard.clear) { toolbarLabel("Clear", icon: "trash") }
                 .disabled(clipboard.clips.isEmpty)
@@ -219,19 +220,19 @@ struct IslandClipboardView: View {
             .fixedSize()
             .padding(.horizontal, 9)
             .frame(height: 28)
-            .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 7))
+            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 7))
     }
 
     private func row(_ clip: IslandClipboard.Clip) -> some View {
         HStack(spacing: 9) {
             Button { clipboard.pin(clip) } label: {
                 Image(systemName: clip.pinned ? "pin.fill" : "pin")
-                    .foregroundStyle(clip.pinned ? IslandColors.accent : Color.secondary)
+                    .foregroundStyle(clip.pinned ? (macAccent ?? IslandColors.accent) : Color.secondary)
             }.buttonStyle(.plain).accessibilityLabel(clip.pinned ? "Unpin clip" : "Pin clip")
             Group {
                 if let preview = clip.preview { Image(nsImage: preview).resizable().scaledToFit() }
                 else if let color = clip.swatch { RoundedRectangle(cornerRadius: 6).fill(color) }
-                else { Image(systemName: clip.symbol).foregroundStyle(IslandColors.accent) }
+                else { Image(systemName: clip.symbol).foregroundStyle((macAccent ?? IslandColors.accent)) }
             }.frame(width: 36, height: 32)
             VStack(alignment: .leading, spacing: 3) {
                 Text(clip.text).font(.system(size: 12, weight: .medium)).lineLimit(2)
@@ -249,14 +250,14 @@ struct IslandClipboardView: View {
             } label: {
                 Label(copied == clip.id ? "Copied" : "Copy", systemImage: copied == clip.id ? "checkmark" : "doc.on.doc")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(copied == clip.id ? IslandColors.accent : .primary)
+                    .foregroundStyle(copied == clip.id ? (macAccent ?? IslandColors.accent) : .primary)
                     .frame(width: 68, height: 26)
-                    .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+                    .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 7)
-        .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
+        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
     }
 }

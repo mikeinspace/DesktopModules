@@ -83,7 +83,8 @@ struct IslandCalculator {
 
 struct IslandCalculatorCard: View {
     @Binding var calculator: IslandCalculator
-    private var vintage: Bool { CardLayout.override(.calculator) == nil }
+    @Environment(\.macAccent) private var macAccent
+    private var vintage: Bool { macAccent == nil && CardLayout.override(.calculator) == nil }
     private let keys = ["7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", "0", ".", "+", "="]
 
     var body: some View {
@@ -135,8 +136,8 @@ struct IslandCalculatorCard: View {
                 .font(.system(size: 13, weight: .medium, design: .rounded))
                 .frame(maxWidth: .infinity)
                 .frame(height: 16)
-                .foregroundStyle(bright ? Color.black : .white)
-                .background(vintage || bright ? fill : .white.opacity(operation ? 0.22 : 0.11),
+                .foregroundStyle(bright ? Color.black : .primary)
+                .background(vintage || bright ? fill : .primary.opacity(operation ? 0.22 : 0.11),
                             in: RoundedRectangle(cornerRadius: 4))
                 .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.white.opacity(0.14)))
                 .shadow(color: .black.opacity(0.35), radius: 0, y: 1)
@@ -167,6 +168,8 @@ enum IslandNotes {
 
 struct IslandNotepadCard: View {
     static let paper = Color(red: 1, green: 0.88, blue: 0.49)
+    @Environment(\.macAccent) private var macAccent
+    private var ink: Color { macAccent == nil ? Self.ink : .primary }
     static var ink:Color { CardLayout.override(.notepad) == nil ? Color(red:0.22,green:0.16,blue:0.07) : .white }
 
     @AppStorage("IslandNoteIndex") private var index = 0
@@ -212,8 +215,8 @@ struct IslandNotepadCard: View {
                 TextEditor(text: Binding(get: { note }, set: { note = $0 })).id(index)
                     .font(.system(size: 13, weight: bold ? .bold : .regular))
                     .scrollContentBackground(.hidden)
-                    .foregroundStyle(Self.ink)
-                    .tint(Self.ink)
+                    .foregroundStyle(ink)
+                    .tint(ink)
                     .environment(\.colorScheme, .light)
                     .focused($editorFocused)
                     .onAppear { editorFocused = true }
@@ -225,7 +228,7 @@ struct IslandNotepadCard: View {
                 } label: {
                     Text(note.isEmpty ? "Write a note…" : note)
                         .font(.system(size: 13, weight: bold ? .bold : .regular))
-                        .foregroundStyle(Self.ink.opacity(note.isEmpty ? 0.70 : 1))
+                        .foregroundStyle(ink.opacity(note.isEmpty ? 0.70 : 1))
                         .multilineTextAlignment(.leading)
                         .lineLimit(5)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -267,10 +270,10 @@ struct IslandNotepadCard: View {
                 if editing {
                     Button("Done") { editing = false }
                         .buttonStyle(.plain)
-                        .foregroundStyle(Self.ink.opacity(0.75))
+                        .foregroundStyle(ink.opacity(0.75))
                 }
             }
-            .buttonStyle(.plain).foregroundStyle(Self.ink)
+            .buttonStyle(.plain).foregroundStyle(ink)
             .font(.caption2)
             .padding(.horizontal, 5)
         }
@@ -293,15 +296,15 @@ struct IslandNotepadCard: View {
                     }
                     .controlSize(.small)
                 }
-                .foregroundStyle(Self.ink)
+                .foregroundStyle(ink)
                 .environment(\.colorScheme, .light)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(CardLayout.override(.notepad) == nil ? Self.paper : Color.black)
+                .background(macAccent == nil ? (CardLayout.override(.notepad) == nil ? Self.paper : Color.black) : Color(nsColor: .windowBackgroundColor))
                 .contentShape(Rectangle())
             }
         }
         .background(alignment: .top) {
-            LinearGradient(colors: [Self.ink.opacity(0.09), .clear],
+            LinearGradient(colors: [ink.opacity(0.09), .clear],
                            startPoint: .top, endPoint: .bottom)
                 .frame(height: 7)
                 .allowsHitTesting(false)
@@ -358,7 +361,7 @@ struct IslandWorldClockCard: View {
                             .foregroundStyle(daytime ? .yellow : Color(red: 0.73, green: 0.80, blue: 1))
                     }
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.86))
+                    .foregroundStyle(.primary.opacity(0.86))
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)

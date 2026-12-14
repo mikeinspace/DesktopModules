@@ -9,6 +9,7 @@ enum IslandTheme: String, CaseIterable {
     case vaporwave = "Vaporwave"
     case deepOcean = "Deep Ocean"
     case graphite = "Graphite"
+    case macOS = "macOS"
     case custom = "Custom"
 
     static let key = "IslandTheme"
@@ -19,19 +20,33 @@ enum IslandTheme: String, CaseIterable {
         case .vaporwave: ModuleTheme.vaporwave.textColor.map { Color(nsColor: $0) }
         case .deepOcean: .cyan
         case .graphite: .white
+        case .macOS: Color(nsColor: .controlAccentColor)
         case .custom: StudioColor.read("StudioAccent",fallback:0x65ffe1)
         }
     }
 
-    var panel: Color { self == .standard ? IslandColors.footer : .black.opacity(0.30) }
+    var panel: Color {
+        if self == .macOS { return .clear }
+        return self == .standard ? IslandColors.footer : .black.opacity(0.30)
+    }
 }
 
 struct IslandSurface: View {
     let theme: IslandTheme
     let notch: Bool
+    var expanded = false
+    var corner = StudioSettings.defaultCornerRadius
+    @Environment(\.accessibilityReduceTransparency) private var opaque
 
     var body: some View {
-        if theme == .custom {
+        if theme == .macOS {
+            if opaque {
+                Color(nsColor: .windowBackgroundColor)
+            } else {
+                MacIslandGlass(outline: IslandOutline(notch: notch, expanded: expanded, corner: corner))
+                    .allowsHitTesting(false)
+            }
+        } else if theme == .custom {
             LinearGradient(colors:[StudioColor.read("StudioStart",fallback:0x13385e),StudioColor.read("StudioEnd",fallback:0x4a275e)],startPoint:.topLeading,endPoint:.bottomTrailing)
         } else if let preset = ModuleTheme(rawValue: theme.rawValue) {
             let colors = ([preset.color] + preset.gradientStops).map { Color(nsColor: $0.appKitColor) }
@@ -682,6 +697,7 @@ struct IslandGripDots: Shape {
 }
 
 private struct IslandModuleView: View {
+    @Environment(\.colorScheme) private var systemScheme
     @ObservedObject var state: IslandModuleState
     let clipboard: IslandClipboard
     @ObservedObject var playback: IslandPlayback
@@ -759,7 +775,12 @@ private struct IslandModuleView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.top, state.notchContentInset)
         .padding(.horizontal, state.notch && state.expanded ? IslandPlacement.expandedNotchGutter : 0)
-        .background { IslandSurface(theme: theme, notch: state.notch) }
+        .background { IslandSurface(theme: theme, notch: state.notch, expanded: state.expanded, corner: corner) }
+        .overlay {
+            if theme == .macOS {
+                outline.stroke(.white.opacity(0.4), lineWidth: 1.5).allowsHitTesting(false)
+            }
+        }
         .overlay {
             if !state.expanded && compactHovered {
                 outline.stroke(Color.white.opacity(0.23), lineWidth: 2)
@@ -795,7 +816,8 @@ private struct IslandModuleView: View {
         .tint(highlight)
         .padding([.horizontal, .bottom], IslandPlacement.edgeInset)
         .padding(.top, state.notch ? 0 : IslandPlacement.edgeInset)
-        .environment(\.colorScheme, .dark)
+        .environment(\.macAccent, theme == .macOS ? highlight : nil)
+        .environment(\.colorScheme, theme == .macOS ? systemScheme : .dark)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.19), value: state.page)
         .animation(reduceMotion ? nil : .easeOut(duration: state.expanded ? 0.27 : 0.20), value: state.expanded)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: state.dropTargeted)
@@ -971,6 +993,7 @@ private struct IslandModuleView: View {
                 let slot = dragging ? slots[index] : next[previewIndex]
                 let span = state.wide.contains(module) ? width + spacing : 0
                 let custom = CardLayout.override(module)
+                let native = usesMacSurface(module)
                 let offset = dragging ? cardDrag?.translation ?? .zero : .zero
                 let radius = min(IslandDashboardModule.cardRadius,corner)
                 let headerHeight = module == .photos ? 0 : IslandDashboardModule.headerHeight
@@ -981,11 +1004,13 @@ private struct IslandModuleView: View {
                     .frame(width: width + span, height: height)
                     .background(alignment: .center) {
                         ZStack {
-                            if let custom {
+                            if native {
+                                Color.white.opacity(systemScheme == .dark ? 0.11 : 0.55)
+                            } else if let custom, custom != .macOS {
                                 IslandSurface(theme:custom,notch:false)
                                 Color.black.opacity(0.25)
                             } else { CardArtwork.surface(module, fallback: cardBackground(module)) }
-                            if module == .playback, playback.track != nil {
+                            if !native, module == .playback, playback.track != nil {
                                 IslandCover(playback: playback).blur(radius: 32).opacity(0.16)
                             }
                             LinearGradient(colors: [.white.opacity(0.045), .clear], startPoint: .top, endPoint: .bottom)
@@ -997,6 +1022,8 @@ private struct IslandModuleView: View {
                             .opacity(visible ? 1 : 0)
                             .allowsHitTesting(visible)
                     }
+                    .environment(\.colorScheme, native ? systemScheme : .dark)
+                    .environment(\.macAccent, native ? IslandTheme.macOS.accent : nil)
                     .clipShape(RoundedRectangle(cornerRadius: radius))
                     .overlay {
                         RoundedRectangle(cornerRadius: radius)
@@ -1035,9 +1062,19 @@ private struct IslandModuleView: View {
         }
     }
 
+    private func usesMacSurface(_ module: IslandDashboardModule) -> Bool {
+        guard (CardLayout.override(module) ?? theme) == .macOS else { return false }
+        // Keep full-bleed artwork and games paired with their own foregrounds.
+        switch module {
+        case .photos, .garden, .sahur, .life, .blockfall, .rarePepe, .mempool, .selfieCamera: return false
+        default: return true
+        }
+    }
+
     private func headerInk(_ module: IslandDashboardModule) -> Color {
+        if usesMacSurface(module) { return .primary }
         if module == .photos { return .white }
-        if let custom=CardLayout.override(module) { return custom.accent ?? .white }
+        if let custom=CardLayout.override(module), custom != .macOS { return custom.accent ?? .white }
         return switch module {
         case .garden: CardArtwork.color(GardenProgress.phase(state.now) == 2 ? 0xffedbb : 0x273354)
         case .notepad: IslandNotepadCard.ink
@@ -1051,7 +1088,7 @@ private struct IslandModuleView: View {
         return HStack(spacing: 0) {
             cardGrip(module, index: index)
             Text(module.rawValue)
-                .font(.system(size: 13, weight: .semibold, design: module == .monitor ? .monospaced : module == .worldClock ? .serif : .rounded))
+                .font(.system(size: 13, weight: .semibold, design: usesMacSurface(module) ? .default : module == .monitor ? .monospaced : module == .worldClock ? .serif : .rounded))
                 .lineLimit(1).minimumScaleFactor(0.82)
                 .foregroundStyle(ink)
                 .accessibilityAddTraits(.isHeader)
@@ -1183,7 +1220,7 @@ private struct IslandModuleView: View {
         case .garden: GardenProgress.sky(state.now)
         case .notepad: IslandNotepadCard.paper
         case .news: IslandNewsCard.paper
-        default: theme.panel
+        default: theme == .macOS ? IslandColors.footer : theme.panel
         }
     }
 
@@ -1195,7 +1232,7 @@ private struct IslandModuleView: View {
         case .battery:
             deviceStatus
         case .weather:
-            IslandWeatherView(weather: weather) {
+            IslandWeatherView(weather: weather, native: usesMacSurface(.weather)) {
                 NSApp.activate()
                 keepOpen()
             }
@@ -1267,6 +1304,8 @@ private struct IslandModuleView: View {
                 Label("No battery data", systemImage: "battery.0")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if usesMacSurface(.battery) {
+                MacBatteryGauges(batteries: state.batteries)
             } else if state.batteries.count == 1, let battery = state.batteries.first {
                 batteryReading(battery, prominent: true)
                     .padding(.horizontal, 15)
@@ -1377,8 +1416,9 @@ private struct IslandModuleView: View {
                 Button { select(page) } label: {
                     Image(systemName: page.icon)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(state.page == page ? highlight : .white.opacity(0.48))
+                        .foregroundStyle(state.page == page ? highlight : .primary.opacity(0.48))
                         .frame(width: edgeButtonWidth, height: 31)
+                        .background(highlight.opacity(theme == .macOS && state.page == page ? 0.14 : 0), in: Capsule())
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1389,7 +1429,7 @@ private struct IslandModuleView: View {
             if let message = state.dropConfirmation {
                 Label(message, systemImage: "checkmark.circle.fill")
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.82))
+                    .foregroundStyle(.primary.opacity(0.82))
                     .lineLimit(1)
                     .frame(maxWidth: 132, alignment: .leading)
                     .padding(.leading, 12)
@@ -1436,7 +1476,7 @@ private struct IslandModuleView: View {
         .background(alignment: .top) {
             theme.panel
                 .overlay(alignment: .top) {
-                    Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
+                    Rectangle().fill(.primary.opacity(0.08)).frame(height: 1)
                         .padding(.horizontal, state.dashboardHorizontalInset)
                 }
         }

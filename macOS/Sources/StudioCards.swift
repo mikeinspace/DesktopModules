@@ -8,10 +8,11 @@ extension Notification.Name {
 }
 
 private struct StationeryInk: ViewModifier {
+    @Environment(\.macAccent) private var macAccent
     let module: IslandDashboardModule
 
     @ViewBuilder func body(content: Content) -> some View {
-        if CardArtwork.stationery(module) {
+        if macAccent == nil && CardArtwork.stationery(module) {
             content.environment(\.colorScheme, .light)
                 .foregroundStyle(CardArtwork.color(0x302531))
                 .tint(CardArtwork.color(module == .reminders ? 0x62329a : 0xa22a21))
@@ -107,6 +108,17 @@ struct FileShelf: View {
     @AppStorage("ShelfPhotoPositions") private var positions = Data()
     @GestureState private var photoDrag: CGSize?
     @State private var loadingPhoto = false
+    @Environment(\.macAccent) private var macAccent
+    private var downloadInk: Color {
+        if macAccent != nil { return .primary }
+        return darkDownloads ? .white : CardArtwork.color(0x123d6a)
+    }
+
+    private var downloadPaper: Color {
+        if macAccent != nil { return .primary.opacity(0.06) }
+        return darkDownloads ? .black.opacity(0.22) : CardArtwork.color(0xf5fbff)
+    }
+
     private var darkDownloads: Bool { CardLayout.override(.downloads) != nil }
 
     private func open(_ url: URL) {
@@ -178,14 +190,14 @@ struct FileShelf: View {
             }
         }
         .padding(.horizontal, 7).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .foregroundStyle(darkDownloads ? .white : CardArtwork.color(0x123d6a))
-        .background(darkDownloads ? Color.black.opacity(0.22) : CardArtwork.color(0xf5fbff),
+        .foregroundStyle(downloadInk)
+        .background(downloadPaper,
                     in: RoundedRectangle(cornerRadius: 8))
         .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
         .contextMenu { Button("Open Downloads") { open(.downloadsDirectory) } }
         .task(id: Int(now.timeIntervalSince1970) / 10) {
             do {
-                let fresh = try await Task.detached(priority: .utility) {
+                let fresh = try await Task.detached(priority: .utility) { () throws -> [URL] in
                     let urls = try FileManager.default.contentsOfDirectory(
                         at: .downloadsDirectory, includingPropertiesForKeys: [.contentModificationDateKey],
                         options: .skipsHiddenFiles)
@@ -413,7 +425,7 @@ struct FileShelf: View {
                                 VStack(spacing: 1) {
                                     if web {
                                         Image(systemName: "globe").font(.system(size: 21))
-                                            .foregroundStyle(CardArtwork.color(0xa1ddff)).frame(height: 29)
+                                            .foregroundStyle(macAccent ?? CardArtwork.color(0xa1ddff)).frame(height: 29)
                                     } else {
                                         Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
                                             .resizable().frame(width: 29, height: 29)
@@ -421,7 +433,7 @@ struct FileShelf: View {
                                     Text(title).font(.system(size: 10, weight: .medium)).minimumScaleFactor(0.8)
                                         .lineLimit(1).truncationMode(.tail).padding(.horizontal, 2)
                                 }.frame(maxWidth: .infinity, minHeight: 47)
-                                    .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
+                                    .background(.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
                             }.help(title).contextMenu {
                                 Button("Remove from Quick Launch") { save(shortcuts.filter { $0.id != item.id }) }
                             }
@@ -432,7 +444,7 @@ struct FileShelf: View {
                         } label: {
                             Image(systemName: "plus.circle.fill").font(.title3.bold())
                                 .frame(maxWidth: .infinity, minHeight: 47)
-                                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                                .background(.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
                         }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                             .help("Add shortcut").accessibilityLabel("Add shortcut")
                     }
@@ -449,7 +461,7 @@ struct FileShelf: View {
                     .background(CardArtwork.color(color), in: RoundedRectangle(cornerRadius: 11))
                 Text(title).font(.system(size: 11, weight: .semibold))
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                .background(.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.14)))
                 .contentShape(Rectangle())
         }.help(icon == "plus" ? "Add apps, folders or files" : "Add website")
@@ -542,7 +554,7 @@ struct CaptureCard: View {
             }
             .padding(4)
             .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 6))
-            Text(status).foregroundStyle(.white.opacity(0.85)).font(.caption)
+            Text(status).foregroundStyle(.primary.opacity(0.85)).font(.caption)
                 .lineLimit(1).minimumScaleFactor(0.85)
         }
     }
@@ -646,8 +658,8 @@ struct TrackerCard: View {
                 Text(date, format: .dateTime.weekday(.narrow))
                     .font(.system(size: 10, weight: .bold, design: .rounded))
                     .frame(maxWidth: .infinity, minHeight: 17)
-                    .foregroundStyle(done == 0 ? Color.white : CardArtwork.color(0x10362d))
-                    .background(done == 0 ? .white.opacity(0.10) :
+                    .foregroundStyle(done == 0 ? Color.primary : CardArtwork.color(0x10362d))
+                    .background(done == 0 ? .primary.opacity(0.10) :
                         CardArtwork.color(0xb5f28d).opacity(0.68 + 0.32 * fraction), in: Capsule())
                     .overlay(Capsule().strokeBorder(.white.opacity(offset == 0 ? 0.75 : 0)))
                     .help(date.formatted(date: .abbreviated, time: .omitted) + " • \(done) completed")

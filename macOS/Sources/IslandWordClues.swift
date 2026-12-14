@@ -89,6 +89,7 @@ struct IslandWordProgress: Codable, Equatable {
 }
 
 struct IslandWordCluesCard: View {
+    @Environment(\.macAccent) private var macAccent
     let day: Int
     let activateEditor: () -> Void
     @AppStorage("IslandWordCluesProgress") private var stored = Data()
@@ -110,9 +111,9 @@ struct IslandWordCluesCard: View {
                     if current.solved { Image(systemName: "checkmark") }
                 }
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(current.solved ? blue : IslandColors.accent)
+                .foregroundStyle(current.solved ? blue : (macAccent ?? IslandColors.accent))
                 .padding(.horizontal, 6).padding(.vertical, 2)
-                .background((current.solved ? blue : IslandColors.accent).opacity(0.15), in: Capsule())
+                .background((current.solved ? blue : (macAccent ?? IslandColors.accent)).opacity(0.15), in: Capsule())
                 Spacer()
                 Button("Reset") {
                     incorrect = false
@@ -149,13 +150,13 @@ struct IslandWordCluesCard: View {
                     .foregroundStyle(.secondary)
                     .disabled(current.clue == 2)
                     Spacer(minLength: 0)
-                    if incorrect { Text("Try again").foregroundStyle(IslandColors.accent) }
+                    if incorrect { Text("Try again").foregroundStyle((macAccent ?? IslandColors.accent)) }
                     Button("Submit", action: submit)
                         .buttonStyle(.plain)
                         .fontWeight(.semibold)
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(IslandColors.accent.opacity(0.88), in: RoundedRectangle(cornerRadius: 5))
-                        .foregroundStyle(.black)
+                        .background((macAccent ?? IslandColors.accent).opacity(0.88), in: RoundedRectangle(cornerRadius: 5))
+                        .foregroundStyle(macAccent == nil ? Color.black : .white)
                         .opacity(current.entry.count == 5 ? 1 : 0.45)
                         .disabled(current.entry.count != 5)
                 }
@@ -179,11 +180,11 @@ struct IslandWordCluesCard: View {
                     .font(.system(size: 17, weight: .semibold, design: .monospaced))
                     .frame(maxWidth: .infinity)
                     .frame(height: 23)
-                    .background(current.solved ? blue.opacity(0.24) : .white.opacity(0.09),
+                    .background(current.solved ? blue.opacity(0.24) : .primary.opacity(0.09),
                                 in: RoundedRectangle(cornerRadius: 5))
                     .overlay {
                         if editing && index == min(letters.count, 4) && !current.solved {
-                            RoundedRectangle(cornerRadius: 5).strokeBorder(IslandColors.accent, lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 5).strokeBorder((macAccent ?? IslandColors.accent), lineWidth: 1)
                         }
                     }
             }

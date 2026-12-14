@@ -110,7 +110,7 @@ struct IslandRestContent: View {
     private var clock: some View {
         Text(time).font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
     }
-    private var divider: some View { Rectangle().fill(.white.opacity(0.24)).frame(width: 1, height: 14) }
+    private var divider: some View { Rectangle().fill(.primary.opacity(0.24)).frame(width: 1, height: 14) }
 
     var summary: String {
         switch style {
@@ -211,7 +211,7 @@ struct IslandRestContent: View {
                         ForEach(batteries.prefix(4)) { device in
                             let color = device.accent
                             ZStack {
-                                Circle().strokeBorder(.white.opacity(0.20), lineWidth: 2)
+                                Circle().strokeBorder(.primary.opacity(0.20), lineWidth: 2)
                                 Circle().inset(by: 1).trim(from: 0, to: CGFloat(device.percent) / 100)
                                     .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90))
                                 Image(systemName: device.icon).font(.system(size: 12, weight: .medium))
@@ -233,10 +233,9 @@ struct IslandRestContent: View {
             }
         }
         .lineLimit(1).minimumScaleFactor(0.75)
-        .foregroundStyle(.white)
+        .foregroundStyle(.primary)
         .frame(maxWidth: style.visualization ? 208 : 172)
         .padding(.horizontal, style == .mempool ? 18 : (style == .led ? 14 : (style.visualization ? 24 : 0))).frame(height: 40)
-        .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .ignore).accessibilityLabel(summary)
     }
 
@@ -257,6 +256,7 @@ struct IslandRestContent: View {
 }
 
 struct IslandThemePreview: View {
+    @Environment(\.colorScheme) private var scheme
     @AppStorage(IslandWidth.Mode.collapsed.rawValue) private var width = IslandWidth.saved(.collapsed)
     let theme: IslandTheme
     let notch: Bool
@@ -270,6 +270,7 @@ struct IslandThemePreview: View {
             .frame(width: width.compact, height: 40)
             .background { IslandSurface(theme: theme, notch: notch) }
             .clipShape(IslandOutline(notch: notch, expanded: false))
+            .environment(\.colorScheme, theme == .macOS ? scheme : .dark)
             .padding(.vertical, notch ? 0 : 8)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .top)
             .background(LinearGradient(colors: [.gray.opacity(0.5), .blue.opacity(0.45)], startPoint: .leading, endPoint: .trailing),

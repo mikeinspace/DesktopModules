@@ -95,6 +95,12 @@ func runSelfTest() throws {
     precondition(idle.atRest(playing: false))
     precondition(IslandRestContent.example(.weather).summary.contains("Toronto"))
     precondition(IslandRestContent.example(.bitcoin).summary.contains("Canadian dollars"))
+    var nativeBackground = ModuleBackground()
+    nativeBackground.applyTheme(.macOS)
+    let savedNative = try JSONEncoder().encode(nativeBackground)
+    let restoredNative = try JSONDecoder().decode(ModuleBackground.self, from: savedNative)
+    precondition(restoredNative == nativeBackground && restoredNative.theme == .macOS)
+    precondition(IslandTheme(rawValue: ModuleTheme.macOS.rawValue) == .macOS)
     precondition(IslandTheme.standard.accent == nil && IslandTheme.standard.panel == IslandColors.footer)
     for theme in IslandTheme.allCases where theme != .standard {
         precondition((theme == .custom || ModuleTheme(rawValue: theme.rawValue) != nil) && theme.accent != nil)

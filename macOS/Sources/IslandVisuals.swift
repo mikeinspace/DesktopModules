@@ -91,7 +91,7 @@ struct MoonStrip: View {
     HStack(spacing: 6) {
       VStack(alignment: .leading, spacing: 1) {
         Text(moon.name).font(.system(size: 12, weight: .semibold))
-        Text(moon.detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.75))
+        Text(moon.detail).font(.system(size: 10)).foregroundStyle(.primary.opacity(0.75))
       }.layoutPriority(1)
       Canvas { c, s in
         let x = s.width / 2

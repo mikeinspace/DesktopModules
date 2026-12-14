@@ -3,6 +3,7 @@ import QuickLookThumbnailing
 
 final class ModuleSurface: NSView {
     private var background = ModuleBackground()
+    private var glass: MacGlassView?
     private let backdrop = CALayer()
     private let outline = CALayer()
     private let gradient = CAGradientLayer()
@@ -26,7 +27,25 @@ final class ModuleSurface: NSView {
             photo.contents = settings.imageData.flatMap { NSBitmapImageRep(data: $0)?.cgImage }
         }
         background = settings
-        appearance = settings.color.flatMap { NSAppearance(named: $0.prefersLightText ? .darkAqua : .aqua) }
+        let native = settings.theme == .macOS
+        if native {
+            if glass == nil {
+                let effect = MacGlassView(frame: bounds)
+                effect.autoresizingMask = [.width, .height]
+                effect.layer?.cornerRadius = 22
+                effect.layer?.cornerCurve = .continuous
+                effect.layer?.masksToBounds = true
+                effect.layer?.borderWidth = 0.75
+                effect.layer?.borderColor = NSColor.white.withAlphaComponent(0.36).cgColor
+                addSubview(effect, positioned: .below, relativeTo: nil)
+                glass = effect
+            }
+            glass?.alphaValue = settings.opacity
+        } else {
+            glass?.removeFromSuperview()
+            glass = nil
+        }
+        appearance = native ? nil : settings.color.flatMap { NSAppearance(named: $0.prefersLightText ? .darkAqua : .aqua) }
         needsDisplay = true
     }
 
@@ -48,6 +67,8 @@ final class ModuleSurface: NSView {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        backdrop.isHidden = glass != nil
+        outline.isHidden = glass != nil
         var body = layer.bounds
         body.size.height = max(0, body.height - tabStripHeight)
         backdrop.frame = body
@@ -112,11 +133,13 @@ final class ModuleSurface: NSView {
 }
 
 private final class ThumbnailFrame: NSView {
+    var native = false
     var isSelected = false { didSet { needsDisplay = true } }
     var ink = NSColor.labelColor { didSet { needsDisplay = true } }
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
+        layer?.backgroundColor = native && isSelected ? ink.withAlphaComponent(0.15).cgColor : nil
         layer?.borderColor = isSelected ? ink.cgColor : nil
         layer?.borderWidth = isSelected ? 2 : 0
     }
@@ -200,7 +223,8 @@ final class ModuleThumbnail: NSCollectionViewItem {
         _ = view
         let ink = theme?.textColor ?? .labelColor
         filename.textColor = ink
-        (view as? ThumbnailFrame)?.ink = ink
+        (view as? ThumbnailFrame)?.native = theme == .macOS
+        (view as? ThumbnailFrame)?.ink = theme == .macOS ? .controlAccentColor : ink
     }
 
     func show(_ url: URL, scale: CGFloat) {

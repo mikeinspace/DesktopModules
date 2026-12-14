@@ -143,6 +143,7 @@ final class IslandWeather: ObservableObject {
 
 struct IslandWeatherView: View {
     @ObservedObject var weather: IslandWeather
+    var native = false
     let activateEditor: () -> Void
     @FocusState private var cityFieldFocused: Bool
     @State private var editing = false
@@ -191,7 +192,7 @@ struct IslandWeatherView: View {
                 }
                 .buttonStyle(.plain)
                 .font(.caption2.weight(.medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 3)
                 .background(.black.opacity(0.17), in: Capsule())
@@ -243,12 +244,13 @@ struct IslandWeatherView: View {
                 Spacer(minLength: 0)
             }
         }
+        .symbolRenderingMode(native ? .multicolor : .monochrome)
         .padding(.horizontal, 11)
         .padding(.top, 3)
         .padding(.bottom, 9)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(alignment: .topTrailing) {
-            if !editing, Self.showsCloud(for: weather.forecast?.current.code), let cloud = Self.cloud {
+            if !native, !editing, Self.showsCloud(for: weather.forecast?.current.code), let cloud = Self.cloud {
                 Image(nsImage: cloud)
                     .resizable()
                     .scaledToFit()
@@ -282,7 +284,7 @@ struct IslandWeatherView: View {
                     .font(.system(size: 28, weight: .semibold, design: .rounded))
                     .accessibilityLabel("\(Self.degrees(forecast.current.temperature)) Celsius")
                 Spacer(minLength: 0)
-                Image(systemName: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars.fill" : current.icon).font(.system(size: 19, weight: .medium))
+                Image(systemName: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars.fill" : current.icon + (native ? ".fill" : "")).font(.system(size: 19, weight: .medium))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(current.name).font(.caption2.weight(.medium)).lineLimit(1)
@@ -299,7 +301,7 @@ struct IslandWeatherView: View {
                     let low = day.low.map(Self.degrees)
                     VStack(spacing: 2) {
                         Text(title).lineLimit(1).minimumScaleFactor(0.7)
-                        Image(systemName: outlook?.icon ?? "minus")
+                        Image(systemName: outlook.map { $0.icon + (native ? ".fill" : "") } ?? "minus")
                         Text(high ?? "—").lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .font(.system(size: 9, weight: .medium))

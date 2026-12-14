@@ -93,11 +93,27 @@ private final class PanelHandle: NSView {
 
 private final class FileRow: NSTableRowView {
     var ink = NSColor.labelColor
-    override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
+    var native = false
+    var alternate = false
+    override var interiorBackgroundStyle: NSView.BackgroundStyle { native && isSelected ? .emphasized : .normal }
+
+    override func drawBackground(in dirtyRect: NSRect) {
+        if native && alternate {
+            NSColor.labelColor.withAlphaComponent(0.045).setFill()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 0), xRadius: 6, yRadius: 6).fill()
+        } else {
+            super.drawBackground(in: dirtyRect)
+        }
+    }
 
     override func drawSelection(in dirtyRect: NSRect) {
         guard isSelected, selectionHighlightStyle != .none else { return }
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 6, yRadius: 6)
+        if native {
+            NSColor.controlAccentColor.setFill()
+            shape.fill()
+            return
+        }
         ink.setStroke()
         shape.lineWidth = 2
         shape.stroke()
@@ -255,6 +271,16 @@ private final class FileListHeader: NSTableHeaderView {
 }
 
 private final class FileListCell: NSTableCellView {
+    var native = false
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet {
+            guard native else { return }
+            let selected = backgroundStyle == .emphasized
+            textField?.textColor = selected ? .white : .labelColor
+            date.textColor = selected ? .white : .secondaryLabelColor
+            bytes.textColor = date.textColor
+        }
+    }
     static let dateThreshold: CGFloat = 308
     var isSize = false
     var iconSize: CGFloat = 0
@@ -309,6 +335,7 @@ private final class DropMessage: NSTextField {
 }
 
 private final class DropArea: NSView {
+    var native = false { didSet { updateOutline() } }
     var accent = NSColor.systemIndigo
     var acceptsItems = true
     var onDrop: (([URL], URL?) -> Bool)?
@@ -411,7 +438,10 @@ private final class DropArea: NSView {
         outline.path = CGPath(roundedRect: bounds.insetBy(dx: 1, dy: 1),
                               cornerWidth: 12, cornerHeight: 12, transform: nil)
         outline.fillColor = dragging ? accent.withAlphaComponent(0.09).cgColor : nil
-        outline.strokeColor = (dragging ? accent : .separatorColor).cgColor
+        let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        layer?.backgroundColor = native ? NSColor.white.withAlphaComponent(dark ? 0.11 : 0.56).cgColor : nil
+        layer?.cornerRadius = native ? 14 : 0
+        outline.strokeColor = native && !dragging ? nil : (dragging ? accent : .separatorColor).cgColor
         outline.zPosition = 1
         CATransaction.commit()
     }
@@ -919,7 +949,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         divider.isHidden = !state.isOpen
         divider.sideBySide = layout == .beside
         let label = state.isOpen ? "Hide Scratchpad" : "Show Scratchpad"
-        scratchpadButton.contentTintColor = theme?.textColor ?? (state.isOpen ? .labelColor : .secondaryLabelColor)
+        scratchpadButton.contentTintColor = theme?.textColor ?? (state.isOpen ? (theme == .macOS ? .controlAccentColor : .labelColor) : .secondaryLabelColor)
         scratchpadButton.toolTip = label
         scratchpadButton.setAccessibilityLabel(label)
     }
@@ -1100,12 +1130,17 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         dropLabel.textColor = ink
         dropNote.textColor = secondary
         dropIcon.contentTintColor = theme?.textColor ?? dropArea.accent
-        headerIcon.contentTintColor = ink
+        let native = theme == .macOS
+        panel.hasShadow = native
+        dropArea.native = native
+        title.font = .systemFont(ofSize: native ? 16 : 15, weight: .semibold)
+        more.image = symbolImage(native ? "ellipsis.circle" : "ellipsis", description: "Module options")
+        headerIcon.contentTintColor = native ? .controlAccentColor : ink
         viewToggle.contentTintColor = theme?.textColor
         more.contentTintColor = theme?.textColor
         addTab.contentTintColor = ink
         resize.imageView?.contentTintColor = ink
-        scratchpadButton.contentTintColor = theme?.textColor ?? (module.scratchpad?.isOpen == true ? .labelColor : .secondaryLabelColor)
+        scratchpadButton.contentTintColor = theme?.textColor ?? (module.scratchpad?.isOpen == true ? (native ? .controlAccentColor : .labelColor) : .secondaryLabelColor)
         scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)
     }
 
@@ -1622,6 +1657,8 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         let fileRow = FileRow()
+        fileRow.native = theme == .macOS
+        fileRow.alternate = !row.isMultiple(of: 2)
         fileRow.ink = ink
         return fileRow
     }
@@ -1629,6 +1666,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let url = displayedURLs[row]
         let cell = FileListCell()
+        cell.native = theme == .macOS
         cell.isSize = tableColumn?.identifier.rawValue == "size"
         cell.configure(url, color: ink)
         if cell.isSize { return cell }

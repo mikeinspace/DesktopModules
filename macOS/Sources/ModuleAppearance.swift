@@ -74,6 +74,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
     case matcha = "Matcha"
     case terracotta = "Terracotta"
     case graphite = "Graphite"
+    case macOS = "macOS"
 
     var textColor: NSColor? { self == .vaporwave ? ModuleBackground.Color(hex: 0xc0ff60).appKitColor : nil }
 
@@ -83,6 +84,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .deepOcean: (0xd9f1f4, 0xbee4eb, 0x163941)
         case .matcha: (0xf2f5d8, 0xe6edbd, 0x2b3a22)
         case .terracotta: (0xffeadc, 0xf7cbb4, 0x482720)
+        case .macOS: (0xfff9e4, 0xfff9e4, 0x24201b)
         case .graphite: (0x373b47, 0x454b59, 0xf3f5fb)
         }
     }
@@ -92,6 +94,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .vaporwave, .deepOcean, .terracotta: .diagonalGradient
         case .matcha: .pinstripes
         case .graphite: .dots
+        case .macOS: .solid
         }
     }
 
@@ -101,6 +104,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .deepOcean: .init(hex: 0x132a49)
         case .matcha: .init(hex: 0xdce8be)
         case .terracotta: .init(hex: 0xf5dfc7)
+        case .macOS: .init(hex: 0xe6edf6)
         case .graphite: .init(hex: 0x292c35)
         }
     }
@@ -110,7 +114,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .vaporwave: [.init(hex: 0x4e277f), .init(hex: 0x903568)]
         case .deepOcean: [.init(hex: 0x126270)]
         case .terracotta: [.init(hex: 0xe79d82)]
-        case .matcha, .graphite: []
+        case .matcha, .graphite, .macOS: []
         }
     }
 
@@ -126,7 +130,12 @@ enum ModuleTheme: String, CaseIterable, Codable {
         NSImage(size: CGSize(width: 25, height: 15), flipped: false) { bounds in
             NSBezierPath(roundedRect: bounds, xRadius: 3, yRadius: 3).addClip()
             let base = color.appKitColor
-            if let gradient = NSGradient(colors: [base] + gradientStops.map(\.appKitColor)), style.isGradient {
+            if self == .macOS {
+                base.setFill()
+                bounds.fill()
+                NSColor.darkGray.setFill()
+                bounds.divided(atDistance: bounds.width / 2, from: .maxXEdge).slice.fill()
+            } else if let gradient = NSGradient(colors: [base] + gradientStops.map(\.appKitColor)), style.isGradient {
                 gradient.draw(in: bounds, angle: -35)
             } else {
                 base.setFill()

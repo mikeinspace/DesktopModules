@@ -402,9 +402,19 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         let base = color ?? colors.map { ModuleBackground.Color(hex: $0.paper) }
         paper = base?.appKitColor ?? Self.yellow
         let dark = base?.prefersLightText == true
-        appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let native = theme == .macOS && color == nil
+        title.font = theme == .macOS ? .systemFont(ofSize: 13, weight: .semibold)
+            : NSFont(name: "Noteworthy-Bold", size: 17) ?? .systemFont(ofSize: 17, weight: .semibold)
+        appearance = native ? nil : NSAppearance(named: dark ? .darkAqua : .aqua)
         let headerColor: NSColor
-        if color == nil, let colors {
+        if native {
+            paper = NSColor(name: nil) { appearance in
+                let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                return ModuleBackground.Color(hex: dark ? 0x383536 : 0xfff9e4).appKitColor
+            }
+            ink = .labelColor
+            headerColor = .clear
+        } else if color == nil, let colors {
             ink = ModuleBackground.Color(hex: colors.text).appKitColor
             headerColor = ModuleBackground.Color(hex: colors.header).appKitColor
         } else if color == nil {
@@ -416,7 +426,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
             headerColor = !dark && ModuleBackground.Color(band)?.prefersLightText == true ? paper : band
         }
         header.layer?.backgroundColor = headerColor.cgColor
-        rule.layer?.backgroundColor = ink.withAlphaComponent(0.22).cgColor
+        rule.layer?.backgroundColor = native ? nil : ink.withAlphaComponent(0.22).cgColor
         title.textColor = ink
         status.textColor = ink
         checklist.contentTintColor = ink
@@ -536,6 +546,19 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         guard let length = editor.textStorage?.length, length > 0 else { return }
         editor.layoutManager?.addTemporaryAttribute(.foregroundColor, value: ink,
                                                     forCharacterRange: NSRange(location: 0, length: length))
+        guard theme == .macOS, appliedColor == nil else { return }
+        let text = editor.string as NSString
+        var remaining = NSRange(location: 0, length: length)
+        while remaining.length > 0 {
+            let mark = text.range(of: "☑", options: [], range: remaining)
+            guard mark.location != NSNotFound else { break }
+            if text.lineRange(for: mark).location == mark.location {
+                editor.layoutManager?.addTemporaryAttribute(.foregroundColor, value: NSColor.controlAccentColor,
+                                                            forCharacterRange: mark)
+            }
+            let next = NSMaxRange(mark)
+            remaining = NSRange(location: next, length: length - next)
+        }
     }
 
     func focus() {
@@ -547,7 +570,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
 
     override func updateLayer() {
         layer?.backgroundColor = paper.cgColor
-        layer?.cornerRadius = 10
+        layer?.cornerRadius = theme == .macOS ? 14 : 10
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
         layer?.borderWidth = draggingFiles ? 2 : 0

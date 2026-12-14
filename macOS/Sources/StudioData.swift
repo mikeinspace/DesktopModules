@@ -101,6 +101,7 @@ struct StockCard: View {
 }
 
 struct ConverterCard: View {
+    @Environment(\.macAccent) private var macAccent
     let keepOpen: () -> Void
     static let groups = [
         ["km", "mi", "m", "ft", "in", "cm"], ["kg", "lb", "g", "oz"], ["°C", "°F", "K"],
@@ -153,7 +154,7 @@ struct ConverterCard: View {
                     .font(.system(size: 14, weight: .medium, design: .monospaced))
                     .padding(.horizontal, 6).frame(height: 22)
                     .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 4))
-                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.white.opacity(0.35)))
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.primary.opacity(0.35)))
                     .onTapGesture { keepOpen() }
                 units($source)
             }
@@ -163,13 +164,13 @@ struct ConverterCard: View {
                 } label: {
                     Image(systemName: "arrow.up.arrow.down")
                         .frame(width: 21, height: 21)
-                        .background(.white.opacity(0.16), in: Circle())
+                        .background(.primary.opacity(0.16), in: Circle())
                         .accessibilityLabel("Swap units")
                 }.buttonStyle(.plain)
                 if let result {
                     Text(result, format: .number.precision(.fractionLength(0...5)))
                         .font(.system(size: 14, weight: .bold, design: .monospaced))
-                        .foregroundStyle(CardArtwork.color(0xffe390)).lineLimit(1)
+                        .foregroundStyle(macAccent ?? CardArtwork.color(0xffe390)).lineLimit(1)
                         .minimumScaleFactor(0.6)
                 } else {
                     Text("—")
@@ -226,6 +227,7 @@ struct HostSample {
 }
 
 struct MetricsCard: View {
+    @Environment(\.macAccent) private var macAccent
     @State private var last = HostSample()
     @State private var load = 0.0
     @State private var disk = 0.0
@@ -242,7 +244,7 @@ struct MetricsCard: View {
                     let lit = position < value
                     let color = CardArtwork.color(position >= 0.9 ? 0xff8669 : position >= 0.75 ? 0xffd779 : 0x68eab1)
                     let rect = CGRect(x: step * CGFloat(i), y: 0, width: step - 2, height: size.height)
-                    context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(lit ? color : .white.opacity(0.14)))
+                    context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(lit ? color : .primary.opacity(0.14)))
                 }
             }.frame(height: 11)
             Text(value, format: .percent.precision(.fractionLength(0))).frame(width: 36, alignment: .trailing)
@@ -260,10 +262,10 @@ struct MetricsCard: View {
                 Spacer()
                 Text("↑ \(outbound)")
             }.font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(CardArtwork.color(0x9ce6cd))
+                .foregroundStyle(macAccent ?? CardArtwork.color(0x9ce6cd))
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.top, 4)
-                .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.2)).frame(height: 1) }
+                .overlay(alignment: .top) { Rectangle().fill(.primary.opacity(0.2)).frame(height: 1) }
         }.monospacedDigit()
             .task {
                 while !Task.isCancelled {

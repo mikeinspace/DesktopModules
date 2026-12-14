@@ -407,6 +407,7 @@ enum PlaybackBars {
 }
 
 struct IslandWaveform: View {
+    @Environment(\.macAccent) private var macAccent
     @ObservedObject private var meter = LiveMeter.shared
     let playing: Bool
     @Environment(\.accessibilityReduceMotion) private var systemReduced
@@ -426,7 +427,7 @@ struct IslandWaveform: View {
                 }
             }
             .frame(height: 18, alignment: .bottom)
-            .foregroundStyle(IslandColors.accent)
+            .foregroundStyle((macAccent ?? IslandColors.accent))
             .accessibilityHidden(true)
         }
     }
@@ -503,7 +504,7 @@ struct IslandPlaybackView<Artwork: View>: View {
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(.tint)
                     .frame(width: 40, height: 40)
-                    .background(.white.opacity(0.09), in: Circle())
+                    .background(.primary.opacity(0.09), in: Circle())
                     .accessibilityHidden(true)
                 Text(playback.message ?? "Waiting for audio")
                     .font(.system(size: 12, weight: .medium, design: .rounded))
@@ -567,7 +568,7 @@ struct IslandPlaybackView<Artwork: View>: View {
                             Label("Open " + source.name, systemImage: "arrow.up.forward.app")
                                 .font(.system(size: 11, weight: .semibold)).lineLimit(1)
                                 .padding(.horizontal, 10).frame(height: 27)
-                                .background(.white.opacity(0.10), in: Capsule())
+                                .background(.primary.opacity(0.10), in: Capsule())
                         }.buttonStyle(.plain)
                     }
                 }.frame(height: 38)
@@ -588,7 +589,7 @@ struct IslandPlaybackView<Artwork: View>: View {
             Image(systemName: symbol)
                 .font(.system(size: primary ? 21 : 16, weight: .semibold))
                 .frame(width: primary ? 38 : 31, height: 38)
-                .background(.white.opacity(primary ? 0.15 : 0), in: Circle())
+                .background(.primary.opacity(primary ? 0.15 : 0), in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -598,6 +599,7 @@ struct IslandPlaybackView<Artwork: View>: View {
 
 
 private struct IslandPlaybackProgress: View {
+    @Environment(\.macAccent) private var macAccent
     let elapsed: Double
     let duration: Double
     let seek: (Double) -> Void
@@ -614,9 +616,9 @@ private struct IslandPlaybackProgress: View {
                 let travel = max(0, proxy.size.width - knob)
                 let offset = travel * (displayedTime / duration)
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.17)).frame(height: 4)
-                    Capsule().fill(IslandColors.accent).frame(width: offset + knob / 2, height: 4)
-                    Circle().fill(IslandColors.accent).frame(width: knob, height: knob)
+                    Capsule().fill(.primary.opacity(0.17)).frame(height: 4)
+                    Capsule().fill((macAccent ?? IslandColors.accent)).frame(width: offset + knob / 2, height: 4)
+                    Circle().fill((macAccent ?? IslandColors.accent)).frame(width: knob, height: knob)
                         .scaleEffect(scrub == nil ? 1 : 1.35).offset(x: offset)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -635,7 +637,7 @@ private struct IslandPlaybackProgress: View {
         .onChange(of: scrub != nil) { _, isScrubbing in interactionChanged(isScrubbing) }
         .onDisappear { if scrub != nil { interactionChanged(false) } }
         .font(.system(size: 10, weight: .medium, design: .monospaced))
-        .foregroundStyle(.white.opacity(0.67))
+        .foregroundStyle(.primary.opacity(0.67))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Playback position")
         .accessibilityValue("\(timestamp(displayedTime)) of \(timestamp(duration))")

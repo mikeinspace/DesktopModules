@@ -27,6 +27,7 @@ To try a development build, open a successful [GitHub Actions run](https://githu
 | Browse and move files | Double-click a linked subfolder. Use the breadcrumbs to go back. Drop on the centre of a folder when **Move into** appears. Drop near the edges to reorder. |
 | Check file details | Switch to list view for a separate **Size** column. Wider panels also show modification dates. Folders show a dash for size. |
 | Group projects | Choose **Stack With Module**, then drag tabs sideways to reorder. **Control+Tab** switches tabs. Each tab keeps its files, theme and notes. |
+| Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels, the system accent and automatic light and dark modes. Choose **Settings → Modules → Theme** to set the default for new panels. |
 | Keep notes handy | Open the scratchpad in the header. Add checklist items, drop in file links or use the colour wheel to change the paper. |
 | Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. |
 
@@ -42,7 +43,8 @@ Choose **Add Dynamic Island** from the menu bar. Hover to open it, click to pin 
 
 - **Arrange cards.** Drag a card by its grip. Use the chevron to swap it or choose **Hide this card**. Open **Settings → Cards** to restore cards, give a card two columns or change its theme. At least one card stays visible.
 - **Choose the size.** Under **Settings → Island**, set **Collapsed width** and **Expanded width** independently to Small, Medium or Large. Choose one to three rows. Swipe across Home or click the page dots to see more cards.
-- **Choose a display mode.** In **Dynamic Island Settings → Display Mode**, Automatic attaches to a fixed notch, floats below the menu bar on 2026 PROLED MacBook Pro displays, and floats near the top on ordinary displays. Island and Notch override Automatic. Existing display choices are preserved. Under **Settings → Appearance**, choose Default, Vaporwave, Deep Ocean, Graphite or Custom. The **Default** button beside the corner radius restores its original value.
+- **Choose a display mode.** In **Dynamic Island Settings → Display Mode**, Automatic attaches to a fixed notch, floats below the menu bar on 2026 PROLED MacBook Pro displays, and floats near the top on ordinary displays. Island and Notch override Automatic. Existing display choices are preserved.
+- **Choose an Island theme.** Under **Settings → Appearance → Island theme**, choose Default, Vaporwave, Deep Ocean, Graphite, macOS or Custom. The **macOS** theme follows the system appearance and accent in both the collapsed and expanded Island. Desktop panels keep their own theme selections. The **Default** button beside the corner radius restores its original value.
 
 ![Vaporwave Notch attached to the top edge with Quick Capture, Calculator and World Clock](docs/screenshots/macos-notch.png)
 

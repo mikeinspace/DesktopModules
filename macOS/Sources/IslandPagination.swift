@@ -14,7 +14,7 @@ struct IslandPagination: View {
                 let active = index == selected
                 Button { jump(index) } label: {
                     Capsule()
-                        .fill(active ? accent : .white.opacity(0.32))
+                        .fill(active ? accent : .primary.opacity(0.32))
                         .frame(width: active ? 15 : 6, height: 6)
                         .padding(.horizontal, spacing / 2)
                         .frame(height: 30)

@@ -107,6 +107,7 @@ final class WiFiName: NSObject, ObservableObject, CLLocationManagerDelegate {
 }
 
 struct InternetCard: View {
+  @Environment(\.macAccent) private var macAccent
   @StateObject private var wifi = WiFiName()
   @AppStorage("ShowWiFiName") private var showName = true
   @State private var connection = "Checking…"
@@ -124,7 +125,7 @@ struct InternetCard: View {
     VStack(spacing: 5) {
       HStack(spacing: 5) {
         Image(systemName: wireless ? "wifi" : offline ? "wifi.slash" : "network")
-          .foregroundStyle(offline ? Color.orange : CardArtwork.color(0x77ebd5))
+          .foregroundStyle(offline ? Color.orange : macAccent ?? CardArtwork.color(0x77ebd5))
         if wireless {
           Menu {
             if let name = wifi.name, showName {
@@ -146,7 +147,7 @@ struct InternetCard: View {
             }
           } label: {
             Text(title).lineLimit(1).truncationMode(.tail)
-          }.menuStyle(.borderlessButton).tint(.white)
+          }.menuStyle(.borderlessButton).tint(.primary)
             .help(showName ? (wifi.name ?? "Show Wi-Fi name") : "Show Wi-Fi name")
         } else {
           Text(connection).lineLimit(1)
@@ -158,7 +159,7 @@ struct InternetCard: View {
             Text(latency).monospacedDigit()
           }
           .padding(.horizontal, 7).frame(height: 20)
-          .background(.white.opacity(0.11), in: Capsule())
+          .background(.primary.opacity(0.11), in: Capsule())
         }
         .buttonStyle(.plain).fixedSize().disabled(testing || offline)
         .help("Measure an HTTPS request to Apple. Click again to retest.")
@@ -180,7 +181,7 @@ struct InternetCard: View {
   }
 
   private func lane(_ down: Bool) -> some View {
-    let tint = CardArtwork.color(down ? 0x63ecff : 0xffb181)
+    let tint = macAccent == nil ? CardArtwork.color(down ? 0x63ecff : 0xffb181) : (down ? Color.blue : .orange)
     let values = history.map { down ? $0.down : $0.up }
     let index =
       cursor.map { Int(($0 * Double(max(0, values.count - 1))).rounded()) } ?? (values.count - 1)
@@ -198,7 +199,7 @@ struct InternetCard: View {
       HStack(alignment: .firstTextBaseline, spacing: 3) {
         Text(speed?.amount ?? "—").font(.system(size: 18, weight: .bold, design: .rounded))
         Text(speed?.unit ?? "B/s").font(.system(size: 10, weight: .medium))
-          .foregroundStyle(.white.opacity(0.8))
+          .foregroundStyle(.primary.opacity(0.8))
       }.lineLimit(1).minimumScaleFactor(0.75).monospacedDigit().padding(.horizontal, 6)
       GeometryReader { proxy in
         TrafficPlot(values: values, tint: tint, selected: index)

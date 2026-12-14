@@ -210,7 +210,9 @@ struct IslandSettings: View {
             Picker("Island accent", selection: $accent) {
                 ForEach(["Orange","Mint","Blue","Pink","Purple"], id: \.self) { Text($0) }
             }.disabled(islandTheme != .standard)
-            if islandTheme != .standard {
+            if islandTheme == .macOS {
+                Text("Follows your Mac’s appearance and accent colour.").foregroundStyle(.secondary)
+            } else if islandTheme != .standard {
                 Text("This theme has its own accent. Choose Default to use your saved accent.").foregroundStyle(.secondary)
             }
             Slider(value: $opacity, in: 0.8...1) { Text("Island opacity") }
