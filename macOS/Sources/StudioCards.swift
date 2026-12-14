@@ -25,13 +25,14 @@ struct UtilityCard: View {
     let module: IslandDashboardModule
     let now: Date
     let keepOpen: () -> Void
+    let interaction: (Bool) -> Void
     var body: some View {
         Group {
             switch module {
             case .calendar, .reminders: AgendaCard(tasks: module == .reminders, now: now, keepOpen: keepOpen)
             case .internet: InternetCard()
             case .monitor: MetricsCard()
-            case .photos, .launch, .downloads: FileShelf(module: module, now: now, keepOpen: keepOpen)
+            case .launch, .downloads: FileShelf(module: module, now: now, keepOpen: keepOpen, interaction: interaction)
             case .stocks: StockCard(keepOpen: keepOpen)
             case .convert: ConverterCard(keepOpen: keepOpen)
             case .capture: CaptureCard()
@@ -46,14 +47,39 @@ struct UtilityCard: View {
     }
 }
 
+enum SlideshowStep {
+    case wait, start, advance
+    static let interval: TimeInterval = 20
+
+    static func at(_ time: TimeInterval, deadline: TimeInterval, active: Bool) -> Self {
+        guard active else { return .wait }
+        // Allow one timer tick of skew between the dashboard and a manual advance.
+        guard deadline > 0, deadline <= time + interval + 1 else { return .start }
+        return time >= deadline ? .advance : .wait
+    }
+}
+
 struct FileShelf: View {
     let module: IslandDashboardModule
     let now: Date
     let keepOpen: () -> Void
+    let interaction: (Bool) -> Void
+    var photoHovered = false
     @AppStorage("ShelfLaunch") private var launch = Data()
     @AppStorage("ShelfPhotos") private var photos = Data()
     @State private var downloads: [URL] = []
-    @State private var image: NSImage?
+    private struct Slide {
+        let photo: FileLink
+        let image: NSImage
+    }
+    @State private var slide: Slide?
+    @State private var outgoing: Slide?
+    @State private var opacity = 1.0
+    @AppStorage("ShelfPhotoPaused") private var paused = false
+    @AppStorage("ShelfPhotoDeadline") private var photoDeadline = 0.0
+    @AppStorage("ShelfPhotoSelection") private var selection = ""
+    @AppStorage("IslandMotion") private var motion = true
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var issue = ""
     private var links: [FileLink] {
         (try? JSONDecoder().decode([FileLink].self, from: module == .launch ? launch : photos)) ?? []
@@ -71,13 +97,15 @@ struct FileShelf: View {
         if module == .photos { panel.allowedContentTypes = [.image] }
         guard panel.runModal() == .OK else { return }
         let existing = links
+        if module == .photos { restartSlideshow() }
         save(
             existing
                 + panel.urls.filter { url in !existing.contains(where: { $0.url == url }) }.map {
                     FileLink(url: $0)
                 })
     }
-    @State private var photoOffset = 0
+    @AppStorage("ShelfPhotoPositions") private var positions = Data()
+    @GestureState private var photoDrag: CGSize?
     @State private var loadingPhoto = false
     private var darkDownloads: Bool { CardLayout.override(.downloads) != nil }
 
@@ -178,64 +206,140 @@ struct FileShelf: View {
         }
     }
 
+    private var photoPositions: [String: CGSize] {
+        (try? JSONDecoder().decode([String: CGSize].self, from: positions)) ?? [:]
+    }
+
+    private func setPosition(_ position: CGSize?, for photo: FileLink) {
+        var saved = photoPositions
+        saved[photo.id.uuidString] = position
+        if let data = try? JSONEncoder().encode(saved) { positions = data }
+    }
+
+    private func framedPhoto(_ item: Slide, interactive: Bool) -> some View {
+        let photo = item.photo
+        let image = item.image
+        let saved = photoPositions[photo.id.uuidString] ?? .zero
+        return GeometryReader { proxy in
+            let crop = PhotoCrop(image: image.size, frame: proxy.size)
+            Image(nsImage: image).resizable().scaledToFill()
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .offset(crop.offset(interactive ? photoDrag ?? saved : saved))
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 2)
+                    .updating($photoDrag) { value, state, _ in
+                        state = crop.position(from: saved, drag: value.translation)
+                    }
+                    .onEnded { value in
+                        setPosition(crop.position(from: saved, drag: value.translation), for: photo)
+                    })
+        }
+    }
+
     private var photoFrame: some View {
         let photos = links
         let count = photos.count
-        let index = count == 0 ? 0 : (Int(now.timeIntervalSince1970) / 20 + photoOffset) % count
-        return HStack(spacing: 6) {
+        let index = photos.firstIndex { $0.id.uuidString == selection } ?? 0
+        return Group {
             if photos.isEmpty {
-                Button(action: add) {
-                    HStack(spacing: 10) {
-                        SamplePrint().frame(width: 78, height: 75).rotationEffect(.degrees(-7))
-                        VStack(alignment: .leading, spacing: 5) {
-                            Image(systemName: "plus.circle.fill").font(.title2)
-                            Text("Choose photos").fontWeight(.semibold)
-                        }.foregroundStyle(.white)
-                    }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                VStack(spacing: 6) {
+                    SamplePrint().frame(width: 64, height: 62).rotationEffect(.degrees(-7))
+                    Text("Right-click to add photos")
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .contextMenu { Button("Add Photos…", action: add) }
             } else {
                 let current = photos[index]
-                Button { open(current.url) } label: {
-                    ZStack {
-                        Color.black.opacity(0.26)
-                        if let image {
-                            Image(nsImage: image).resizable().scaledToFit()
-                        } else if loadingPhoto {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Text("Photo unavailable").font(.caption).foregroundStyle(.black)
-                        }
-                    }.clipShape(RoundedRectangle(cornerRadius: 2))
-                        .padding(4).padding(.bottom, 4)
-                        .background(CardArtwork.color(0xfff7e9), in: RoundedRectangle(cornerRadius: 4))
-                        .shadow(color: .black.opacity(0.38), radius: 3, y: 2)
-                        .contentShape(Rectangle())
-                }
-                .help(current.url.lastPathComponent).accessibilityLabel("Open " + current.url.lastPathComponent)
-                .task(id: current.id) { await loadPhoto(current) }
-                .contextMenu { Button("Remove from Frame") { save(photos.filter { $0.id != current.id }) } }
-                VStack(spacing: 6) {
-                    Button(action: add) { Image(systemName: "plus.circle.fill").font(.title2) }
-                        .help("Add photos").accessibilityLabel("Add photos")
-                    if count > 1 {
-                        Text("\(index + 1)/\(count)").font(.caption2).monospacedDigit()
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                        HStack(spacing: 2) {
-                            Button { photoOffset = (photoOffset + count - 1) % count } label: {
-                                Image(systemName: "chevron.left").frame(width: 20, height: 23)
-                            }.accessibilityLabel("Previous photo")
-                            Button { photoOffset = (photoOffset + 1) % count } label: {
-                                Image(systemName: "chevron.right").frame(width: 20, height: 23)
-                            }.accessibilityLabel("Next photo")
-                        }.background(.black.opacity(0.25), in: Capsule())
+                Color.black.opacity(0.22).overlay {
+                    if let outgoing {
+                        framedPhoto(outgoing, interactive: false).allowsHitTesting(false)
                     }
-                }.foregroundStyle(.white).frame(width: count > 1 ? 44 : 26)
+                    if let slide {
+                        framedPhoto(slide, interactive: true)
+                            .opacity(opacity)
+                            .allowsHitTesting(slide.photo.id == current.id)
+                    } else if loadingPhoto {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("Photo unavailable").font(.caption).foregroundStyle(.black)
+                    }
+                }
+                .clipped()
+                .contentShape(Rectangle())
+                .overlay {
+                    if count > 1 && photoHovered && photoDrag == nil {
+                        photoControls(photos, index: index)
+                    }
+                }
+                .accessibilityLabel(current.url.lastPathComponent)
+                .onChange(of: photoDrag != nil) {
+                    interaction(photoDrag != nil)
+                    if photoDrag == nil { restartSlideshow() }
+                }
+                .onDisappear { if photoDrag != nil { interaction(false) } }
+                .task(id: current.id) { await loadPhoto(current) }
+                .onChange(of: now, initial: true) {
+                    switch SlideshowStep.at(now.timeIntervalSince1970, deadline: photoDeadline,
+                                            active: count > 1 && !paused && photoDrag == nil) {
+                    case .wait: break
+                    case .start: restartSlideshow()
+                    case .advance:
+                        selection = photos[(index + 1) % count].id.uuidString
+                        restartSlideshow()
+                    }
+                }
+                .contextMenu {
+                    Button("Add Photos…", action: add)
+                    if count > 1 {
+                        Button(paused ? "Play Slideshow" : "Pause Slideshow") {
+                            paused.toggle()
+                            restartSlideshow()
+                        }
+                    }
+                    Divider()
+                    Button("Center Photo") { setPosition(nil, for: current) }
+                    Button("Remove from Frame") {
+                        setPosition(nil, for: current)
+                        selection = count > 1 ? photos[(index + 1) % count].id.uuidString : ""
+                        restartSlideshow()
+                        save(photos.filter { $0.id != current.id })
+                    }
+                }
             }
         }
     }
 
+    // Keep the deadline across dashboard closures. Advance only once on return.
+    private func restartSlideshow() {
+        photoDeadline = Date().timeIntervalSince1970 + SlideshowStep.interval
+    }
+
+    private func photoControls(_ photos: [FileLink], index: Int) -> some View {
+        let count = photos.count
+        return HStack(spacing: 0) {
+            ForEach([-1, 1], id: \.self) { step in
+                if step == 1 { Spacer(minLength: 0) }
+                let label = step < 0 ? "Previous photo" : "Next photo"
+                Button {
+                    selection = photos[(index + count + step) % count].id.uuidString
+                    restartSlideshow()
+                } label: {
+                    Image(systemName: step < 0 ? "chevron.left" : "chevron.right")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(.black.opacity(0.48), in: Circle())
+                        .contentShape(Circle())
+                }.help(label).accessibilityLabel(label)
+            }
+        }.padding(.horizontal, 8)
+    }
+
     private func loadPhoto(_ current: FileLink) async {
-        image = nil
+        // Keep the old photo and its crop visible while the next thumbnail decodes.
         loadingPhoto = true
         let url = current.url
         let result = await Task.detached(priority: .utility) { () -> CGImage? in
@@ -250,8 +354,19 @@ struct FileShelf: View {
                     kCGImageSourceCreateThumbnailWithTransform: true,
                 ] as CFDictionary)
         }.value
-        if !Task.isCancelled { image = result.map { NSImage(cgImage: $0, size: .zero) } }
-        if !Task.isCancelled { loadingPhoto = false }
+        guard !Task.isCancelled else { return }
+        loadingPhoto = false
+        let next = result.map { Slide(photo: current, image: NSImage(cgImage: $0, size: .zero)) }
+        let dissolve = motion && !reduced && slide != nil && next != nil && slide?.photo.id != current.id
+        outgoing = dissolve ? slide : nil
+        slide = next
+        opacity = dissolve ? 0 : 1
+        guard dissolve else { return }
+        // Fade the new image over an opaque background so the frame never flashes through.
+        do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+        withAnimation(.easeInOut(duration: 0.55)) { opacity = 1 }
+        do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
+        outgoing = nil
     }
 
     private func addWebsite() {
@@ -290,15 +405,6 @@ struct FileShelf: View {
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 5)], spacing: 4) {
-                        Menu {
-                            Button("Add apps, folders or files…", action: add)
-                            Button("Add website…", action: addWebsite)
-                        } label: {
-                            Image(systemName: "plus.circle.fill").font(.title3.bold())
-                                .frame(maxWidth: .infinity, minHeight: 47)
-                                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
-                        }.menuStyle(.borderlessButton).menuIndicator(.hidden)
-                            .help("Add shortcut").accessibilityLabel("Add shortcut")
                         ForEach(shortcuts) { item in
                             let url = item.url
                             let web = url.pathExtension.lowercased() == "webloc"
@@ -320,6 +426,15 @@ struct FileShelf: View {
                                 Button("Remove from Quick Launch") { save(shortcuts.filter { $0.id != item.id }) }
                             }
                         }
+                        Menu {
+                            Button("Add apps, folders or files…", action: add)
+                            Button("Add website…", action: addWebsite)
+                        } label: {
+                            Image(systemName: "plus.circle.fill").font(.title3.bold())
+                                .frame(maxWidth: .infinity, minHeight: 47)
+                                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                        }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                            .help("Add shortcut").accessibilityLabel("Add shortcut")
                     }
                 }
             }

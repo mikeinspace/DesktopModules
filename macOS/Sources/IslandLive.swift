@@ -83,30 +83,75 @@ private enum DeviceLevels {
 
 final class LiveMeter: NSObject, ObservableObject, SCStreamOutput, SCStreamDelegate {
     static let shared = LiveMeter()
-    @Published private(set) var levels: [Double] = []
+    private(set) var bandsUpdatedAt: TimeInterval = 0
     @Published private(set) var status = ""
+    @Published private(set) var bands: [Double] = []
+    @Published private(set) var trace: [Double] = []
+    private let analyzer = AudioAnalyzer()
+    private var generation = 0
     private var stream: SCStream?
     private var requested = false
+    @Published private(set) var needsAccess = false
+    private let hasAccess: () -> Bool
+
+    init(hasAccess: @escaping () -> Bool = CGPreflightScreenCaptureAccess) {
+        self.hasAccess = hasAccess
+        super.init()
+    }
+
+    // Only the explicit Settings button may request recording permission.
+    @MainActor func requestAccess() {
+        if !hasAccess() { _ = CGRequestScreenCaptureAccess() }
+        refreshAccess()
+    }
+
+    @MainActor func refreshAccess() {
+        let denied = !hasAccess()
+        guard denied != needsAccess else { return }
+        needsAccess = denied
+        if requested {
+            setActive(false)
+            setActive(true)
+        }
+    }
+
+    private var lastSound: TimeInterval?
+    @MainActor var silent: Bool {
+        guard stream != nil else { return false }
+        guard let lastSound else { return true }
+        return ProcessInfo.processInfo.systemUptime - lastSound > 3
+    }
     private let queue = DispatchQueue(label: "local.desktopmodules.levels")
     private var last: TimeInterval = 0
 
     @MainActor func setActive(_ active: Bool) {
         guard requested != active else { return }
         requested = active
+        generation += 1
+        let token = generation
+        status = ""
         if !active {
-            levels = []
+            lastSound = nil
+            bands = []
+            trace = []
             let old = stream
             stream = nil
             old?.stopCapture(completionHandler: nil)
             return
         }
-        Task {
+        // Enumerating displays can prompt even before a stream is started.
+        needsAccess = !hasAccess()
+        guard !needsAccess else { return }
+        Task { @MainActor in
+            guard requested, token == generation else { return }
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-                guard requested, let display = content.displays.first else { return }
+                guard requested, token == generation, let display = content.displays.first else { return }
                 let filter = SCContentFilter(display: display, excludingWindows: [])
                 let configuration = SCStreamConfiguration()
                 configuration.capturesAudio = true
+                configuration.channelCount = 1
+                configuration.sampleRate = 48000
                 configuration.excludesCurrentProcessAudio = true
                 configuration.width = 2
                 configuration.height = 2
@@ -115,8 +160,10 @@ final class LiveMeter: NSObject, ObservableObject, SCStreamOutput, SCStreamDeleg
                 try capture.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
                 stream = capture
                 try await capture.startCapture()
+                guard token == generation else { return }
                 status = "Measuring audio levels"
             } catch {
+                guard token == generation else { return }
                 stream = nil
                 status = "Audio unavailable. Check Screen & System Audio Recording access."
             }
@@ -126,7 +173,8 @@ final class LiveMeter: NSObject, ObservableObject, SCStreamOutput, SCStreamDeleg
         DispatchQueue.main.async {
             if self.stream === stream {
                 self.stream = nil
-                self.levels = []
+                self.bands = []
+                self.trace = []
                 self.status = "Audio capture stopped"
             }
         }
@@ -148,9 +196,14 @@ final class LiveMeter: NSObject, ObservableObject, SCStreamOutput, SCStreamDeleg
         guard code == 0 else { return }
         let rms = sqrt(Double(samples.reduce(Float(0)) { $0 + $1 * $1 }) / Double(n))
         guard rms.isFinite else { return }
+        let spectrum = analyzer.bands(samples, rate: formatInfo.mSampleRate)
+        let waveform = AudioAnalyzer.trace(samples)
         DispatchQueue.main.async {
             guard self.stream === stream else { return }
-            self.levels = Array((self.levels + [min(1, sqrt(rms) * 2)]).suffix(5))
+            if rms > 0.0001 { self.lastSound = now }
+            self.bandsUpdatedAt = now
+            self.bands = spectrum
+            self.trace = waveform
         }
     }
 }
@@ -192,11 +245,12 @@ struct LiveNotice: Equatable {
             }
         }
     }
-    func update(now: Date, playing: Bool) {
+    func update(now: Date, playing: Bool, showingAudio: Bool) {
         let d = UserDefaults.standard
         if let notice, notice.expires <= now { self.notice = nil }
         LiveMeter.shared.setActive(
-            playing && d.bool(forKey: "LiveBars") && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            ((playing && d.bool(forKey: "LiveBars")) || (showingAudio && notice == nil))
+                && d.bool(forKey: "IslandMotion") && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         if d.bool(forKey: "ShowLevels") {
             let volume = DeviceLevels.volume()
             let light = DeviceLevels.brightness()

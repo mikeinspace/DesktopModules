@@ -34,6 +34,29 @@ struct StockCard: View {
             symbols = Self.clean(value)
         }
     }
+    private func quoteRow(_ symbol: String) -> some View {
+        HStack(spacing: 5) {
+            Text(symbol).fontWeight(.semibold)
+                .frame(minWidth: 48, alignment: .leading).help(symbol)
+            Spacer(minLength: 0)
+            if let quote = quotes[symbol] {
+                IslandBitcoinCard.sparkline(
+                    quote.series, color: (quote.change ?? 0) < 0 ? .red : IslandColors.green
+                ).frame(minWidth: 28, idealWidth: 48, maxWidth: 68, maxHeight: 19)
+                HStack(spacing: 3) {
+                    Text(quote.price, format: .number.precision(.fractionLength(2))).monospacedDigit()
+                    Text(currencies[symbol] ?? "").font(.caption2).foregroundStyle(.secondary)
+                }.layoutPriority(1)
+            } else if loading {
+                Text("…")
+            } else if let link = URL(string: "https://finance.yahoo.com/quote/" + symbol) {
+                Link("Open quote ↗", destination: link).help("Chart unavailable")
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .help(quotes[symbol]?.timestamp?.formatted() ?? "Yahoo Finance")
+    }
+
     var body: some View {
         VStack(spacing: 3) {
             HStack {
@@ -41,23 +64,14 @@ struct StockCard: View {
                 Spacer()
                 Text("May be delayed").font(.caption2).foregroundStyle(.secondary)
             }
-            ScrollView {
-                ForEach(list, id: \.self) { symbol in
-                    HStack {
-                        Text(symbol).lineLimit(1).fontWeight(.medium)
-                        Spacer()
-                        if let quote = quotes[symbol] {
-                            IslandBitcoinCard.sparkline(
-                                quote.series, color: (quote.change ?? 0) < 0 ? .red : IslandColors.green
-                            ).frame(width: 44, height: 16)
-                            Text(quote.price, format: .number.precision(.fractionLength(2))).monospacedDigit()
-                            Text(currencies[symbol] ?? "").font(.caption2).foregroundStyle(.secondary)
-                        } else if loading {
-                            Text("…")
-                        } else if let link = URL(string: "https://finance.yahoo.com/quote/" + symbol) {
-                            Link("Open quote ↗", destination: link).help("Chart unavailable")
+            GeometryReader { viewport in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(list, id: \.self) { symbol in
+                            quoteRow(symbol)
+                                .frame(height: viewport.size.height / 3)
                         }
-                    }.help(quotes[symbol]?.timestamp?.formatted() ?? "Yahoo Finance")
+                    }
                 }
             }
         }.buttonStyle(.plain)

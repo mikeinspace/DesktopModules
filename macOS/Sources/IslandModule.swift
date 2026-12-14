@@ -226,6 +226,7 @@ enum IslandDashboardModule: String, CaseIterable, Identifiable {
     case notepad = "Notepad"
     case worldClock = "World Clock"
     case bitcoin = "BTC Price"
+    case mempool = "mempool.space"
     case news = "News"
     case selfieCamera = "Selfie Camera"
     case wordClues = "Word Clues"
@@ -690,6 +691,7 @@ private struct IslandModuleView: View {
     let selfie: IslandSelfieCamera
     @AppStorage(IslandRestStyle.key) private var restStyle = IslandRestStyle.calendar
     @State private var hovering: IslandDashboardModule?
+    @State private var photoHovered = false
     @AppStorage("IslandOpacity") private var opacity = 1.0
     @AppStorage("IslandMotion") private var motion = true
     @AppStorage("IslandAccent") private var accentName = "Orange"
@@ -815,10 +817,11 @@ private struct IslandModuleView: View {
         let garden = GardenProgress(data: gardenData)
         let sprout = state.dashboardSelection.contains(.garden) && garden.started != nil &&
             garden.reminders && garden.canWater(state.now)
-        let idle = IslandRestContent(style: StudioSettings.rotated(restStyle,at:state.now), date: state.now, weather: weather.forecast?.current,
+        let style = StudioSettings.rotated(restStyle, at: state.now)
+        let idle = IslandRestContent(style: style, date: state.now, weather: weather.forecast?.current,
                                      city: weather.place?.name, weatherStale: weather.unavailable,
                                      quote: bitcoin.tickerQuote, quoteStale: bitcoin.tickerStale,
-                                     batteries: state.batteries, accent: highlight)
+                                     batteries: state.batteries, accent: highlight, place: weather.place)
         return Button(action: openCompact) {
             Group {
                 if let notice=live.notice, !drop {
@@ -827,8 +830,13 @@ private struct IslandModuleView: View {
                     HStack(spacing: 8) {
                         artwork(width: 26, height: 24)
                         IslandTrackMarquee(text: track.compactTitle, playing: track.playing)
-                        IslandWaveform(playing: track.playing)
-                            .fixedSize(horizontal: true, vertical: false)
+                        if style.usesAudio || (!playback.canControl && playback.showsSpectrum) {
+                            SoundStrip(style: style.usesAudio ? style : .spectrum, sample: false, playing: track.playing)
+                                .frame(width: 56, height: 22)
+                        } else {
+                            IslandWaveform(playing: track.playing)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
                     }
                     .padding(.horizontal, 19)
                 } else if !drop && !focus {
@@ -838,7 +846,7 @@ private struct IslandModuleView: View {
                         }
                         idle
                     }
-                    .padding(.horizontal, state.collapsedWidth == .small ? 12 : 0)
+                    .padding(.horizontal, state.collapsedWidth == .small && !style.visualization && style != .mempool ? 12 : 0)
                 } else {
                     Text(headline).lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()
                         .padding(.horizontal, drop || focus ? 49 : 16)
@@ -965,10 +973,11 @@ private struct IslandModuleView: View {
                 let custom = CardLayout.override(module)
                 let offset = dragging ? cardDrag?.translation ?? .zero : .zero
                 let radius = min(IslandDashboardModule.cardRadius,corner)
+                let headerHeight = module == .photos ? 0 : IslandDashboardModule.headerHeight
                 dashboardCard(module)
                     .tint(custom?.accent ?? highlight)
-                    .frame(height: height - IslandDashboardModule.headerHeight)
-                    .padding(.top, IslandDashboardModule.headerHeight)
+                    .frame(height: height - headerHeight)
+                    .padding(.top, headerHeight)
                     .frame(width: width + span, height: height)
                     .background(alignment: .center) {
                         ZStack {
@@ -982,8 +991,13 @@ private struct IslandModuleView: View {
                             LinearGradient(colors: [.white.opacity(0.045), .clear], startPoint: .top, endPoint: .bottom)
                         }.opacity(CardArtwork.stationery(module) ? 0.85 + glass * 0.15 : glass)
                     }
+                    .overlay(alignment: .top) {
+                        let visible = module != .photos || photoHovered || chooser == module || dragging
+                        cardHeader(module, index: index)
+                            .opacity(visible ? 1 : 0)
+                            .allowsHitTesting(visible)
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: radius))
-                    .overlay(alignment: .top) { cardHeader(module, index: index) }
                     .overlay {
                         RoundedRectangle(cornerRadius: radius)
                             .strokeBorder(LinearGradient(colors: [.white.opacity(dragging ? 0.26 : 0.12), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom))
@@ -1022,6 +1036,7 @@ private struct IslandModuleView: View {
     }
 
     private func headerInk(_ module: IslandDashboardModule) -> Color {
+        if module == .photos { return .white }
         if let custom=CardLayout.override(module) { return custom.accent ?? .white }
         return switch module {
         case .garden: CardArtwork.color(GardenProgress.phase(state.now) == 2 ? 0xffedbb : 0x273354)
@@ -1046,7 +1061,7 @@ private struct IslandModuleView: View {
             } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(size: IslandDashboardModule.gripSize, weight: .semibold))
-                    .foregroundStyle(ink.opacity(hovering == module ? 0.92 : 0.48))
+                    .foregroundStyle(ink.opacity(module == .photos || hovering == module ? 0.92 : 0.48))
                     .frame(width: IslandDashboardModule.headerHeight, height: IslandDashboardModule.headerHeight)
                     .contentShape(Rectangle())
             }
@@ -1117,12 +1132,18 @@ private struct IslandModuleView: View {
             }
         }
         .frame(height: IslandDashboardModule.headerHeight)
+        .background {
+            if module == .photos {
+                LinearGradient(colors: [.black.opacity(0.68), .clear], startPoint: .top, endPoint: .bottom)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     private func cardGrip(_ module: IslandDashboardModule, index: Int) -> some View {
         let ink = headerInk(module)
         return IslandGripDots()
-            .fill(ink.opacity(module == .notepad ? 0.52 : 0.48))
+            .fill(ink.opacity(module == .photos ? 0.9 : (module == .notepad ? 0.52 : 0.48)))
             .frame(width: IslandDashboardModule.gripSize, height: IslandDashboardModule.gripSize)
             .padding(IslandDashboardModule.gripInset)
             .contentShape(Rectangle())
@@ -1187,6 +1208,8 @@ private struct IslandModuleView: View {
             }
         case .worldClock:
             IslandWorldClockCard(now: state.now)
+        case .mempool:
+            MempoolCard(now: state.now)
         case .bitcoin:
             IslandBitcoinCard(bitcoin: bitcoin)
         case .news:
@@ -1197,12 +1220,17 @@ private struct IslandModuleView: View {
         case .selfieCamera:
             selfieCamera()
         case .reminders:
-            UtilityCard(module: module, now: state.now, keepOpen: keepOpen)
+            UtilityCard(module: module, now: state.now, keepOpen: keepOpen, interaction: interactionChanged)
                 .contextMenu {
                     Button("New Reminder…") { keepOpen(); Agenda.shared.quickAdd() }
                 }
-        case .calendar, .monitor, .launch, .downloads, .stocks, .packages, .convert, .capture, .habits, .photos, .internet:
-            UtilityCard(module:module,now:state.now,keepOpen:keepOpen)
+        case .photos:
+            FileShelf(module: .photos, now: state.now, keepOpen: keepOpen, interaction: interactionChanged,
+                      photoHovered: photoHovered)
+                .background(PhotoHoverArea(inside: $photoHovered))
+                .onDisappear { photoHovered = false }
+        case .calendar, .monitor, .launch, .downloads, .stocks, .packages, .convert, .capture, .habits, .internet:
+            UtilityCard(module: module, now: state.now, keepOpen: keepOpen, interaction: interactionChanged)
         case .rarePepe: RarePepeCard(date: state.now)
         case .sahur: SahurCard(presented: state.presented, interaction: interactionChanged, playVideo: playSahur)
         case .blockfall:
@@ -1477,8 +1505,15 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
         return true
     }
 
-    override func mouseEntered(with event: NSEvent) { onHover?(true) }
-    override func mouseExited(with event: NSEvent) { onHover?(false) }
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        if event.trackingArea === hoverTracking { onHover?(true) }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        if event.trackingArea === hoverTracking { onHover?(false) }
+    }
 
     override func draggingExited(_ sender: NSDraggingInfo?) { onDropTarget?(false) }
 
@@ -1848,7 +1883,7 @@ final class IslandModuleController: NSObject {
             }
             return true
         }
-        guard !confirmingDrop, !state.dropTargeted, state.end == nil, !state.finished,
+        guard playback.canControl, !confirmingDrop, !state.dropTargeted, state.end == nil, !state.finished,
               playback.track?.playing == true || state.compactRetainsPlayback else { return false }
         playback.send(positiveDelta ? .next : .previous)
         return true
@@ -2117,18 +2152,23 @@ final class IslandModuleController: NSObject {
         if state.finished && !wasFinished { NSSound.beep() }
         if !panel.isOnActiveSpace { LiveMeter.shared.setActive(false); state.blocks.pause() }
         if panel.isVisible && panel.isOnActiveSpace {
+            playback.pollOutput(at: state.now)
             if playback.track?.playing == true || state.now.timeIntervalSince(lastPlayerPoll) >= 3 {
                 lastPlayerPoll = state.now
                 playback.refresh()
             }
-            IslandLive.shared.update(now:state.now,playing:playback.track?.playing == true)
+            let style = StudioSettings.rotated(IslandRestStyle.saved, at: state.now)
+            let showingAudio = style.usesAudio && !state.expanded && !state.dropTargeted
+                && state.dropConfirmation == nil && state.end == nil && !state.finished
+            IslandLive.shared.update(now: state.now, playing: playback.track?.playing == true || playback.hasSystemOutput, showingAudio: showingAudio)
             state.observePlayback(isPlaying: playback.track?.playing == true, hasTrack: playback.track != nil, at: state.now)
             if state.atRest(playing: playback.track?.playing == true) {
-                switch StudioSettings.rotated(IslandRestStyle.saved,at:state.now) {
+                switch style {
                 case .weather: weather.refresh()
                 case .bitcoin: bitcoin.refreshTicker()
                 case .battery: updateBattery(idle: true)
-                case .clock, .calendar: break
+                case .led: weather.refresh(); bitcoin.refreshTicker()
+                case .clock, .calendar, .garden, .network, .life, .moon, .scope, .spectrum, .daylight, .mempool: break
                 }
             } else if state.expanded && state.page == .status {
                 if state.dashboardModules.contains(.weather) || state.dashboardModules.contains(.garden) { weather.refresh() }

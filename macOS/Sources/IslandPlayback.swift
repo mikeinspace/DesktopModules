@@ -6,9 +6,12 @@ final class IslandPlayback: ObservableObject {
     enum Player: String, CaseIterable, Identifiable {
         case music = "com.apple.Music"
         case spotify = "com.spotify.client"
+        case vlc = "org.videolan.vlc"
 
         var id: Self { self }
-        var name: String { self == .music ? "Music" : "Spotify" }
+        var name: String {
+            switch self { case .music: "Music"; case .spotify: "Spotify"; case .vlc: "VLC" }
+        }
     }
 
     enum Command: Equatable {
@@ -42,7 +45,111 @@ final class IslandPlayback: ObservableObject {
 
     @Published private(set) var track: Track?
     @Published private(set) var message: String?
+    @Published private(set) var sources: [PlaybackSource] = []
+    @Published private(set) var selectedID: String?
+    @Published private(set) var preferredID: String?
     private var player: Player?
+    private var automaticPlayer: Player?
+    private var monitor = SustainedOutput()
+    private var outputs: [PlaybackSource] = []
+    private var browserTitle: (id: String, title: String)?
+    private var titleTask: Task<Void, Never>?
+    private var nextTitleCheck = Date.distantPast
+    private var pollTask: Task<Void, Never>?
+    private var nativeMessage: String?
+    var selected: PlaybackSource? { sources.first { $0.id == selectedID } }
+    var canControl: Bool { player != nil }
+    var hasSystemOutput: Bool { !outputs.isEmpty }
+    var showsSpectrum: Bool { UserDefaults.standard.bool(forKey: "LiveBars") && track?.playing == true }
+
+    func choose(_ id: String?) {
+        preferredID = id
+        reconcile()
+    }
+
+    private var systemPlaybackEnabled: Bool {
+        UserDefaults.standard.object(forKey: "SystemPlayback") as? Bool != false
+    }
+
+    private func clearOutput() {
+        browserTitle = nil
+        monitor = SustainedOutput()
+        if !outputs.isEmpty { outputs = []; reconcile() }
+    }
+
+    func pollOutput(at now: Date) {
+        guard systemPlaybackEnabled else { clearOutput(); return }
+        guard pollTask == nil else { return }
+        pollTask = Task { [weak self] in
+            let clients = await Task.detached(priority: .utility) { SystemOutput.clients() }.value
+            guard let self else { return }
+            pollTask = nil
+            guard systemPlaybackEnabled else { clearOutput(); return }
+            outputs = monitor.update(SystemOutput.sources(clients), now: now)
+            reconcile()
+            updateBrowser(at: now)
+        }
+    }
+
+    private func updateBrowser(at now: Date) {
+        guard UserDefaults.standard.bool(forKey: "YouTubeTitle"), let id = selectedID,
+              id == BrowserMedia.safari || id == BrowserMedia.chrome else {
+            browserTitle = nil
+            return
+        }
+        guard titleTask == nil, now >= nextTitleCheck else { return }
+        nextTitleCheck = now.addingTimeInterval(4)
+        titleTask = Task { [weak self] in
+            let title = await BrowserMedia.title(for: id)
+            guard let self else { return }
+            titleTask = nil
+            guard systemPlaybackEnabled, selectedID == id, UserDefaults.standard.bool(forKey: "YouTubeTitle") else { return }
+            browserTitle = title.map { (id, $0) }
+            reconcile()
+        }
+    }
+
+    nonisolated static func selection(preferred: String?, current: String?, native: String?,
+                                      active: [String], available: [String]) -> String? {
+        if let preferred, available.contains(preferred) { return preferred }
+        if let native, active.contains(native) { return native }
+        if let current, active.contains(current) { return current }
+        return active.first ?? native ?? available.first
+    }
+
+    private func reconcile() {
+        let meter = LiveMeter.shared
+        var choices: [PlaybackSource] = []
+        var active: [String] = []
+        for source in Player.allCases {
+            guard let entry = tracks[source],
+                  let app = NSRunningApplication.runningApplications(withBundleIdentifier: source.rawValue).first else { continue }
+            choices.append(PlaybackSource(id: source.rawValue, name: source.name, pid: app.processIdentifier))
+            if entry.playing { active.append(source.rawValue) }
+        }
+        for source in outputs where !choices.contains(where: { $0.id == source.id }) {
+            guard !meter.silent else { continue }
+            choices.append(source)
+            active.append(source.id)
+        }
+        if choices != sources { sources = choices }
+        let ids = choices.map(\.id)
+        if let preferredID, !ids.contains(preferredID) { self.preferredID = nil }
+        let id = Self.selection(preferred: preferredID, current: selectedID, native: automaticPlayer?.rawValue,
+                                active: active, available: ids)
+        if selectedID != id { selectedID = id; browserTitle = nil; nextTitleCheck = .distantPast }
+        player = id.flatMap(Player.init(rawValue:)).flatMap { tracks[$0] == nil ? nil : $0 }
+        var entry = player.flatMap { tracks[$0] }
+        if entry == nil, let source = selected {
+            let title = browserTitle?.id == id && UserDefaults.standard.bool(forKey: "YouTubeTitle") ? browserTitle?.title : nil
+            entry = Track(title: title ?? source.name, artist: title == nil ? "" : "YouTube",
+                          playing: true, elapsed: 0, duration: 0, artworkData: nil, artworkURL: nil)
+        }
+        if track != entry { track = entry }
+        let status = entry == nil ? nativeMessage : nil
+        if message != status { message = status }
+    }
+
     private var tracks: [Player: Track] = [:]
     private var retryAfter: [Player: Date] = [:]
     private var task: Task<Void, Never>?
@@ -63,20 +170,12 @@ final class IslandPlayback: ObservableObject {
         }
         tracks = tracks.filter { running[$0.key] != nil }
         retryAfter = retryAfter.filter { running[$0.key] != nil }
-        guard !running.isEmpty else {
-            player = nil
-            track = nil
-            message = "Play something in Music or Spotify."
-            pendingCommand = nil
-            return
-        }
-
         let requests = running.filter { (retryAfter[$0.key] ?? .distantPast) <= Date() }
         guard !requests.isEmpty else {
-            player = nil
-            track = nil
-            message = "Allow access in macOS Automation."
+            automaticPlayer = nil
+            nativeMessage = running.isEmpty ? "Waiting for audio" : "Allow controls in Automation"
             pendingCommand = nil
+            reconcile()
             return
         }
         let command = pendingCommand
@@ -106,13 +205,9 @@ final class IslandPlayback: ObservableObject {
                     tracks[source] = nil
                 }
             }
-            player = Self.activePlayer(in: tracks, previous: previous, selected: player)
-            track = player.flatMap { self.tracks[$0] }
-            if track != nil {
-                message = nil
-            } else {
-                message = retryAfter.isEmpty ? "Nothing playing" : "Allow access in macOS Automation."
-            }
+            automaticPlayer = Self.activePlayer(in: tracks, previous: previous, selected: automaticPlayer)
+            nativeMessage = retryAfter.isEmpty ? "Waiting for audio" : "Allow controls in Automation"
+            reconcile()
             if pendingCommand != nil { refresh() }
         }
     }
@@ -163,7 +258,30 @@ final class IslandPlayback: ObservableObject {
                 end tell
                 return songName & fieldDelimiter & artistName & fieldDelimiter & (playingNow as text) & fieldDelimiter & (elapsedSeconds as text) & fieldDelimiter & (trackLength as text) & fieldDelimiter & artworkAddress
                 """
-            guard let result = runScript(script) else { return .failure(.unavailable) }
+            var query = script
+            if player == .vlc {
+                let action: String
+                switch command {
+                case .toggle: action = "play"
+                case .previous: action = "previous"
+                case .next: action = "next"
+                case .seek(let seconds): action = "set current time to \(Int(min(Double(Int32.max), max(0, seconds))))"
+                case nil: action = ""
+                }
+                query = """
+                if application \(path) is not running then return ""
+                set fieldDelimiter to character id 31
+                tell application \(path)
+                    with timeout of 3 seconds
+                        \(action)
+                        set songName to name of current item
+                        if songName is missing value or songName is "" then return ""
+                        return songName & fieldDelimiter & "VLC" & fieldDelimiter & (playing as text) & fieldDelimiter & (current time as text) & fieldDelimiter & (duration of current item as text) & fieldDelimiter
+                    end timeout
+                end tell
+                """
+            }
+            guard let result = runScript(query) else { return .failure(.unavailable) }
             let fields = result
                 .trimmingCharacters(in: .newlines)
                 .split(separator: "\u{1f}", omittingEmptySubsequences: false)
@@ -208,7 +326,7 @@ final class IslandPlayback: ObservableObject {
         return bytes
     }
 
-    private nonisolated static func runScript(_ script: String, sourceForm: Bool = false) -> String? {
+    nonisolated static func runScript(_ script: String, sourceForm: Bool = false) -> String? {
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -266,24 +384,48 @@ struct IslandTrackMarquee: View {
     }
 }
 
+enum PlaybackBars {
+    // Group the existing log-scaled spectrum at roughly 210 Hz, 850 Hz and 3 kHz.
+    static let ranges = [0..<4, 4..<9, 9..<15, 15..<24]
+
+    static func level(_ index: Int, bands: [Double], time: TimeInterval, age: TimeInterval) -> Double {
+        if bands.count == 24 {
+            let peak = bands[ranges[index]].max() ?? 0
+            // Expand the midrange and let the bars fall if capture stops delivering buffers.
+            let fade = min(1, max(0, (0.35 - age) / 0.25))
+            return peak * peak * fade
+        }
+
+        // Without capture, stagger the beats and vary their strength independently.
+        let i = Double(index)
+        let beat = time * (2.4 + 0.31 * i) + 0.37 * i
+        let phase = beat - floor(beat)
+        let pulse = min(phase / 0.18, (1 - phase) / 0.82)
+        let strength = 0.72 + 0.28 * sin(2.3 * time + 2.1 * i)
+        return pulse * strength
+    }
+}
+
 struct IslandWaveform: View {
-    @ObservedObject private var meter=LiveMeter.shared
+    @ObservedObject private var meter = LiveMeter.shared
     let playing: Bool
     @Environment(\.accessibilityReduceMotion) private var systemReduced
     @AppStorage("IslandMotion") private var motion = true
-    private var reduceMotion: Bool { systemReduced || !motion }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 20, paused: !playing || reduceMotion)) { context in
-            HStack(spacing: 2) {
-                ForEach(0..<5) { index in
-                    let phase = context.date.timeIntervalSinceReferenceDate * 9 + Double(index) * 1.8
-                    let level = meter.levels.indices.contains(index) ? meter.levels[index] : abs(sin(phase))
-                    let height = playing && !reduceMotion ? 4 + 12 * level : (index == 2 ? 10 : 5)
-                    Capsule().frame(width: 2, height: height)
+        let active = playing && motion && !systemReduced
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !active)) { context in
+            let age = ProcessInfo.processInfo.systemUptime - meter.bandsUpdatedAt
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(PlaybackBars.ranges.indices, id: \.self) { index in
+                    let level = active ? PlaybackBars.level(index, bands: meter.bands,
+                        time: context.date.timeIntervalSinceReferenceDate, age: age) : 0
+                    Capsule()
+                        .frame(width: 3, height: active ? 3 + 14 * level : [5, 10, 13, 7][index])
+                        .animation(active && !meter.bands.isEmpty ? .easeOut(duration: 0.075) : nil, value: level)
                 }
             }
-            .frame(height: 18)
+            .frame(height: 18, alignment: .bottom)
             .foregroundStyle(IslandColors.accent)
             .accessibilityHidden(true)
         }
@@ -303,6 +445,8 @@ struct IslandCover: View {
                         if let image = phase.image { image.resizable().scaledToFill() }
                         else { placeholder }
                     }
+                } else if let icon = playback.selected?.app?.icon {
+                    Image(nsImage: icon).resizable().interpolation(.high).scaledToFit()
                 } else {
                     placeholder
                 }
@@ -326,41 +470,116 @@ struct IslandPlaybackView<Artwork: View>: View {
     let interactionChanged: (Bool) -> Void
     @ViewBuilder var artwork: () -> Artwork
 
+    @AppStorage("LiveBars") private var liveBars = false
+    @AppStorage("IslandMotion") private var motion = true
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    private var showSpectrum: Bool { liveBars && motion && !reduced && playback.track?.playing == true }
+
+    private var sourceMenu: some View {
+        Menu {
+            Button { playback.choose(nil) } label: {
+                Label("Automatic", systemImage: playback.preferredID == nil ? "checkmark" : "arrow.triangle.2.circlepath")
+            }
+            Divider()
+            ForEach(playback.sources) { source in
+                Button { playback.choose(source.id) } label: {
+                    Label(source.name, systemImage: playback.selectedID == source.id ? "checkmark" : "speaker.wave.2")
+                }
+            }
+        } label: {
+            Image(systemName: "square.stack.3d.up.fill").frame(width: 24, height: 26)
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .help("Playback source").accessibilityLabel("Playback source")
+    }
+
     var body: some View {
+        if let track = playback.track {
+            controls(for: track)
+        } else {
+            VStack(spacing: 8) {
+                Image(systemName: "music.note")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(.tint)
+                    .frame(width: 40, height: 40)
+                    .background(.white.opacity(0.09), in: Circle())
+                    .accessibilityHidden(true)
+                Text(playback.message ?? "Waiting for audio")
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+            }
+            .padding(.horizontal, 12).padding(.bottom, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func controls(for track: IslandPlayback.Track) -> some View {
         VStack(spacing: 4) {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .center, spacing: 9) {
                 artwork()
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(playback.track?.title ?? "Now Playing")
+                    Text(track.title)
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .help(playback.track?.title ?? "Now Playing")
-                    Text(playback.track?.artist ?? playback.message ?? "Waiting for playback")
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .help(track.title)
+                    Text(subtitle(for: track))
                         .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                    if let track = playback.track, track.duration > 0 {
+                    if track.duration > 0 {
                         IslandPlaybackProgress(elapsed: track.elapsed, duration: track.duration,
                                                seek: { playback.send(.seek($0)) }, interactionChanged: interactionChanged)
+                    } else if showSpectrum {
+                        SoundStrip(style: .spectrum, sample: false, playing: true).frame(height: 19)
+                            .help("Combined system audio").accessibilityLabel("System audio spectrum")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let track = playback.track {
-                HStack(spacing: 16) {
-                    control(.previous, "backward.fill", "Previous track")
-                    control(.toggle, track.playing ? "pause.fill" : "play.fill", track.playing ? "Pause" : "Play")
-                    control(.next, "forward.fill", "Next track")
-                }
-                .frame(maxWidth: .infinity)
-                .overlay(alignment: .trailing) {
-                    IslandWaveform(playing: track.playing)
-                        .allowsHitTesting(false)
-                }
+            let showSources = playback.sources.count > 1 || playback.preferredID != nil
+            if playback.canControl {
+                // Equal flexible side widths keep play/pause on the card's centerline.
+                HStack(spacing: 2) {
+                    Color.clear.overlay(alignment: .leading) {
+                        if showSources { sourceMenu }
+                    }
+                    HStack(spacing: 0) {
+                        control(.previous, "backward.fill", "Previous track")
+                        control(.toggle, track.playing ? "pause.fill" : "play.fill", track.playing ? "Pause" : "Play")
+                        control(.next, "forward.fill", "Next track")
+                    }.fixedSize()
+                    Color.clear.overlay(alignment: .trailing) {
+                        if showSpectrum && track.duration > 0 {
+                            SoundStrip(style: .spectrum, sample: false, playing: true)
+                                .frame(maxWidth: 36, maxHeight: 18).help("Combined system audio")
+                        } else {
+                            IslandWaveform(playing: track.playing).allowsHitTesting(false)
+                        }
+                    }
+                }.frame(height: 38)
+            } else {
+                HStack(spacing: 0) {
+                    if showSources { sourceMenu }
+                    Spacer(minLength: 2)
+                    if let source = playback.selected {
+                        Button { source.app?.activate(options: []) } label: {
+                            Label("Open " + source.name, systemImage: "arrow.up.forward.app")
+                                .font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                                .padding(.horizontal, 10).frame(height: 27)
+                                .background(.white.opacity(0.10), in: Capsule())
+                        }.buttonStyle(.plain)
+                    }
+                }.frame(height: 38)
             }
         }
         .frame(maxHeight: .infinity, alignment: .center)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
+        .padding(.horizontal, 12).padding(.vertical, 4)
+    }
+
+    private func subtitle(for track: IslandPlayback.Track) -> String {
+        if !track.artist.isEmpty { return track.artist }
+        return playback.canControl ? (playback.selected?.name ?? "") : "System audio"
     }
 
     private func control(_ command: IslandPlayback.Command, _ symbol: String, _ label: String) -> some View {

@@ -17,7 +17,7 @@ enum CardArtwork {
         case .blockfall: color(0x87f5ed)
         case .life: color(0xc7ff83)
         case .launch: color(0xe6d9ff)
-        case .calendar: .white
+        case .calendar, .mempool: .white
         case .reminders: color(0x573979)
         case .packages: color(0x482f20)
         case .habits: color(0xd5f5ac)
@@ -33,6 +33,8 @@ enum CardArtwork {
 
     @ViewBuilder static func surface(_ module: IslandDashboardModule, fallback: Color) -> some View {
         switch module {
+        case .mempool:
+            LinearGradient(colors: [color(0x242944), color(0x121626)], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .rarePepe: RarePepeCard.surface
         case .calculator:
             LinearGradient(colors: [color(0xf5efe1), color(0xd2c9b8)], startPoint: .top, endPoint: .bottom)

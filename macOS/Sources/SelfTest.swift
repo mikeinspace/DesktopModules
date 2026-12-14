@@ -19,6 +19,7 @@ func runSelfTest() throws {
                                                      options: .regularExpression) != nil)
     precondition(secondSelfie.lastPathComponent == firstSelfie.deletingPathExtension().lastPathComponent + "-2.jpg")
     precondition(try! Data(contentsOf: firstSelfie) == Data([1]) && Data(contentsOf: secondSelfie) == Data([2]))
+    testIslandVisualizations()
     try testStudioFeatures(in:folder,file:file)
     let storage = ModuleStorage(file: fixture.appendingPathComponent("config/layout.json"))
     precondition(try! storage.load() == nil)
@@ -658,6 +659,23 @@ private func testMoveUndo(in fixture: URL) throws {
 
 @MainActor
 private func testStudioFeatures(in folder:URL,file:URL) throws {
+    let projected = Data(#"[{"medianFee":0.17},{"medianFee":0.16}]"#.utf8)
+    let blockID = String(repeating: "a", count: 64)
+    let mined = Data(#"[{"height":980165,"id":"\#(blockID)","timestamp":1000}]"#.utf8)
+    let fees = Data(#"{"hourFee":1,"halfHourFee":2,"fastestFee":4}"#.utf8)
+    let snapshot = try MempoolSnapshot(projected: projected, blocks: mined, recommended: fees)
+    precondition(snapshot.projectedRate(0) != snapshot.projectedRate(1))
+    precondition(snapshot.projectedRate(2) == "—")
+    precondition(snapshot.age(at: Date(timeIntervalSince1970: 1240)) == "4m ago")
+    let newer = Data(#"[{"height":980166,"id":"\#(blockID)","timestamp":1240}]"#.utf8)
+    let nextBlock = try MempoolSnapshot(projected: projected, blocks: newer, recommended: fees)
+    precondition(!snapshot.isNewBlock(after: nil) && !snapshot.isNewBlock(after: snapshot))
+    precondition(nextBlock.isNewBlock(after: snapshot) && !snapshot.isNewBlock(after: nextBlock))
+    precondition(IslandRestContent.example(.mempool).summary.contains("5 satoshis"))
+    precondition(snapshot.block.id == blockID && snapshot.fees.fastestFee == 4)
+    precondition((try? MempoolSnapshot(projected: projected, blocks: Data("[]".utf8), recommended: fees)) == nil)
+    precondition(IslandDashboardModule.restored(from: ["mempool.space"]) == [.mempool])
+
     precondition(IslandWidth.medium.compact == 210 && IslandWidth.medium.grid == 692)
     for width in IslandWidth.allCases {
         let delta = CGSize(width: (width.card + IslandDashboardModule.cardSpacing) * 0.51, height: 0)
@@ -871,7 +889,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==24 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==25 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -902,6 +920,22 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(ConverterCard.convert(32,"°F","°C")==0)
     precondition(ConverterCard.convert(2,"km","m")==2000)
     precondition(ConverterCard.convert(3,"USD","CAD")==nil)
+    precondition(SlideshowStep.at(100, deadline: 0, active: true) == .start)
+    precondition(SlideshowStep.at(110, deadline: 120, active: true) == .wait)
+    precondition(SlideshowStep.at(120, deadline: 120, active: true) == .advance)
+    precondition(SlideshowStep.at(220, deadline: 120, active: false) == .wait)
+    precondition(SlideshowStep.at(220, deadline: 120, active: true) == .advance)
+    precondition(SlideshowStep.at(50, deadline: 120, active: true) == .start)
+    let portrait = PhotoCrop(image: CGSize(width: 100, height: 200), frame: CGSize(width: 100, height: 100))
+    let top = portrait.position(from: .zero, drag: CGSize(width: 70, height: 500))
+    precondition(portrait.offset(top) == CGSize(width: 0, height: 50))
+    let moved = portrait.position(from: top, drag: CGSize(width: 0, height: -25))
+    precondition(portrait.offset(moved).height == 25)
+    let wide = PhotoCrop(image: CGSize(width: 300, height: 100), frame: CGSize(width: 180, height: 100))
+    let left = wide.position(from: .zero, drag: CGSize(width: -500, height: 50))
+    precondition(wide.offset(left) == CGSize(width: -60, height: 0))
+    let resized = PhotoCrop(image: CGSize(width: 300, height: 100), frame: CGSize(width: 250, height: 100))
+    precondition(resized.offset(left).width == -25)
     precondition(StockCard.clean("TSLA, aapl AAPL,, shop.to /path")=="TSLA,AAPL,SHOP.TO")
     let delivery=try JSONDecoder().decode(DeliveryUpdate.self,from:Data(#"{"status":"out_for_delivery","est_delivery_date":"2026-12-14T10:00:00Z"}"#.utf8))
     precondition(delivery.stage==3 && delivery.date != nil)
@@ -918,4 +952,81 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(restored.rules==smart.rules && restored.tabSymbol=="folder" && restored.collapsed==true)
     let scene=try JSONDecoder().decode(WorkspacePlacement.self,from:JSONEncoder().encode(WorkspacePlacement(smart)))
     precondition(scene.frame==smart.frame && scene.id==smart.id)
+}
+
+@MainActor
+private func testIslandVisualizations() {
+    let apps = ["music", "browser"]
+    precondition(IslandPlayback.selection(preferred: "browser", current: "music", native: "music",
+                                          active: apps, available: apps) == "browser")
+    precondition(IslandPlayback.selection(preferred: nil, current: "music", native: "music",
+                                          active: ["browser"], available: apps) == "browser")
+    precondition(BrowserMedia.youtubeTitle(url: "https://www.youtube.com/watch?v=1",
+                                            title: "(3) Song - YouTube") == "Song")
+    precondition(BrowserMedia.youtubeTitle(url: "https://example.org/watch?v=1", title: "Song") == nil)
+    var output = SustainedOutput()
+    let source = PlaybackSource(id: "browser", name: "Browser", pid: 42)
+    let start = Date()
+    precondition(output.update([source], now: start).isEmpty)
+    precondition(output.update([source], now: start.addingTimeInterval(2)) == [source])
+    precondition(output.update([source], now: start.addingTimeInterval(6)).isEmpty)
+    var checks = 0
+    let deniedMeter = LiveMeter(hasAccess: { checks += 1; return false })
+    for _ in 0..<3 {
+        deniedMeter.setActive(true)
+        deniedMeter.setActive(true)
+        precondition(deniedMeter.needsAccess && deniedMeter.bands.isEmpty)
+        deniedMeter.setActive(false)
+    }
+    precondition(checks == 3)
+
+    let styles = IslandRestStyle.allCases.filter(\.visualization)
+    precondition(styles.count == 8)
+    precondition(styles.filter(\.usesAudio) == [.spectrum, .scope])
+    for style in styles {
+        precondition(!IslandRestContent.example(style).summary.isEmpty)
+    }
+
+    let noon = Date(timeIntervalSince1970: 1_750_507_200)
+    let day = SolarArc(date: noon, latitude: 0, longitude: 0)
+    precondition(day.day && abs(day.progress - 0.5) < 0.03)
+    precondition(!SolarArc(date: noon, latitude: 0, longitude: 180).day)
+    for latitude in [-90.0, -75, 0, 75, 90] {
+        for hour in 0..<24 {
+            let arc = SolarArc(date: noon.addingTimeInterval(Double(hour) * 3600), latitude: latitude, longitude: -79)
+            precondition((0...1).contains(arc.progress))
+        }
+    }
+    let newMoon = Date(timeIntervalSince1970: 947182440)
+    precondition(MoonReading(newMoon).fraction < 0.001)
+    precondition(MoonReading(newMoon.addingTimeInterval(14.765 * 86400)).fraction > 0.999)
+    precondition(MatrixTicker.columns("12:30 PM").contains { $0 != 0 })
+    let analyzer = AudioAnalyzer()
+    let silent = [Float](repeating: 0, count: 512)
+    precondition(analyzer.bands(silent, rate: 48000) == Array(repeating: 0.0, count: 24))
+    func peak(_ hz: Double) -> Int {
+        let tone = (0..<1024).map { Float(sin(Double($0) * 2 * .pi * hz / 48000)) }
+        let bands = analyzer.bands(tone, rate: 48000)
+        precondition(bands.max()! > 0.8)
+        let trace = AudioAnalyzer.trace(tone)
+        precondition(trace.count == 96 && trace.min()! < -0.7 && trace.max()! > 0.7)
+        return bands.firstIndex(of: bands.max()!)!
+    }
+    precondition(peak(375) < peak(3000))
+
+    // Loud tones used to saturate every bar after five samples.
+    for (index, hz) in [140.625, 375, 1500, 6000].enumerated() {
+        let tone = (0..<1024).map { Float(0.6 * sin(Double($0) * 2 * .pi * hz / 48000)) }
+        let bands = analyzer.bands(tone, rate: 48000)
+        for bar in PlaybackBars.ranges.indices {
+            let level = PlaybackBars.level(bar, bands: bands, time: 0, age: 0)
+            precondition(bar == index ? (0.7..<1).contains(level) : level < 0.1)
+            precondition(PlaybackBars.level(bar, bands: bands, time: 0, age: 0.5) == 0)
+        }
+    }
+    for bar in PlaybackBars.ranges.indices {
+        let cycle = (0..<60).map { PlaybackBars.level(bar, bands: [], time: Double($0) / 30, age: 0) }
+        precondition(cycle.allSatisfy { (0...1).contains($0) })
+        precondition(cycle.max()! - cycle.min()! > 0.5)
+    }
 }

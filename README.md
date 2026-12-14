@@ -48,14 +48,14 @@ Choose **Add Dynamic Island** from the menu bar. Hover to open it, click to pin 
 
 ### What goes on Home?
 
-Choose from 24 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
+Choose from 25 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
 
 | Group | Available cards |
 | --- | --- |
 | Your day | Calendar, Reminders, Notepad, World Clock, Weather, News |
 | Files and media | Quick Launch, Downloads, Quick Capture, Photo Frame, Playback, Selfie Camera |
 | Mac and network | Battery, System Monitor, Internet Monitor |
-| Numbers | Calculator, Unit Converter, BTC Price, Stock Watchlist |
+| Numbers | Calculator, Unit Converter, BTC Price, mempool.space, Stock Watchlist |
 | Games and simulations | Pixel Garden, Blockfall, Game of Life, Tung Tung Tung Sahur, Rare Pepe of the Day |
 
 **Battery** shows up to four devices when macOS reports their charge. **Internet Monitor** charts traffic across Wi-Fi and Ethernet, including local transfers. Hover over a graph to compare upload and download rates. The optional Wi-Fi name may require Location Services. Click **Latency** to time an HTTPS request to Apple.
@@ -67,7 +67,11 @@ Choose from 24 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 
 - **Navigation** — With the Island focused, use the arrow keys for pages and ⌘1 through ⌘4 for Home, Tray, Clipboard and Selfie Camera. Enable the optional ⌥⌘I shortcut in Settings.
 - **At Rest** — Choose a clock, calendar, local weather, BTC ticker or battery display. Playback, Focus and file drops can temporarily take its place.
-- **Playback** — Allow Automation access to control Music or Spotify. Drag the progress knob to seek. Swipe on the compact Island to skip tracks.
+- **mempool.space** — The card shows projected block medians, the latest mined block and recommended Bitcoin fees in sat/vB. Click a block to open it. The At Rest display shows the next projected median and briefly shows the height when it detects a new block. Both views share a one-minute refresh while visible.
+- **Visualizations** — Choose Daylight, Network Traffic, Pixel Garden, Moon Phase, Audio Spectrum, Oscilloscope, Game of Life or Retro LED Ticker under **At Rest**. With rotation enabled, check the displays to include. Daylight estimates sunrise and sunset for your Weather city. Moon Phase shows approximate illumination. Network Traffic shows downloads in mint and uploads in violet. The ticker scrolls the time, available temperature and BTC price in CAD.
+- **Audio displays** — Spectrum and Oscilloscope also appear alongside playing tracks. They use the system audio recording permission and process sound locally. Enable motion for live animation.
+- **Playback** — Allow Automation access to control Music, Spotify or VLC. Drag the progress knob to seek. Swipe on the compact Island to skip tracks.
+- **Photo Frame** — Right-click to add photos, pause or resume the slideshow, center a photo or remove it. Hover for navigation and drag a photo to adjust its crop.
 - **Weather and News** — Choose a city for the Open-Meteo forecast. Switch news feeds or enter a custom HTTPS RSS feed. Click a headline to open the story.
 - **Camera and capture** — Selfie Camera starts off and saves photos to Downloads. Quick Capture saves screenshots under `Pictures/Desktop Modules` and adds them to Tray.
 - **Clipboard** — Choose a history limit from 10 to 200 clips. Image capture is optional. App exclusions rely on the active app and can miss background copies. Clearing history also clears pinned clips.

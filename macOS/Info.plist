@@ -20,6 +20,6 @@
     <key>NSBluetoothAlwaysUsageDescription</key><string>Show connected AirPods and available charge information.</string>
     <key>NSAudioCaptureUsageDescription</key><string>Measure playback levels for the live visualizer. Audio is never saved.</string>
     <key>NSCameraUsageDescription</key><string>Desktop Modules uses the camera when you turn on the Selfie Camera card to preview yourself and take a photo.</string>
-    <key>NSAppleEventsUsageDescription</key><string>Desktop Modules reads track information and controls playback to automatically show audio playing in Music or Spotify.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Desktop Modules reads and controls playback in Music, Spotify and VLC. If enabled, it checks the front tab in Safari or Chrome for YouTube titles.</string>
 </dict>
 </plist>

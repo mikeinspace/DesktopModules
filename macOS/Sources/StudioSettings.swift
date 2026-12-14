@@ -72,7 +72,7 @@ enum StudioSettings {
         let d = UserDefaults.standard
         guard d.bool(forKey: "RotateRest") else { return style }
         let available = IslandRestStyle.allCases.filter {
-            d.object(forKey: "Cycle." + $0.rawValue) as? Bool ?? true
+            d.object(forKey: "Cycle." + $0.rawValue) as? Bool ?? !$0.visualization
         }
         guard !available.isEmpty else { return style }
         return available[
@@ -161,7 +161,12 @@ struct StudioNotchSettings: View {
     @AppStorage("ShowAirPods") var pods = false
     @AppStorage("ShowTransfer") var transfers = true
     @AppStorage("ShowSports") var sports = false
+    @AppStorage("SystemPlayback") var systemPlayback = true
+    @AppStorage("YouTubeTitle") var youtubeTitle = false
     @AppStorage("LiveBars") var visual = false
+    @AppStorage(IslandRestStyle.key) private var restStyle = IslandRestStyle.calendar
+    @AppStorage("Cycle.Audio Spectrum") private var cycleSpectrum = false
+    @AppStorage("Cycle.Oscilloscope") private var cycleScope = false
     @AppStorage("TeamCode") var team = "TOR"
     @AppStorage("TeamLeague") var league = "hockey/nhl"
     var body: some View {
@@ -170,6 +175,7 @@ struct StudioNotchSettings: View {
             if rotate {
                 Stepper("Every \(seconds) seconds", value: $seconds, in: 5...300, step: 5)
                 ForEach(IslandRestStyle.allCases, id: \.self) { style in CycleOption(style: style) }
+                Text("Audio Spectrum and Oscilloscope use system audio capture when displayed.").font(.caption)
             }
         }
         Section("Live activity") {
@@ -179,12 +185,29 @@ struct StudioNotchSettings: View {
             Toggle("Charging animation", isOn: $power)
             Toggle("AirPods connection and battery", isOn: $pods)
             Toggle("File move progress", isOn: $transfers)
-            Toggle("Live system audio bars during playback", isOn: $visual)
-            if visual {
-                Text(
-                    meter.status.isEmpty
-                        ? "Uses macOS system audio capture permission. Levels stay on this Mac." : meter.status
-                ).font(.caption)
+            Toggle("Show other apps in Now Playing", isOn: $systemPlayback)
+            if systemPlayback {
+                Toggle("Show front YouTube tab title", isOn: $youtubeTitle)
+                if youtubeTitle {
+                    Text("Uses Safari or Chrome Automation to check the front tab while the browser outputs audio. A background tab may be the one playing.").font(.caption)
+                }
+            }
+            Toggle("Live system audio spectrum during playback", isOn: $visual)
+            if visual || restStyle.usesAudio || (rotate && (cycleSpectrum || cycleScope)) || !meter.status.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    if meter.needsAccess {
+                        Text("Live audio needs Screen & System Audio Recording access for this copy of Desktop Modules. If it’s already listed, remove the old entry, add this app again and relaunch.")
+                            .font(.caption)
+                        Button("Request Recording Access…") { meter.requestAccess() }
+                    } else {
+                        Text(meter.status.isEmpty ? "Live audio levels are processed on this Mac." : meter.status)
+                            .font(.caption)
+                    }
+                }
+                .onAppear { meter.refreshAccess() }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    meter.refreshAccess()
+                }
             }
             Toggle("Live scores", isOn: $sports)
             if sports {
@@ -205,7 +228,7 @@ private struct CycleOption: View {
     @AppStorage var included: Bool
     init(style: IslandRestStyle) {
         self.style = style
-        _included = AppStorage(wrappedValue: true, "Cycle." + style.rawValue)
+        _included = AppStorage(wrappedValue: !style.visualization, "Cycle." + style.rawValue)
     }
     var body: some View { Toggle(style.rawValue, isOn: $included) }
 }

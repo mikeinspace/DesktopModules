@@ -5,8 +5,25 @@ enum IslandRestStyle: String, CaseIterable {
     case calendar = "Calendar"
     case weather = "Local Weather"
     case bitcoin = "BTC Ticker"
+    case mempool = "mempool.space"
     case battery = "Battery"
 
+    case daylight = "Daylight"
+    case network = "Network Traffic"
+    case garden = "Pixel Garden"
+    case moon = "Moon Phase"
+    case spectrum = "Audio Spectrum"
+    case scope = "Oscilloscope"
+    case life = "Game of Life"
+    case led = "Retro LED Ticker"
+
+    var usesAudio: Bool { self == .spectrum || self == .scope }
+    var visualization: Bool {
+        switch self {
+        case .clock, .calendar, .weather, .bitcoin, .mempool, .battery: false
+        default: true
+        }
+    }
     static let key = "IslandAtRest"
     static var saved: Self {
         Self(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .calendar
@@ -56,6 +73,36 @@ struct IslandRestContent: View {
     let batteries: [IslandBattery]
     var accent: Color = IslandColors.accent
 
+    var place: IslandWeather.Place?
+    var sample = false
+    @ObservedObject var mempool = MempoolFeed.shared
+
+    private var mempoolRate: String {
+        if sample { return "5" }
+        guard !mempool.failed, let snapshot = mempool.snapshot, date.timeIntervalSince(snapshot.updated) < 120,
+              let next = snapshot.projections.first else { return "—" }
+        return MempoolSnapshot.rate(next.medianFee)
+    }
+
+    private var newBlock: Int? {
+        guard !sample, style == .mempool, date < mempool.alertUntil else { return nil }
+        return mempool.snapshot?.block.height
+    }
+    private var tickerClock: String {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let hour = parts.hour ?? 0
+        let minute = String(format: "%02d", parts.minute ?? 0)
+        if DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current)?.contains("a") == true {
+            return "\(hour % 12 == 0 ? 12 : hour % 12):\(minute) " + (hour < 12 ? "AM" : "PM")
+        }
+        return String(format: "%02d", hour) + ":" + minute
+    }
+    private var ticker: String {
+        var fields = [tickerClock]
+        if let weather, !weatherStale { fields.append("\(Int(weather.temperature.rounded()))°C") }
+        if let quote, !stale { fields.append("BTC CAD " + String(Int(quote.price.rounded()))) }
+        return fields.joined(separator: "   ")
+    }
     private var time: String { date.formatted(date: .omitted, time: .shortened) }
     private var shortDate: String { date.formatted(.dateTime.weekday(.abbreviated).day()).uppercased() }
     private var stale: Bool { quoteStale || date.timeIntervalSince(quote?.timestamp ?? .distantPast) > 1800 }
@@ -67,6 +114,10 @@ struct IslandRestContent: View {
 
     var summary: String {
         switch style {
+        case .moon: return MoonReading(date).summary
+        case .daylight: return time + ", " + (place?.name ?? "Choose a city on the Weather card")
+        case .led: return ticker
+        case .garden, .life, .network, .scope, .spectrum: return time + ", " + style.rawValue
         case .clock: return time
         case .calendar: return date.formatted(date: .complete, time: .shortened)
         case .weather:
@@ -74,6 +125,9 @@ struct IslandRestContent: View {
             let condition = weather.isDay == 0 && weather.code <= 1 ? "Clear night" : IslandWeatherView.condition(weather.code).name
             return [time, city ?? "", weatherStale ? "Last forecast" : "", condition,
                     IslandWeatherView.degrees(weather.temperature) + " Celsius"].filter { !$0.isEmpty }.joined(separator: ", ")
+        case .mempool:
+            if let newBlock { return "New Bitcoin block " + String(newBlock) }
+            return mempoolRate == "—" ? "Next block fee unavailable" : "Next block median fee " + mempoolRate + " satoshis per virtual byte"
         case .bitcoin:
             guard let quote else { return time + ", BTC price unavailable" }
             return "Bitcoin, Canadian dollars, " + price + (stale ? ", last available price" : ", may be delayed")
@@ -87,6 +141,28 @@ struct IslandRestContent: View {
     var body: some View {
         Group {
             switch style {
+            case .mempool:
+                MempoolStrip(rate: mempoolRate, newBlock: newBlock)
+                    .task { if !sample { await mempool.watch() } }
+            case .led:
+                MatrixTicker(message: ticker, clock: tickerClock)
+            case .network:
+                TrafficStrip(sample: sample, clock: time)
+            case .moon:
+                MoonStrip(moon: MoonReading(date))
+            case .daylight, .garden, .life, .spectrum, .scope:
+                HStack(spacing: 8) {
+                    Text(time).font(.system(size: 14, weight: .semibold)).monospacedDigit().layoutPriority(1)
+                    switch style {
+                    case .daylight:
+                        if let place {
+                            DaylightStrip(sun: SolarArc(date: date, latitude: place.latitude, longitude: place.longitude))
+                        } else { Text("Set city").font(.caption).foregroundStyle(.secondary) }
+                    case .garden: GardenStrip(sample: sample)
+                    case .life: LifeStrip()
+                    default: SoundStrip(style: style, sample: sample, playing: true, atRest: true)
+                    }
+                }.frame(height: style == .daylight ? 40 : 28)
             case .clock:
                 clock
             case .calendar:
@@ -158,7 +234,8 @@ struct IslandRestContent: View {
         }
         .lineLimit(1).minimumScaleFactor(0.75)
         .foregroundStyle(.white)
-        .frame(maxWidth: 172).frame(height: 40)
+        .frame(maxWidth: style.visualization ? 208 : 172)
+        .padding(.horizontal, style == .mempool ? 18 : (style == .led ? 14 : (style.visualization ? 24 : 0))).frame(height: 40)
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .ignore).accessibilityLabel(summary)
     }
@@ -175,7 +252,7 @@ struct IslandRestContent: View {
                     quoteStale: false, batteries: [
                         IslandBattery(id: "mouse", name: "Mouse", icon: "computermouse", percent: 72, charging: true),
                         IslandBattery(id: "keyboard", name: "Keyboard", icon: "keyboard", percent: 48, charging: false)
-                    ])
+                    ], place: .init(id: 0, name: "Toronto", admin1: nil, country: nil, latitude: 43.65, longitude: -79.38), sample: true)
     }
 }
 
@@ -212,7 +289,17 @@ struct IslandRestPicker: View {
             }
             IslandThemePreview(theme: theme, notch: notch, style: style)
         } footer: {
-            Text("Sample preview. Playback, Focus and file drops take priority.")
+            if style.usesAudio {
+                Text("Sample preview. The live display uses macOS system audio capture. Audio is processed on this Mac and never saved. Manage recording access under Live activity.")
+            } else if style == .mempool {
+                Text("Shows the median fee rate for the next projected Bitcoin block. A new block’s height appears for four seconds when detected.")
+            } else if style == .daylight {
+                Text("Sample preview. Choose a city on the Weather card for local sunrise and sunset.")
+            } else if style == .led {
+                Text("Sample preview. Scrolls time, available local temperature and BTC price in CAD.")
+            } else {
+                Text("Sample preview. Playback, Focus and file drops take priority.")
+            }
         }
     }
 }
