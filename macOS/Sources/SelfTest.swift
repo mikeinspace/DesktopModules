@@ -816,9 +816,43 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(IslandOptions.visibleCards(in: preferences) == cards)
     for card in cards { IslandOptions.hide(card, in: preferences) }
     precondition(IslandOptions.visibleCards(in: preferences) == Array(cards.suffix(1)))
+    precondition(cards.contains(.rarePepe))
+    let collection = RarePepe.collection
+    precondition(collection.count == 31 && Set(collection.map(\.name)).count == collection.count)
+    precondition(Set(collection.map(\.number)).count == collection.count)
+    var toronto = Calendar(identifier: .gregorian)
+    toronto.timeZone = TimeZone(identifier: "America/Toronto")!
+    let origin = toronto.date(from: DateComponents(year: 2026, month: 12, day: 13))!
+    var previousOrder: [String] = []
+    var order: [String] = []
+    for day in (-4 * collection.count)..<(12 * collection.count) {
+        let start = toronto.date(byAdding: .day, value: day, to: origin)!
+        let card = RarePepe.daily(start, zone: toronto.timeZone)
+        let tomorrow = toronto.date(byAdding: .day, value: 1, to: start)!
+        precondition(card.name == RarePepe.daily(tomorrow.addingTimeInterval(-1), zone: toronto.timeZone).name)
+        order.append(card.name)
+        if order.count == collection.count {
+            let names = collection.map(\.name)
+            precondition(Set(order) == Set(names) && order != names && order != previousOrder)
+            previousOrder = order
+            order.removeAll()
+        }
+        precondition(card.name != RarePepe.daily(start.addingTimeInterval(-1), zone: toronto.timeZone).name)
+        precondition(card.url.absoluteString == "https://pepe.wtf/asset/" + card.name)
+        if Bundle.main.bundleURL.pathExtension == "app" { precondition(card.image?.isValid == true) }
+    }
     precondition(cards.contains(.sahur))
     precondition(SahurVideos.ids.count > 1 && Set(SahurVideos.ids).count == SahurVideos.ids.count)
+    let clips = SahurVideos.ids
+    precondition(SahurVideos.adjacent(clips[0], step: -1) == clips.last)
+    precondition(SahurVideos.adjacent(clips.last!, step: 1) == clips.first)
+    precondition(SahurEmbed.document(id: "invalid", muted: false).isEmpty)
+    let visible = CGRect(x: -1280, y: 40, width: 1280, height: 720)
+    let anchor = CGRect(x: -110, y: 650, width: 100, height: 40)
+    let playerFrame = SahurPlayer.frame(below: anchor, visible: visible)
+    precondition(visible.contains(playerFrame) && playerFrame.maxY < anchor.minY)
     for id in SahurVideos.ids {
+        precondition(SahurEmbed.document(id: id, muted: true).contains("/player/v1/\(id)?"))
         precondition(id.count == 19 && id.allSatisfy(\.isNumber))
         precondition(SahurVideos.url(for: id).absoluteString == "https://www.tiktok.com/@creativestorydiy/video/\(id)")
         let next = SahurVideos.next(after: id)
@@ -837,7 +871,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==23 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==24 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)

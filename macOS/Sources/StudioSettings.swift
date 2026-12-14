@@ -82,6 +82,7 @@ enum StudioSettings {
 }
 
 struct CardOptions: View {
+    private static let showWidthControl = false
     let card: IslandDashboardModule
     let changed: () -> Void
     @AppStorage private var wide: Bool
@@ -93,8 +94,10 @@ struct CardOptions: View {
         _surface = AppStorage(wrappedValue: "", "Surface." + card.rawValue)
     }
     var body: some View {
-        Toggle("2×", isOn: $wide).toggleStyle(.checkbox).help("Double width")
-            .onChange(of: wide) { changed() }
+        if Self.showWidthControl {
+            Toggle("2×", isOn: $wide).toggleStyle(.checkbox).help("Double width")
+                .onChange(of: wide) { changed() }
+        }
         Picker("Card theme", selection: $surface) {
             Text("Inherit").tag("")
             ForEach(IslandTheme.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) }

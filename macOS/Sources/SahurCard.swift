@@ -29,6 +29,7 @@ enum SahurVideos {
 struct SahurCard: View {
     var presented = true
     var interaction: (Bool) -> Void = { _ in }
+    let playVideo: (String) -> Void
     @AppStorage("SahurTaps") private var taps = 0
     @AppStorage("SahurMuted") private var muted = false
     @AppStorage("SahurLastVideo") private var previous = ""
@@ -155,10 +156,12 @@ struct SahurCard: View {
         .accessibilityLabel("Tap Tung Tung Tung Sahur")
         .accessibilityValue("\(taps) taps")
         .overlay(alignment: .topLeading) {
-            control("play.fill", "Play a random @creativestorydiy video on TikTok") {
-                openTikTok(SahurVideos.next(after: previous))
+            control("play.fill", "Watch a random @creativestorydiy video") {
+                stopMusic()
+                playVideo(SahurVideos.next(after: previous))
             }
             .contextMenu {
+                Button("Play in Browser") { openTikTok(SahurVideos.next(after: previous)) }
                 Button("Open @creativestorydiy on TikTok") { openTikTok() }
             }
         }

@@ -245,6 +245,7 @@ enum IslandDashboardModule: String, CaseIterable, Identifiable {
     case garden = "Pixel Garden"
     case blockfall = "Blockfall"
     case sahur = "Tung Tung Tung Sahur"
+    case rarePepe = "Rare Pepe of the Day"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -699,7 +700,7 @@ private struct IslandModuleView: View {
     @AppStorage("StudioGlass") private var glass = 1.0
     private var theme:IslandTheme { StudioSettings.effective(selectedTheme,at:state.now) }
     @AppStorage(GardenProgress.key) private var gardenData = Data()
-    @State private var reminderHover=false
+    @State private var compactHovered=false
     private var highlight: Color { theme.accent ?? IslandOptions.color(accentName) }
     let paste: (IslandClipboard.Clip) -> Bool
     let jump: (Int) -> Void
@@ -715,6 +716,7 @@ private struct IslandModuleView: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduced
     private var reduceMotion: Bool { systemReduced || !motion }
     let compactWidthChanged: () -> Void
+    let playSahur: (String) -> Void
     let openCompact: () -> Void
     let toggle: () -> Void
     let togglePin: () -> Void
@@ -757,12 +759,12 @@ private struct IslandModuleView: View {
         .padding(.horizontal, state.notch && state.expanded ? IslandPlacement.expandedNotchGutter : 0)
         .background { IslandSurface(theme: theme, notch: state.notch) }
         .overlay {
-            if !state.expanded && reminderHover {
+            if !state.expanded && compactHovered {
                 outline.stroke(Color.white.opacity(0.23), lineWidth: 2)
                     .allowsHitTesting(false)
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: reminderHover)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: compactHovered)
         .onChange(of: state.compactWidth(track: playback.track, notice: live.notice)) {
             if !state.expanded { compactWidthChanged() }
         }
@@ -812,7 +814,7 @@ private struct IslandModuleView: View {
         let showingTrack = showsCompactTrack && !drop && !focus
         let garden = GardenProgress(data: gardenData)
         let sprout = state.dashboardSelection.contains(.garden) && garden.started != nil &&
-            garden.reminders && garden.canWater(state.now) && !reminderHover
+            garden.reminders && garden.canWater(state.now)
         let idle = IslandRestContent(style: StudioSettings.rotated(restStyle,at:state.now), date: state.now, weather: weather.forecast?.current,
                                      city: weather.place?.name, weatherStale: weather.unavailable,
                                      quote: bitcoin.tickerQuote, quoteStale: bitcoin.tickerStale,
@@ -837,7 +839,6 @@ private struct IslandModuleView: View {
                         idle
                     }
                     .padding(.horizontal, state.collapsedWidth == .small ? 12 : 0)
-                    .padding(.trailing, state.collapsedWidth == .small && reminderHover ? 20 : 0)
                 } else {
                     Text(headline).lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()
                         .padding(.horizontal, drop || focus ? 49 : 16)
@@ -868,14 +869,7 @@ private struct IslandModuleView: View {
         .accessibilityLabel(drop ? "Open Tray" : focus ? "Open Focus controls" :
                             "Expand Dynamic Island")
         .accessibilityValue(live.notice?.text ?? (drop || focus || showingTrack ? headline : idle.summary))
-        .onHover { reminderHover=$0 }
-        .overlay(alignment:.trailing) {
-            if reminderHover && !drop && !focus && !showingTrack && live.notice == nil {
-                Button { Agenda.shared.quickAdd() } label:{
-                    Image(systemName:"plus").font(.system(size:11,weight:.semibold)).frame(width:22,height:22).background(.black.opacity(0.75),in:Circle())
-                }.buttonStyle(.plain).padding(.trailing,12).help("New Reminder")
-            }
-        }
+        .onHover { compactHovered=$0 }
         .overlay(alignment: .leading) {
             if showingTrack && live.notice == nil {
                 Button { select(.playback); keepOpen() } label: {
@@ -1202,9 +1196,15 @@ private struct IslandModuleView: View {
             }, interactionChanged: interactionChanged)
         case .selfieCamera:
             selfieCamera()
-        case .calendar, .monitor, .launch, .reminders, .downloads, .stocks, .packages, .convert, .capture, .habits, .photos, .internet:
+        case .reminders:
+            UtilityCard(module: module, now: state.now, keepOpen: keepOpen)
+                .contextMenu {
+                    Button("New Reminder…") { keepOpen(); Agenda.shared.quickAdd() }
+                }
+        case .calendar, .monitor, .launch, .downloads, .stocks, .packages, .convert, .capture, .habits, .photos, .internet:
             UtilityCard(module:module,now:state.now,keepOpen:keepOpen)
-        case .sahur: SahurCard(presented: state.presented, interaction: interactionChanged)
+        case .rarePepe: RarePepeCard(date: state.now)
+        case .sahur: SahurCard(presented: state.presented, interaction: interactionChanged, playVideo: playSahur)
         case .blockfall:
             BlockfallCard(session: state.blocks, wide: state.wide.contains(.blockfall), keepOpen: keepOpen)
         case .garden:
@@ -1373,17 +1373,8 @@ private struct IslandModuleView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .overlay(alignment: .center) {
             if state.page == .status && state.dashboardGroupCount > 1 {
-                HStack(spacing: 0) {
-                    ForEach(0..<state.dashboardGroupCount, id: \.self) { index in
-                        Button { jump(index) } label: {
-                            Circle().fill(index == state.dashboardGroup ? highlight : .white.opacity(0.32))
-                                .frame(width: 6, height: 6)
-                                .frame(width:min(18,300/CGFloat(state.dashboardGroupCount)),height:30).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                        .accessibilityLabel("Card page \(index + 1) of \(state.dashboardGroupCount)")
-                        .accessibilityAddTraits(index == state.dashboardGroup ? .isSelected : [])
-                    }
-                }
+                IslandPagination(count: state.dashboardGroupCount, selected: state.dashboardGroup,
+                                 accent: highlight, reduceMotion: reduceMotion, jump: jump)
             }
         }
         .overlay(alignment: .trailing) {
@@ -1489,17 +1480,6 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
     override func mouseEntered(with event: NSEvent) { onHover?(true) }
     override func mouseExited(with event: NSEvent) { onHover?(false) }
 
-    @objc private func addReminder() { Agenda.shared.quickAdd() }
-    override func menu(for event: NSEvent) -> NSMenu? {
-        if let existing = super.menu(for: event) { return existing }
-        let menu = NSMenu()
-        let quick=NSMenuItem(title:"New Reminder…",action:#selector(addReminder),keyEquivalent:"")
-        quick.target=self
-        menu.addItem(quick)
-        menu.addDesktopModulesVersion()
-        return menu.items.isEmpty ? nil : menu
-    }
-
     override func draggingExited(_ sender: NSDraggingInfo?) { onDropTarget?(false) }
 
     override func draggingEnded(_ sender: NSDraggingInfo) { onDropTarget?(false) }
@@ -1566,6 +1546,7 @@ final class IslandModuleController: NSObject {
     private let bitcoin = IslandBitcoin()
     private let news = IslandNews()
     private let selfie = IslandSelfieCamera()
+    private let videoPlayer = SahurPlayer()
     private var lastWheel: TimeInterval = 0
     private var lastPlayerPoll = Date.distantPast
     private var lastBatteryRead = Date.distantPast
@@ -1619,6 +1600,11 @@ final class IslandModuleController: NSObject {
             compactWidthChanged: { [weak self] in
                 guard let self, panel.isVisible, !state.expanded else { return }
                 layoutPanel(animated: true)
+            },
+            playSahur: { [weak self] id in
+                guard let self, let screen = panel.screen ?? targetScreen else { return }
+                if !state.pinned { collapse() }
+                videoPlayer.show(id, below: displayedFrame, screen: screen)
             },
             openCompact: { [weak self] in self?.openCompact() },
             toggle: { [weak self] in self?.toggleExpanded() },
@@ -1726,6 +1712,7 @@ final class IslandModuleController: NSObject {
             closingOnHover = false
             hoverTaskSuppressed = false
             LiveMeter.shared.setActive(false)
+            videoPlayer.close()
             panel.orderOut(nil)
         }
     }
@@ -1741,6 +1728,7 @@ final class IslandModuleController: NSObject {
         clock?.invalidate()
         clock = nil
         NotificationCenter.default.removeObserver(self)
+        videoPlayer.close()
         panel.close()
     }
 

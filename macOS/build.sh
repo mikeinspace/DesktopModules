@@ -56,6 +56,7 @@ if [[ -n "${DESKTOP_MODULES_FEED_URL:-}" ]]; then
         codesign --force "${signing[@]}" --preserve-metadata=entitlements --sign "$identity" "$nested"
     done
 fi
+ditto Resources/RarePepe "$contents/Resources/RarePepe"
 cp Resources/IslandWeatherCloud.png Resources/Sahur.png Resources/Sahur.wav Resources/SahurNight.wav "$contents/Resources/"
 "$contents/MacOS/DesktopModules" --self-test
 xcrun swift -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$module_cache" DrawIcon.swift "$build/icon.png"

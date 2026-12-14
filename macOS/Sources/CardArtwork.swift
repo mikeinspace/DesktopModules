@@ -10,6 +10,7 @@ enum CardArtwork {
         case .calculator: color(0x36332d)
         case .monitor: color(0x7ff3bd)
         case .capture: color(0xffd896)
+        case .rarePepe: RarePepeCard.ivory
         case .worldClock, .sahur: color(0xffe7bb)
         case .downloads: color(0x123d6a)
         case .photos: color(0xffe1ae)
@@ -32,6 +33,7 @@ enum CardArtwork {
 
     @ViewBuilder static func surface(_ module: IslandDashboardModule, fallback: Color) -> some View {
         switch module {
+        case .rarePepe: RarePepeCard.surface
         case .calculator:
             LinearGradient(colors: [color(0xf5efe1), color(0xd2c9b8)], startPoint: .top, endPoint: .bottom)
         case .monitor:
