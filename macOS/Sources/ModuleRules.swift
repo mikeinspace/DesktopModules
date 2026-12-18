@@ -6,7 +6,7 @@ struct ModuleRules: Codable, Equatable {
     var name = ""
     var tag = ""
     var days = 0
-    static let kinds = ["All", "Images", "Documents", "Videos", "Audio", "Folders"]
+    static let kinds = ["All", "Images", "Documents", "Videos", "Audio", "Folders", "Opened This Week"]
     func matches(_ url: URL, values: URLResourceValues, now: Date) -> Bool {
         if !name.isEmpty && !url.lastPathComponent.localizedCaseInsensitiveContains(name) { return false }
         if !tag.isEmpty
@@ -27,6 +27,7 @@ struct ModuleRules: Codable, Equatable {
             type = UTType(filenameExtension: url.pathExtension) ?? .data
         }
         switch kind {
+        case "Opened This Week": return values.isDirectory != true && (values.contentAccessDate ?? .distantPast) >= now.addingTimeInterval(-604800)
         case "Images": return type.conforms(to: .image)
         case "Videos": return type.conforms(to: .movie)
         case "Audio": return type.conforms(to: .audio)
@@ -73,6 +74,7 @@ extension DesktopModule {
         var keys: Set<URLResourceKey> = [
             .fileSizeKey, .isDirectoryKey, .contentModificationDateKey,
         ]
+        if sortColumn == "Last Opened" || rules?.kind == "Opened This Week" { keys.insert(.contentAccessDateKey) }
         if rules?.tag.isEmpty == false { keys.insert(.tagNamesKey) }
         var values = urls.map {
             ($0, (try? URL(fileURLWithPath: $0.path).resourceValues(forKeys: keys)) ?? URLResourceValues())
@@ -82,6 +84,9 @@ extension DesktopModule {
             values.sort { a, b in
                 let reverse = descending == true
                 let (left, right) = reverse ? (b, a) : (a, b)
+                if sortColumn == "Last Opened", left.1.contentAccessDate != right.1.contentAccessDate {
+                    return (left.1.contentAccessDate ?? .distantPast) < (right.1.contentAccessDate ?? .distantPast)
+                }
                 if sortColumn == "Size", left.1.fileSize != right.1.fileSize {
                     return (left.1.fileSize ?? -1) < (right.1.fileSize ?? -1)
                 }

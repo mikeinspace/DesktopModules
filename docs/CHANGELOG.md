@@ -4,6 +4,22 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.0
+
+- Align and resize panels with guides, remember monitor layouts and assign saved workspaces to apps.
+- Preview palettes in the gallery, sync shared Island palettes, adjust panel corners and add custom tab images.
+- Collapse a whole stack, filter recently accessed files and sort by access date.
+- Keep multiple Scratchpad notes with inline images, Markdown previews, optional Markdown file sync, floating windows and checklist sorting.
+- Hover to control playback, join supported meetings from the countdown and opt into Downloads notices.
+- Added first-launch guidance and rotating daily layout backups. Hidden panels skip folder polling and rapid layout saves are combined.
+
+## Windows preview 0.11.0
+
+- Resize from all corners and optionally call module search from any app with Ctrl+Alt+F.
+- Open Tools with Ctrl+3 for media controls, Open-Meteo city weather and a calendar-based local reminder.
+- Added optional in-memory text clipboard history, a daily growing plant and an interactive Game of Life board.
+- Added rotating startup backups and a recovery picker.
+
 ## macOS 0.19.2
 
 - Kept the active view visible when a panel loses focus. Tabs, Scratchpad checks and Island controls now share the theme accent.

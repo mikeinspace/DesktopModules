@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 
 private extension NSAttributedString.Key {
     static let scratchpadReference = NSAttributedString.Key("DesktopModulesScratchpadFile")
@@ -11,6 +12,15 @@ struct ScratchpadNote: Codable {
         let file: FileLink
     }
 
+    struct InlineImage: Codable {
+        var location: Int
+        var png: Data
+    }
+    var images: [InlineImage]?
+    var caption: String {
+        let line = text.replacingOccurrences(of:"\u{fffc}",with:"Image").split(whereSeparator: { $0.isNewline }).first
+        return line.map { String($0.prefix(40)) } ?? "Untitled Note"
+    }
     var text = ""
     var references: [Reference] = []
 
@@ -18,6 +28,13 @@ struct ScratchpadNote: Codable {
 
     init(_ content: NSAttributedString) {
         text = content.string
+        var attachments = [InlineImage]()
+        content.enumerateAttribute(.attachment, in:NSRange(location:0,length:content.length)) { item, range, _ in
+            if let data = (item as? NSTextAttachment)?.contents {
+                attachments.append(.init(location:range.location,png:data))
+            }
+        }
+        images = attachments.isEmpty ? nil : attachments
         content.enumerateAttribute(.scratchpadReference, in: NSRange(location: 0, length: content.length)) { value, range, _ in
             if let data = value as? Data, let file = try? JSONDecoder().decode(FileLink.self, from: data) {
                 references.append(Reference(location: range.location, length: range.length, file: file))
@@ -27,6 +44,11 @@ struct ScratchpadNote: Codable {
 
     func attributedText(using attributes: [NSAttributedString.Key: Any]) -> NSAttributedString {
         let content = NSMutableAttributedString(string: text, attributes: attributes)
+        for attachment in images ?? [] where attachment.location >= 0 && attachment.location < content.length {
+            guard (text as NSString).character(at:attachment.location) == 0xfffc,
+                  let image = Self.attachment(attachment.png) else { continue }
+            content.addAttribute(.attachment,value:image,range:NSRange(location:attachment.location,length:1))
+        }
         for reference in references {
             guard reference.location >= 0, reference.location <= content.length, reference.length > 0,
                   reference.length <= content.length - reference.location,
@@ -34,6 +56,16 @@ struct ScratchpadNote: Codable {
             content.addAttributes(linkAttributes, range: NSRange(location: reference.location, length: reference.length))
         }
         return content
+    }
+
+    static func attachment(_ data:Data) -> NSTextAttachment? {
+        guard data.count < 2_000_000, let image = NSImage(data:data), image.size.width > 0 else { return nil }
+        let factor = min(1, 122 / max(image.size.width,image.size.height))
+        image.size = NSSize(width:image.size.width*factor,height:image.size.height*factor)
+        let item = NSTextAttachment(data:data, ofType:"public.png")
+        item.image = image
+        item.contents = data
+        return item
     }
 
     static func attributes(for file: FileLink) -> [NSAttributedString.Key: Any]? {
@@ -47,6 +79,7 @@ struct ModuleScratchpad: Codable {
     var width: CGFloat = 226
     var height: CGFloat = 128
     var note = ScratchpadNote()
+    var otherNotes: [ScratchpadNote]?
     var color: ModuleBackground.Color?
 }
 
@@ -387,6 +420,17 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
+    func insertImage(_ url:URL) -> Bool {
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways:true, kCGImageSourceCreateThumbnailWithTransform:true,
+                       kCGImageSourceThumbnailMaxPixelSize:360] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(url as CFURL,nil),
+              let preview = CGImageSourceCreateThumbnailAtIndex(source,0,options),
+              let data = NSBitmapImageRep(cgImage:preview).representation(using:.png,properties:[:]),
+              let attachment = ScratchpadNote.attachment(data) else { return false }
+        editor.insertText(NSAttributedString(attachment:attachment),replacementRange:editor.selectedRange())
+        return true
+    }
+
     func load(_ note: ScratchpadNote) {
         editor.textStorage?.setAttributedString(note.attributedText(using: plainAttributes))
         editor.typingAttributes = plainAttributes
@@ -676,6 +720,14 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     private func toggleMarker(at location: Int) -> Bool {
         guard line(at: location).location == location, let marker = marker(at: location) else { return false }
         let selection = editor.selectedRange()
+        if marker == "☐", UserDefaults.standard.bool(forKey:"SortCompleted"), let storage = editor.textStorage {
+            let content = ScratchpadNote.movingCompletedLine(storage,at:location,attributes:plainAttributes)
+            editor.breakUndoCoalescing()
+            editor.insertText(content,replacementRange:NSRange(location:0,length:storage.length))
+            editor.breakUndoCoalescing()
+            editor.setSelectedRange(NSRange(location:min(location,content.length),length:0))
+            return true
+        }
         replace(NSRange(location: location, length: 1), with: marker == "☐" ? "☑" : "☐")
         editor.setSelectedRange(selection)
         return true

@@ -116,6 +116,11 @@ struct IslandSettings: View {
     @AppStorage("ClipLimit") var limit = 50
     @AppStorage("ClipExcluded") var excluded = ""
     @AppStorage("ClipImages") var images = false
+    @AppStorage("DisableSnapping") var disableSnapping = false
+    @AppStorage("PanelRadius") var panelRadius = 22
+    @AppStorage("SyncAppearance") var syncAppearance = false
+    @AppStorage("RememberDisplays") var rememberDisplays = false
+    @AppStorage("SortCompleted") var sortCompleted = false
     @AppStorage("NewTheme") var theme = ""
     @AppStorage("NewList") var list = false
     @AppStorage("NewLocked") var locked = false
@@ -323,11 +328,37 @@ struct IslandSettings: View {
 
     private var modules: some View {
         Form {
-            Section("New desktop modules") {
-                Picker("Theme", selection: $theme) {
-                    Text("Default").tag("")
-                    ForEach(ModuleTheme.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
+            Section("Window layout") {
+                Toggle("Snap to panels and screen edges", isOn: Binding(get:{ !disableSnapping },set:{ disableSnapping = !$0 }))
+                Text("Hold Option while moving or resizing to bypass snapping.").font(.caption)
+                Stepper("Corner radius · \(panelRadius) pt",value:$panelRadius,in:0...32).onChange(of:panelRadius) { changed() }
+                Toggle("Remember positions for each display setup",isOn:$rememberDisplays).onChange(of:rememberDisplays) { changed() }
+                Toggle("Move completed tasks to the bottom",isOn:$sortCompleted)
+            }
+            Section("Theme gallery") {
+                Toggle("Sync all panels to the Island theme",isOn:$syncAppearance).onChange(of:syncAppearance) { changed() }
+                Text("Sync replaces individual panel themes when you choose a shared palette. Custom paper colours are kept.").font(.caption)
+                LazyVGrid(columns:[GridItem(.adaptive(minimum:106))],spacing:12) {
+                    ForEach(ModuleTheme.allCases,id:\.rawValue) { palette in
+                        Button {
+                            theme = palette.rawValue
+                            if syncAppearance, let shared = IslandTheme(rawValue:theme) { islandTheme = shared }
+                        } label: {
+                            VStack(spacing:4) {
+                                HStack {
+                                    Image(systemName:"folder.fill")
+                                    Spacer()
+                                    Image(systemName:theme == palette.rawValue ? "checkmark.circle.fill" : "square.grid.2x2")
+                                }.padding(10).foregroundStyle(Color(nsColor:palette.accent))
+                                .background(LinearGradient(colors:([palette.color]+palette.gradientStops).map{Color(nsColor:$0.appKitColor)},startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:9))
+                                Text(palette.rawValue).font(.caption)
+                            }
+                        }.buttonStyle(.plain).disabled(syncAppearance && IslandTheme(rawValue:palette.rawValue) == nil)
+                    }
                 }
+                Button("Use Default for New Panels") { theme = "" }.disabled(syncAppearance)
+            }
+            Section("New desktop modules") {
                 Picker("View", selection: $list) {
                     Label("List", systemImage: "list.bullet").tag(true)
                     Label("Thumbnails", systemImage: "square.grid.2x2").tag(false)
@@ -342,7 +373,7 @@ struct IslandSettings: View {
         Form {
             LabeledContent("Desktop Modules", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
             Section("What’s new") {
-                Text("Smart modules, saved workspaces, wider cards, custom themes, live activity and twelve new Home cards.")
+                Text("Snap panels into place, assign workspaces to apps and browse theme previews. Scratchpad now supports multiple notes, Markdown, inline images and floating windows.")
             }
             updates
         }

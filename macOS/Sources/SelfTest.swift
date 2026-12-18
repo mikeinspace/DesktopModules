@@ -30,6 +30,32 @@ func runSelfTest() throws {
     precondition(module.files.count == 2)
     try storage.save([module])
 
+    try storage.checkpoint()
+    let recovery = try FileManager.default.contentsOfDirectory(at:storage.recoveryDirectory,includingPropertiesForKeys:nil)
+    precondition(recovery.count == 1)
+    let previous = try JSONDecoder().decode(LayoutBackup.self,from:Data(contentsOf:recovery[0]))
+    precondition(try! previous.restored().first?.id == module.id)
+    precondition(PanelAlignment.nearest([11,110],to:[4,112])?.delta == 2)
+    precondition(PanelAlignment.nearest([100],to:[108]) == nil)
+    precondition(MarkdownSync.decide(base:"a",local:"a",disk:"b") == .read)
+    precondition(MarkdownSync.decide(base:"a",local:"b",disk:"a") == .write)
+    precondition(MarkdownSync.decide(base:"a",local:"b",disk:"c") == .conflict)
+    let movedTask = ScratchpadNote.movingCompletedLine(NSAttributedString(string:"☐ One\n☐ Two"),at:0,attributes:[:])
+    precondition(movedTask.string == "☐ Two\n☑ One")
+    var draft = ScratchpadNote()
+    draft.text = "# Launch\n**Review**"
+    precondition(draft.markdownPreview().string == "Launch\nReview\n")
+    let sampleImage = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:2,pixelsHigh:2,bitsPerSample:8,samplesPerPixel:4,
+        hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+    let imageData = sampleImage.representation(using:.png,properties:[:])!
+    let imageNote = ScratchpadNote(NSAttributedString(attachment:ScratchpadNote.attachment(imageData)!))
+    let decodedImage = try JSONDecoder().decode(ScratchpadNote.self,from:JSONEncoder().encode(imageNote))
+    precondition(decodedImage.images?.first?.png == imageData)
+    precondition(decodedImage.attributedText(using:[:]).attribute(.attachment,at:0,effectiveRange:nil) != nil)
+    var notes = ModuleScratchpad()
+    notes.otherNotes = [draft]
+    let readNotes = try JSONDecoder().decode(ModuleScratchpad.self,from:JSONEncoder().encode(notes))
+    precondition(readNotes.otherNotes?.first?.text == draft.text)
     let restored = try storage.load()!
     precondition(restored.count == 1)
     precondition(restored[0].id == module.id)

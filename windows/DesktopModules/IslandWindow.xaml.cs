@@ -18,6 +18,12 @@ internal sealed class IslandSettings
     internal static readonly string[] Themes = ["Default", .. ModuleTheme.All.Select(theme => theme.Name)];
     public string AtRest { get; set; } = "Clock";
     public string Theme { get; set; } = "Default";
+    public string City { get; set; } = "";
+    public DateTimeOffset? Reminder { get; set; }
+    public string ReminderText { get; set; } = "";
+    public int Growth { get; set; }
+    public DateOnly? Watered { get; set; }
+    public bool SearchShortcut { get; set; }
     public bool Enabled { get; set; }
     public string Note { get; set; } = "";
     public string[] Tray { get; set; } = [];
@@ -49,15 +55,18 @@ internal partial class IslandWindow : Window
         _settings = settings;
         _save = save;
         InitializeComponent();
+        InitializeTools();
         Note.Text = settings.Note;
         _saveNote.Stop();
         _saveNote.Tick += (_, _) => FlushNote();
-        _clock.Tick += (_, _) => UpdateClock();
+        _clock.Tick += (_, _) => { UpdateClock(); TickTools(); };
         SystemParameters.StaticPropertyChanged += WorkAreaChanged;
         Closed += (_, _) =>
         {
             SystemParameters.StaticPropertyChanged -= WorkAreaChanged;
             _clock.Stop();
+            _toolsClosed.Cancel();
+            Clips.Items.Clear();
             if (_saveNote.IsEnabled) FlushNote();
         };
         UpdateTray();
@@ -84,7 +93,8 @@ internal partial class IslandWindow : Window
         Resources["ButtonFill"] = Visuals.Brush(dark ? "#303032" : "#DDFFFFFF");
         Resources["Paper"] = Visuals.Brush(theme?.Scratchpad.Paper ?? "#FFE17D");
         Resources["PaperInk"] = Visuals.Brush(theme?.Scratchpad.Text ?? "#3E2A11");
-        SetPane(_showingTray);
+        DrawLife();
+        SetPane(_showingTray, _tools);
     }
 
     private void WorkAreaChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -122,10 +132,10 @@ internal partial class IslandWindow : Window
     private void IslandKeyDown(object sender, KeyEventArgs e)
     {
         if (!_expanded) return;
-        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.D1 or Key.D2)
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.D1 or Key.D2 or Key.D3)
         {
-            SetPane(e.Key == Key.D2);
-            (_showingTray ? TrayTab : HomeTab).Focus();
+            SetPane(e.Key == Key.D2, e.Key == Key.D3);
+            (_tools ? ToolsTab : _showingTray ? TrayTab : HomeTab).Focus();
             e.Handled = true;
             return;
         }
@@ -139,16 +149,22 @@ internal partial class IslandWindow : Window
 
     private void ShowTray(object sender, RoutedEventArgs e) => SetPane(true);
 
-    private void SetPane(bool tray)
+    private void ShowTools(object sender, RoutedEventArgs e) => SetPane(false,true);
+
+    private void SetPane(bool tray, bool tools = false)
     {
+        _tools = tools;
+        ToolsPane.Visibility = tools ? Visibility.Visible : Visibility.Collapsed;
         _showingTray = tray;
-        HomePane.Visibility = tray ? Visibility.Collapsed : Visibility.Visible;
+        HomePane.Visibility = tray || tools ? Visibility.Collapsed : Visibility.Visible;
         TrayPane.Visibility = tray ? Visibility.Visible : Visibility.Collapsed;
         var activeInk = Visuals.IsDark(_selectedTab.Color) ? Brushes.White : Brushes.Black;
         var inactive = (Brush)Resources["ButtonFill"];
-        HomeTab.Background = tray ? inactive : _selectedTab;
+        ToolsTab.Background = tools ? _selectedTab : inactive;
+        ToolsTab.Foreground = tools ? activeInk : (Brush)Resources["Ink"];
+        HomeTab.Background = tray || tools ? inactive : _selectedTab;
         TrayTab.Background = tray ? _selectedTab : inactive;
-        HomeTab.Foreground = tray ? (Brush)Resources["Ink"] : activeInk;
+        HomeTab.Foreground = tray || tools ? (Brush)Resources["Ink"] : activeInk;
         TrayTab.Foreground = tray ? activeInk : (Brush)Resources["Ink"];
         UpdateClock();
     }
@@ -208,7 +224,7 @@ internal partial class IslandWindow : Window
         AutomationProperties.SetName(ClockToggle, _expanded ? "Collapse Island" :
             trayPreview ? "Open Tray" : _focusEnd is not null || focusComplete ? "Open Focus controls" : "Expand Island");
         AutomationProperties.SetHelpText(ClockToggle, CompactTime.Text);
-        if ((_expanded && !_showingTray) || TorontoTime.Text.Length == 0)
+        if ((_expanded && !_showingTray && !_tools) || TorontoTime.Text.Length == 0)
         {
             var uptime = TimeSpan.FromMilliseconds(Environment.TickCount64);
             double memory = 1 - (double)_computer.AvailablePhysicalMemory / _computer.TotalPhysicalMemory;

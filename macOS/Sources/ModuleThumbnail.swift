@@ -49,9 +49,9 @@ final class ModuleSurface: NSView {
 
     override func updateLayer() {
         guard let layer else { return }
+        layer.cornerRadius = CGFloat(min(32,max(0,UserDefaults.standard.object(forKey:"PanelRadius") as? Int ?? 22)))
         if backdrop.superlayer == nil {
             layer.insertSublayer(backdrop, at: 0)
-            layer.cornerRadius = 22
             layer.cornerCurve = .continuous
             layer.masksToBounds = true
             backdrop.addSublayer(gradient)
@@ -118,12 +118,20 @@ final class ModuleSurface: NSView {
 }
 
 private final class ThumbnailFrame: NSView {
+    private var hovered = false { didSet { needsDisplay = true } }
+    override init(frame:CGRect) {
+        super.init(frame:frame)
+        addTrackingArea(NSTrackingArea(rect:.zero,options:[.activeAlways,.mouseEnteredAndExited,.inVisibleRect],owner:self,userInfo:nil))
+    }
+    required init?(coder:NSCoder) { fatalError("Programmatic view") }
+    override func mouseEntered(with event:NSEvent) { hovered = true }
+    override func mouseExited(with event:NSEvent) { hovered = false }
     var isSelected = false { didSet { needsDisplay = true } }
     var ink = NSColor.labelColor { didSet { needsDisplay = true } }
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = isSelected ? ink.withAlphaComponent(0.15).cgColor : nil
+        layer?.backgroundColor = isSelected || hovered ? ink.withAlphaComponent(isSelected ? 0.15 : 0.08).cgColor : nil
         layer?.borderColor = isSelected ? ink.cgColor : nil
         layer?.borderWidth = isSelected ? 2 : 0
     }

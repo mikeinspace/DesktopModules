@@ -15,6 +15,7 @@ struct ModuleStackTab: Equatable {
     let color: ModuleBackground.Color?
     let theme: ModuleTheme?
     var symbol: String? = nil
+    var image: Data? = nil
 }
 
 enum ModuleStacks {

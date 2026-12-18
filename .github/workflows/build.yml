@@ -23,6 +23,9 @@ jobs:
         run: dotnet run --project windows/DesktopModules.Tests/DesktopModules.Tests.csproj -c Release
       - name: Publish Windows app
         run: dotnet publish windows/DesktopModules/DesktopModules.csproj -c Release -r ${{ matrix.runtime }} --self-contained true -o dist/${{ matrix.runtime }}
+      - name: Exercise Windows panels and all Island themes
+        if: matrix.runtime == 'win-x64'
+        run: dotnet dist/win-x64/DesktopModules.dll --ui-self-test
       - uses: actions/upload-artifact@v4
         with:
           name: Desktop Modules ${{ matrix.runtime }}
@@ -39,3 +42,37 @@ jobs:
           name: Desktop Modules macOS
           path: dist/Desktop Modules macOS.zip
           if-no-files-found: error
+
+  preview:
+    name: Publish preview archives
+    needs: [windows, macos]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, '[preview] ')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: bundles
+      - name: Package and publish a versioned preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mac=$(python3 -c 'import plistlib; print(plistlib.load(open("macOS/Info.plist","rb"))["CFBundleShortVersionString"])')
+          win=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("windows/DesktopModules/DesktopModules.csproj").findtext(".//Version"))')
+          mkdir release
+          cp 'bundles/Desktop Modules macOS/Desktop Modules macOS.zip' "release/Desktop-Modules-macOS-$mac.zip"
+          for arch in x64 arm64; do
+            (cd "bundles/Desktop Modules win-$arch" && zip -qr "../../release/Desktop-Modules-Windows-$arch-$win.zip" .)
+          done
+          cd release
+          for file in *.zip; do unzip -tq "$file"; done
+          sha256sum *.zip > SHA256SUMS.txt
+          gh release create "preview-$mac-win-$win" --target "$GITHUB_SHA" --prerelease \
+            --title "Desktop Modules · macOS $mac and Windows $win" \
+            --notes "Development preview. The universal Mac app is ad hoc signed and is not notarized. Windows builds include the .NET runtime. See [release notes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/CHANGELOG.md) for features and limitations." \
+            *.zip SHA256SUMS.txt

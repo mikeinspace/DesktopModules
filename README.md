@@ -8,15 +8,15 @@ Keep a project’s files and checklist side by side on your desktop. Give each p
 
 ## Get started
 
-Sign in to GitHub, open the [builds for main](https://github.com/mikeinspace/DesktopModules/actions/workflows/build.yml?query=branch%3Amain) and choose a run with a green check. Scroll to **Artifacts** and download the ZIP for your computer.
+Check [GitHub Releases](https://github.com/mikeinspace/DesktopModules/releases) for packaged previews. For development builds, sign in to GitHub, open the [builds for main](https://github.com/mikeinspace/DesktopModules/actions/workflows/build.yml?query=branch%3Amain) and choose a run with a green check. Scroll to **Artifacts** and download the ZIP for your computer.
 
 | Platform | Version | Artifact |
 | --- | --- | --- |
-| macOS 14 or later, Apple silicon and Intel | 0.19.2 | Desktop Modules macOS |
-| Windows 11 preview, x64 | 0.10.0 | Desktop Modules win-x64 |
-| Windows 11 preview, ARM64 | 0.10.0 | Desktop Modules win-arm64 |
+| macOS 14 or later, Apple silicon and Intel | 0.20.0 | Desktop Modules macOS |
+| Windows 11 preview, x64 | 0.11.0 | Desktop Modules win-x64 |
+| Windows 11 preview, ARM64 | 0.11.0 | Desktop Modules win-arm64 |
 
-**Mac.** Extract the artifact, then open the ZIP inside it. Move Desktop Modules to Applications and launch it. Choose **New Module…** from the menu bar. Development builds use ad hoc signing.
+**Mac.** Extract the ZIP. For Actions artifacts, extract the second ZIP inside it too. Move Desktop Modules to Applications and launch it. Choose **New Module…** from the menu bar. Development builds use ad hoc signing.
 
 **Windows.** Extract the whole archive and run `DesktopModules.exe` from the extracted folder. Choose **New Module…** from the notification-area menu. The .NET runtime is included.
 
@@ -37,13 +37,26 @@ Choose **Use Shortcuts** to collect files from several locations. For example, k
 | Check file details | Use the list and grid buttons in the header. List view adds a **Size** column. Wider panels also show modification dates. Folders show a dash for size. |
 | Group projects | Choose **Stack With Module**, then drag tabs sideways to reorder. **Control+Tab** switches tabs. Each tab keeps its files, theme and notes. |
 | Change the palette | Choose **••• → Appearance… → Theme**. Pine and Merlot use dark backgrounds. Wisteria and Honey use light backgrounds. The Scratchpad follows the theme unless you choose a custom paper colour. |
-| Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels with slate accents in light mode and lavender in dark mode. Choose **Settings → Modules → Theme** to set the default for new panels. |
+| Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels with slate accents in light mode and lavender in dark mode. Choose **Settings → Modules → Theme gallery** to set the default for new panels. |
 | Keep notes handy | Open the scratchpad in the header. Add checklist items, drop in file links or use the colour wheel to change the paper. |
 | Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. |
 
 **Moving originals.** Once a folder is linked, dropping files into it moves the originals. Check the drop message before releasing. Shortcut panels ask before moving originals into folders. Use Undo to reverse a move. Layout exports preserve references and notes, so back up the linked files separately.
 
-On Mac, drag any corner to resize a panel or double-click a panel header to collapse it. Use smart rules to filter by name, kind, Finder tag or date. Save panel positions, tab groups and collapsed states under **Workspaces**.
+### Organize your Mac desktop
+
+- **Align panels.** Move a panel by its header or resize it from any corner. Hold Option to ignore alignment guides. Open **Settings → Modules** to change the corner radius or remember each display setup.
+- **Group projects.** Choose **Tab Symbol…** or **Choose Tab Image…** to identify a tab. Use **Collapse All Tabs** to keep the group compact as you switch tabs.
+- **Switch workspaces.** Save a layout in **Workspaces**, then choose **Assign Workspace to App…**. Activating that app recalls the saved layout. The same menu lets you unlink it.
+- **Find recent files.** Choose **Quick Filter → Opened This Week** or **Sort By → Last Opened**. These use filesystem access dates in the current folder or collection. File previews and other apps can change those dates.
+- **Preview a palette.** Choose **Appearance… → Theme → Browse Gallery…** and hover over a swatch. Click to apply it. In **Settings → Modules**, turn on sync to apply shared Island palettes to all panels. This replaces individual panel themes.
+- **Recover a layout.** Choose **Restore Daily Backup…** to select a local snapshot. The app keeps up to seven rotating snapshots. Back up the original files separately.
+
+### Scratchpad on Mac
+
+Open **••• → Notes** to create or switch notes, float the current note above other apps, insert a scaled image or preview Markdown headings, emphasis and links. In **Settings → Modules**, you can move checked tasks to the end of the note automatically.
+
+For optional iCloud Drive sync, choose **Notes → Sync Markdown File…**. Save a copy in iCloud Drive, then choose **Open and Sync…** to open it as a new note. A linked Markdown file exchanges plain text every four seconds while that note stays selected and the app is running. Wait for edits to sync before switching notes. If both copies change, the connection stops so you can compare them. Inline images and file links stay local. Use **Stop Markdown Sync** to disconnect.
 
 ## Mac dashboard
 
@@ -57,6 +70,8 @@ Choose **Add Dynamic Island** from the menu bar. Hover to expand it, click to pi
 - **Set the theme.** Open **Settings → Appearance → Island theme**. Choose **macOS** to follow light and dark mode, **macOS Dark** to stay dark, or a palette such as Pine, shown above. You can give the Island and each desktop panel different themes.
 
 ![Vaporwave Notch attached to the top edge with Quick Capture, Calculator and World Clock](docs/screenshots/macos-notch.png)
+
+Under **Settings → Island → Live activity**, enable download notices to watch for new files and partial downloads in the Downloads folder. An upcoming supported meeting can show a **Join** button. Hover over a playing track to reveal the mini controls for supported players. If volume notices are enabled, drag the volume bar to adjust compatible output devices.
 
 ### What goes on Home?
 
@@ -103,12 +118,19 @@ Choose from 25 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 
 ## Windows preview
 
-The Windows Island has two pages. Choose **Show Island** from the notification-area menu, then click the compact display to expand it. Press **Esc** to collapse it.
+The Windows Island has three pages. Choose **Show Island** from the notification-area menu, then click the compact display to expand it. Press **Esc** to collapse it.
 
 | Page | Shortcut while expanded | What you can do |
 | --- | --- | --- |
 | Home | **Ctrl+1** | Check world clocks, write a note, start a focus timer or check memory usage, uptime and power status. |
 | Tray | **Ctrl+2** | Drop files and folders here, then drag them into Explorer to copy them. The originals stay in place. |
+| Tools | **Ctrl+3** | Control media, check the weather, set a reminder, manage clipboard history or play Game of Life and Pixel Garden. |
+
+Tools sends a city to Open-Meteo only when you click **Check weather**. Reminders run while the Island is open. The calendar sets the date for one local reminder. It does not connect to an online calendar.
+
+Clipboard history starts off. **Start history** retains up to 20 text entries in memory and can capture sensitive information. Choose **Stop and clear** or close the Island to erase the list.
+
+Resize a panel from any corner. Turn on **Global Search Shortcut** in the notification-area menu to search your modules from any app with **Ctrl+Alt+F**. **Restore Daily Backup…** opens the saved layout snapshots.
 
 Use **Island At Rest** to show the clock, calendar or battery level. On a desktop without a battery, the battery display shows power status. A running timer or a file drop temporarily takes over the compact display.
 
@@ -143,4 +165,7 @@ Each platform stores its own local layout and notes.
 
 Local builds require no updater credentials. A release build with Sparkle requires an existing Developer ID Application identity in the Keychain, an HTTPS appcast and the public EdDSA key matching the release signing key. Set `DESKTOP_MODULES_SIGNING_IDENTITY`, `DESKTOP_MODULES_FEED_URL` and `DESKTOP_MODULES_UPDATE_PUBLIC_KEY` before running `macOS/build.sh`. Keep private keys outside the repository. The build verifies the pinned Sparkle archive and produces a separate bundle under `macOS/build/release`.
 
-Before distribution, notarize the app, staple the ticket and repackage it. Use the [Sparkle appcast tools](https://sparkle-project.org/documentation/) to sign that ZIP and generate the feed. Test upgrading from an earlier signed build before publishing. This build script does not publish releases.
+With a notarytool profile stored in Keychain, set `DESKTOP_MODULES_NOTARY_PROFILE` and run `zsh macOS/notarize.sh` to build, submit, staple, assess and repackage the app. Use the [Sparkle appcast tools](https://sparkle-project.org/documentation/) to sign that ZIP and generate the feed. Test upgrading from an earlier signed build before publishing. This build script does not publish releases.
+
+
+A push to main with a commit message starting with `[preview] ` requests a GitHub prerelease after the build jobs pass. It includes the ad hoc Mac build, both Windows builds and SHA-256 checksums. Preview archives are separate from the signed Sparkle feed.

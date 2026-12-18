@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -42,8 +44,34 @@ internal sealed class App : Application
     internal bool IsMoving => _busy;
 
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (args is ["--ui-self-test"])
+        {
+            try
+            {
+                var testApp = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                IslandWindow.TestTools();
+                var model = new Module { Name = "Preview", NotesOpen = true, Width = 660, Height = 340 };
+                foreach (string name in new[] { "Honey", "Pine" })
+                {
+                    ModuleTheme.Find(name)!.ApplyTo(model);
+                    var panel = new ModuleWindow(testApp,model);
+                    panel.Measure(new Size(660,340));
+                    panel.Arrange(new Rect(0,0,660,340));
+                    panel.AllowClose = true;
+                    panel.Close();
+                    model.ListView = !model.ListView;
+                }
+                testApp.Shutdown();
+            }
+            catch (Exception error)
+            {
+                Console.Error.WriteLine(error);
+                Environment.ExitCode = 1;
+            }
+            return;
+        }
         using var instance = new Mutex(true, "Local\\DesktopModules", out bool first);
         if (!first)
         {
@@ -68,6 +96,12 @@ internal sealed class App : Application
             Shutdown(1);
             return;
         }
+        if (File.Exists(Path.Combine(Settings,"layout.json")))
+            TryAction(() =>
+            {
+                string slot = Path.Combine(Settings,"Recovery",$"Layout-{DateTime.Today.DayOfWeek}.json");
+                if (!File.Exists(slot) || File.GetLastWriteTime(slot).Date != DateTime.Today) LayoutStore.Write(slot,Snapshot());
+            },"Couldn’t create the daily backup");
         _save.Tick += (_, _) => SaveNow();
         TryAction(() =>
         {
@@ -89,6 +123,7 @@ internal sealed class App : Application
                     .Where(path => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path))
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             }
+            if (_islandSettings.SearchShortcut) SetSearchShortcut(true);
             if (_islandSettings.Enabled) ShowIsland();
         }, "Couldn’t restore the Island");
         _refresh.Start();
@@ -99,6 +134,14 @@ internal sealed class App : Application
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("New Module…", null, (_, _) => CreateModule());
         menu.Items.Add("Find a File…", null, (_, _) => FindFile());
+        var searchKey = new Forms.ToolStripMenuItem("Global Search Shortcut · Ctrl+Alt+F");
+        searchKey.Click += (_,_) =>
+        {
+            SetSearchShortcut(_searchHost == null);
+            _islandSettings.SearchShortcut = _searchHost != null;
+            SaveIsland();
+        };
+        menu.Items.Add(searchKey);
         var visibility = menu.Items.Add("Hide Modules", null, (_, _) => ToggleVisibility());
         var restore = menu.Items.Add("Bring Modules Into View", null, (_, _) => RestoreModules());
         var island = menu.Items.Add("Show Island", null, (_, _) => ToggleIsland());
@@ -144,10 +187,12 @@ internal sealed class App : Application
             TryAction(CreateDesktopShortcut, "Couldn’t create desktop shortcut"));
         menu.Items.Add("Export Layout…", null, (_, _) => TryAction(ExportLayout, "Couldn’t export layout"));
         var import = menu.Items.Add("Import Layout…", null, (_, _) => TryAction(ImportLayout, "Couldn’t import layout"));
+        menu.Items.Add("Restore Daily Backup…",null,(_,_) => TryAction(() => ImportLayout(true),"Couldn’t restore backup"));
         menu.Items.Add(new Forms.ToolStripSeparator());
         var quit = menu.Items.Add("Quit Desktop Modules", null, (_, _) => Quit());
         menu.Opening += (_, _) =>
         {
+            searchKey.Checked = _searchHost != null;
             visibility.Text = _visible ? "Hide Modules" : "Show Modules";
             undo.Enabled = !_busy && _moves.CanUndo;
             restore.Enabled = _windows.Count > 0;
@@ -443,7 +488,50 @@ internal sealed class App : Application
         _themes = updated;
     }
 
+    [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
+    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr window,int id);
+    private HwndSource? _searchHost;
+    private bool _finding;
+
+    private void SetSearchShortcut(bool enabled)
+    {
+        if (_searchHost != null)
+        {
+            UnregisterHotKey(_searchHost.Handle,1);
+            _searchHost.Dispose();
+            _searchHost = null;
+        }
+        if (!enabled) return;
+        var host = new HwndSource(new HwndSourceParameters("Desktop Modules search") { ParentWindow = new IntPtr(-3), WindowStyle = 0 });
+        if (!RegisterHotKey(host.Handle,1,0x4003,0x46))
+        {
+            host.Dispose();
+            MessageBox.Show("Ctrl+Alt+F is already in use.","Desktop Modules");
+            return;
+        }
+        host.AddHook(SearchMessage);
+        _searchHost = host;
+    }
+
+    private IntPtr SearchMessage(IntPtr hwnd,int msg,IntPtr key,IntPtr data,ref bool handled)
+    {
+        if (msg == 0x0312 && key == (IntPtr)1)
+        {
+            handled = true;
+            if (!_finding && !_busy) Dispatcher.InvokeAsync(FindFile);
+        }
+        return IntPtr.Zero;
+    }
+
     private void FindFile()
+    {
+        if (_finding || _busy) return;
+        _finding = true;
+        try { SearchModules(); }
+        finally { _finding = false; }
+    }
+
+    private void SearchModules()
     {
         var sources = _modules.Select(module => (module.Id, module.Name, module.Folder, Shortcuts: module.Shortcuts.ToArray())).ToArray();
         IEnumerable<Prompt.FileResult> Search(string query, CancellationToken cancellation)
@@ -482,10 +570,13 @@ internal sealed class App : Application
         if (picker.ShowDialog() == true) LayoutStore.Write(picker.FileName, Snapshot());
     }
 
-    private void ImportLayout()
+    private void ImportLayout() => ImportLayout(false);
+
+    private void ImportLayout(bool recovery)
     {
         if (_busy) return;
         var picker = new Microsoft.Win32.OpenFileDialog { Filter = "Desktop Modules layout (*.json)|*.json" };
+        if (recovery) picker.InitialDirectory = Path.Combine(Settings,"Recovery");
         if (picker.ShowDialog() != true) return;
         var backup = JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(picker.FileName))
             ?? throw new InvalidDataException("The backup is empty.");
@@ -556,6 +647,7 @@ internal sealed class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        SetSearchShortcut(false);
         _refresh.Stop();
         SaveNow();
         if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }

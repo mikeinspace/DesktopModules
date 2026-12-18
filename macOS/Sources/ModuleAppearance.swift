@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -244,6 +245,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     private lazy var done = NSButton(title: "Done", target: self, action: #selector(close))
     private let colorWell = NSColorWell(style: .minimal)
     private let colorOutline = ColorWellOutline()
+    private let gallery = NSPopover()
     private let themePicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let stylePicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let gradientSlider = NSSlider(value: 24, minValue: 0, maxValue: 100, target: nil, action: nil)
@@ -302,6 +304,8 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             themePicker.addItem(withTitle: theme.rawValue)
             themePicker.lastItem?.image = theme.swatch
         }
+        themePicker.menu?.addItem(.separator())
+        themePicker.addItem(withTitle:"Browse Gallery…")
         themePicker.target = self
         themePicker.action = #selector(changeTheme)
         themePicker.setAccessibilityLabel(themeLabel.stringValue)
@@ -413,7 +417,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
 
     @objc func close() { panel.close() }
 
-    func windowWillClose(_ notification: Notification) { colorWell.deactivate() }
+    func windowWillClose(_ notification: Notification) { gallery.close(); colorWell.deactivate() }
 
     private func arrangeRows() {
         let gradient = backgroundEditable && settings.resolvedStyle.isGradient
@@ -474,6 +478,18 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     }
 
     @objc private func changeTheme() {
+        if themePicker.titleOfSelectedItem == "Browse Gallery…" {
+            syncControls()
+            gallery.behavior = .transient
+            gallery.contentViewController = NSHostingController(rootView: ThemeGallery(selected:settings.theme) { [weak self] theme in
+                guard let self else { return }
+                gallery.close()
+                themePicker.selectItem(withTitle:theme.rawValue)
+                changeTheme()
+            })
+            gallery.show(relativeTo:themePicker.bounds,of:themePicker,preferredEdge:.maxY)
+            return
+        }
         let selected = themePicker.titleOfSelectedItem.flatMap(ModuleTheme.init(rawValue:))
         guard selected != settings.theme else { return }
         if let selected { settings.applyTheme(selected) }

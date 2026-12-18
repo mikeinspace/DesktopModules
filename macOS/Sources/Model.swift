@@ -52,6 +52,7 @@ struct DesktopModule: Codable, Identifiable {
     var stack: ModuleStackMembership? = nil
     var kind: DesktopModuleKind? = nil
     var tabSymbol: String?
+    var tabImage: Data?
     var collapsed: Bool?
     var rules: ModuleRules?
     var sortColumn: String?
@@ -100,6 +101,11 @@ struct DesktopModule: Codable, Identifiable {
         if var state = scratchpad {
             state.note.references = state.note.references.map {
                 ScratchpadNote.Reference(location: $0.location, length: $0.length, file: transform($0.file))
+            }
+            state.otherNotes = state.otherNotes?.map { source in
+                var note = source
+                note.references = source.references.map { .init(location:$0.location,length:$0.length,file:transform($0.file)) }
+                return note
             }
             copy.scratchpad = state
         }
@@ -212,6 +218,20 @@ struct ModuleStorage {
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             return nil
         }
+    }
+
+    var recoveryDirectory: URL { file.deletingLastPathComponent().appendingPathComponent("Recovery", isDirectory:true) }
+
+    // Save the previous valid layout once per day, before the first change.
+    func checkpoint(at now:Date = Date()) throws {
+        let manager = FileManager.default
+        let stamp = Int(now.timeIntervalSince1970 / 86400)
+        let slot = recoveryDirectory.appendingPathComponent("Layout-\(stamp % 7).json")
+        if let date = try? slot.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate,
+           Int(date.timeIntervalSince1970 / 86400) == stamp { return }
+        guard let current = try load() else { return }
+        try manager.createDirectory(at: recoveryDirectory, withIntermediateDirectories:true)
+        try JSONEncoder().encode(LayoutBackup(modules:current)).write(to:slot,options:.atomic)
     }
 
     func save(_ modules: [DesktopModule]) throws {

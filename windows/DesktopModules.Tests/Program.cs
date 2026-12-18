@@ -3,6 +3,9 @@ using DesktopModules.Core;
 string fixture = Directory.CreateTempSubdirectory("desktop-modules-").FullName;
 try
 {
+    bool[] line = [false,false,false,true,true,true,false,false,false];
+    Check(Life.Step(line,3).SequenceEqual(new[] {false,true,false,false,true,false,false,true,false}));
+    Check(Life.Step(Life.Step(line,3),3).SequenceEqual(line));
     string desktop = Directory.CreateDirectory(Path.Combine(fixture, "Desktop")).FullName;
     string created = ModuleItems.Create(fixture, "Created", true);
     string note = ModuleItems.Create(created, "Note", false);

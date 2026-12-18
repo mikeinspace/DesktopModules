@@ -392,7 +392,7 @@ final class IslandModuleState: ObservableObject {
         } else if let notice {
             if notice.level != nil { return max(base, 210) }
             text = notice.text
-            padding = 64
+            padding = notice.meeting == nil ? 64 : 110
         } else if finished || end != nil {
             // Stable digit widths keep the panel still between timer ticks.
             text = finished ? "Focus complete" : (resting ? "Break 00:00" : "00:00")
@@ -734,6 +734,7 @@ private struct IslandModuleView: View {
     @AppStorage("StudioGlass") private var glass = 1.0
     private var theme:IslandTheme { StudioSettings.effective(selectedTheme,at:state.now) }
     @AppStorage(GardenProgress.key) private var gardenData = Data()
+    @AppStorage("MiniControls") private var miniControls = true
     @State private var compactHovered=false
     private var highlight: Color { theme.accent ?? IslandOptions.color(accentName) }
     let paste: (IslandClipboard.Clip) -> Bool
@@ -864,7 +865,7 @@ private struct IslandModuleView: View {
         return Button(action: openCompact) {
             Group {
                 if let notice=live.notice, !drop {
-                    NoticeView(notice:notice)
+                    NoticeView(notice:notice).padding(.trailing,notice.meeting == nil ? 0 : 44)
                 } else if showingTrack, let track = playback.track {
                     HStack(spacing: 8) {
                         artwork(width: 26, height: 24)
@@ -916,15 +917,32 @@ private struct IslandModuleView: View {
         .font(.system(size: 13, weight: .semibold))
         .accessibilityLabel(drop ? "Open Tray" : focus ? "Open Focus controls" :
                             "Expand Dynamic Island")
+        .opacity(showingTrack && live.notice == nil && miniControls && compactHovered && playback.canControl ? 0.01 : 1)
         .accessibilityValue(live.notice?.text ?? (drop || focus || showingTrack ? headline : idle.summary))
-        .onHover { compactHovered=$0 }
         .overlay(alignment: .leading) {
-            if showingTrack && live.notice == nil {
+            if !drop, let url = live.notice?.meeting {
+                HStack {
+                    Spacer()
+                    Button("Join") { NSWorkspace.shared.open(url) }
+                        .buttonStyle(.plain).font(.system(size:12,weight:.bold)).foregroundStyle(highlight)
+                        .padding(.trailing,15).help("Open meeting in " + (url.host ?? "browser"))
+                }
+            } else if showingTrack && live.notice == nil && miniControls && compactHovered && playback.canControl {
+                HStack(spacing:7) {
+                    Button { playback.send(.previous) } label: { Image(systemName:"backward.fill").frame(width:24,height:32) }.help("Previous")
+                    Button { playback.send(.toggle) } label: {
+                        Image(systemName:playback.track?.playing == true ? "pause.fill" : "play.fill").frame(width:24,height:32)
+                    }.help("Play or pause")
+                    Button { playback.send(.next) } label: { Image(systemName:"forward.fill").frame(width:24,height:32) }.help("Next")
+                    Button { openCompact() } label: { Image(systemName:"chevron.down").frame(width:24,height:32) }.help("Expand")
+                }.buttonStyle(.plain).foregroundStyle(highlight).frame(maxWidth:.infinity)
+            } else if showingTrack && live.notice == nil {
                 Button { select(.playback); keepOpen() } label: {
                     Color.clear.frame(width: 36, height: 36).contentShape(Rectangle())
                 }.buttonStyle(.plain).padding(.leading, 14).accessibilityLabel("Open playback controls")
             }
         }
+        .onHover { compactHovered=$0 }
     }
 
     private var focusRing: some View {
@@ -1974,6 +1992,9 @@ final class IslandModuleController: NSObject {
             return
         }
         guard Self.opensOnHover, !hoverTaskSuppressed, !state.expanded, !state.dropTargeted, !confirmingDrop else { return }
+        if UserDefaults.standard.object(forKey:"MiniControls") as? Bool != false, playback.canControl,
+           (playback.track?.playing == true || state.compactRetainsPlayback),state.end == nil,!state.finished { return }
+        if IslandLive.shared.notice?.meeting != nil || IslandLive.shared.notice?.text == "Volume" { return }
         let reversing = closingOnHover && animatingFrame
         let delay = UserDefaults.standard.integer(forKey: "HoverOpen")
         hoverTask = Task { [weak self] in

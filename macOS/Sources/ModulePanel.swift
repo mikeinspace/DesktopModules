@@ -1,4 +1,6 @@
 import AppKit
+import UniformTypeIdentifiers
+import ImageIO
 
 let moduleColors: [NSColor] = [.systemIndigo, .systemTeal, .systemOrange, .systemPink,
                                .systemBlue, .systemGreen]
@@ -38,6 +40,23 @@ private final class ViewPicker: NSSegmentedControl {
 }
 
 private final class PanelButton: NSButton {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil && !trackingAreas.contains(where:{ $0.userInfo?["toolbar"] != nil }) {
+            wantsLayer = true
+            addTrackingArea(NSTrackingArea(rect:.zero,options:[.activeAlways,.mouseEnteredAndExited,.inVisibleRect],
+                owner:self,userInfo:["toolbar":true]))
+        }
+    }
+    override func mouseEntered(with event:NSEvent) {
+        super.mouseEntered(with:event)
+        layer?.cornerRadius = 5
+        layer?.backgroundColor = (contentTintColor ?? .labelColor).withAlphaComponent(0.12).cgColor
+    }
+    override func mouseExited(with event:NSEvent) {
+        super.mouseExited(with:event)
+        layer?.backgroundColor = nil
+    }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
@@ -48,7 +67,7 @@ private final class PanelHandle: NSView {
 
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 2, let doubleClick { doubleClick(); return }
-        if !positionLocked { window?.performDrag(with: event) }
+        if !positionLocked { PanelDrag.move(window, event: event) }
     }
 }
 
@@ -89,7 +108,7 @@ enum ModuleCorner: CaseIterable {
 private final class CornerHandle: NSView {
     let corner: ModuleCorner
     private lazy var cursor = corner.cursor
-    private var drag: (frame: CGRect, mouse: CGPoint, limits: CGRect)?
+    private var drag: PanelDrag?
 
     init(_ corner: ModuleCorner) {
         self.corner = corner
@@ -106,34 +125,43 @@ private final class CornerHandle: NSView {
 
     override func mouseDown(with event: NSEvent) {
         guard let window, !isHidden else { return }
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? window.screen
-        drag = (window.frame, mouse, screen?.visibleFrame ?? window.frame.insetBy(dx: -500, dy: -500))
+        drag = PanelDrag(window)
         cursor.set()
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let window, let drag, !isHidden else { return }
-        let mouse = NSEvent.mouseLocation
-        let delta = CGPoint(x: mouse.x - drag.mouse.x, y: mouse.y - drag.mouse.y)
-        let frame = corner.resized(drag.frame, delta: delta, minimum: window.minSize, within: drag.limits)
-        if window.frame != frame { window.setFrame(frame, display: true) }
+        guard let window, !isHidden else { return }
+        drag?.update(window, corner:corner)
         cursor.set()
     }
 
     override func mouseUp(with event: NSEvent) {
+        drag?.finish()
         drag = nil
         window?.invalidateCursorRects(for: self)
     }
 }
 
 private final class FileRow: NSTableRowView {
+    private var hovered = false
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if !trackingAreas.contains(where: { $0.userInfo?["rowHover"] != nil }) {
+            addTrackingArea(NSTrackingArea(rect:.zero,options:[.activeAlways,.mouseEnteredAndExited,.inVisibleRect],
+                owner:self,userInfo:["rowHover":true]))
+        }
+    }
+    override func mouseEntered(with event:NSEvent) { hovered = true; needsDisplay = true }
+    override func mouseExited(with event:NSEvent) { hovered = false; needsDisplay = true }
     var alternate = false
     var accent = NSColor.controlAccentColor
     override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
 
     override func drawBackground(in dirtyRect: NSRect) {
-        if alternate {
+        if hovered && !isSelected {
+            accent.withAlphaComponent(0.09).setFill()
+            NSBezierPath(roundedRect:bounds.insetBy(dx:1.5,dy:0),xRadius:6,yRadius:6).fill()
+        } else if alternate {
             NSColor.labelColor.withAlphaComponent(0.045).setFill()
             NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 0), xRadius: 6, yRadius: 6).fill()
         } else {
@@ -561,7 +589,7 @@ private final class DropArea: NSView {
     }
 }
 
-final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate,
+@MainActor final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate,
                                    NSCollectionViewDataSource, NSCollectionViewDelegate {
     let panel: DesktopPanel
     private var module: DesktopModule
@@ -977,7 +1005,210 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         onChange?(module)
     }
 
+    private var markdownConnection: MarkdownSync?
+    @objc private func stopMarkdown() {
+        markdownConnection?.stop()
+        markdownConnection = nil
+    }
+    private func linkMarkdown(_ url:URL, text:String) {
+        stopMarkdown()
+        let sync = MarkdownSync(file:url,text:text)
+        sync.current = { [weak self] in
+            guard let self, activeNote.references.isEmpty, activeNote.images?.isEmpty != false else { return nil }
+            return activeNote.text
+        }
+        sync.received = { [weak self] value in
+            guard let self else { return }
+            self.updateScratchpad { $0.note.text = value }
+            self.scratchpad.load(self.activeNote)
+            (self.floatingNote?.contentView as? ScratchpadView)?.load(self.activeNote)
+        }
+        sync.failed = { [weak self] in
+            self?.stopMarkdown()
+            self?.showError("Markdown sync stopped","Your local note is preserved. Check for conflicting edits, attachments, or an unavailable file before reconnecting.")
+        }
+        markdownConnection = sync
+        sync.start()
+    }
+
+    private var floatingNote: NSPanel?
+    private var previewNote: NSPanel?
+    private var activeNote: ScratchpadNote { module.scratchpad?.note ?? ScratchpadNote() }
+
+    private func openNotesMenu(_ menu:NSMenu) {
+        let notes = NSMenu()
+        let root = NSMenuItem(title:"Notes",action:nil,keyEquivalent:"")
+        root.submenu = notes
+        menu.addItem(root)
+        notes.addItem(makeMenuItem("New Note",action:#selector(newNote)))
+        notes.addItem(makeMenuItem("Float Note",action:#selector(floatNote)))
+        notes.addItem(makeMenuItem("Markdown Preview",action:#selector(markdownPreview)))
+        notes.addItem(makeMenuItem("Insert Image…",action:#selector(insertImage)))
+        if markdownConnection == nil {
+            notes.addItem(makeMenuItem("Sync Markdown File…",action:#selector(syncNote)))
+        } else {
+            notes.addItem(makeMenuItem("Stop Markdown Sync",action:#selector(stopMarkdown)))
+        }
+        notes.addItem(.separator())
+        let current = makeMenuItem(activeNote.caption,action:#selector(showCurrentNote))
+        current.state = .on
+        notes.addItem(current)
+        for (index,note) in (module.scratchpad?.otherNotes ?? []).enumerated() {
+            let item = makeMenuItem(note.caption,action:#selector(switchNote(_:)))
+            item.tag = index
+            notes.addItem(item)
+        }
+        if module.scratchpad?.otherNotes?.isEmpty == false || !activeNote.text.isEmpty {
+            notes.addItem(.separator())
+            notes.addItem(makeMenuItem("Delete Current Note…",action:#selector(deleteNote)))
+        }
+    }
+
+    @objc private func showCurrentNote() {
+        floatingNote?.close()
+        previewNote?.close()
+        if module.scratchpad?.isOpen != true { toggleScratchpad() }
+        scratchpad.focus()
+    }
+
+    private func presentNote(_ note:ScratchpadNote, others:[ScratchpadNote]) {
+        stopMarkdown()
+        floatingNote?.close()
+        previewNote?.close()
+        updateScratchpad { state in
+            state.otherNotes = others.isEmpty ? nil : others
+            state.note = note
+            state.isOpen = true
+        }
+        scratchpad.load(note)
+        updateScratchpadLayout()
+        scratchpad.focus()
+    }
+
+    @objc private func newNote() {
+        if activeNote.text.isEmpty { showCurrentNote(); return }
+        presentNote(ScratchpadNote(),others:[activeNote] + (module.scratchpad?.otherNotes ?? []))
+    }
+
+    @objc private func switchNote(_ sender:NSMenuItem) {
+        var others = module.scratchpad?.otherNotes ?? []
+        guard others.indices.contains(sender.tag) else { return }
+        let next = others.remove(at:sender.tag)
+        if !activeNote.text.isEmpty { others.insert(activeNote,at:0) }
+        presentNote(next,others:others)
+    }
+
+    @objc private func deleteNote() {
+        let alert = NSAlert()
+        alert.messageText = "Delete “" + activeNote.caption + "”?"
+        alert.informativeText = "Linked files and exported Markdown files will remain in place."
+        alert.addButton(withTitle:"Cancel")
+        alert.addButton(withTitle:"Delete").hasDestructiveAction = true
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        var others = module.scratchpad?.otherNotes ?? []
+        let next = others.isEmpty ? ScratchpadNote() : others.removeFirst()
+        presentNote(next,others:others)
+    }
+
+    private func noteWindow(_ title:String) -> NSPanel {
+        let window = NSPanel(contentRect:CGRect(x:0,y:0,width:340,height:310),styleMask:[.titled,.closable,.resizable],backing:.buffered,defer:false)
+        window.isReleasedWhenClosed = false
+        window.level = .floating
+        window.hidesOnDeactivate = false
+        window.minSize = CGSize(width:230,height:150)
+        window.title = title
+        window.center()
+        return window
+    }
+
+    @objc private func floatNote() {
+        if let window = floatingNote, window.isVisible { window.makeKeyAndOrderFront(nil); return }
+        if module.scratchpad?.isOpen == true { toggleScratchpad() }
+        let window = noteWindow(module.name)
+        let view = ScratchpadView(frame:window.contentView!.bounds)
+        window.contentView = view
+        view.applyAppearance(theme:theme,color:module.scratchpad?.color)
+        view.load(activeNote)
+        view.onChange = { [weak self] note in
+            guard let self else { return }
+            self.updateScratchpad { $0.note = note }
+            self.scratchpad.load(note)
+        }
+        view.onColorChange = { [weak self] color in
+            guard let self else { return }
+            self.updateScratchpad { $0.color = color }
+            self.scratchpad.applyAppearance(theme:self.theme,color:color)
+        }
+        floatingNote = window
+        window.makeKeyAndOrderFront(nil)
+        view.focus()
+    }
+
+    @objc private func markdownPreview() {
+        previewNote?.close()
+        let window = noteWindow("Markdown · " + module.name)
+        let scroll = NSScrollView(frame:window.contentView!.bounds)
+        scroll.hasVerticalScroller = true
+        let text = NSTextView(frame:scroll.bounds)
+        text.autoresizingMask = [.width]
+        text.textContainer?.widthTracksTextView = true
+        text.textContainerInset = NSSize(width:16,height:16)
+        text.isEditable = false
+        text.textStorage?.setAttributedString(activeNote.markdownPreview())
+        scroll.documentView = text
+        window.contentView = scroll
+        previewNote = window
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func insertImage() {
+        let picker = NSOpenPanel()
+        picker.allowedContentTypes = [.image]
+        guard picker.runModal() == .OK, let url = picker.url else { return }
+        showCurrentNote()
+        if !scratchpad.insertImage(url) { showError("Couldn’t insert image","Choose an image that macOS can preview.") }
+    }
+
+    @objc private func syncNote() {
+        let alert = NSAlert()
+        alert.messageText = "Sync a Markdown file"
+        alert.informativeText = "Save a plain-text copy, or open a Markdown file in iCloud Drive to sync edits both ways every four seconds while this note is selected. Switching notes or quitting disconnects. Conflicting edits, images or file links stop sync."
+        alert.addButton(withTitle:"Save Copy…")
+        alert.addButton(withTitle:"Open and Sync…")
+        alert.addButton(withTitle:"Cancel")
+        do {
+            switch alert.runModal() {
+            case .alertFirstButtonReturn:
+                let picker = NSSavePanel()
+                picker.nameFieldStringValue = "Note.md"
+                guard picker.runModal() == .OK, let url = picker.url else { return }
+                try activeNote.text.replacingOccurrences(of:"\u{fffc}",with:"[Image]").write(to:url,atomically:true,encoding:.utf8)
+            case .alertSecondButtonReturn:
+                let picker = NSOpenPanel()
+                picker.allowedContentTypes = [UTType(filenameExtension:"md") ?? .plainText]
+                guard picker.runModal() == .OK, let url = picker.url else { return }
+                guard ["md","markdown"].contains(url.pathExtension.lowercased()),
+                      (try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? Int.max) <= 2_000_000 else {
+                    showError("Choose a Markdown file","Use an .md file smaller than 2 MB.")
+                    return
+                }
+                var note = ScratchpadNote()
+                note.text = try String(contentsOf:url,encoding:.utf8)
+                presentNote(note,others:(activeNote.text.isEmpty ? [] : [activeNote]) + (module.scratchpad?.otherNotes ?? []))
+                linkMarkdown(url,text:note.text)
+            default: break
+            }
+        } catch { showError("Couldn’t read or save Markdown",error.localizedDescription) }
+    }
+
+    func closeNotes() {
+        stopMarkdown()
+        floatingNote?.close()
+        previewNote?.close()
+    }
+
     @objc private func toggleScratchpad() {
+        floatingNote?.close()
         updateScratchpad { $0.isOpen.toggle() }
         updateScratchpadLayout()
         if module.scratchpad?.isOpen == true {
@@ -1112,6 +1343,9 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         if panel.frame != frame { panel.setFrame(frame,display:true) }
     }
 
+    var onCollapseGroup: ((Bool) -> Void)?
+    @objc private func collapseGroup() { onCollapseGroup?(module.collapsed != true) }
+
     @objc private func toggleCollapsed() {
         module.collapsed = module.collapsed != true
         updatingStackFrame = true
@@ -1201,6 +1435,9 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     private func applyTheme() {
+        let style:NSScroller.KnobStyle = surface.effectiveAppearance.bestMatch(from:[.aqua,.darkAqua]) == .darkAqua ? .light : .dark
+        scroll.scrollerKnobStyle = style
+        gridScroll.scrollerKnobStyle = style
         let secondary = theme?.textColor ?? .secondaryLabelColor
         title.textColor = ink
         folderBar.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.09).cgColor
@@ -1222,6 +1459,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         addTab.contentTintColor = ink
         scratchpadButton.contentTintColor = module.scratchpad?.isOpen == true ? (theme?.accent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
         scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)
+        (floatingNote?.contentView as? ScratchpadView)?.applyAppearance(theme:theme,color:module.scratchpad?.color)
     }
 
     @objc private func pickView() {
@@ -2054,7 +2292,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private func addFilters(_ menu:NSMenu) {
         for (label,options,action) in [
             ("Quick Filter", ModuleRules.kinds + ["Last 7 days"], #selector(filterChoice(_:))),
-            ("Sort By", ["Manual","Name","Modified","Size"], #selector(sortChoice(_:)))
+            ("Sort By", ["Manual","Name","Modified","Last Opened","Size"], #selector(sortChoice(_:)))
         ] {
             let parent = NSMenuItem(title:label,action:nil,keyEquivalent:"")
             let list = NSMenu()
@@ -2079,6 +2317,23 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     @objc private func editRules() {
         if let rules = (module.rules ?? ModuleRules()).edit() { applyRules(rules) }
     }
+    @objc private func chooseTabImage() {
+        let picker = NSOpenPanel()
+        picker.allowedContentTypes = [.image]
+        guard picker.runModal() == .OK, let url = picker.url else { return }
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceCreateThumbnailWithTransform:true,
+                       kCGImageSourceThumbnailMaxPixelSize:48] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(url as CFURL,nil),
+              let icon = CGImageSourceCreateThumbnailAtIndex(source,0,options),
+              let data = NSBitmapImageRep(cgImage:icon).representation(using:.png,properties:[:]) else {
+            showError("Couldn’t use this image","Choose an image that macOS can preview.")
+            return
+        }
+        module.tabSymbol = nil
+        module.tabImage = data
+        onChange?(module)
+    }
+
     @objc private func chooseSymbol() {
         let alert = NSAlert()
         alert.messageText = "Tab Symbol"
@@ -2096,15 +2351,21 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             showError("Unknown symbol",value)
             return
         }
+        module.tabImage = nil
         module.tabSymbol = value.isEmpty ? nil : value
         onChange?(module)
     }
 
     @objc private func showModuleMenu(_ sender: NSButton) {
         let menu = NSMenu()
+        menu.appearance = surface.effectiveAppearance
         menu.addItem(makeMenuItem(module.collapsed == true ? "Expand" : "Collapse",action:#selector(toggleCollapsed)))
+        if module.stack != nil {
+            menu.addItem(makeMenuItem(module.collapsed == true ? "Expand All Tabs" : "Collapse All Tabs",action:#selector(collapseGroup)))
+        }
         menu.addItem(makeMenuItem("Rename…", action: #selector(renameModule)))
         menu.addItem(makeMenuItem("Tab Symbol…",action:#selector(chooseSymbol)))
+        menu.addItem(makeMenuItem("Choose Tab Image…",action:#selector(chooseTabImage)))
         addFilters(menu)
         menu.addItem(makeMenuItem("Appearance…", action: #selector(editAppearance)))
         if let submenu = addToStackMenu?(), !submenu.items.isEmpty {
@@ -2126,6 +2387,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
                                   action: #selector(toggleIconPlacement)))
         let scratchpadAction = module.scratchpad?.isOpen == true ? "Hide Scratchpad" : "Show Scratchpad"
         menu.addItem(makeMenuItem(scratchpadAction, action: #selector(toggleScratchpad)))
+        openNotesMenu(menu)
         menu.addItem(.separator())
         addCreationOptions(to: menu)
         menu.addItem(.separator())
@@ -2189,6 +2451,15 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             if shortcut { addFiles([item]) } else { refreshFolder() }
             selectItems([item], scrollToItem: true)
         } catch { showError("Couldn’t create item", error.localizedDescription) }
+    }
+
+    func refreshDesign(sync:ModuleTheme?) {
+        surface.needsDisplay = true
+        guard let sync, theme != sync else { return }
+        closeAppearanceEditor()
+        var background = module.background ?? ModuleBackground()
+        background.applyTheme(sync)
+        updateAppearance(background:background, size:module.iconSize)
     }
 
     @objc private func editAppearance() {

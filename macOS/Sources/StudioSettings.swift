@@ -167,6 +167,8 @@ struct StudioNotchSettings: View {
     @AppStorage("ShowLevels") var levels = false
     @AppStorage("ShowPower") var power = false
     @AppStorage("ShowAirPods") var pods = false
+    @AppStorage("DownloadNotices") var downloads = false
+    @AppStorage("MiniControls") var miniControls = true
     @AppStorage("ShowTransfer") var transfers = true
     @AppStorage("ShowSports") var sports = false
     @AppStorage("SystemPlayback") var systemPlayback = true
@@ -193,6 +195,8 @@ struct StudioNotchSettings: View {
             Toggle("Charging animation", isOn: $power)
             Toggle("AirPods connection and battery", isOn: $pods)
             Toggle("File move progress", isOn: $transfers)
+            Toggle("Show active downloads and new files in Downloads",isOn:$downloads)
+            Toggle("Show mini player controls on hover",isOn:$miniControls)
             Toggle("Show other apps in Now Playing", isOn: $systemPlayback)
             if systemPlayback {
                 Toggle("Show front YouTube tab title", isOn: $youtubeTitle)

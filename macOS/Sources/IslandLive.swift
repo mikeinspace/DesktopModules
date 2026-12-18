@@ -49,6 +49,18 @@ private enum DeviceLevels {
         }
         return status == noErr ? result : nil
     }
+    static func setVolume(_ target: Double) {
+        guard let id = get(AudioObjectID(kAudioObjectSystemObject),kAudioHardwarePropertyDefaultOutputDevice,
+                           kAudioObjectPropertyScopeGlobal,AudioDeviceID(0)) else { return }
+        var address = AudioObjectPropertyAddress(mSelector:kAudioDevicePropertyVolumeScalar,
+            mScope:kAudioDevicePropertyScopeOutput,mElement:0)
+        var value = Float32(min(1,max(0,target)))
+        var writable = DarwinBoolean(false)
+        if AudioObjectIsPropertySettable(id,&address,&writable) == noErr && writable.boolValue {
+            AudioObjectSetPropertyData(id,&address,0,nil,UInt32(MemoryLayout<Float32>.size),&value)
+        }
+    }
+
     static func volume() -> Double? {
         guard
             let id = get(
@@ -213,6 +225,7 @@ struct LiveNotice: Equatable {
     let text: String
     var level: Double? = nil
     var expires = Date().addingTimeInterval(3)
+    var meeting: URL? = nil
 }
 
 @MainActor final class IslandLive: ObservableObject {
@@ -232,6 +245,34 @@ struct LiveNotice: Equatable {
     private var lastAgenda = ""
     private var lastGlance = Date.distantPast
     private var transferID = 0
+    private var downloadNames: Set<String>?
+    private var lastDownloadScan = Date.distantPast
+    private var scanning = false
+
+    private func checkDownloads(_ now:Date) {
+        guard UserDefaults.standard.bool(forKey:"DownloadNotices") else { downloadNames = nil; return }
+        guard !scanning, now.timeIntervalSince(lastDownloadScan) >= 6 else { return }
+        lastDownloadScan = now
+        scanning = true
+        Task {
+            defer { scanning = false }
+            let names = await Task.detached(priority:.utility) {
+                try? FileManager.default.contentsOfDirectory(at:.downloadsDirectory,includingPropertiesForKeys:nil,
+                    options:[.skipsHiddenFiles]).map(\.lastPathComponent)
+            }.value
+            guard let names, UserDefaults.standard.bool(forKey:"DownloadNotices") else { return }
+            let current = Set(names)
+            defer { downloadNames = current }
+            guard let old = downloadNames, notice == nil else { return }
+            let added = current.subtracting(old)
+            let pending = added.filter { ["part","crdownload","download"].contains(($0 as NSString).pathExtension.lowercased()) }
+            if let name = added.subtracting(pending).sorted().first {
+                notice = LiveNotice(icon:"arrow.down.circle.fill",text:added.count == 1 ? name : "New items in Downloads")
+            } else if !pending.isEmpty {
+                notice = LiveNotice(icon:"arrow.down.circle",text:"Download started")
+            }
+        }
+    }
 
     func transfer(_ fraction: Double?) {
         transferID += 1
@@ -248,6 +289,7 @@ struct LiveNotice: Equatable {
     func update(now: Date, playing: Bool, showingAudio: Bool) {
         let d = UserDefaults.standard
         if let notice, notice.expires <= now { self.notice = nil }
+        checkDownloads(now)
         LiveMeter.shared.setActive(
             ((playing && d.bool(forKey: "LiveBars")) || (showingAudio && notice == nil))
                 && d.bool(forKey: "IslandMotion") && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
@@ -298,7 +340,7 @@ struct LiveNotice: Equatable {
                     lastAgenda = key
                     notice = LiveNotice(
                         icon: "calendar", text: "\(minutes)m · " + (event.title ?? "Next event"),
-                        expires: now.addingTimeInterval(7))
+                        expires: now.addingTimeInterval(7),meeting:Agenda.meeting(event))
                 }
             }
         }
@@ -376,9 +418,17 @@ struct NoticeView: View {
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: notice.icon).foregroundStyle(.tint)
-                .symbolEffect(.pulse, options: .repeating, isActive: notice.icon == "bolt.fill" && !reduced)
+                .symbolEffect(.pulse, options: .repeating, isActive: (notice.icon == "bolt.fill" || notice.icon == "airpodspro") && !reduced)
             if let level = notice.level {
-                ProgressView(value: max(0, min(1, level))).progressViewStyle(.linear).frame(width: 84)
+                if notice.text == "Volume" {
+                    ProgressView(value:level).progressViewStyle(.linear).frame(width:84,height:24)
+                        .contentShape(Rectangle())
+                        .highPriorityGesture(DragGesture(minimumDistance:3).onChanged { gesture in
+                            DeviceLevels.setVolume(gesture.location.x / 84)
+                        }).help("Drag to adjust output volume on supported devices")
+                } else {
+                    ProgressView(value: max(0, min(1, level))).progressViewStyle(.linear).frame(width: 84)
+                }
                 Text(level, format: .percent.precision(.fractionLength(0))).monospacedDigit()
             } else {
                 Text(notice.text).lineLimit(1).minimumScaleFactor(0.78)

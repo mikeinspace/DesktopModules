@@ -6,6 +6,7 @@ private final class DividerTabButton: NSButton {
 
     init(title: String, ink: NSColor, selected: Bool, target: AnyObject, action: Selector) {
         super.init(frame: .zero)
+        addTrackingArea(NSTrackingArea(rect:.zero,options:[.activeAlways,.mouseEnteredAndExited,.inVisibleRect],owner:self,userInfo:nil))
         self.target = target
         self.action = action
         isBordered = false
@@ -57,7 +58,14 @@ private final class DividerTabButton: NSButton {
         else if bounds.contains(convert(event.locationInWindow, from: nil)) { performClick(nil) }
     }
 
+    private var hovered = false { didSet { needsDisplay = true } }
+    override func mouseEntered(with event:NSEvent) { hovered = true }
+    override func mouseExited(with event:NSEvent) { hovered = false }
     override func draw(_ dirtyRect: NSRect) {
+        if hovered && !dragging {
+            accent.withAlphaComponent(0.1).setFill()
+            NSBezierPath(roundedRect:bounds.insetBy(dx:3,dy:4),xRadius:7,yRadius:7).fill()
+        }
         if dragging {
             let border = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 9, yRadius: 9)
             accent.withAlphaComponent(0.22).setFill()
@@ -128,7 +136,7 @@ final class DividerTabs: NSView {
 
     override func mouseDown(with event: NSEvent) {
         guard !positionLocked else { return }
-        window?.performDrag(with: event)
+        PanelDrag.move(window, event: event)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -179,7 +187,11 @@ final class DividerTabs: NSView {
             let ink = entry.selected ? active : inactive
             let button = DividerTabButton(title: entry.name, ink: ink, selected: entry.selected,
                                           target: self, action: #selector(selectModule(_:)))
-            if let symbol = entry.symbol, let icon = NSImage(systemSymbolName:symbol,accessibilityDescription:nil) {
+            if let icon = entry.image.flatMap({ NSImage(data:$0) }) ?? entry.symbol.flatMap({ NSImage(systemSymbolName:$0,accessibilityDescription:nil) }) {
+                if entry.image != nil {
+                    let scale = 14 / max(1, icon.size.width, icon.size.height)
+                    icon.size = CGSize(width:icon.size.width * scale,height:icon.size.height * scale)
+                }
                 let attachment = NSTextAttachment()
                 attachment.image = icon
                 let text = NSMutableAttributedString(attachment: attachment)

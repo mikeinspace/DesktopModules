@@ -69,8 +69,7 @@ internal sealed class ModuleWindow : Window
     private readonly Grid _listHeader = ListColumns();
     private readonly ListBox _files = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent,
         SelectionMode = SelectionMode.Extended };
-    private readonly Thumb _resizeGrip = new() { Width = 26, Height = 26, Cursor = Cursors.SizeNWSE,
-        ToolTip = "Resize module", VerticalAlignment = VerticalAlignment.Center };
+    private readonly List<Thumb> _corners = [];
     private readonly TextBlock _title = new() { FontWeight = FontWeights.SemiBold, FontSize = 16, VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly System.Windows.Shapes.Path _folder = new()
@@ -92,8 +91,6 @@ internal sealed class ModuleWindow : Window
         Padding = new Thickness(0), Cursor = Cursors.Hand, Visibility = Visibility.Collapsed };
     private readonly TextBlock _empty = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 4, 6, 4), FontSize = 13 };
-    private readonly TextBlock _resizeGlyph = new() { FontFamily = new FontFamily("Segoe Fluent Icons"), Text = "\uE740",
-        FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _listView = Visuals.IconButton("\uE8FD", "List view");
     private readonly Button _gridView = Visuals.IconButton("\uE80A", "Thumbnail view");
     private readonly Button _noteButton = Visuals.IconButton("", "Show scratchpad");
@@ -168,23 +165,34 @@ internal sealed class ModuleWindow : Window
         Grid.SetRow(_body, 1);
         content.Children.Add(_body);
         var footer = new DockPanel { Margin = new Thickness(4, 0, 2, 0) };
-        var resize = _resizeGrip;
-        var template = new ControlTemplate(typeof(Thumb));
-        var presenter = new FrameworkElementFactory(typeof(Border));
-        presenter.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-        template.VisualTree = presenter;
-        resize.Template = template;
-        resize.DragDelta += (_, e) =>
+        foreach (bool left in new[] { false, true })
+        foreach (bool top in new[] { false, true })
         {
-            if (PositionLocked) return;
-            Width = Math.Max(MinWidth, ActualWidth + e.HorizontalChange);
-            Height = Math.Max(MinHeight, ActualHeight + e.VerticalChange);
-        };
-        var resizeArea = new Grid { Width = 26, Height = 26, VerticalAlignment = VerticalAlignment.Center };
-        resizeArea.Children.Add(_resizeGlyph);
-        resizeArea.Children.Add(resize);
-        DockPanel.SetDock(resizeArea, Dock.Right);
-        footer.Children.Add(resizeArea);
+            var template = new ControlTemplate(typeof(Thumb));
+            var presenter = new FrameworkElementFactory(typeof(Border));
+            presenter.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            template.VisualTree = presenter;
+            var handle = new Thumb
+            {
+                Template = template, Width = 14, Height = 14, Focusable = false,
+                Cursor = left == top ? Cursors.SizeNWSE : Cursors.SizeNESW,
+                HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right,
+                VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Bottom
+            };
+            Grid.SetRowSpan(handle, 2);
+            handle.DragDelta += (_, e) =>
+            {
+                if (PositionLocked) return;
+                double w = Math.Max(MinWidth, ActualWidth + (left ? -e.HorizontalChange : e.HorizontalChange));
+                double h = Math.Max(MinHeight, ActualHeight + (top ? -e.VerticalChange : e.VerticalChange));
+                if (left) Left += ActualWidth - w;
+                if (top) Top += ActualHeight - h;
+                Width = w;
+                Height = h;
+            };
+            _corners.Add(handle);
+            shell.Children.Add(handle);
+        }
         _folderPath.Click += (_, _) =>
         {
             if (_module.Folder is string directory)
@@ -804,8 +812,7 @@ internal sealed class ModuleWindow : Window
 
     private void UpdatePositionLock()
     {
-        _resizeGrip.IsEnabled = !PositionLocked;
-        _resizeGlyph.Opacity = PositionLocked ? 0.4 : 1;
+        foreach (var handle in _corners) handle.IsHitTestVisible = !PositionLocked;
     }
 
     internal void ShowSearchResult(Prompt.FileResult item)
@@ -880,7 +887,7 @@ internal sealed class ModuleWindow : Window
         _breadcrumbLabels = [];
         UpdateFolderBar();
         _divider.Background = palette.line;
-        _resizeGlyph.Foreground = _folder.Fill = _linkedLabel.Foreground = _folderPath.Foreground = _title.Foreground = palette.ink;
+        _folder.Fill = _linkedLabel.Foreground = _folderPath.Foreground = _title.Foreground = palette.ink;
         _linkedFolderIcon.Stroke = palette.ink;
         UpdateViewButtons();
         _notes.ApplyAppearance();
