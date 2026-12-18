@@ -99,7 +99,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
         if self == .macOS {
             return NSColor(name: nil) { appearance in
                 let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                return ModuleBackground.Color(hex: dark ? 0xC4B7FF : 0x505D70).appKitColor
+                return ModuleBackground.Color(hex: dark ? 0xD0D4D9 : 0x505D70).appKitColor
             }
         }
         let hex: UInt32 = switch self {
@@ -111,7 +111,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .wisteria: 0x5B419E
         case .merlot: 0xFFA5BC
         case .honey: 0x895006
-        case .macOS, .macOSDark: 0xC4B7FF
+        case .macOS, .macOSDark: 0xD0D4D9
         }
         return ModuleBackground.Color(hex: hex).appKitColor
     }

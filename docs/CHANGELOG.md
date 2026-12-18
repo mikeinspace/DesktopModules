@@ -4,6 +4,17 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.2
+
+- Tung Tung keeps a persistent WebKit session and tries the regular TikTok video page in the same pop-up if the embed fails. Opening an external browser remains optional.
+
+## macOS 0.20.1
+
+- Hovering expands the Island even during playback. Music controls stay in the Playback card.
+- Removed the outline that appeared when hovering over the compact notch.
+- Moved the Pixel Garden leaf clear of the curved edge and kept the main display centered.
+- Switched macOS Dark and the adaptive macOS theme in dark mode to silver accents.
+
 ## macOS 0.20.0
 
 - Align and resize panels with guides, remember monitor layouts and assign saved workspaces to apps.

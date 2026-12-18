@@ -216,8 +216,8 @@ struct IslandSettings: View {
                     ForEach(["Orange","Mint","Blue","Pink","Purple"], id: \.self) { Text($0) }
                 }
             } else if islandTheme.isMac {
-                Text(islandTheme == .macOSDark ? "Always dark with lavender accents." :
-                        "Uses slate in light mode and lavender in dark mode.").foregroundStyle(.secondary)
+                Text(islandTheme == .macOSDark ? "Always dark with silver accents." :
+                        "Uses slate in light mode and silver in dark mode.").foregroundStyle(.secondary)
             }
             StudioAppearance(changed:changed)
             Slider(value: $opacity, in: 0.8...1) { Text("Island opacity") }

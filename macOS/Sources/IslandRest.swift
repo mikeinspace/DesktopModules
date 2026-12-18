@@ -75,6 +75,7 @@ struct IslandRestContent: View {
 
     var place: IslandWeather.Place?
     var sample = false
+    var hasLeadingReminder = false
     @ObservedObject var mempool = MempoolFeed.shared
 
     private var mempoolRate: String {
@@ -235,7 +236,7 @@ struct IslandRestContent: View {
         .lineLimit(1).minimumScaleFactor(0.75)
         .foregroundStyle(.primary)
         .frame(maxWidth: style.visualization ? 208 : 172)
-        .padding(.horizontal, style == .mempool ? 18 : (style == .led ? 14 : (style.visualization ? 24 : 0))).frame(height: 40)
+        .padding(.horizontal, hasLeadingReminder ? 0 : (style == .mempool ? 18 : (style == .led ? 14 : (style.visualization ? 24 : 0)))).frame(height: 40)
         .accessibilityElement(children: .ignore).accessibilityLabel(summary)
     }
 

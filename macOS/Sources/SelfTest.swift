@@ -841,6 +841,8 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(IslandPage.preferred(in: preferences) == .tray)
     preferences.set("Focus", forKey: "IslandLastTab")
     precondition(IslandPage.preferred(in: preferences) == .status)
+    let silver = ModuleTheme.macOSDark.accent.usingColorSpace(.sRGB)!
+    precondition(abs(silver.blueComponent - silver.redComponent) < 0.05)
     let sizing = IslandModuleState()
     let base = sizing.compactWidth(track: nil, notice: nil)
     let longNotice = LiveNotice(icon: "calendar", text: String(repeating: "Test", count: 60))
@@ -941,6 +943,11 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     }
     precondition(cards.contains(.sahur))
     precondition(SahurVideos.ids.count > 1 && Set(SahurVideos.ids).count == SahurVideos.ids.count)
+    precondition(SahurEmbed.Route.embed.afterFailure == .page)
+    precondition(SahurEmbed.Route.page.afterFailure == .failed)
+    precondition(SahurEmbed.allowsPage(SahurVideos.profile))
+    precondition(!SahurEmbed.allowsPage(URL(string: "https://tiktok.com.example.org")!))
+    precondition(!SahurEmbed.allowsPage(URL(string: "http://www.tiktok.com")!))
     let clips = SahurVideos.ids
     precondition(SahurVideos.adjacent(clips[0], step: -1) == clips.last)
     precondition(SahurVideos.adjacent(clips.last!, step: 1) == clips.first)

@@ -59,7 +59,7 @@ private struct SahurPlayerView: View {
     let pin: (Bool) -> Void
     let close: () -> Void
     @State private var pinned = true
-    @State private var failure = false
+    @State private var route = SahurEmbed.Route.embed
     @State private var ready = false
     @State private var playing = false
     @State private var videoMuted = UserDefaults.standard.bool(forKey: "SahurMuted")
@@ -73,7 +73,15 @@ private struct SahurPlayerView: View {
         previous = next
         playing = false
         ready = false
-        failure = false
+        route = .embed
+        load = UUID()
+    }
+
+    private func advance() {
+        guard route != .failed else { return }
+        route = route.afterFailure
+        playing = false
+        ready = false
         load = UUID()
     }
 
@@ -101,7 +109,7 @@ private struct SahurPlayerView: View {
             }.padding(.horizontal, 8).frame(height: 36)
             ZStack {
                 Color.black
-                if failure {
+                if route == .failed {
                     VStack(spacing: 14) {
                         Image(systemName: "play.slash").font(.title)
                         Text("This clip couldn’t load here.").font(.callout)
@@ -109,10 +117,10 @@ private struct SahurPlayerView: View {
                         Button("Try again") { select(id) }
                     }
                 } else {
-                    SahurEmbed(id: id, muted: videoMuted, token: load, controls: controls) { token, state in
+                    SahurEmbed(id: id, page: route == .page, muted: videoMuted, token: load, controls: controls) { token, state in
                         guard token == load else { return }
                         switch state {
-                        case .failed: failure = true
+                        case .failed: advance()
                         case .ready: ready = true
                         case .playing: ready = true; playing = true
                         case .paused: playing = false
@@ -126,16 +134,20 @@ private struct SahurPlayerView: View {
             }
             HStack(spacing: 6) {
                 button("backward.fill", "Previous video") { select(SahurVideos.adjacent(id, step: -1)) }
-                button(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") {
-                    controls.send(playing ? .pause : .play)
-                }.disabled(!ready || failure)
+                if route == .embed {
+                    button(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") {
+                        controls.send(playing ? .pause : .play)
+                    }.disabled(!ready)
+                }
                 button("forward.fill", "Next video") { select(SahurVideos.adjacent(id, step: 1)) }
                 Spacer()
                 button("shuffle", "Random video") { select(SahurVideos.next(after: id)) }
-                button(videoMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", videoMuted ? "Unmute" : "Mute") {
-                    videoMuted.toggle()
-                    controls.send(videoMuted ? .mute : .unMute)
-                }.disabled(!ready || failure)
+                if route == .embed {
+                    button(videoMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", videoMuted ? "Unmute" : "Mute") {
+                        videoMuted.toggle()
+                        controls.send(videoMuted ? .mute : .unMute)
+                    }.disabled(!ready)
+                }
                 button("arrow.up.right.square", "Open on TikTok", openBrowser)
             }.padding(.horizontal, 12).frame(height: 38)
         }
@@ -145,8 +157,9 @@ private struct SahurPlayerView: View {
         .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(.white.opacity(0.14)))
         .onAppear { previous = id }
         .task(id: load) {
+            guard route != .failed else { return }
             try? await Task.sleep(for: .seconds(15))
-            if !Task.isCancelled && !ready { failure = true }
+            if !Task.isCancelled && !ready { advance() }
         }
     }
 }
@@ -159,6 +172,17 @@ extension SahurVideos {
 }
 
 struct SahurEmbed: NSViewRepresentable {
+    enum Route {
+        case embed, page, failed
+        var afterFailure: Route { self == .embed ? .page : .failed }
+    }
+
+    static func allowsPage(_ url: URL) -> Bool {
+        guard url.scheme == "https", let host = url.host?.lowercased(),
+              url.user == nil, url.password == nil, url.port == nil || url.port == 443 else { return false }
+        return host == "tiktok.com" || host.hasSuffix(".tiktok.com")
+    }
+
     enum Status { case ready, playing, paused, muted, audible, failed }
 
     @MainActor final class Controls {
@@ -169,17 +193,20 @@ struct SahurEmbed: NSViewRepresentable {
         }
     }
     let id: String
+    let page: Bool
     let muted: Bool
     let token: UUID
     let controls: Controls
     let report: (UUID, Status) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(report: report, token: token) }
+    func makeCoordinator() -> Coordinator { Coordinator(report: report, token: token, page: page) }
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         let report: (UUID, Status) -> Void
         let token: UUID
-        init(report: @escaping (UUID, Status) -> Void, token: UUID) {
+        let page: Bool
+        init(report: @escaping (UUID, Status) -> Void, token: UUID, page: Bool) {
+            self.page = page
             self.report = report
             self.token = token
         }
@@ -196,28 +223,48 @@ struct SahurEmbed: NSViewRepresentable {
             }
         }
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { report(token, .failed) }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if page { report(token, .ready) }
+        }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            if (error as? URLError)?.code != .cancelled { report(token, .failed) }
+        }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            if (error as? URLError)?.code != .cancelled { report(token, .failed) }
+        }
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            let url = action.request.url
-            if action.targetFrame == nil || action.navigationType == .linkActivated {
-                if let url, url.scheme == "https", let host = url.host,
-                   host == "tiktok.com" || host.hasSuffix(".tiktok.com") { NSWorkspace.shared.open(url) }
+            guard let frame = action.targetFrame, let url = action.request.url else {
                 decisionHandler(.cancel)
-            } else if action.targetFrame?.isMainFrame == true && url?.scheme != "about" {
-                decisionHandler(.cancel)
-            } else { decisionHandler(.allow) }
+                return
+            }
+            if frame.isMainFrame {
+                decisionHandler((page ? SahurEmbed.allowsPage(url) : url.absoluteString == "about:blank") ? .allow : .cancel)
+            } else {
+                decisionHandler(url.scheme == "https" || url.scheme == "about" ? .allow : .cancel)
+            }
         }
     }
 
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        config.mediaTypesRequiringUserActionForPlayback = []
-        config.userContentController.add(context.coordinator, name: "status")
+        config.websiteDataStore = .default()
+        if page {
+            config.defaultWebpagePreferences.preferredContentMode = .mobile
+            config.mediaTypesRequiringUserActionForPlayback = .all
+        } else {
+            config.mediaTypesRequiringUserActionForPlayback = []
+            config.userContentController.add(context.coordinator, name: "status")
+        }
         let browser = WKWebView(frame: .zero, configuration: config)
         controls.browser = browser
         browser.navigationDelegate = context.coordinator
-        browser.loadHTMLString(Self.document(id: id, muted: muted), baseURL: nil)
+        if page {
+            browser.pageZoom = 0.66
+            browser.load(URLRequest(url: SahurVideos.url(for: id)))
+        } else {
+            browser.loadHTMLString(Self.document(id: id, muted: muted), baseURL: nil)
+        }
         return browser
     }
 

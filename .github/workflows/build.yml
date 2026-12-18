@@ -26,6 +26,18 @@ jobs:
       - name: Exercise Windows panels and all Island themes
         if: matrix.runtime == 'win-x64'
         run: dotnet dist/win-x64/DesktopModules.dll --ui-self-test
+      - name: Build per-user Windows installer
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content -Raw windows/DesktopModules/DesktopModules.csproj)).Project.PropertyGroup.Version
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup --version=6.4.3 -y --no-progress }
+          & $compiler "/DAppVersion=$version" "/DRuntime=${{ matrix.runtime }}" windows/Installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Setup ${{ matrix.runtime }}
+          path: dist/setup/*.exe
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: Desktop Modules ${{ matrix.runtime }}
@@ -37,6 +49,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and check the Mac app
         run: ./macOS/build.sh
+      - name: Package Mac disk image
+        run: zsh macOS/package-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mac installer
+          path: dist/Desktop-Modules-macOS.dmg
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: Desktop Modules macOS
@@ -65,14 +84,17 @@ jobs:
           mac=$(python3 -c 'import plistlib; print(plistlib.load(open("macOS/Info.plist","rb"))["CFBundleShortVersionString"])')
           win=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("windows/DesktopModules/DesktopModules.csproj").findtext(".//Version"))')
           mkdir release
+          cp 'bundles/Mac installer/Desktop-Modules-macOS.dmg' release/
+          cp 'bundles/Setup win-x64/Desktop-Modules-win-x64-Setup.exe' release/
+          cp 'bundles/Setup win-arm64/Desktop-Modules-win-arm64-Setup.exe' release/
           cp 'bundles/Desktop Modules macOS/Desktop Modules macOS.zip' "release/Desktop-Modules-macOS-$mac.zip"
           for arch in x64 arm64; do
             (cd "bundles/Desktop Modules win-$arch" && zip -qr "../../release/Desktop-Modules-Windows-$arch-$win.zip" .)
           done
           cd release
           for file in *.zip; do unzip -tq "$file"; done
-          sha256sum *.zip > SHA256SUMS.txt
+          sha256sum *.zip *.dmg *.exe > SHA256SUMS.txt
           gh release create "preview-$mac-win-$win" --target "$GITHUB_SHA" --prerelease \
             --title "Desktop Modules · macOS $mac and Windows $win" \
-            --notes "Development preview. The universal Mac app is ad hoc signed and is not notarized. Windows builds include the .NET runtime. See [release notes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/CHANGELOG.md) for features and limitations." \
-            *.zip SHA256SUMS.txt
+            --notes "Download the DMG for Mac or the x64 Setup EXE for most Windows PCs. Choose ARM64 Setup for Windows on Arm. Portable ZIPs are also available. These previews are unsigned by a verified publisher. The universal Mac app is ad hoc signed and is not notarized. Windows builds include the .NET runtime. See [release notes](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/CHANGELOG.md) for features and limitations." \
+            *.zip *.dmg *.exe SHA256SUMS.txt

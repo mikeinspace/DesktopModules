@@ -382,7 +382,13 @@ final class IslandModuleState: ObservableObject {
             && !playing && !compactRetainsPlayback
     }
 
-    func compactWidth(track: IslandPlayback.Track?, notice: LiveNotice?) -> CGFloat {
+    func gardenReminder(_ data:Data) -> Bool {
+        guard dashboardSelection.contains(.garden), !data.isEmpty else { return false }
+        let garden = GardenProgress(data:data)
+        return garden.started != nil && garden.reminders && garden.canWater(now)
+    }
+
+    func compactWidth(track: IslandPlayback.Track?, notice: LiveNotice?, gardenData:Data = Data()) -> CGFloat {
         let base = collapsedWidth.compact
         let text: String
         let padding: CGFloat
@@ -400,7 +406,10 @@ final class IslandModuleState: ObservableObject {
         } else if let track, track.playing || compactRetainsPlayback {
             text = track.compactTitle
             padding = 104
-        } else { return base }
+        } else {
+            // Keep at least 156 points for the centred content between the two gutters.
+            return gardenReminder(gardenData) ? max(base, 232) : base
+        }
         let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
         let measured = (String(text.prefix(80)) as NSString).size(withAttributes: [.font: font]).width
         return min(base + 88, max(base, ceil((measured + padding) / 2) * 2))
@@ -734,7 +743,6 @@ private struct IslandModuleView: View {
     @AppStorage("StudioGlass") private var glass = 1.0
     private var theme:IslandTheme { StudioSettings.effective(selectedTheme,at:state.now) }
     @AppStorage(GardenProgress.key) private var gardenData = Data()
-    @AppStorage("MiniControls") private var miniControls = true
     @State private var compactHovered=false
     private var highlight: Color { theme.accent ?? IslandOptions.color(accentName) }
     let paste: (IslandClipboard.Clip) -> Bool
@@ -794,19 +802,19 @@ private struct IslandModuleView: View {
         .padding(.horizontal, state.notch && state.expanded ? IslandPlacement.expandedNotchGutter : 0)
         .background { IslandSurface(theme: theme, notch: state.notch, expanded: state.expanded, corner: corner) }
         .overlay {
-            if theme.usesPanelStyle {
+            if !state.notch && theme.usesPanelStyle {
                 outline.stroke(LinearGradient(colors: [.white.opacity(theme.scheme(system: systemScheme) == .dark ? 0.44 : 0.95),
                     .white.opacity(0.10), .white.opacity(0.48)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2).allowsHitTesting(false)
             }
         }
         .overlay {
-            if !state.expanded && compactHovered {
+            if !state.notch && !state.expanded && compactHovered {
                 outline.stroke(Color.white.opacity(0.23), lineWidth: 2)
                     .allowsHitTesting(false)
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: compactHovered)
-        .onChange(of: state.compactWidth(track: playback.track, notice: live.notice)) {
+        .onChange(of: state.compactWidth(track: playback.track, notice: live.notice, gardenData:gardenData)) {
             if !state.expanded { compactWidthChanged() }
         }
         .overlay {
@@ -854,14 +862,12 @@ private struct IslandModuleView: View {
         let drop = state.dropTargeted || state.dropConfirmation != nil
         let focus = state.finished || state.end != nil
         let showingTrack = showsCompactTrack && !drop && !focus
-        let garden = GardenProgress(data: gardenData)
-        let sprout = state.dashboardSelection.contains(.garden) && garden.started != nil &&
-            garden.reminders && garden.canWater(state.now)
+        let sprout = state.gardenReminder(gardenData)
         let style = StudioSettings.rotated(restStyle, at: state.now)
         let idle = IslandRestContent(style: style, date: state.now, weather: weather.forecast?.current,
                                      city: weather.place?.name, weatherStale: weather.unavailable,
                                      quote: bitcoin.tickerQuote, quoteStale: bitcoin.tickerStale,
-                                     batteries: state.batteries, accent: highlight, place: weather.place)
+                                     batteries: state.batteries, accent: highlight, place: weather.place, hasLeadingReminder:sprout)
         return Button(action: openCompact) {
             Group {
                 if let notice=live.notice, !drop {
@@ -881,13 +887,19 @@ private struct IslandModuleView: View {
                     }
                     .padding(.horizontal, 19)
                 } else if !drop && !focus {
-                    HStack(spacing: 5) {
-                        if sprout {
-                            Image(systemName: "leaf.fill").font(.system(size: 12)).foregroundStyle(.mint)
+                    idle
+                        .padding(.horizontal, sprout ? 38 : (state.collapsedWidth == .small && !style.visualization && style != .mempool ? 12 : 0))
+                        .frame(maxWidth:.infinity)
+                        .overlay(alignment:.leading) {
+                            if sprout {
+                                Image(systemName:"leaf.fill")
+                                    .font(.system(size:13,weight:.medium))
+                                    .foregroundStyle(.mint)
+                                    .frame(width:18,height:40)
+                                    .padding(.leading,17)
+                                    .allowsHitTesting(false)
+                            }
                         }
-                        idle
-                    }
-                    .padding(.horizontal, state.collapsedWidth == .small && !style.visualization && style != .mempool ? 12 : 0)
                 } else {
                     Text(headline).lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()
                         .padding(.horizontal, drop || focus ? 49 : 16)
@@ -917,8 +929,7 @@ private struct IslandModuleView: View {
         .font(.system(size: 13, weight: .semibold))
         .accessibilityLabel(drop ? "Open Tray" : focus ? "Open Focus controls" :
                             "Expand Dynamic Island")
-        .opacity(showingTrack && live.notice == nil && miniControls && compactHovered && playback.canControl ? 0.01 : 1)
-        .accessibilityValue(live.notice?.text ?? (drop || focus || showingTrack ? headline : idle.summary))
+        .accessibilityValue(live.notice?.text ?? (drop || focus || showingTrack ? headline : idle.summary + (sprout ? ", Pixel Garden ready to water" : "")))
         .overlay(alignment: .leading) {
             if !drop, let url = live.notice?.meeting {
                 HStack {
@@ -927,15 +938,6 @@ private struct IslandModuleView: View {
                         .buttonStyle(.plain).font(.system(size:12,weight:.bold)).foregroundStyle(highlight)
                         .padding(.trailing,15).help("Open meeting in " + (url.host ?? "browser"))
                 }
-            } else if showingTrack && live.notice == nil && miniControls && compactHovered && playback.canControl {
-                HStack(spacing:7) {
-                    Button { playback.send(.previous) } label: { Image(systemName:"backward.fill").frame(width:24,height:32) }.help("Previous")
-                    Button { playback.send(.toggle) } label: {
-                        Image(systemName:playback.track?.playing == true ? "pause.fill" : "play.fill").frame(width:24,height:32)
-                    }.help("Play or pause")
-                    Button { playback.send(.next) } label: { Image(systemName:"forward.fill").frame(width:24,height:32) }.help("Next")
-                    Button { openCompact() } label: { Image(systemName:"chevron.down").frame(width:24,height:32) }.help("Expand")
-                }.buttonStyle(.plain).foregroundStyle(highlight).frame(maxWidth:.infinity)
             } else if showingTrack && live.notice == nil {
                 Button { select(.playback); keepOpen() } label: {
                     Color.clear.frame(width: 36, height: 36).contentShape(Rectangle())
@@ -1992,9 +1994,6 @@ final class IslandModuleController: NSObject {
             return
         }
         guard Self.opensOnHover, !hoverTaskSuppressed, !state.expanded, !state.dropTargeted, !confirmingDrop else { return }
-        if UserDefaults.standard.object(forKey:"MiniControls") as? Bool != false, playback.canControl,
-           (playback.track?.playing == true || state.compactRetainsPlayback),state.end == nil,!state.finished { return }
-        if IslandLive.shared.notice?.meeting != nil || IslandLive.shared.notice?.text == "Volume" { return }
         let reversing = closingOnHover && animatingFrame
         let delay = UserDefaults.standard.integer(forKey: "HoverOpen")
         hoverTask = Task { [weak self] in
@@ -2186,7 +2185,7 @@ final class IslandModuleController: NSObject {
         let cardsHeight = state.dashboardContentHeight + IslandDashboardModule.footerHeight
         let notchGutters = state.notch ? 2 * IslandPlacement.expandedNotchGutter : 0
         let width = state.expanded ? max(465, cardsWidth) + notchGutters :
-            state.compactWidth(track: playback.track, notice: IslandLive.shared.notice)
+            state.compactWidth(track: playback.track, notice: IslandLive.shared.notice, gardenData:UserDefaults.standard.data(forKey:GardenProgress.key) ?? Data())
         let horizontalInsets = notchGutters + 2 * (state.dashboardHorizontalInset + IslandPlacement.edgeInset)
         let previewWidth = max(0, min(state.expandedWidth.grid, primary.frame.width - horizontalInsets))
         let cameraHeight = previewWidth * 0.75
