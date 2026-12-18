@@ -1,51 +1,60 @@
 # Desktop Modules
 
-Keep project files, shortcuts and a scratchpad together in a desktop panel. Stack projects as tabs, browse linked folders and drop files into place. Open the Island at the top of your screen for quick tools and a temporary file tray.
+Keep a project’s files and checklist side by side on your desktop. Give each project a tab, switch between a file list and thumbnails, and open the Island at the top of the screen for quick tools and a file tray.
 
-[Get started](#get-started) · [Desktop panels](#desktop-panels) · [Mac dashboard](#mac-dashboard) · [Windows preview](#windows-preview) · [Build](#build) · [Release notes](docs/CHANGELOG.md)
+[Download a build](#get-started) · [Desktop panels](#desktop-panels) · [Mac dashboard](#mac-dashboard) · [Windows preview](#windows-preview) · [Build from source](#build) · [Release notes](docs/CHANGELOG.md)
 
-![Studio module with five project tabs, file sizes and modification dates beside a design checklist](docs/screenshots/macos-studio-list.png)
+![Weather project in Wisteria with five tabs, a selected design brief, file details and a launch checklist](docs/screenshots/macos-studio-list.png)
 
 ## Get started
 
-| Platform | Build | First steps |
-| --- | --- | --- |
-| macOS 14 or later | **0.19.2** · Apple silicon and Intel | Open the Desktop Modules menu in the menu bar. Choose **New Module…** for a panel or **Add Dynamic Island** for the dashboard. |
-| Windows 11 preview | **0.10.0** · x64 and ARM64 | Extract the archive, run `DesktopModules.exe` and open the notification-area menu. Choose **Create Desktop Shortcut** for a launcher. |
+Sign in to GitHub, open the [builds for main](https://github.com/mikeinspace/DesktopModules/actions/workflows/build.yml?query=branch%3Amain) and choose a run with a green check. Scroll to **Artifacts** and download the ZIP for your computer.
 
-To try a development build, open a successful [GitHub Actions run](https://github.com/mikeinspace/DesktopModules/actions/workflows/build.yml) and download the artifact for your platform. GitHub requires sign-in for artifact downloads. Local Mac builds use ad hoc signing by default. You can also [build from source](#build).
+| Platform | Version | Artifact |
+| --- | --- | --- |
+| macOS 14 or later, Apple silicon and Intel | 0.19.2 | Desktop Modules macOS |
+| Windows 11 preview, x64 | 0.10.0 | Desktop Modules win-x64 |
+| Windows 11 preview, ARM64 | 0.10.0 | Desktop Modules win-arm64 |
+
+**Mac.** Extract the artifact, then open the ZIP inside it. Move Desktop Modules to Applications and launch it. Choose **New Module…** from the menu bar. Development builds use ad hoc signing.
+
+**Windows.** Extract the whole archive and run `DesktopModules.exe` from the extracted folder. Choose **New Module…** from the notification-area menu. The .NET runtime is included.
 
 ## Desktop panels
 
-**Start with a folder or a collection of shortcuts.** Drop a folder onto an empty panel to link it. Dropping a file first links its enclosing folder. The first drop leaves the originals in place. Choose **Use Shortcuts** instead to collect items from different locations.
+**Link a folder** to browse its contents in a panel. Drop a folder onto an empty panel, or drop a file to link its enclosing folder. The first drop leaves the originals in place.
 
-![Vaporwave module with folders, image thumbnails and a matching scratchpad](docs/screenshots/macos-studio-tiles.png)
+Choose **Use Shortcuts** to collect files from several locations. For example, keep a design brief, exported artwork and a shared folder in one tab. Open **Scratchpad** in the header to add a launch checklist.
+
+![The same project in Honey with the app icon selected in thumbnail view and the checklist beside it](docs/screenshots/macos-studio-tiles.png)
+
+*In Honey, the thumbnail outline, view switch, active tab and completed tasks use the same amber accent. All screenshots show macOS with sample data.*
 
 | Task | How to do it |
 | --- | --- |
 | Create a folder or text file | Right-click the file area or open **•••**. Choose **New Folder…** or **New Text File…**. In shortcut mode, choose a save location. |
 | Browse and move files | Double-click a linked subfolder. Use the breadcrumbs to go back. Drop on the centre of a folder when **Move into** appears. Drop near the edges to reorder. |
-| Check file details | Switch to list view for a separate **Size** column. Wider panels also show modification dates. Folders show a dash for size. |
+| Check file details | Use the list and grid buttons in the header. List view adds a **Size** column. Wider panels also show modification dates. Folders show a dash for size. |
 | Group projects | Choose **Stack With Module**, then drag tabs sideways to reorder. **Control+Tab** switches tabs. Each tab keeps its files, theme and notes. |
 | Change the palette | Choose **••• → Appearance… → Theme**. Pine and Merlot use dark backgrounds. Wisteria and Honey use light backgrounds. The Scratchpad follows the theme unless you choose a custom paper colour. |
 | Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels with slate accents in light mode and lavender in dark mode. Choose **Settings → Modules → Theme** to set the default for new panels. |
 | Keep notes handy | Open the scratchpad in the header. Add checklist items, drop in file links or use the colour wheel to change the paper. |
 | Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. |
 
-**Moving originals.** Once a folder is linked, dropping files into it moves the originals. Check the drop message before releasing. Shortcut panels ask before moving originals into folders. Use Undo after a move. Layout exports preserve references and notes, so back up the linked files separately.
+**Moving originals.** Once a folder is linked, dropping files into it moves the originals. Check the drop message before releasing. Shortcut panels ask before moving originals into folders. Use Undo to reverse a move. Layout exports preserve references and notes, so back up the linked files separately.
 
-On Mac, double-click a panel header to collapse it. Use smart rules to filter by name, kind, Finder tag or date. Save panel positions, tab groups and collapsed states under **Workspaces**.
+On Mac, drag any corner to resize a panel or double-click a panel header to collapse it. Use smart rules to filter by name, kind, Finder tag or date. Save panel positions, tab groups and collapsed states under **Workspaces**.
 
 ## Mac dashboard
 
-![Floating Island with Notepad, World Clock, four batteries, Quick Capture, Calculator and Pixel Garden](docs/screenshots/macos-island.png)
+Choose **Add Dynamic Island** from the menu bar. Hover to expand it, click to pin it and press **Esc** to close it. The first three cards let you control playback, check device batteries and see the forecast.
 
-Choose **Add Dynamic Island** from the menu bar. Hover to open it, click to pin it and press **Esc** to close it. Home starts with Playback, Battery and Weather. The screenshots show custom layouts with sample data.
+![Pine Island showing a song in progress, a seven-day Toronto forecast and charge levels for a MacBook, keyboard and mouse](docs/screenshots/macos-island.png)
 
 - **Arrange cards.** Drag a card by its grip. Use the chevron to swap it or choose **Hide this card**. Open **Settings → Cards** to restore cards, give a card two columns or change its theme. At least one card stays visible.
 - **Choose the size.** Under **Settings → Island**, set **Collapsed width** and **Expanded width** independently to Small, Medium or Large. Choose one to three rows. Swipe across Home or click the page dots to see more cards.
-- **Choose a display mode.** In **Dynamic Island Settings → Display Mode**, Automatic attaches to a fixed notch, floats below the menu bar on 2026 PROLED MacBook Pro displays, and floats near the top on ordinary displays. Island and Notch override Automatic. Existing display choices are preserved.
-- **Choose an Island theme.** Under **Settings → Appearance → Island theme**, choose Default, Vaporwave, Deep Ocean, Pine, Wisteria, Merlot, Honey, macOS, macOS Dark or Custom. The **macOS** theme follows the system appearance in both the collapsed and expanded Island. Choose **macOS Dark** to keep a dark appearance independently of the system. Desktop panels keep their own theme selections. The **Default** button beside the corner radius restores its original value.
+- **Position the Island.** Under **Dynamic Island Settings → Display Mode**, choose **Automatic** to adapt to your display. Choose **Island** to float the dashboard or **Notch** to attach it to the top edge.
+- **Set the theme.** Open **Settings → Appearance → Island theme**. Choose **macOS** to follow light and dark mode, **macOS Dark** to stay dark, or a palette such as Pine, shown above. You can give the Island and each desktop panel different themes.
 
 ![Vaporwave Notch attached to the top edge with Quick Capture, Calculator and World Clock](docs/screenshots/macos-notch.png)
 
@@ -68,6 +77,7 @@ Choose from 25 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 <details>
 <summary>More Mac controls and privacy settings</summary>
 
+- **Reminders** — Right-click the expanded card and choose **New Reminder…**.
 - **Navigation** — With the Island focused, use the arrow keys for pages and ⌘1 through ⌘4 for Home, Tray, Clipboard and Selfie Camera. Enable the optional ⌥⌘I shortcut in Settings.
 - **At Rest** — Choose a clock, calendar, local weather, BTC ticker or battery display. Playback, Focus and file drops can temporarily take its place.
 - **mempool.space** — The card shows projected block medians, the latest mined block and recommended Bitcoin fees in sat/vB. Click a block to open it. The At Rest display shows the next projected median and briefly shows the height when it detects a new block. Both views share a one-minute refresh while visible.
@@ -89,23 +99,24 @@ Choose from 25 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 - **Blockfall** — Drag to aim or use the arrow keys. Press Space to drop and P to pause. Fill a ten-cell strip to clear it.
 - **Game of Life** — Draw or erase cells, then press Play or advance a single generation. Reset returns to the starting pattern.
 - **Rare Pepe of the Day** — A new card appears at local midnight. All 31 bundled [Series 1 collectibles](https://pepe.wtf/sets/Series-1) appear once per shuffle. Use **View card** to open the collection entry. Click the heart to save a favourite and right-click it to browse saved cards.
-- **Reminders** — Right-click the expanded Reminders card to choose “New Reminder…”.
 - **Tung Tung Tung Sahur** — Tap the village scene to count taps and hear a wooden knock. The top-left play button opens a floating player with a random clip from a saved selection by [@creativestorydiy](https://www.tiktok.com/@creativestorydiy). Skip, shuffle, pause, mute or unpin the player. If a clip fails to load, retry or open it in your browser. Right-click Play for browser playback or the full TikTok profile. Click the music note to toggle the built-in night loop. Right-click the note to choose a local audio file. The loop stops when you leave the card. The speaker mutes card audio.
 
 ## Windows preview
 
-Choose **Show Island** from the notification-area menu to add a compact clock. Click to expand it, then press Escape to collapse it. Use **Island At Rest** to choose Clock, Calendar or Battery. A desktop without a battery shows its power status. An active Focus session or a file drop temporarily replaces the compact display.
+The Windows Island has two pages. Choose **Show Island** from the notification-area menu, then click the compact display to expand it. Press **Esc** to collapse it.
 
-- Press **Ctrl+1** for Home and **Ctrl+2** for Tray while the expanded Island has focus. Home includes World Clock, Notepad, Focus, memory usage, uptime and power status.
-- Drag an item from Tray to Explorer to copy it. The original stays in place.
-- Choose **Island Theme** for the dashboard or **Appearance… → Theme** on a panel. Both include Pine, Wisteria, Merlot and Honey. Graphite remains available on Windows.
-- Use the list and grid buttons in the header to switch views. The selected button, active tab and file outlines use the theme accent.
+| Page | Shortcut while expanded | What you can do |
+| --- | --- | --- |
+| Home | **Ctrl+1** | Check world clocks, write a note, start a focus timer or check memory usage, uptime and power status. |
+| Tray | **Ctrl+2** | Drop files and folders here, then drag them into Explorer to copy them. The originals stay in place. |
 
-- Select a file and press Space for a preview. Support depends on the file type and installed Windows providers.
+Use **Island At Rest** to show the clock, calendar or battery level. On a desktop without a battery, the battery display shows power status. A running timer or a file drop temporarily takes over the compact display.
+
+Choose **Island Theme** for the dashboard or **Appearance… → Theme** for a panel. Both include Pine, Wisteria, Merlot and Honey. Graphite remains available on Windows.
+
+- Select a file and press **Space** for a preview. Support depends on the file type and installed Windows providers.
 - **Undo Last File Move** restores the latest successful batch in this session. It skips occupied paths. Folder moves stay on the same volume.
-- Use **Bring Modules Into View** to recover panels. Test virtual desktops, mixed display scaling and external drives on your PC.
-
-The Windows archives include the .NET runtime. All screenshots on this page show macOS.
+- Use **Bring Modules Into View** to recover panels after changing monitors.
 
 ## Build
 
