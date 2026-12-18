@@ -9,96 +9,131 @@ private func symbolImage(_ name: String, description: String? = nil) -> NSImage 
     NSImage(systemSymbolName: name, accessibilityDescription: description) ?? NSImage()
 }
 
-private let stickyNoteImage: NSImage = {
-    let image = NSImage(size: CGSize(width: 16, height: 16), flipped: true) { _ in
-        let note = NSBezierPath()
-        note.move(to: CGPoint(x: 12, y: 1.5))
-        note.line(to: CGPoint(x: 4, y: 1.5))
-        note.curve(to: CGPoint(x: 2, y: 3.5), controlPoint1: CGPoint(x: 2.9, y: 1.5), controlPoint2: CGPoint(x: 2, y: 2.4))
-        note.line(to: CGPoint(x: 2, y: 12.5))
-        note.curve(to: CGPoint(x: 4, y: 14.5), controlPoint1: CGPoint(x: 2, y: 13.6), controlPoint2: CGPoint(x: 2.9, y: 14.5))
-        note.line(to: CGPoint(x: 9.5, y: 14.5))
-        note.line(to: CGPoint(x: 14, y: 10))
-        note.line(to: CGPoint(x: 14, y: 3.5))
-        note.curve(to: CGPoint(x: 12, y: 1.5), controlPoint1: CGPoint(x: 14, y: 2.4), controlPoint2: CGPoint(x: 13.1, y: 1.5))
-        note.close()
-        note.move(to: CGPoint(x: 9.5, y: 14.5))
-        note.line(to: CGPoint(x: 9.5, y: 11))
-        note.curve(to: CGPoint(x: 10.5, y: 10), controlPoint1: CGPoint(x: 9.5, y: 10.4), controlPoint2: CGPoint(x: 9.9, y: 10))
-        note.line(to: CGPoint(x: 14, y: 10))
-        note.lineWidth = 1.4
-        note.lineJoinStyle = .round
-        NSColor.black.setStroke()
-        note.stroke()
-        return true
+// AppKit desaturates the selected segment when a desktop panel isn't key.
+// Keep its keyboard, tracking and accessibility behavior, drawing only the two faces.
+private final class ViewPicker: NSSegmentedControl {
+    var accent = NSColor.controlAccentColor { didSet { needsDisplay = true } }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.labelColor.withAlphaComponent(0.09).setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
+        let width = bounds.width / 2
+        for index in 0..<segmentCount {
+            let selected = selectedSegment == index
+            let rect = NSRect(x: CGFloat(index) * width, y: 0, width: width, height: bounds.height)
+            var ink = NSColor.labelColor
+            if selected {
+                accent.setFill()
+                NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6).fill()
+                ink = ModuleBackground.Color(accent)?.prefersLightText == true ? .white : .black
+            }
+            guard let image = image(forSegment: index)?.withSymbolConfiguration(.init(paletteColors: [ink])) else { continue }
+            let origin = NSPoint(x: rect.midX - image.size.width / 2, y: rect.midY - image.size.height / 2)
+            image.draw(in: NSRect(origin: origin, size: image.size), from: .zero, operation: .sourceOver,
+                       fraction: 1, respectFlipped: true, hints: nil)
+        }
     }
-    image.isTemplate = true
-    return image
-}()
+}
 
 private final class PanelButton: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 private final class PanelHandle: NSView {
-    let imageView: NSImageView?
     var doubleClick: (() -> Void)?
     var positionLocked = false
-    private weak var trackingWindow: NSWindow?
-    private var startingFrame = CGRect.zero
-    private var startingMouse = CGPoint.zero
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    init(symbol: String? = nil) {
-        imageView = symbol.map { NSImageView(image: symbolImage($0)) }
-        super.init(frame: .zero)
-        if let imageView {
-            imageView.frame = NSRect(x: 6, y: 6, width: 14, height: 14)
-            imageView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
-            imageView.contentTintColor = .labelColor
-            addSubview(imageView)
-            toolTip = "Resize module"
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2, let doubleClick { doubleClick(); return }
+        if !positionLocked { window?.performDrag(with: event) }
+    }
+}
+
+enum ModuleCorner: CaseIterable {
+    case topLeft, topRight, bottomLeft, bottomRight
+
+    var left: Bool { self == .topLeft || self == .bottomLeft }
+    var top: Bool { self == .topLeft || self == .topRight }
+
+    func resized(_ frame: CGRect, delta: CGPoint, minimum: CGSize, within bounds: CGRect) -> CGRect {
+        let width = frame.width + (left ? -delta.x : delta.x)
+        let height = frame.height + (top ? delta.y : -delta.y)
+        let limitX = left ? frame.maxX - bounds.minX : bounds.maxX - frame.minX
+        let limitY = top ? bounds.maxY - frame.minY : frame.maxY - bounds.minY
+        let w = max(minimum.width, min(width, max(frame.width, limitX)))
+        let h = max(minimum.height, min(height, max(frame.height, limitY)))
+        return CGRect(x: left ? frame.maxX - w : frame.minX, y: top ? frame.minY : frame.maxY - h,
+                      width: w, height: h)
+    }
+
+    @MainActor var cursor: NSCursor {
+        if #available(macOS 15, *) {
+            let position: NSCursor.FrameResizePosition
+            switch self {
+            case .topLeft: position = .topLeft
+            case .topRight: position = .topRight
+            case .bottomLeft: position = .bottomLeft
+            case .bottomRight: position = .bottomRight
+            }
+            return .frameResize(position: position, directions: .all)
         }
+        let symbol = left == top ? "arrow.up.left.and.down.right" : "arrow.up.right.and.down.left"
+        let image = symbolImage(symbol).withSymbolConfiguration(.init(pointSize: 15, weight: .bold)) ?? symbolImage(symbol)
+        return NSCursor(image: image, hotSpot: CGPoint(x: image.size.width / 2, y: image.size.height / 2))
+    }
+}
+
+private final class CornerHandle: NSView {
+    let corner: ModuleCorner
+    private lazy var cursor = corner.cursor
+    private var drag: (frame: CGRect, mouse: CGPoint, limits: CGRect)?
+
+    init(_ corner: ModuleCorner) {
+        self.corner = corner
+        super.init(frame: .zero)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.cursorUpdate, .activeAlways, .inVisibleRect],
+                                       owner: self, userInfo: nil))
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: cursor) }
+    override func cursorUpdate(with event: NSEvent) { cursor.set() }
 
     override func mouseDown(with event: NSEvent) {
-        if event.clickCount == 2, let doubleClick { doubleClick(); return }
-        guard !positionLocked, let window else { return }
-        guard imageView != nil else {
-            window.performDrag(with: event)
-            return
-        }
-        trackingWindow = window
-        startingFrame = window.frame
-        startingMouse = NSEvent.mouseLocation
+        guard let window, !isHidden else { return }
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? window.screen
+        drag = (window.frame, mouse, screen?.visibleFrame ?? window.frame.insetBy(dx: -500, dy: -500))
+        cursor.set()
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let window = trackingWindow else { return }
+        guard let window, let drag, !isHidden else { return }
         let mouse = NSEvent.mouseLocation
-        let bounds = window.screen?.visibleFrame ?? startingFrame.insetBy(dx: -500, dy: -500)
-        let width = max(window.minSize.width, min(bounds.maxX - startingFrame.minX,
-                                                 startingFrame.width + mouse.x - startingMouse.x))
-        let height = max(window.minSize.height, min(startingFrame.maxY - bounds.minY,
-                                                   startingFrame.height - mouse.y + startingMouse.y))
-        window.setFrame(CGRect(x: startingFrame.minX, y: startingFrame.maxY - height,
-                               width: width, height: height), display: true)
+        let delta = CGPoint(x: mouse.x - drag.mouse.x, y: mouse.y - drag.mouse.y)
+        let frame = corner.resized(drag.frame, delta: delta, minimum: window.minSize, within: drag.limits)
+        if window.frame != frame { window.setFrame(frame, display: true) }
+        cursor.set()
     }
 
-    override func mouseUp(with event: NSEvent) { trackingWindow = nil }
+    override func mouseUp(with event: NSEvent) {
+        drag = nil
+        window?.invalidateCursorRects(for: self)
+    }
 }
 
 private final class FileRow: NSTableRowView {
-    var ink = NSColor.labelColor
-    var native = false
     var alternate = false
-    override var interiorBackgroundStyle: NSView.BackgroundStyle { native && isSelected ? .emphasized : .normal }
+    var accent = NSColor.controlAccentColor
+    override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
 
     override func drawBackground(in dirtyRect: NSRect) {
-        if native && alternate {
+        if alternate {
             NSColor.labelColor.withAlphaComponent(0.045).setFill()
             NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 0), xRadius: 6, yRadius: 6).fill()
         } else {
@@ -109,12 +144,9 @@ private final class FileRow: NSTableRowView {
     override func drawSelection(in dirtyRect: NSRect) {
         guard isSelected, selectionHighlightStyle != .none else { return }
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 6, yRadius: 6)
-        if native {
-            NSColor.controlAccentColor.setFill()
-            shape.fill()
-            return
-        }
-        ink.setStroke()
+        accent.withAlphaComponent(0.15).setFill()
+        shape.fill()
+        accent.setStroke()
         shape.lineWidth = 2
         shape.stroke()
     }
@@ -237,6 +269,7 @@ private final class FileGrid: NSCollectionView {
 }
 
 private final class FileListHeader: NSTableHeaderView {
+    var bandColor: NSColor = .windowBackgroundColor { didSet { needsDisplay = true } }
     var sort: ((String) -> Void)?
     var order: String? { didSet { needsDisplay = true } }
     var descending = false { didSet { needsDisplay = true } }
@@ -253,6 +286,9 @@ private final class FileListHeader: NSTableHeaderView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let tableView else { return }
+        // Cover rows passing under the pinned headings, even on transparent panels.
+        bandColor.withAlphaComponent(1).setFill()
+        bounds.fill()
         let file = tableView.rect(ofColumn: 0)
         let size = tableView.rect(ofColumn: 1)
         let style: [NSAttributedString.Key: Any] = [
@@ -271,16 +307,6 @@ private final class FileListHeader: NSTableHeaderView {
 }
 
 private final class FileListCell: NSTableCellView {
-    var native = false
-    override var backgroundStyle: NSView.BackgroundStyle {
-        didSet {
-            guard native else { return }
-            let selected = backgroundStyle == .emphasized
-            textField?.textColor = selected ? .white : .labelColor
-            date.textColor = selected ? .white : .secondaryLabelColor
-            bytes.textColor = date.textColor
-        }
-    }
     static let dateThreshold: CGFloat = 308
     var isSize = false
     var iconSize: CGFloat = 0
@@ -302,7 +328,8 @@ private final class FileListCell: NSTableCellView {
         refresh(url)
         let label = isSize ? bytes : date
         label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-        label.textColor = color.withAlphaComponent(0.8)
+        label.textColor = color
+        label.alphaValue = 0.82
         label.alignment = .right
         label.lineBreakMode = .byTruncatingTail
         addSubview(label)
@@ -335,7 +362,14 @@ private final class DropMessage: NSTextField {
 }
 
 private final class DropArea: NSView {
-    var native = false { didSet { updateOutline() } }
+    // Extend the pinned heading through the scroll view insets. The pane clips
+    // both the heading and its backing to the same rounded corners.
+    private let headingBacking = CALayer()
+    var headingHeight: CGFloat = 0 {
+        didSet { if oldValue != headingHeight { updateOutline() } }
+    }
+
+    var bandColor = NSColor.windowBackgroundColor { didSet { updateOutline() } }
     var accent = NSColor.systemIndigo
     var acceptsItems = true
     var onDrop: (([URL], URL?) -> Bool)?
@@ -379,6 +413,7 @@ private final class DropArea: NSView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         wantsLayer = true
+        layer?.addSublayer(headingBacking)
         outline.fillColor = nil
         outline.lineWidth = 1.5
         outline.lineDashPattern = [5, 4]
@@ -438,10 +473,16 @@ private final class DropArea: NSView {
         outline.path = CGPath(roundedRect: bounds.insetBy(dx: 1, dy: 1),
                               cornerWidth: 12, cornerHeight: 12, transform: nil)
         outline.fillColor = dragging ? accent.withAlphaComponent(0.09).cgColor : nil
-        let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        layer?.backgroundColor = native ? NSColor.white.withAlphaComponent(dark ? 0.11 : 0.56).cgColor : nil
-        layer?.cornerRadius = native ? 14 : 0
-        outline.strokeColor = native && !dragging ? nil : (dragging ? accent : .separatorColor).cgColor
+        layer?.backgroundColor = MacGlassView.cardFill(for: effectiveAppearance).cgColor
+        layer?.cornerRadius = 14
+        layer?.cornerCurve = .continuous
+        headingBacking.isHidden = headingHeight == 0
+        headingBacking.frame = CGRect(x: 0, y: bounds.height - headingHeight,
+                                      width: bounds.width, height: headingHeight)
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            headingBacking.backgroundColor = bandColor.cgColor
+        }
+        outline.strokeColor = dragging ? accent.cgColor : nil
         outline.zPosition = 1
         CATransaction.commit()
     }
@@ -465,8 +506,8 @@ private final class DropArea: NSView {
         folder = target?.0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        highlight.fillColor = NSColor.controlAccentColor.withAlphaComponent(0.16).cgColor
-        highlight.strokeColor = NSColor.controlAccentColor.cgColor
+        highlight.fillColor = accent.withAlphaComponent(0.15).cgColor
+        highlight.strokeColor = accent.cgColor
         highlight.path = target.map { CGPath(roundedRect: $0.1.insetBy(dx: 2, dy: 2),
                                                cornerWidth: 7, cornerHeight: 7, transform: nil) }
         CATransaction.commit()
@@ -542,12 +583,13 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private var noticeBatch: UUID?
     private var noticeTimer: Timer?
     private let scroll = NSScrollView()
+    private let listTopInset: CGFloat = 4
     private let table = FileTable()
     private let grid = FileGrid()
     private let thumbnailLayout = NSCollectionViewFlowLayout()
     private let freeIconLayout = FreeIconLayout()
     private let gridScroll = NSScrollView()
-    private let viewToggle = PanelButton()
+    private let viewPicker = ViewPicker()
     private let more = PanelButton()
     private let addTab = PanelButton()
     private let header = PanelHandle()
@@ -556,7 +598,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private lazy var addTabWidth = addTab.widthAnchor.constraint(equalToConstant: 0)
     private lazy var headerTop = header.topAnchor.constraint(equalTo: dividerTabs.bottomAnchor, constant: 5)
     private lazy var headerHeight = header.heightAnchor.constraint(equalToConstant: 36)
-    private let resize = PanelHandle(symbol: "arrow.up.left.and.arrow.down.right")
+    private let corners = ModuleCorner.allCases.map { CornerHandle($0) }
     private let surface = ModuleSurface()
     private var bodyBottom: NSLayoutConstraint!
     private var appearanceEditor: ModuleAppearanceEditor?
@@ -601,10 +643,11 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         panel.delegate = self
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         panel.hidesOnDeactivate = false
+        panel.animationBehavior = .none
         panel.acceptsMouseMovedEvents = true
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = false
+        panel.hasShadow = true
         panel.isReleasedWhenClosed = false
         panel.minSize = NSSize(width: 224, height: 160)
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
@@ -626,10 +669,10 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         updatePositionLock()
         headerIcon.contentTintColor = .labelColor
         title.textColor = .labelColor
-        title.font = .systemFont(ofSize: 15, weight: .semibold)
+        title.font = .systemFont(ofSize: 16, weight: .semibold)
         title.lineBreakMode = .byTruncatingTail
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        more.image = symbolImage("ellipsis", description: "Module options")
+        more.image = symbolImage("ellipsis.circle", description: "Module options")
         more.target = self
         more.action = #selector(showModuleMenu(_:))
         more.isBordered = false
@@ -643,15 +686,22 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         addTab.toolTip = "Add Module to Stack"
         addTab.setAccessibilityLabel("Add Module to Stack")
         header.doubleClick = { [weak self] in self?.toggleCollapsed() }
-        viewToggle.target = self
-        viewToggle.action = #selector(toggleView)
-        viewToggle.isBordered = false
-        viewToggle.imagePosition = .imageOnly
+        viewPicker.segmentCount = 2
+        viewPicker.trackingMode = .selectOne
+        viewPicker.segmentStyle = .rounded
+        for (index, name) in ["list.bullet", "square.grid.2x2"].enumerated() {
+            let label = index == 0 ? "List view" : "Thumbnail view"
+            viewPicker.setImage(symbolImage(name, description: label), forSegment: index)
+            viewPicker.setToolTip(label, forSegment: index)
+            viewPicker.setWidth(31, forSegment: index)
+        }
+        viewPicker.target = self
+        viewPicker.action = #selector(pickView)
         scratchpadButton.target = self
         scratchpadButton.action = #selector(toggleScratchpad)
         scratchpadButton.isBordered = false
         scratchpadButton.imagePosition = .imageOnly
-        scratchpadButton.image = stickyNoteImage
+        scratchpadButton.image = symbolImage("sidebar.right")
         scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)
         scratchpad.load(module.scratchpad?.note ?? ScratchpadNote())
         scratchpad.onColorChange = { [weak self] color in
@@ -776,7 +826,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         dividerTabs.isHidden = true
         dividerTabs.onMove = { [weak self] in self?.onMoveTab?($0, $1) }
         dividerTabs.onSelect = { [weak self] in self?.onSelectTab?($0) }
-        for view in [dividerTabs, header, body, count, linkedLabel, folderPath, linkedCount, resize] as [NSView] { surface.addSubview(view) }
+        for view in [dividerTabs, header, body, count, linkedLabel, folderPath, linkedCount] as [NSView] { surface.addSubview(view) }
         for view in [folderBar, dropArea, divider, scratchpad] as [NSView] { body.addSubview(view) }
         folderBar.orientation = .horizontal
         folderBar.alignment = .centerY
@@ -791,7 +841,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         folderBack.target = self
         folderBack.action = #selector(goToParentFolder)
         folderBar.isHidden = true
-        for view in [headerIcon, title, viewToggle, scratchpadButton, addTab, more] as [NSView] { header.addSubview(view) }
+        for view in [headerIcon, title, viewPicker, scratchpadButton, addTab, more] as [NSView] { header.addSubview(view) }
         dropArea.menu = fileMenu(at: -1)
         empty.menu = fileMenu(at: -1)
         dropLabel.menu = fileMenu(at: -1)
@@ -805,16 +855,16 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         dropArea.installMessage()
         installMoveNotice()
         dropArea.layer?.masksToBounds = true
-        for view in [dividerTabs, header, headerIcon, title, viewToggle, scratchpadButton, addTab, more, body,
-                     folderBar, dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, resize, scroll, gridScroll, empty] as [NSView] {
+        for view in [dividerTabs, header, headerIcon, title, viewPicker, scratchpadButton, addTab, more, body,
+                     folderBar, dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, scroll, gridScroll, empty] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         bodyBottom = body.bottomAnchor.constraint(equalTo:surface.bottomAnchor,constant:-footerHeight)
         bodyBottom.priority = .init(999)
         NSLayoutConstraint.activate([
             dividerTabs.topAnchor.constraint(equalTo: surface.topAnchor),
-            dividerTabs.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 14),
-            dividerTabs.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -14),
+            dividerTabs.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+            dividerTabs.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
             dividerTabsHeight,
             headerTop,
             header.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 13),
@@ -825,16 +875,14 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             headerIcon.widthAnchor.constraint(equalToConstant: 16),
             headerIcon.heightAnchor.constraint(equalToConstant: 16),
             title.leadingAnchor.constraint(equalTo: headerIcon.trailingAnchor, constant: 8),
-            title.trailingAnchor.constraint(lessThanOrEqualTo: viewToggle.leadingAnchor, constant: -6),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: viewPicker.leadingAnchor, constant: -6),
             title.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            viewToggle.trailingAnchor.constraint(equalTo: scratchpadButton.leadingAnchor, constant: -2),
+            viewPicker.trailingAnchor.constraint(equalTo: scratchpadButton.leadingAnchor, constant: -8),
+            viewPicker.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             scratchpadButton.trailingAnchor.constraint(equalTo: addTab.leadingAnchor, constant: -2),
             scratchpadButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             scratchpadButton.widthAnchor.constraint(equalToConstant: 27),
             scratchpadButton.heightAnchor.constraint(equalToConstant: 27),
-            viewToggle.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            viewToggle.widthAnchor.constraint(equalToConstant: 27),
-            viewToggle.heightAnchor.constraint(equalToConstant: 27),
             addTab.trailingAnchor.constraint(equalTo: more.leadingAnchor),
             addTab.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             addTabWidth,
@@ -853,7 +901,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             folderBarHeight,
             folderBarBottomGap,
             dropArea.leadingAnchor.constraint(equalTo: body.leadingAnchor),
-            scroll.topAnchor.constraint(equalTo: dropArea.topAnchor, constant: 4),
+            scroll.topAnchor.constraint(equalTo: dropArea.topAnchor, constant: listTopInset),
             scroll.bottomAnchor.constraint(equalTo: dropArea.bottomAnchor, constant: -4),
             scroll.leadingAnchor.constraint(equalTo: dropArea.leadingAnchor, constant: 5),
             scroll.trailingAnchor.constraint(equalTo: dropArea.trailingAnchor, constant: -5),
@@ -866,22 +914,30 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             dropLabel.widthAnchor.constraint(lessThanOrEqualTo: dropArea.widthAnchor, constant: -12),
             dropNote.widthAnchor.constraint(lessThanOrEqualTo: dropArea.widthAnchor, constant: -12),
             count.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 15),
-            count.trailingAnchor.constraint(lessThanOrEqualTo: resize.leadingAnchor, constant: -4),
+            count.trailingAnchor.constraint(lessThanOrEqualTo: surface.trailingAnchor, constant: -20),
             count.centerYAnchor.constraint(equalTo: surface.bottomAnchor, constant: -footerHeight / 2),
             linkedLabel.leadingAnchor.constraint(equalTo: count.leadingAnchor),
             linkedLabel.centerYAnchor.constraint(equalTo: count.centerYAnchor),
             folderPath.leadingAnchor.constraint(equalTo: linkedLabel.trailingAnchor, constant: 4),
             folderPath.trailingAnchor.constraint(lessThanOrEqualTo: linkedCount.leadingAnchor, constant: -8),
             folderPathWidth,
-            linkedCount.trailingAnchor.constraint(equalTo: resize.leadingAnchor, constant: -4),
+            linkedCount.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -20),
             linkedCount.centerYAnchor.constraint(equalTo: count.centerYAnchor),
             folderPath.centerYAnchor.constraint(equalTo: count.centerYAnchor),
-            folderPath.heightAnchor.constraint(equalToConstant: 16),
-            resize.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -6),
-            resize.centerYAnchor.constraint(equalTo: count.centerYAnchor),
-            resize.widthAnchor.constraint(equalToConstant: 26),
-            resize.heightAnchor.constraint(equalToConstant: 26)
+            folderPath.heightAnchor.constraint(equalToConstant: 16)
         ])
+        for handle in corners {
+            handle.translatesAutoresizingMaskIntoConstraints = false
+            surface.addSubview(handle)
+            NSLayoutConstraint.activate([
+                handle.widthAnchor.constraint(equalToConstant: 17),
+                handle.heightAnchor.constraint(equalToConstant: 17),
+                handle.corner.left ? handle.leadingAnchor.constraint(equalTo: surface.leadingAnchor)
+                    : handle.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+                handle.corner.top ? handle.topAnchor.constraint(equalTo: surface.topAnchor)
+                    : handle.bottomAnchor.constraint(equalTo: surface.bottomAnchor)
+            ])
+        }
         scratchpadLayouts = [
             .closed: [
                 dropArea.trailingAnchor.constraint(equalTo: body.trailingAnchor),
@@ -949,7 +1005,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         divider.isHidden = !state.isOpen
         divider.sideBySide = layout == .beside
         let label = state.isOpen ? "Hide Scratchpad" : "Show Scratchpad"
-        scratchpadButton.contentTintColor = theme?.textColor ?? (state.isOpen ? (theme == .macOS ? .controlAccentColor : .labelColor) : .secondaryLabelColor)
+        scratchpadButton.contentTintColor = state.isOpen ? (theme?.accent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
         scratchpadButton.toolTip = label
         scratchpadButton.setAccessibilityLabel(label)
     }
@@ -995,7 +1051,6 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         module.frame = soloFrame
         dividerTabs.isHidden = membership == nil
         dividerTabsHeight.constant = membership == nil ? 0 : DividerTabs.height
-        surface.tabStripHeight = dividerTabsHeight.constant
         dividerTabs.show(tabs)
         addTab.isHidden = membership == nil
         addTabWidth.constant = membership == nil ? 0 : 29
@@ -1015,6 +1070,18 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         updatingStackFrame = false
         updatePositionLock()
         updateScratchpadLayout()
+    }
+
+    func presentTab(replacing previous: ModulePanelController) {
+        previous.closeAppearanceEditor()
+        previous.panel.dismissQuickLook()
+        surface.layoutSubtreeIfNeeded()
+        dividerTabs.matchViewport(of: previous.dividerTabs)
+        // Draw and order the incoming panel before retiring the old one, at the same z-order.
+        panel.display()
+        panel.order(.above, relativeTo: previous.panel.windowNumber)
+        panel.makeKey()
+        previous.panel.orderOut(nil)
     }
 
     func restorePlacement(_ placement:DesktopModule) {
@@ -1039,7 +1106,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         // Keep the hidden folder and scratchpad from setting the window's minimum height.
         bodyBottom.priority = closed ? .defaultLow : .init(999)
         moduleBody.isHidden = closed
-        resize.isHidden = closed
+        updatePositionLock()
         count.isHidden = closed || module.linkedFolder != nil
         for view in [linkedLabel, linkedCount, folderPath] as [NSView] { view.isHidden = closed || module.linkedFolder == nil }
         if panel.frame != frame { panel.setFrame(frame,display:true) }
@@ -1064,9 +1131,11 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     private func updatePositionLock() {
         let locked = positionLocked
         header.positionLocked = locked
-        resize.positionLocked = locked
-        resize.toolTip = locked ? "Module position is locked" : "Resize module"
-        resize.imageView?.alphaValue = locked ? 0.4 : 1
+        dividerTabs.positionLocked = locked
+        for handle in corners {
+            handle.isHidden = locked || module.collapsed == true
+            panel.invalidateCursorRects(for: handle)
+        }
     }
 
     @objc private func togglePositionLock() {
@@ -1114,8 +1183,22 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         panel.makeKey()
         panel.makeFirstResponder(usesListView ? table : grid)
     }
+
     private var theme: ModuleTheme? { module.background?.theme }
     private var ink: NSColor { theme?.textColor ?? .labelColor }
+
+    private func updateColumnColor() {
+        let fill: NSColor
+        if theme?.isMac == true {
+            fill = MacGlassView.columnFill
+        } else if let base = module.background?.color {
+            fill = base.appKitColor.blended(withFraction: base.prefersLightText ? 0.10 : 0.50, of: .white) ?? base.appKitColor
+        } else {
+            fill = .windowBackgroundColor
+        }
+        dropArea.bandColor = fill
+        (table.headerView as? FileListHeader)?.bandColor = fill
+    }
 
     private func applyTheme() {
         let secondary = theme?.textColor ?? .secondaryLabelColor
@@ -1127,21 +1210,22 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         linkedCount.textColor = secondary
         linkedLabel.textColor = ink
         (table.headerView as? FileListHeader)?.ink = ink
+        updateColumnColor()
         dropLabel.textColor = ink
         dropNote.textColor = secondary
-        dropIcon.contentTintColor = theme?.textColor ?? dropArea.accent
-        let native = theme == .macOS
-        panel.hasShadow = native
-        dropArea.native = native
-        title.font = .systemFont(ofSize: native ? 16 : 15, weight: .semibold)
-        more.image = symbolImage(native ? "ellipsis.circle" : "ellipsis", description: "Module options")
-        headerIcon.contentTintColor = native ? .controlAccentColor : ink
-        viewToggle.contentTintColor = theme?.textColor
+        dropArea.accent = theme?.accent ?? moduleColors[module.color % moduleColors.count]
+        dropIcon.contentTintColor = dropArea.accent
+        viewPicker.accent = theme?.accent ?? .controlAccentColor
+        viewPicker.selectedSegment = usesListView ? 0 : 1
+        headerIcon.contentTintColor = theme?.accent ?? ink
         more.contentTintColor = theme?.textColor
         addTab.contentTintColor = ink
-        resize.imageView?.contentTintColor = ink
-        scratchpadButton.contentTintColor = theme?.textColor ?? (module.scratchpad?.isOpen == true ? (native ? .controlAccentColor : .labelColor) : .secondaryLabelColor)
+        scratchpadButton.contentTintColor = module.scratchpad?.isOpen == true ? (theme?.accent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
         scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)
+    }
+
+    @objc private func pickView() {
+        if (viewPicker.selectedSegment == 0) != usesListView { toggleView() }
     }
 
     @objc private func toggleView() {
@@ -1154,12 +1238,14 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
     }
 
     private func updateViewMode() {
-        let action = usesListView ? "Switch to thumbnail view" : "Switch to list view"
-        viewToggle.image = symbolImage(usesListView ? "square.grid.2x2" : "list.bullet", description: action)
-        viewToggle.setAccessibilityLabel(action)
-        viewToggle.toolTip = action
+        viewPicker.selectedSegment = usesListView ? 0 : 1
+        updateFileVisibility()
+    }
+
+    private func updateFileVisibility() {
         scroll.isHidden = displayedURLs.isEmpty || !usesListView
         gridScroll.isHidden = displayedURLs.isEmpty || usesListView
+        dropArea.headingHeight = scroll.isHidden ? 0 : listTopInset + (table.headerView?.frame.height ?? 0)
     }
 
     private func update() {
@@ -1190,6 +1276,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             for index in 0..<table.numberOfColumns {
                 let cell = table.view(atColumn: index, row: row, makeIfNecessary: false) as? FileListCell
                 cell?.refresh(displayedURLs[row])
+                (cell?.imageView as? FilePreviewView)?.show(displayedURLs[row], scale: panel.backingScaleFactor)
             }
         }
     }
@@ -1360,8 +1447,7 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
             grid.reloadData()
             selectItems(selection)
         }
-        scroll.isHidden = urls.isEmpty || !usesListView
-        gridScroll.isHidden = urls.isEmpty || usesListView
+        updateFileVisibility()
     }
 
     private func updateEmptyState() {
@@ -1657,21 +1743,20 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         let fileRow = FileRow()
-        fileRow.native = theme == .macOS
+        fileRow.accent = theme?.accent ?? .controlAccentColor
         fileRow.alternate = !row.isMultiple(of: 2)
-        fileRow.ink = ink
         return fileRow
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let url = displayedURLs[row]
         let cell = FileListCell()
-        cell.native = theme == .macOS
         cell.isSize = tableColumn?.identifier.rawValue == "size"
         cell.configure(url, color: ink)
         if cell.isSize { return cell }
-        let image = NSWorkspace.shared.icon(forFile: url.path)
-        let icon = NSImageView(image: image)
+        let icon = FilePreviewView()
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.show(url, scale: panel.backingScaleFactor)
         let iconSize = module.iconSize.listIconSize
         let name = NSTextField(labelWithString: FileManager.default.displayName(atPath: url.path))
         name.lineBreakMode = .byTruncatingMiddle
@@ -2121,6 +2206,9 @@ final class ModulePanelController: NSObject, NSWindowDelegate, NSTableViewDataSo
         if module.background != savedBackground {
             module.background = savedBackground
             surface.applyBackground(background)
+            if !themeChanged, theme == nil {
+                updateColumnColor()
+            }
         }
         if themeChanged {
             let selection = selectedItems

@@ -48,6 +48,8 @@ struct SoundStrip: View {
   let sample: Bool
   let playing: Bool
   var atRest = false
+  // Only the spectrum and scope need a fixed width. The fallback bars size like Music.
+  var stripWidth: CGFloat? = nil
   @ObservedObject private var meter = LiveMeter.shared
   @Environment(\.accessibilityReduceMotion) private var reduced
   @AppStorage("IslandMotion") private var motion = true
@@ -59,10 +61,11 @@ struct SoundStrip: View {
           .help("Enable recording access in Island settings for live audio.")
       } else {
         IslandWaveform(playing: playing)
+          .fixedSize(horizontal: true, vertical: false)
           .accessibilityElement().accessibilityLabel("Playback animation, live audio unavailable")
       }
     } else {
-      strip
+      strip.frame(width: stripWidth)
     }
   }
 

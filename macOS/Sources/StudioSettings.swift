@@ -57,6 +57,14 @@ enum StudioColor {
 }
 
 enum StudioSettings {
+    static func migrateRetiredTheme(in defaults: UserDefaults) {
+        let keys = [IslandTheme.key, "NightSurface", "NewTheme"] +
+            IslandDashboardModule.allCases.map { "Surface." + $0.rawValue }
+        for key in keys where defaults.string(forKey: key) == "Graphite" {
+            defaults.set(IslandTheme.macOSDark.rawValue, forKey: key)
+        }
+    }
+
     static let defaultCornerRadius = 30.0
 
     static func effective(_ base: IslandTheme, at date: Date) -> IslandTheme {
@@ -66,7 +74,7 @@ enum StudioSettings {
         let day = (d.object(forKey: "DayHour") as? Int) ?? 7
         let night = (d.object(forKey: "NightHour") as? Int) ?? 19
         let light = day <= night ? hour >= day && hour < night : hour >= day || hour < night
-        return light ? base : IslandTheme(rawValue: d.string(forKey: "NightSurface") ?? "") ?? .graphite
+        return light ? base : IslandTheme(rawValue: d.string(forKey: "NightSurface") ?? "") ?? .macOSDark
     }
     static func rotated(_ style: IslandRestStyle, at date: Date) -> IslandRestStyle {
         let d = UserDefaults.standard
@@ -110,7 +118,7 @@ struct StudioAppearance: View {
     @AppStorage("StudioCorner") var corner = StudioSettings.defaultCornerRadius
     @AppStorage("StudioGlass") var glass = 1.0
     @AppStorage("AutoSurface") var automatic = false
-    @AppStorage("NightSurface") var night = IslandTheme.graphite
+    @AppStorage("NightSurface") var night = IslandTheme.macOSDark
     @AppStorage("DayHour") var dayHour = 7
     @AppStorage("NightHour") var nightHour = 19
     @AppStorage("StudioStart") var start = 0x13385e

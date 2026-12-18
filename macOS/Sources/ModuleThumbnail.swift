@@ -5,13 +5,13 @@ final class ModuleSurface: NSView {
     private var background = ModuleBackground()
     private var glass: MacGlassView?
     private let backdrop = CALayer()
-    private let outline = CALayer()
     private let gradient = CAGradientLayer()
     private let pattern = CAShapeLayer()
     private let photo = CALayer()
     var onResize: ((CGSize) -> Void)?
-    var tabStripHeight: CGFloat = 0 {
-        didSet { if oldValue != tabStripHeight { needsDisplay = true } }
+    override func layout() {
+        super.layout()
+        glass?.frame = bounds
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -27,25 +27,20 @@ final class ModuleSurface: NSView {
             photo.contents = settings.imageData.flatMap { NSBitmapImageRep(data: $0)?.cgImage }
         }
         background = settings
-        let native = settings.theme == .macOS
+        let native = settings.theme?.isMac == true
         if native {
             if glass == nil {
                 let effect = MacGlassView(frame: bounds)
-                effect.autoresizingMask = [.width, .height]
-                effect.layer?.cornerRadius = 22
-                effect.layer?.cornerCurve = .continuous
-                effect.layer?.masksToBounds = true
-                effect.layer?.borderWidth = 0.75
-                effect.layer?.borderColor = NSColor.white.withAlphaComponent(0.36).cgColor
                 addSubview(effect, positioned: .below, relativeTo: nil)
                 glass = effect
+                needsLayout = true
             }
             glass?.alphaValue = settings.opacity
         } else {
             glass?.removeFromSuperview()
             glass = nil
         }
-        appearance = native ? nil : settings.color.flatMap { NSAppearance(named: $0.prefersLightText ? .darkAqua : .aqua) }
+        appearance = settings.theme == .macOSDark ? NSAppearance(named: .darkAqua) : native ? nil : settings.color.flatMap { NSAppearance(named: $0.prefersLightText ? .darkAqua : .aqua) }
         needsDisplay = true
     }
 
@@ -56,22 +51,20 @@ final class ModuleSurface: NSView {
         guard let layer else { return }
         if backdrop.superlayer == nil {
             layer.insertSublayer(backdrop, at: 0)
-            layer.insertSublayer(outline, above: backdrop)
+            layer.cornerRadius = 22
+            layer.cornerCurve = .continuous
+            layer.masksToBounds = true
             backdrop.addSublayer(gradient)
             backdrop.addSublayer(pattern)
             backdrop.addSublayer(photo)
             photo.contentsGravity = .resizeAspectFill
             photo.opacity = 0.48
-            backdrop.masksToBounds = true
             backdrop.allowsGroupOpacity = true
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         backdrop.isHidden = glass != nil
-        outline.isHidden = glass != nil
-        var body = layer.bounds
-        body.size.height = max(0, body.height - tabStripHeight)
-        backdrop.frame = body
+        backdrop.frame = layer.bounds
         gradient.frame = backdrop.bounds
         pattern.frame = backdrop.bounds
         photo.frame = backdrop.bounds
@@ -115,14 +108,6 @@ final class ModuleSurface: NSView {
             pattern.fillColor = (background.theme?.patternColor ?? shade.withAlphaComponent(pinstripes ? 0.12 : 0.19)).cgColor
             pattern.isHidden = false
         }
-        let border = NSColor.separatorColor
-        outline.frame = body
-        outline.borderColor = border.withAlphaComponent(border.alphaComponent * background.opacity).cgColor
-        outline.borderWidth = tabStripHeight == 0 ? 0.5 : 1
-        outline.cornerRadius = tabStripHeight == 0 ? 18 : 15
-        outline.cornerCurve = .continuous
-        backdrop.cornerRadius = outline.cornerRadius
-        backdrop.cornerCurve = .continuous
         CATransaction.commit()
     }
 
@@ -133,13 +118,12 @@ final class ModuleSurface: NSView {
 }
 
 private final class ThumbnailFrame: NSView {
-    var native = false
     var isSelected = false { didSet { needsDisplay = true } }
     var ink = NSColor.labelColor { didSet { needsDisplay = true } }
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = native && isSelected ? ink.withAlphaComponent(0.15).cgColor : nil
+        layer?.backgroundColor = isSelected ? ink.withAlphaComponent(0.15).cgColor : nil
         layer?.borderColor = isSelected ? ink.cgColor : nil
         layer?.borderWidth = isSelected ? 2 : 0
     }
@@ -152,20 +136,9 @@ private final class ThumbnailFrame: NSView {
 
 final class ModuleThumbnail: NSCollectionViewItem {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("module-thumbnail")
-    private static let maximumPreviewHeight = ModuleIconSize(ModuleIconSize.range.upperBound).previewHeight
-
-    private static let thumbnails: NSCache<NSString, NSImage> = {
-        let cache = NSCache<NSString, NSImage>()
-        cache.countLimit = 240
-        return cache
-    }()
-
-    private let preview = NSImageView()
+    private let preview = FilePreviewView()
     private lazy var previewHeight = preview.heightAnchor.constraint(equalToConstant: ModuleIconSize.standard.previewHeight)
     private let filename = NSTextField(labelWithString: "")
-    private var request: QLThumbnailGenerator.Request?
-    private var thumbnailKey: NSString?
-
     override func loadView() {
         view = ThumbnailFrame(frame: CGRect(origin: .zero, size: ModuleIconSize.standard.thumbnailSize))
         view.wantsLayer = true
@@ -203,15 +176,7 @@ final class ModuleThumbnail: NSCollectionViewItem {
 
     override func prepareForReuse() {
         super.prepareForReuse()
-        cancelThumbnail()
-        thumbnailKey = nil
-    }
-
-    deinit { cancelThumbnail() }
-
-    private func cancelThumbnail() {
-        if let request { QLThumbnailGenerator.shared.cancel(request) }
-        request = nil
+        preview.resetPreview()
     }
 
     func applySize(_ size: ModuleIconSize) {
@@ -223,26 +188,52 @@ final class ModuleThumbnail: NSCollectionViewItem {
         _ = view
         let ink = theme?.textColor ?? .labelColor
         filename.textColor = ink
-        (view as? ThumbnailFrame)?.native = theme == .macOS
-        (view as? ThumbnailFrame)?.ink = theme == .macOS ? .controlAccentColor : ink
+        (view as? ThumbnailFrame)?.ink = theme?.accent ?? .controlAccentColor
     }
 
     func show(_ url: URL, scale: CGFloat) {
         _ = view
         filename.stringValue = FileManager.default.displayName(atPath: url.path)
         view.toolTip = url.path
+        preview.show(url, scale: scale)
+    }
+}
+
+/// Both file views use the same Quick Look cache and show a system icon while loading.
+final class FilePreviewView: NSImageView {
+    private static let maximumPreviewHeight = ModuleIconSize(ModuleIconSize.range.upperBound).previewHeight
+
+    private static let thumbnails: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 240
+        return cache
+    }()
+
+    private var request: QLThumbnailGenerator.Request?
+    private var thumbnailKey: NSString?
+
+    deinit { if let request { QLThumbnailGenerator.shared.cancel(request) } }
+
+    func resetPreview() {
+        if let request { QLThumbnailGenerator.shared.cancel(request) }
+        request = nil
+        thumbnailKey = nil
+        image = nil
+    }
+
+    func show(_ url: URL, scale: CGFloat) {
         let metadata = try? url.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey, .fileSizeKey])
         let modified = metadata?.contentModificationDate?.timeIntervalSinceReferenceDate ?? 0
         let bytes = metadata?.fileSize ?? 0
         let key = "\(url.absoluteString)|\(scale)|\(modified)|\(bytes)" as NSString
         guard key != thumbnailKey else { return }
-        cancelThumbnail()
+        resetPreview()
         thumbnailKey = key
         if let cached = Self.thumbnails.object(forKey: key) {
-            preview.image = cached
+            image = cached
             return
         }
-        preview.image = NSWorkspace.shared.icon(forFile: url.path)
+        image = NSWorkspace.shared.icon(forFile: url.path)
         guard let metadata, metadata.isDirectory == false else { return }
         let size = CGSize(width: Self.maximumPreviewHeight, height: Self.maximumPreviewHeight)
         let request = QLThumbnailGenerator.Request(fileAt: url, size: size,
@@ -255,7 +246,7 @@ final class ModuleThumbnail: NSCollectionViewItem {
                 guard let representation else { return }
                 let image = representation.nsImage
                 Self.thumbnails.setObject(image, forKey: key)
-                self.preview.image = image
+                self.image = image
             }
         }
     }

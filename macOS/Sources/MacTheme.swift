@@ -3,12 +3,46 @@ import SwiftUI
 
 /// The effect sits beneath interactive content and must never intercept a drag.
 final class MacGlassView: NSVisualEffectView {
+    static let columnFill = NSColor(name: nil) { appearance in
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return ModuleBackground.Color(hex: dark ? 0x393647 : 0xf7f7f8).appKitColor
+    }
+
+    static func cardFill(for appearance: NSAppearance) -> NSColor {
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return NSColor.white.withAlphaComponent(dark ? 0.11 : 0.56)
+    }
+
     override init(frame: NSRect) {
         super.init(frame: frame)
-        material = .sidebar
+        material = .titlebar
         blendingMode = .behindWindow
         state = .active
         wantsLayer = true
+        sheen.startPoint = CGPoint(x: 0, y: 0)
+        sheen.endPoint = CGPoint(x: 1, y: 1)
+        layer?.addSublayer(sheen)
+        updateTint()
+    }
+
+    private let sheen = CAGradientLayer()
+
+    override func layout() {
+        super.layout()
+        sheen.frame = bounds
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateTint()
+    }
+
+    private func updateTint() {
+        let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let stops: [UInt32] = dark ? [0x34304f, 0x19172f, 0x34254a] : [0xf7f7f8, 0xe8e9ea, 0xf1f2f3]
+        sheen.colors = stops.map {
+            ModuleBackground.Color(hex: $0).appKitColor.withAlphaComponent(dark ? 0.70 : 0.78).cgColor
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
@@ -45,6 +79,7 @@ struct MacIslandGlass: NSViewRepresentable {
     func makeNSView(context: Context) -> MacGlassView { MacGlassView(frame: .zero) }
 
     func updateNSView(_ view: MacGlassView, context: Context) {
+        view.appearance = NSAppearance(named: context.environment.colorScheme == .dark ? .darkAqua : .aqua)
         view.outline = outline
     }
 }

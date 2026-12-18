@@ -10,8 +10,8 @@ Keep project files, shortcuts and a scratchpad together in a desktop panel. Stac
 
 | Platform | Build | First steps |
 | --- | --- | --- |
-| macOS 14 or later | **0.18.8** · Apple silicon and Intel | Open the Desktop Modules menu in the menu bar. Choose **New Module…** for a panel or **Add Dynamic Island** for the dashboard. |
-| Windows 11 preview | **0.9.2** · x64 and ARM64 | Extract the archive, run `DesktopModules.exe` and open the notification-area menu. Choose **Create Desktop Shortcut** for a launcher. |
+| macOS 14 or later | **0.19.2** · Apple silicon and Intel | Open the Desktop Modules menu in the menu bar. Choose **New Module…** for a panel or **Add Dynamic Island** for the dashboard. |
+| Windows 11 preview | **0.10.0** · x64 and ARM64 | Extract the archive, run `DesktopModules.exe` and open the notification-area menu. Choose **Create Desktop Shortcut** for a launcher. |
 
 To try a development build, open a successful [GitHub Actions run](https://github.com/mikeinspace/DesktopModules/actions/workflows/build.yml) and download the artifact for your platform. GitHub requires sign-in for artifact downloads. Local Mac builds use ad hoc signing by default. You can also [build from source](#build).
 
@@ -27,7 +27,8 @@ To try a development build, open a successful [GitHub Actions run](https://githu
 | Browse and move files | Double-click a linked subfolder. Use the breadcrumbs to go back. Drop on the centre of a folder when **Move into** appears. Drop near the edges to reorder. |
 | Check file details | Switch to list view for a separate **Size** column. Wider panels also show modification dates. Folders show a dash for size. |
 | Group projects | Choose **Stack With Module**, then drag tabs sideways to reorder. **Control+Tab** switches tabs. Each tab keeps its files, theme and notes. |
-| Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels, the system accent and automatic light and dark modes. Choose **Settings → Modules → Theme** to set the default for new panels. |
+| Change the palette | Choose **••• → Appearance… → Theme**. Pine and Merlot use dark backgrounds. Wisteria and Honey use light backgrounds. The Scratchpad follows the theme unless you choose a custom paper colour. |
+| Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels with slate accents in light mode and lavender in dark mode. Choose **Settings → Modules → Theme** to set the default for new panels. |
 | Keep notes handy | Open the scratchpad in the header. Add checklist items, drop in file links or use the colour wheel to change the paper. |
 | Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. |
 
@@ -44,7 +45,7 @@ Choose **Add Dynamic Island** from the menu bar. Hover to open it, click to pin 
 - **Arrange cards.** Drag a card by its grip. Use the chevron to swap it or choose **Hide this card**. Open **Settings → Cards** to restore cards, give a card two columns or change its theme. At least one card stays visible.
 - **Choose the size.** Under **Settings → Island**, set **Collapsed width** and **Expanded width** independently to Small, Medium or Large. Choose one to three rows. Swipe across Home or click the page dots to see more cards.
 - **Choose a display mode.** In **Dynamic Island Settings → Display Mode**, Automatic attaches to a fixed notch, floats below the menu bar on 2026 PROLED MacBook Pro displays, and floats near the top on ordinary displays. Island and Notch override Automatic. Existing display choices are preserved.
-- **Choose an Island theme.** Under **Settings → Appearance → Island theme**, choose Default, Vaporwave, Deep Ocean, Graphite, macOS or Custom. The **macOS** theme follows the system appearance and accent in both the collapsed and expanded Island. Desktop panels keep their own theme selections. The **Default** button beside the corner radius restores its original value.
+- **Choose an Island theme.** Under **Settings → Appearance → Island theme**, choose Default, Vaporwave, Deep Ocean, Pine, Wisteria, Merlot, Honey, macOS, macOS Dark or Custom. The **macOS** theme follows the system appearance in both the collapsed and expanded Island. Choose **macOS Dark** to keep a dark appearance independently of the system. Desktop panels keep their own theme selections. The **Default** button beside the corner radius restores its original value.
 
 ![Vaporwave Notch attached to the top edge with Quick Capture, Calculator and World Clock](docs/screenshots/macos-notch.png)
 
@@ -93,7 +94,12 @@ Choose from 25 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 
 ## Windows preview
 
-Choose **Show Island** from the notification-area menu to add a compact clock. Click to expand it, then press Escape to collapse it. The Windows Island includes World Clock, Notepad, Focus and Tray. Use **Island Theme** to choose Default, Vaporwave, Deep Ocean or Graphite.
+Choose **Show Island** from the notification-area menu to add a compact clock. Click to expand it, then press Escape to collapse it. Use **Island At Rest** to choose Clock, Calendar or Battery. A desktop without a battery shows its power status. An active Focus session or a file drop temporarily replaces the compact display.
+
+- Press **Ctrl+1** for Home and **Ctrl+2** for Tray while the expanded Island has focus. Home includes World Clock, Notepad, Focus, memory usage, uptime and power status.
+- Drag an item from Tray to Explorer to copy it. The original stays in place.
+- Choose **Island Theme** for the dashboard or **Appearance… → Theme** on a panel. Both include Pine, Wisteria, Merlot and Honey. Graphite remains available on Windows.
+- Use the list and grid buttons in the header to switch views. The selected button, active tab and file outlines use the theme accent.
 
 - Select a file and press Space for a preview. Support depends on the file type and installed Windows providers.
 - **Undo Last File Move** restores the latest successful batch in this session. It skips occupied paths. Folder moves stay on the same volume.

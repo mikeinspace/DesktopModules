@@ -4,6 +4,30 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.19.2
+
+- Kept the active view visible when a panel loses focus. Tabs, Scratchpad checks and Island controls now share the theme accent.
+- Fixed low contrast on selected dates and file sizes in dark panels.
+
+## Windows preview 0.10.0
+
+- Added Pine, Wisteria, Merlot and Honey for desktop panels, Scratchpad and the Island.
+- Added a two-button view switch and matching selection colours in lists and grids.
+- Added Calendar and Battery to the compact Island, plus memory usage, uptime and power status on Home.
+- Added Ctrl+1 and Ctrl+2 for Home and Tray. Dragging an item out of Tray to Explorer copies it.
+
+## macOS 0.19.1
+
+- Added theme-specific accents for the view switch, file selections, Scratchpad toggle and drop targets.
+
+## macOS 0.19.0
+
+- Added Pine, Wisteria, Merlot and Honey for modules and the Island.
+- Unified tabs, view controls and rounded corners across themes. Windows resize from all four corners.
+- Added macOS light and dark appearances and retired Graphite.
+- Aligned the compact browser audio visualizer with Music.
+- The Playback card now opens the source app through macOS and reports launch errors.
+
 ## macOS 0.18.8
 
 - Hidden cards keep their positions when you rearrange visible cards.

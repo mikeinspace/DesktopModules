@@ -1,4 +1,5 @@
 using System;
+using Forms = System.Windows.Forms;
 using DesktopModules.Core;
 using System.Globalization;
 using System.IO;
@@ -14,7 +15,8 @@ namespace DesktopModules.Windows;
 
 internal sealed class IslandSettings
 {
-    internal static readonly string[] Themes = ["Default", "Vaporwave", "Deep Ocean", "Graphite"];
+    internal static readonly string[] Themes = ["Default", .. ModuleTheme.All.Select(theme => theme.Name)];
+    public string AtRest { get; set; } = "Clock";
     public string Theme { get; set; } = "Default";
     public bool Enabled { get; set; }
     public string Note { get; set; } = "";
@@ -28,9 +30,8 @@ internal partial class IslandWindow : Window
     private static readonly TimeZoneInfo Toronto = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
     private static readonly TimeZoneInfo London = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time");
     private static readonly TimeZoneInfo Tokyo = TimeZoneInfo.FindSystemTimeZoneById("Tokyo Standard Time");
-    private static readonly Brush SelectedTab = new SolidColorBrush(Color.FromRgb(112, 69, 30));
-    private static readonly Brush UnselectedTab = new SolidColorBrush(Color.FromRgb(48, 48, 50));
-
+    private readonly Microsoft.VisualBasic.Devices.ComputerInfo _computer = new();
+    private Point? _trayOrigin;
     private readonly IslandSettings _settings;
     private readonly Action _save;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -66,24 +67,23 @@ internal partial class IslandWindow : Window
         _clock.Start();
     }
 
-    private Brush _selectedTab = SelectedTab;
+    private SolidColorBrush _selectedTab = Brushes.White;
 
     internal void ApplyTheme()
     {
         var theme = IslandSettings.Themes.Contains(_settings.Theme) ? ModuleTheme.Find(_settings.Theme) : null;
         IslandSurface.Background = theme is null ? Visuals.Brush("#101113") :
             Visuals.ModuleBackground(Visuals.ReadColor(theme.Color), theme.Style, 0, 100, null, theme);
-        string accent = theme?.Name switch
-        {
-            "Vaporwave" => theme.TextColor!,
-            "Deep Ocean" => "#53DEEF",
-            "Graphite" => "#FFFFFF",
-            _ => "#EEB768"
-        };
-        Resources["Accent"] = Visuals.Brush(accent);
-        Resources["Heading"] = Visuals.Brush(theme is null ? "#F6F5F3" : accent);
-        Resources["Card"] = Visuals.Brush(theme is null ? "#222223" : "#4D000000");
-        _selectedTab = theme is null ? SelectedTab : Visuals.Brush(accent);
+        bool dark = theme is null || Visuals.IsDark(Visuals.ReadColor(theme.Color));
+        _selectedTab = Visuals.Brush(theme?.Accent ?? "#EEB768");
+        Resources["Accent"] = _selectedTab;
+        Resources["Ink"] = Visuals.Brush(dark ? "#F6F5F3" : "#211C1A");
+        Resources["Muted"] = Visuals.Brush(dark ? "#DFDFE0" : "#484140");
+        Resources["Heading"] = theme is null ? Resources["Ink"] : _selectedTab;
+        Resources["Card"] = Visuals.Brush(theme is null ? "#222223" : dark ? "#57000000" : "#88FFFFFF");
+        Resources["ButtonFill"] = Visuals.Brush(dark ? "#303032" : "#DDFFFFFF");
+        Resources["Paper"] = Visuals.Brush(theme?.Scratchpad.Paper ?? "#FFE17D");
+        Resources["PaperInk"] = Visuals.Brush(theme?.Scratchpad.Text ?? "#3E2A11");
         SetPane(_showingTray);
     }
 
@@ -121,7 +121,15 @@ internal partial class IslandWindow : Window
 
     private void IslandKeyDown(object sender, KeyEventArgs e)
     {
-        if (!_expanded || e.Key != Key.Escape) return;
+        if (!_expanded) return;
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.D1 or Key.D2)
+        {
+            SetPane(e.Key == Key.D2);
+            (_showingTray ? TrayTab : HomeTab).Focus();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key != Key.Escape) return;
         SetExpanded(false);
         ClockToggle.Focus();
         e.Handled = true;
@@ -136,14 +144,28 @@ internal partial class IslandWindow : Window
         _showingTray = tray;
         HomePane.Visibility = tray ? Visibility.Collapsed : Visibility.Visible;
         TrayPane.Visibility = tray ? Visibility.Visible : Visibility.Collapsed;
-        HomeTab.Background = tray ? UnselectedTab : _selectedTab;
-        TrayTab.Background = tray ? _selectedTab : UnselectedTab;
-        HomeTab.Foreground = !tray && _selectedTab != SelectedTab ? Brushes.Black : (Brush)Resources["Ink"];
-        TrayTab.Foreground = tray && _selectedTab != SelectedTab ? Brushes.Black : (Brush)Resources["Ink"];
+        var activeInk = Visuals.IsDark(_selectedTab.Color) ? Brushes.White : Brushes.Black;
+        var inactive = (Brush)Resources["ButtonFill"];
+        HomeTab.Background = tray ? inactive : _selectedTab;
+        TrayTab.Background = tray ? _selectedTab : inactive;
+        HomeTab.Foreground = tray ? (Brush)Resources["Ink"] : activeInk;
+        TrayTab.Foreground = tray ? activeInk : (Brush)Resources["Ink"];
         UpdateClock();
     }
 
-    private void UpdateClock()
+    private static string PowerLabel()
+    {
+        var power = Forms.SystemInformation.PowerStatus;
+        var charge = power.BatteryChargeStatus;
+        if (charge == Forms.BatteryChargeStatus.Unknown) return "Power unknown";
+        if (charge.HasFlag(Forms.BatteryChargeStatus.NoSystemBattery)) return "AC power";
+        string suffix = charge.HasFlag(Forms.BatteryChargeStatus.Charging) ? " charging" :
+            power.PowerLineStatus == Forms.PowerLineStatus.Online ? " plugged in" : " battery";
+        float level = power.BatteryLifePercent;
+        return level is >= 0 and <= 1 ? $"{level:P0}{suffix}" : "Power unknown";
+    }
+
+    internal void UpdateClock()
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
         if (_focusEnd is { } end && end <= now)
@@ -174,7 +196,12 @@ internal partial class IslandWindow : Window
         CompactCheck.Visibility = trayPreview || focusComplete ? Visibility.Visible : Visibility.Collapsed;
         if (showRing) FocusArc.Data = ProgressArc(progress);
         CompactTime.Text = trayPreview ? _dropConfirmation! :
-            _focusEnd is not null || focusComplete ? focusText : now.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+            _focusEnd is not null || focusComplete ? focusText : _settings.AtRest switch
+            {
+                "Calendar" => now.ToLocalTime().ToString("ddd, MMM d", CultureInfo.CurrentCulture),
+                "Battery" => PowerLabel(),
+                _ => now.ToLocalTime().ToString("t", CultureInfo.CurrentCulture)
+            };
         FocusStatus.Text = focusText;
         StopButton.Visibility = _focusEnd is not null || focusComplete ? Visibility.Visible : Visibility.Collapsed;
         StopButton.Content = focusComplete ? "Dismiss" : "Stop";
@@ -183,6 +210,9 @@ internal partial class IslandWindow : Window
         AutomationProperties.SetHelpText(ClockToggle, CompactTime.Text);
         if ((_expanded && !_showingTray) || TorontoTime.Text.Length == 0)
         {
+            var uptime = TimeSpan.FromMilliseconds(Environment.TickCount64);
+            double memory = 1 - (double)_computer.AvailablePhysicalMemory / _computer.TotalPhysicalMemory;
+            SystemStatus.Text = $"RAM {memory:P0}   ·   Up {(int)uptime.TotalHours}h {uptime.Minutes}m   ·   {PowerLabel()}";
             TorontoTime.Text = TimeZoneInfo.ConvertTime(now, Toronto).ToString("t", CultureInfo.CurrentCulture);
             LondonTime.Text = TimeZoneInfo.ConvertTime(now, London).ToString("t", CultureInfo.CurrentCulture);
             TokyoTime.Text = TimeZoneInfo.ConvertTime(now, Tokyo).ToString("t", CultureInfo.CurrentCulture);
@@ -234,6 +264,24 @@ internal partial class IslandWindow : Window
     {
         _saveNote.Stop();
         _save();
+    }
+
+    private void BeginTrayDrag(object sender, MouseButtonEventArgs e)
+    {
+        _trayOrigin = e.OriginalSource is DependencyObject source &&
+            ItemsControl.ContainerFromElement(TrayItems, source) is ListBoxItem ? e.GetPosition(TrayItems) : null;
+    }
+
+    private void DragTrayItem(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _trayOrigin is not Point origin ||
+            TrayItems.SelectedItem is not TrayEntry item) return;
+        var delta = e.GetPosition(TrayItems) - origin;
+        if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _trayOrigin = null;
+        if (!Path.Exists(item.Path)) { TrayStatus.Text = "Item is unavailable"; return; }
+        DragDrop.DoDragDrop(TrayItems, new DataObject(DataFormats.FileDrop, new[] { item.Path }), DragDropEffects.Copy);
     }
 
     private void IslandDragOver(object sender, DragEventArgs e)

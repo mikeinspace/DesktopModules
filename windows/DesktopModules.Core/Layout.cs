@@ -123,15 +123,19 @@ public enum BackgroundStyle { Solid, VerticalGradient, DiagonalGradient, Pinstri
 public sealed record ScratchpadColors(string Paper, string Header, string Text);
 
 public sealed record ModuleTheme(string Name, string Color, BackgroundStyle Style, ScratchpadColors Scratchpad,
-    string? GradientEnd = null, string? GradientMidpoint = null, string? PatternColor = null, string? TextColor = null)
+    string? GradientEnd = null, string? GradientMidpoint = null, string? PatternColor = null, string? TextColor = null, string Accent = "#CBD5E1")
 {
     public static IReadOnlyList<ModuleTheme> All { get; } = Array.AsReadOnly<ModuleTheme>(
     [
         new("Vaporwave", "#263882", BackgroundStyle.DiagonalGradient, new("#261641", "#382057", "#C0FF60"),
-            "#903568", "#4E277F", TextColor: "#C0FF60"),
-        new("Deep Ocean", "#132A49", BackgroundStyle.DiagonalGradient, new("#D9F1F4", "#BEE4EB", "#163941"), "#126270"),
-        new("Matcha", "#DCE8BE", BackgroundStyle.Pinstripes, new("#F2F5D8", "#E6EDBD", "#2B3A22"), PatternColor: "#4898AD7B"),
-        new("Terracotta", "#F5DFC7", BackgroundStyle.DiagonalGradient, new("#FFEADC", "#F7CBB4", "#482720"), "#E79D82"),
+            "#903568", "#4E277F", TextColor: "#C0FF60", Accent: "#C0FF60"),
+        new("Deep Ocean", "#132A49", BackgroundStyle.DiagonalGradient, new("#D9F1F4", "#BEE4EB", "#163941"), "#126270", Accent: "#63E4DA"),
+        new("Matcha", "#DCE8BE", BackgroundStyle.Pinstripes, new("#F2F5D8", "#E6EDBD", "#2B3A22"), PatternColor: "#4898AD7B", Accent: "#42662D"),
+        new("Terracotta", "#F5DFC7", BackgroundStyle.DiagonalGradient, new("#FFEADC", "#F7CBB4", "#482720"), "#E79D82", Accent: "#913A24"),
+        new("Pine", "#0C302F", BackgroundStyle.DiagonalGradient, new("#244B44", "#1C413A", "#E6FFF2"), "#28614E", Accent: "#78E5B1"),
+        new("Wisteria", "#E8E4FF", BackgroundStyle.DiagonalGradient, new("#F2F0FF", "#DCD7FF", "#322858"), "#BBBFF1", Accent: "#5B419E"),
+        new("Merlot", "#32172D", BackgroundStyle.DiagonalGradient, new("#50253D", "#42192F", "#FFEDF2"), "#792D48", Accent: "#FFA5BC"),
+        new("Honey", "#FFEDBC", BackgroundStyle.DiagonalGradient, new("#FFF7DA", "#FCE9B0", "#493719"), "#EAC373", Accent: "#895006"),
         new("Graphite", "#292C35", BackgroundStyle.Dots, new("#373B47", "#454B59", "#F3F5FB"), PatternColor: "#40AFB9C4")
     ]);
 

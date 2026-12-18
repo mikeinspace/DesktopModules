@@ -94,7 +94,8 @@ internal sealed class ModuleWindow : Window
         TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 4, 6, 4), FontSize = 13 };
     private readonly TextBlock _resizeGlyph = new() { FontFamily = new FontFamily("Segoe Fluent Icons"), Text = "\uE740",
         FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _view = Visuals.IconButton("\uE8FD", "Switch to list view");
+    private readonly Button _listView = Visuals.IconButton("\uE8FD", "List view");
+    private readonly Button _gridView = Visuals.IconButton("\uE80A", "Thumbnail view");
     private readonly Button _noteButton = Visuals.IconButton("", "Show scratchpad");
     private const double StackTabHeight = ModuleStacks.TabHeight;
     private const double StackTabWidth = 110;
@@ -288,7 +289,7 @@ internal sealed class ModuleWindow : Window
                 var button = new Button
                 {
                     Content = new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = new TextBlock { Text = label } },
-                    Background = new SolidColorBrush(fill), Foreground = ink,
+                    Background = new SolidColorBrush(fill), Foreground = selected && module.Theme != null ? Accent : ink,
                     BorderBrush = new SolidColorBrush(edge),
                     BorderThickness = new Thickness(1, 1, 1, 0), Width = StackTabWidth,
                     Height = selected ? StackTabHeight : 34, Margin = new Thickness(2, 0, 2, 0),
@@ -425,8 +426,18 @@ internal sealed class ModuleWindow : Window
         _more.Click += (_, _) => ShowOptions();
         _noteButton.Content = _noteGlyph;
         _noteButton.Click += (_, _) => ToggleNotes();
-        _view.Click += (_, _) => { _module.ListView = !_module.ListView; RefreshFiles(true); _app.QueueSave(); };
-        foreach (var button in new[] { _more, _addTab, _noteButton, _view })
+        void SwitchView(bool list)
+        {
+            if (_module.ListView == list) return;
+            _module.ListView = list;
+            RefreshFiles(true);
+            _app.QueueSave();
+        }
+        if (TryFindResource("ViewSegment") is ControlTemplate segment)
+            _listView.Template = _gridView.Template = segment;
+        _listView.Click += (_, _) => SwitchView(true);
+        _gridView.Click += (_, _) => SwitchView(false);
+        foreach (var button in new[] { _more, _addTab, _noteButton, _gridView, _listView })
         {
             DockPanel.SetDock(button, Dock.Right);
             header.Children.Add(button);
@@ -642,7 +653,7 @@ internal sealed class ModuleWindow : Window
         if (_folderHighlight is not null) _folderHighlight.Effect = null;
         _folderHighlight = item;
         if (item is not null) item.Effect = new System.Windows.Media.Effects.DropShadowEffect
-            { Color = Colors.DodgerBlue, BlurRadius = 8, ShadowDepth = 0, Opacity = 1 };
+            { Color = Accent.Color, BlurRadius = 8, ShadowDepth = 0, Opacity = 1 };
     }
 
     private bool IsOwnDrag(DragEventArgs e) => Equals(e.Data.GetData(ReorderFormat), _module.Id.ToString());
@@ -763,6 +774,7 @@ internal sealed class ModuleWindow : Window
     private void ToggleNotes()
     {
         _module.NotesOpen = !_module.NotesOpen;
+        _noteGlyph.Stroke = _module.NotesOpen ? Accent : _noteButton.Foreground;
         _noteButton.ToolTip = _module.NotesOpen ? "Hide scratchpad" : "Show scratchpad";
         Reflow(true);
         if (_module.NotesOpen) _notes.FocusEditor();
@@ -817,6 +829,22 @@ internal sealed class ModuleWindow : Window
         FocusFile(Path.GetFileName(item.Path));
     }
 
+    private SolidColorBrush Accent => !SystemParameters.HighContrast && ModuleTheme.Find(_module.Theme) is { } theme
+        ? Visuals.Brush(theme.Accent) : SystemColors.HighlightBrush;
+
+    private void UpdateViewButtons()
+    {
+        var palette = Visuals.Palette(Visuals.ReadColor(_module.Color), ModuleTheme.Find(_module.Theme));
+        var accent = Accent;
+        foreach (var button in new[] { _listView, _gridView })
+        {
+            bool active = (button == _listView) == _module.ListView;
+            button.Background = active ? accent : palette.line;
+            button.Foreground = active ? (Visuals.IsDark(accent.Color) ? Brushes.White : Brushes.Black) : palette.ink;
+            System.Windows.Automation.AutomationProperties.SetItemStatus(button, active ? "Selected" : "");
+        }
+    }
+
     private void ApplyAppearance()
     {
         Color color = Visuals.ReadColor(_module.Color);
@@ -854,11 +882,12 @@ internal sealed class ModuleWindow : Window
         _divider.Background = palette.line;
         _resizeGlyph.Foreground = _folder.Fill = _linkedLabel.Foreground = _folderPath.Foreground = _title.Foreground = palette.ink;
         _linkedFolderIcon.Stroke = palette.ink;
-        _noteGlyph.Stroke = palette.ink;
+        UpdateViewButtons();
         _notes.ApplyAppearance();
         _footer.Foreground = _empty.Foreground = _emptyNote.Foreground = palette.quiet;
         _emptyIcon.Foreground = palette.ink;
-        foreach (var button in new[] { _view, _noteButton, _addTab, _more }) button.Foreground = palette.ink;
+        foreach (var button in new[] { _noteButton, _addTab, _more }) button.Foreground = palette.ink;
+        _noteGlyph.Stroke = _module.NotesOpen ? Accent : _noteButton.Foreground;
         _noteButton.ToolTip = _module.NotesOpen ? "Hide scratchpad" : "Show scratchpad";
     }
 
@@ -1002,8 +1031,7 @@ internal sealed class ModuleWindow : Window
         _linkedFolderIcon.Visibility = shortcuts ? Visibility.Collapsed : Visibility.Visible;
         _folder.ToolTip = "Shortcuts";
         _linkedFolderIcon.ToolTip = _module.Folder ?? "Link a folder";
-        _view.Content = _module.ListView ? "\uE80A" : "\uE8FD";
-        _view.ToolTip = _module.ListView ? "Switch to thumbnails" : "Switch to list view";
+        UpdateViewButtons();
         string count = items.Length == 1 ? "1 item" : $"{items.Length} items";
         _footer.Text = count;
         _footer.Margin = _module.Folder is null ? new Thickness(0) : new Thickness(7, 0, 0, 0);
@@ -1063,7 +1091,10 @@ internal sealed class ModuleWindow : Window
         var name = new TextBlock { Text = Path.GetFileName(path), Foreground = foreground, TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center, TextAlignment = list ? TextAlignment.Left : TextAlignment.Center };
         Panel contents;
-        var item = new ListBoxItem { Tag = path, ToolTip = path, Template = Visuals.FileSelection,
+        var accent = Accent;
+        var tint = accent.Clone();
+        tint.Opacity = .15;
+        var item = new ListBoxItem { BorderBrush = accent, Background = tint, Tag = path, ToolTip = path, Template = Visuals.FileSelection,
             Foreground = foreground, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         if (list)
         {

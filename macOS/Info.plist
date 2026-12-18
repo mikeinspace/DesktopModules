@@ -2,24 +2,43 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleDisplayName</key><string>Desktop Modules</string>
-    <key>CFBundleName</key><string>Desktop Modules</string>
-    <key>CFBundleExecutable</key><string>DesktopModules</string>
-    <key>CFBundleIdentifier</key><string>local.desktopmodules.app</string>
-    <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.18.8</string>
-    <key>CFBundleVersion</key><string>61</string>
-    <key>CFBundleIconFile</key><string>AppIcon</string>
-    <key>LSMinimumSystemVersion</key><string>14.0</string>
-    <key>LSUIElement</key><true/>
-    <key>NSHighResolutionCapable</key><true/>
-    <key>NSLocationUsageDescription</key><string>Allow Desktop Modules to show the connected Wi-Fi network name on the Internet Monitor card.</string>
-    <key>NSLocationWhenInUseUsageDescription</key><string>Allow Desktop Modules to show the connected Wi-Fi network name on the Internet Monitor card.</string>
-    <key>NSCalendarsFullAccessUsageDescription</key><string>Show upcoming events and meeting links in Calendar and Next Up.</string>
-    <key>NSRemindersFullAccessUsageDescription</key><string>Display, add and complete items in Apple Reminders.</string>
-    <key>NSBluetoothAlwaysUsageDescription</key><string>Show connected AirPods and available charge information.</string>
-    <key>NSAudioCaptureUsageDescription</key><string>Measure playback levels for the live visualizer. Audio is never saved.</string>
-    <key>NSCameraUsageDescription</key><string>Desktop Modules uses the camera when you turn on the Selfie Camera card to preview yourself and take a photo.</string>
-    <key>NSAppleEventsUsageDescription</key><string>Desktop Modules reads and controls playback in Music, Spotify and VLC. If enabled, it checks the front tab in Safari or Chrome for YouTube titles.</string>
+	<key>CFBundleDisplayName</key>
+	<string>Desktop Modules</string>
+	<key>CFBundleExecutable</key>
+	<string>DesktopModules</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.desktopmodules.app</string>
+	<key>CFBundleName</key>
+	<string>Desktop Modules</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.19.2</string>
+	<key>CFBundleVersion</key>
+	<string>64</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Desktop Modules reads and controls playback in Music, Spotify and VLC. If enabled, it checks the front tab in Safari or Chrome for YouTube titles.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Measure playback levels for the live visualizer. Audio is never saved.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Show connected AirPods and available charge information.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Show upcoming events and meeting links in Calendar and Next Up.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Desktop Modules uses the camera when you turn on the Selfie Camera card to preview yourself and take a photo.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocationUsageDescription</key>
+	<string>Allow Desktop Modules to show the connected Wi-Fi network name on the Internet Monitor card.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Allow Desktop Modules to show the connected Wi-Fi network name on the Internet Monitor card.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Display, add and complete items in Apple Reminders.</string>
 </dict>
 </plist>

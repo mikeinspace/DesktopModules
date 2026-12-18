@@ -469,6 +469,8 @@ struct IslandCover: View {
 struct IslandPlaybackView<Artwork: View>: View {
     @ObservedObject var playback: IslandPlayback
     let interactionChanged: (Bool) -> Void
+    let sourceOpened: () -> Void
+    @State private var openError: String?
     @ViewBuilder var artwork: () -> Artwork
 
     @AppStorage("LiveBars") private var liveBars = false
@@ -564,12 +566,27 @@ struct IslandPlaybackView<Artwork: View>: View {
                     if showSources { sourceMenu }
                     Spacer(minLength: 2)
                     if let source = playback.selected {
-                        Button { source.app?.activate(options: []) } label: {
+                        Button {
+                            Task { @MainActor in
+                                do {
+                                    try await source.openApplication()
+                                    sourceOpened()
+                                } catch {
+                                    openError = "Couldn’t open " + source.name + ". " + error.localizedDescription
+                                }
+                            }
+                        } label: {
                             Label("Open " + source.name, systemImage: "arrow.up.forward.app")
                                 .font(.system(size: 11, weight: .semibold)).lineLimit(1)
                                 .padding(.horizontal, 10).frame(height: 27)
                                 .background(.primary.opacity(0.10), in: Capsule())
-                        }.buttonStyle(.plain)
+                        }
+                        .buttonStyle(.plain)
+                        .alert("Playback source", isPresented: Binding(
+                            get: { openError != nil }, set: { if !$0 { openError = nil } }
+                        )) {
+                            Button("OK") { openError = nil }
+                        } message: { Text(openError ?? "") }
                     }
                 }.frame(height: 38)
             }
@@ -605,13 +622,14 @@ private struct IslandPlaybackProgress: View {
     let seek: (Double) -> Void
     let interactionChanged: (Bool) -> Void
     @GestureState private var scrub: Double?
-    private let knob: CGFloat = 9
+    private var knob: CGFloat { macAccent == nil ? 9 : 7 }
 
     private var displayedTime: Double { scrub ?? min(max(0, elapsed), duration) }
 
     var body: some View {
-        HStack(spacing: 4) {
-            Text(timestamp(displayedTime))
+        let layout = macAccent == nil ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 0))
+        return layout {
+            if macAccent == nil { Text(timestamp(displayedTime)) }
             GeometryReader { proxy in
                 let travel = max(0, proxy.size.width - knob)
                 let offset = travel * (displayedTime / duration)
@@ -631,8 +649,14 @@ private struct IslandPlaybackProgress: View {
                         .onEnded { seek(position(at: $0.location.x, travel: travel)) }
                 )
             }
-            .frame(height: 19)
-            Text(timestamp(duration))
+            .frame(height: macAccent == nil ? 19 : 11)
+            if macAccent != nil {
+                HStack {
+                    Text(timestamp(displayedTime))
+                    Spacer()
+                    Text(timestamp(duration))
+                }.font(.system(size: 9, weight: .medium)).monospacedDigit()
+            } else { Text(timestamp(duration)) }
         }
         .onChange(of: scrub != nil) { _, isScrubbing in interactionChanged(isScrubbing) }
         .onDisappear { if scrub != nil { interactionChanged(false) } }

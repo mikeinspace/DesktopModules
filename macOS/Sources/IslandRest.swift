@@ -270,7 +270,7 @@ struct IslandThemePreview: View {
             .frame(width: width.compact, height: 40)
             .background { IslandSurface(theme: theme, notch: notch) }
             .clipShape(IslandOutline(notch: notch, expanded: false))
-            .environment(\.colorScheme, theme == .macOS ? scheme : .dark)
+            .environment(\.colorScheme, theme.scheme(system: scheme))
             .padding(.vertical, notch ? 0 : 8)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .top)
             .background(LinearGradient(colors: [.gray.opacity(0.5), .blue.opacity(0.45)], startPoint: .leading, endPoint: .trailing),

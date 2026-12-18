@@ -168,35 +168,37 @@ struct IslandWeatherView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                if let city = weather.place?.name {
-                    Text(city).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                }
-                Spacer(minLength: 2)
-                if weather.forecast != nil && !editing {
-                    Link(destination: URL(string: "https://open-meteo.com/")!) {
-                        Text(weather.unavailable ? "Last forecast" : "Open-Meteo")
-                            .help(weather.forecast?.current.time.replacingOccurrences(of: "T", with: " ") ?? "")
+            if !native || editing || weather.forecast == nil {
+                HStack {
+                    if let city = weather.place?.name {
+                        Text(city).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 8))
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
-                }
-                Button(editing ? "Done" : "Change City") {
-                    if editing {
-                        editing = false
-                    } else {
-                        openCityEditor()
+                    Spacer(minLength: 2)
+                    if weather.forecast != nil && !editing {
+                        Link(destination: URL(string: "https://open-meteo.com/")!) {
+                            Text(weather.unavailable ? "Last forecast" : "Open-Meteo")
+                                .help(weather.forecast?.current.time.replacingOccurrences(of: "T", with: " ") ?? "")
+                        }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 8))
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
                     }
+                    Button(editing ? "Done" : "Change City") {
+                        if editing {
+                            editing = false
+                        } else {
+                            openCityEditor()
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(.black.opacity(0.17), in: Capsule())
+                    .fixedSize()
                 }
-                .buttonStyle(.plain)
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(.black.opacity(0.17), in: Capsule())
-                .fixedSize()
             }
             if editing {
                 HStack(spacing: 5) {
@@ -280,16 +282,36 @@ struct IslandWeatherView: View {
         let days = forecast.daily.days
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center, spacing: 6) {
+                if native {
+                    Image(systemName: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars.fill" : current.icon + ".fill")
+                        .font(.system(size: 30)).accessibilityLabel(current.name).help(current.name)
+                }
                 Text(Self.degrees(forecast.current.temperature))
                     .font(.system(size: 28, weight: .semibold, design: .rounded))
                     .accessibilityLabel("\(Self.degrees(forecast.current.temperature)) Celsius")
                 Spacer(minLength: 0)
-                Image(systemName: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars.fill" : current.icon + (native ? ".fill" : "")).font(.system(size: 19, weight: .medium))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(current.name).font(.caption2.weight(.medium)).lineLimit(1)
-                    if let today = days.first, let high = today.high, let low = today.low {
-                        Text("H: \(Self.degrees(high))  L: \(Self.degrees(low))").font(.caption2)
+                if native {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Button(action: openCityEditor) {
+                            HStack(spacing: 3) {
+                                Text(weather.place?.name ?? "Change City").lineLimit(1)
+                                Image(systemName: "chevron.down").font(.system(size: 8))
+                            }
+                        }.buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).help("Change City")
+                        if let today = days.first, let high = today.high, let low = today.low {
+                            Text("H: \(Self.degrees(high))  L: \(Self.degrees(low))").font(.caption2).foregroundStyle(.secondary)
+                        }
+                        Link(weather.unavailable ? "Last forecast" : "Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
+                            .font(.system(size: 8)).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Image(systemName: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars.fill" : current.icon).font(.system(size: 19, weight: .medium))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(current.name).font(.caption2.weight(.medium)).lineLimit(1)
+                        if let today = days.first, let high = today.high, let low = today.low {
+                            Text("H: \(Self.degrees(high))  L: \(Self.degrees(low))").font(.caption2)
+                        }
                     }
                 }
             }

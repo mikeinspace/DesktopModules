@@ -120,6 +120,24 @@ internal sealed class App : Application
                 option.Checked = option.Text == _islandSettings.Theme;
         };
         menu.Items.Add(themes);
+        var rest = new Forms.ToolStripMenuItem("Island At Rest");
+        foreach (string mode in new[] { "Clock", "Calendar", "Battery" })
+        {
+            var option = new Forms.ToolStripMenuItem(mode);
+            option.Click += (_, _) =>
+            {
+                _islandSettings.AtRest = mode;
+                _island?.UpdateClock();
+                SaveIsland();
+            };
+            rest.DropDownItems.Add(option);
+        }
+        rest.DropDownOpening += (_, _) =>
+        {
+            foreach (Forms.ToolStripMenuItem option in rest.DropDownItems)
+                option.Checked = option.Text == _islandSettings.AtRest;
+        };
+        menu.Items.Add(rest);
         menu.Items.Add(new Forms.ToolStripSeparator());
         var undo = menu.Items.Add("Undo Last File Move", null, async (_, _) => await UndoMoves());
         menu.Items.Add("Create Desktop Shortcut", null, (_, _) =>

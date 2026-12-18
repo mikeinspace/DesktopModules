@@ -206,15 +206,15 @@ struct IslandSettings: View {
                 ForEach(IslandTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
             IslandThemePreview(theme: StudioSettings.effective(islandTheme,at:Date()), notch: notch, style: .calendar)
-            StudioAppearance(changed:changed)
-            Picker("Island accent", selection: $accent) {
-                ForEach(["Orange","Mint","Blue","Pink","Purple"], id: \.self) { Text($0) }
-            }.disabled(islandTheme != .standard)
-            if islandTheme == .macOS {
-                Text("Follows your Mac’s appearance and accent colour.").foregroundStyle(.secondary)
-            } else if islandTheme != .standard {
-                Text("This theme has its own accent. Choose Default to use your saved accent.").foregroundStyle(.secondary)
+            if islandTheme == .standard {
+                Picker("Island accent", selection: $accent) {
+                    ForEach(["Orange","Mint","Blue","Pink","Purple"], id: \.self) { Text($0) }
+                }
+            } else if islandTheme.isMac {
+                Text(islandTheme == .macOSDark ? "Always dark with lavender accents." :
+                        "Uses slate in light mode and lavender in dark mode.").foregroundStyle(.secondary)
             }
+            StudioAppearance(changed:changed)
             Slider(value: $opacity, in: 0.8...1) { Text("Island opacity") }
             Toggle("Animate the Island", isOn: $motion)
             Text("System Reduce Motion and Reduce Transparency take priority.").foregroundStyle(.secondary)
@@ -250,8 +250,10 @@ struct IslandSettings: View {
                     if !rememberTab { UserDefaults.standard.removeObject(forKey: "IslandLastTab") }
                 }
             Toggle("Open on hover", isOn: $hover)
-            Stepper("Open after \(open) ms", value: $open, in: 100...1500, step: 50).disabled(!hover)
-            Stepper("Close after \(close) ms", value: $close, in: 100...2000, step: 50).disabled(!hover)
+            if hover {
+                Stepper("Open after \(open) ms", value: $open, in: 100...1500, step: 50)
+                Stepper("Close after \(close) ms", value: $close, in: 100...2000, step: 50)
+            }
         }
     }
 
@@ -326,7 +328,10 @@ struct IslandSettings: View {
                     Text("Default").tag("")
                     ForEach(ModuleTheme.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
                 }
-                Toggle("Use list view", isOn: $list)
+                Picker("View", selection: $list) {
+                    Label("List", systemImage: "list.bullet").tag(true)
+                    Label("Thumbnails", systemImage: "square.grid.2x2").tag(false)
+                }.pickerStyle(.segmented)
                 Toggle("Collect shortcuts on first drop", isOn: $shortcuts)
                 Toggle("Lock position", isOn: $locked)
             }

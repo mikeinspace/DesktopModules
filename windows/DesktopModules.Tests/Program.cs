@@ -85,6 +85,14 @@ try
     var legacy = System.Text.Json.JsonSerializer.Deserialize<Module>("{}")!;
     Check(!legacy.LinkOnFirstDrop && legacy.BackgroundStyle == BackgroundStyle.Solid && legacy.GradientStrength == 24 && legacy.NoteColor is null);
     restored.Transparency = 37;
+    Check(ModuleTheme.All.Select(t => t.Name).Distinct().Count() == ModuleTheme.All.Count);
+    foreach (string name in new[] { "Pine", "Wisteria", "Merlot", "Honey" })
+    {
+        var palette = ModuleTheme.Find(name)!;
+        Check(palette.Style == BackgroundStyle.DiagonalGradient && palette.GradientEnd != null);
+        Check(palette.Accent != palette.Color && palette.Accent != palette.Scratchpad.Paper);
+        Check(Convert.FromHexString(palette.Accent[1..]).Length == 3);
+    }
     foreach (ModuleTheme theme in ModuleTheme.All)
     {
         theme.ApplyTo(restored);

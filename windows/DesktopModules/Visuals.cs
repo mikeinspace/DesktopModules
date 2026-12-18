@@ -174,7 +174,11 @@ internal static class Visuals
         surface.AppendChild(content);
         template.VisualTree = surface;
         var selected = new Trigger { Property = ListBoxItem.IsSelectedProperty, Value = true };
-        selected.Setters.Add(new Setter(Border.BorderBrushProperty, new Binding(nameof(Control.Foreground))
+        selected.Setters.Add(new Setter(Border.BorderBrushProperty, new Binding(nameof(Control.BorderBrush))
+        {
+            RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent)
+        }, "Selection"));
+        selected.Setters.Add(new Setter(Border.BackgroundProperty, new Binding(nameof(Control.Background))
         {
             RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent)
         }, "Selection"));

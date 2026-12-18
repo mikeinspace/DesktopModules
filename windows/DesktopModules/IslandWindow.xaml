@@ -14,8 +14,8 @@
         <SolidColorBrush x:Key="Heading" Color="#F6F5F3"/>
         <SolidColorBrush x:Key="Card" Color="#222223"/>
         <Style TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-            <Setter Property="Background" Value="#303032"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Background" Value="{DynamicResource ButtonFill}"/>
             <Setter Property="Padding" Value="9,4"/>
             <Setter Property="Margin" Value="0,0,6,0"/>
             <Setter Property="Template">
@@ -32,7 +32,7 @@
                                 <Setter TargetName="Surface" Property="BorderBrush" Value="#929294"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Surface" Property="BorderBrush" Value="#EEB768"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Surface" Property="Opacity" Value="0.4"/>
@@ -44,7 +44,7 @@
         </Style>
     </Window.Resources>
     <Border x:Name="IslandSurface" Background="#101113" CornerRadius="16" BorderBrush="#343437" BorderThickness="1"
-            Padding="8,4" TextElement.Foreground="{StaticResource Ink}">
+            Padding="8,4" TextElement.Foreground="{DynamicResource Ink}">
         <StackPanel>
             <Button x:Name="ClockToggle" Click="ToggleExpanded" AutomationProperties.Name="Expand Island"
                     Background="Transparent" Padding="6" Margin="0" FontSize="14" FontWeight="SemiBold">
@@ -64,7 +64,8 @@
                     <Button x:Name="TrayTab" Content="Tray" Click="ShowTray"/>
                 </StackPanel>
                 <Grid>
-                    <Grid x:Name="HomePane">
+                    <StackPanel x:Name="HomePane">
+                    <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
@@ -73,15 +74,15 @@
                             <StackPanel>
                                 <TextBlock Text="World Clock" Foreground="{DynamicResource Heading}" FontWeight="SemiBold" Margin="0,0,0,8"/>
                                 <Grid Margin="0,0,0,5">
-                                    <TextBlock Text="Toronto" Foreground="{StaticResource Muted}"/>
+                                    <TextBlock Text="Toronto" Foreground="{DynamicResource Muted}"/>
                                     <TextBlock x:Name="TorontoTime" HorizontalAlignment="Right"/>
                                 </Grid>
                                 <Grid Margin="0,0,0,5">
-                                    <TextBlock Text="London" Foreground="{StaticResource Muted}"/>
+                                    <TextBlock Text="London" Foreground="{DynamicResource Muted}"/>
                                     <TextBlock x:Name="LondonTime" HorizontalAlignment="Right"/>
                                 </Grid>
                                 <Grid>
-                                    <TextBlock Text="Tokyo" Foreground="{StaticResource Muted}"/>
+                                    <TextBlock Text="Tokyo" Foreground="{DynamicResource Muted}"/>
                                     <TextBlock x:Name="TokyoTime" HorizontalAlignment="Right"/>
                                 </Grid>
                                 <TextBlock x:Name="FocusStatus" Foreground="{DynamicResource Heading}" Text="Focus" FontWeight="SemiBold" Margin="0,12,0,5"/>
@@ -93,27 +94,35 @@
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="1" Background="#FFE17D" CornerRadius="8" Padding="10">
-                            <DockPanel TextElement.Foreground="#3E2A11">
+                        <Border Grid.Column="1" Background="{DynamicResource Paper}" CornerRadius="8" Padding="10">
+                            <DockPanel TextElement.Foreground="{DynamicResource PaperInk}">
                                 <TextBlock DockPanel.Dock="Top" Text="Notepad" FontWeight="SemiBold" Margin="0,0,0,4"/>
                                 <Grid>
                                     <TextBox x:Name="Note" AutomationProperties.Name="Notepad" BorderThickness="0"
-                                             Background="Transparent" Foreground="#3E2A11" CaretBrush="#3E2A11"
+                                             Background="Transparent" Foreground="{DynamicResource PaperInk}" CaretBrush="{DynamicResource PaperInk}"
                                              AcceptsReturn="True" TextWrapping="Wrap" Padding="0,2"
                                              VerticalScrollBarVisibility="Auto" TextChanged="NoteChanged"/>
-                                    <TextBlock x:Name="NotePrompt" Text="Write a note…" Foreground="#795E2D"
+                                    <TextBlock x:Name="NotePrompt" Text="Write a note…" Foreground="{DynamicResource PaperInk}" Opacity="0.7"
                                                IsHitTestVisible="False" Margin="2,3,0,0"/>
                                 </Grid>
                             </DockPanel>
                         </Border>
                     </Grid>
+                    <Border Background="{DynamicResource Card}" CornerRadius="8" Padding="10,8" Margin="0,6,0,0">
+                        <DockPanel>
+                            <TextBlock Text="System" Foreground="{DynamicResource Heading}" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="SystemStatus" TextAlignment="Right" TextWrapping="Wrap"/>
+                        </DockPanel>
+                    </Border>
+                    </StackPanel>
                     <Border x:Name="TrayPane" Visibility="Collapsed" Background="{DynamicResource Card}" CornerRadius="8" Padding="10">
                         <StackPanel>
                             <TextBlock x:Name="TrayStatus" Text="Drop files or folders here" TextWrapping="Wrap"
-                                       Foreground="{StaticResource Muted}" Margin="0,0,0,6"/>
+                                       Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
                             <ListBox x:Name="TrayItems" DisplayMemberPath="Name" AutomationProperties.Name="Tray items"
-                                     Background="#18181A" Foreground="{StaticResource Ink}" BorderThickness="0"
+                                     Background="{DynamicResource ButtonFill}" Foreground="{DynamicResource Ink}" BorderThickness="0"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" MaxHeight="126" MinHeight="68"
+                                     PreviewMouseLeftButtonDown="BeginTrayDrag" PreviewMouseMove="DragTrayItem"
                                      SelectionChanged="TraySelectionChanged" MouseDoubleClick="OpenTrayItem"/>
                             <WrapPanel Margin="0,7,0,0">
                                 <Button x:Name="OpenItem" Content="Open" Click="OpenTrayItem"/>

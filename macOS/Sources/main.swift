@@ -104,6 +104,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        StudioSettings.migrateRetiredTheme(in: .standard)
         configureMenu()
         #if canImport(Sparkle)
         _ = updater
@@ -334,13 +335,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             guard let controller = panels[module.id] else { continue }
             var stack = module.stack
             if let frame = stack?.frame { stack?.frame = adjustedFrame(frame) }
-            let tabs: [ModuleStackTab] = stack.map { membership in
-                ModuleStacks.members(membership.id, in: modules).map { index in
-                    let tab = modules[index]
-                    return ModuleStackTab(id: tab.id, name: tab.name, selected: tab.stack?.selected == true,
-                                          color: tab.background?.color, theme: tab.background?.theme, symbol:tab.tabSymbol)
-                }
-            } ?? []
+            let tabs = stack.map { stackTabs($0.id) } ?? []
             controller.configureStack(stack, tabs: tabs, soloFrame: adjustedFrame(module.frame))
             if modulesVisible, stack?.selected != false, !controller.panel.isVisible {
                 controller.panel.orderFrontRegardless()
@@ -368,10 +363,32 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         save()
     }
 
+    private func stackTabs(_ id: UUID) -> [ModuleStackTab] {
+        ModuleStacks.members(id, in: modules).map { index in
+            let tab = modules[index]
+            return ModuleStackTab(id: tab.id, name: tab.name, selected: tab.stack?.selected == true,
+                                  color: tab.background?.color, theme: tab.background?.theme, symbol: tab.tabSymbol)
+        }
+    }
+
     private func selectStackTab(_ id: UUID) {
-        guard ModuleStacks.select(id, in: &modules) else { return }
-        syncStackWindows()
-        panels[id]?.panel.makeKey()
+        guard let next = modules.firstIndex(where: { $0.id == id }),
+              let group = modules[next].stack?.id,
+              let current = modules.firstIndex(where: { $0.stack?.id == group && $0.stack?.selected == true }),
+              ModuleStacks.select(id, in: &modules) else { return }
+        if modulesVisible, let outgoing = panels[modules[current].id], outgoing.panel.isVisible,
+           let incoming = panels[id] {
+            // Reuse the on-screen frame, including placements at the edge of a display.
+            var membership = modules[next].stack
+            if modules[current].collapsed != true { membership?.frame = outgoing.panel.frame }
+            let tabs = stackTabs(group)
+            incoming.configureStack(membership, tabs: tabs, soloFrame: adjustedFrame(modules[next].frame))
+            incoming.presentTab(replacing: outgoing)
+            outgoing.configureStack(modules[current].stack, tabs: tabs, soloFrame: adjustedFrame(modules[current].frame))
+        } else {
+            syncStackWindows()
+            panels[id]?.panel.makeKey()
+        }
         save()
     }
 

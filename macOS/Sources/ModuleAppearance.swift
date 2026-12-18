@@ -73,10 +73,47 @@ enum ModuleTheme: String, CaseIterable, Codable {
     case deepOcean = "Deep Ocean"
     case matcha = "Matcha"
     case terracotta = "Terracotta"
-    case graphite = "Graphite"
+    case pine = "Pine"
+    case wisteria = "Wisteria"
+    case merlot = "Merlot"
+    case honey = "Honey"
     case macOS = "macOS"
+    case macOSDark = "macOS Dark"
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let name = try container.decode(String.self)
+        if name == "Graphite" { self = .macOSDark; return }
+        guard let theme = Self(rawValue: name) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown module theme: \(name)")
+        }
+        self = theme
+    }
+
+    var isMac: Bool { self == .macOS || self == .macOSDark }
 
     var textColor: NSColor? { self == .vaporwave ? ModuleBackground.Color(hex: 0xc0ff60).appKitColor : nil }
+
+    var accent: NSColor {
+        if self == .macOS {
+            return NSColor(name: nil) { appearance in
+                let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                return ModuleBackground.Color(hex: dark ? 0xC4B7FF : 0x505D70).appKitColor
+            }
+        }
+        let hex: UInt32 = switch self {
+        case .vaporwave: 0xC0FF60
+        case .deepOcean: 0x63E4DA
+        case .matcha: 0x42662D
+        case .terracotta: 0x913A24
+        case .pine: 0x78E5B1
+        case .wisteria: 0x5B419E
+        case .merlot: 0xFFA5BC
+        case .honey: 0x895006
+        case .macOS, .macOSDark: 0xC4B7FF
+        }
+        return ModuleBackground.Color(hex: hex).appKitColor
+    }
 
     var scratchpadColors: (paper: UInt32, header: UInt32, text: UInt32) {
         switch self {
@@ -84,17 +121,20 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .deepOcean: (0xd9f1f4, 0xbee4eb, 0x163941)
         case .matcha: (0xf2f5d8, 0xe6edbd, 0x2b3a22)
         case .terracotta: (0xffeadc, 0xf7cbb4, 0x482720)
-        case .macOS: (0xfff9e4, 0xfff9e4, 0x24201b)
-        case .graphite: (0x373b47, 0x454b59, 0xf3f5fb)
+        case .pine: (0x244b44, 0x1c413a, 0xe6fff2)
+        case .wisteria: (0xf2f0ff, 0xdcd7ff, 0x322858)
+        case .merlot: (0x50253d, 0x42192f, 0xffedf2)
+        case .honey: (0xfff7da, 0xfce9b0, 0x493719)
+        case .macOS: (0xf5f5f6, 0xf5f5f6, 0x17202b)
+        case .macOSDark: (0x393647, 0x393647, 0xffffff)
         }
     }
 
     var style: ModuleBackground.Style {
         switch self {
-        case .vaporwave, .deepOcean, .terracotta: .diagonalGradient
+        case .vaporwave, .deepOcean, .terracotta, .pine, .wisteria, .merlot, .honey: .diagonalGradient
         case .matcha: .pinstripes
-        case .graphite: .dots
-        case .macOS: .solid
+        case .macOS, .macOSDark: .solid
         }
     }
 
@@ -104,8 +144,12 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .deepOcean: .init(hex: 0x132a49)
         case .matcha: .init(hex: 0xdce8be)
         case .terracotta: .init(hex: 0xf5dfc7)
-        case .macOS: .init(hex: 0xe6edf6)
-        case .graphite: .init(hex: 0x292c35)
+        case .pine: .init(hex: 0x0c302f)
+        case .wisteria: .init(hex: 0xe8e4ff)
+        case .merlot: .init(hex: 0x32172d)
+        case .honey: .init(hex: 0xffedbc)
+        case .macOSDark: .init(hex: 0x23213c)
+        case .macOS: .init(hex: 0xeff0f1)
         }
     }
 
@@ -114,14 +158,17 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .vaporwave: [.init(hex: 0x4e277f), .init(hex: 0x903568)]
         case .deepOcean: [.init(hex: 0x126270)]
         case .terracotta: [.init(hex: 0xe79d82)]
-        case .matcha, .graphite, .macOS: []
+        case .pine: [.init(hex: 0x28614e)]
+        case .wisteria: [.init(hex: 0xbbbff1)]
+        case .merlot: [.init(hex: 0x792d48)]
+        case .honey: [.init(hex: 0xeac373)]
+        case .matcha, .macOS, .macOSDark: []
         }
     }
 
     var patternColor: NSColor? {
         switch self {
         case .matcha: ModuleBackground.Color(hex: 0x98ad7b).appKitColor.withAlphaComponent(0.28)
-        case .graphite: ModuleBackground.Color(hex: 0xafb9c4).appKitColor.withAlphaComponent(0.25)
         default: nil
         }
     }
@@ -135,6 +182,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
                 bounds.fill()
                 NSColor.darkGray.setFill()
                 bounds.divided(atDistance: bounds.width / 2, from: .maxXEdge).slice.fill()
+            } else if self == .macOSDark {
+                base.setFill()
+                bounds.fill()
             } else if let gradient = NSGradient(colors: [base] + gradientStops.map(\.appKitColor)), style.isGradient {
                 gradient.draw(in: bounds, angle: -35)
             } else {
@@ -191,6 +241,7 @@ private final class ColorWellOutline: NSView {
 final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     private let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 350, height: 287),
                                 styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
+    private lazy var done = NSButton(title: "Done", target: self, action: #selector(close))
     private let colorWell = NSColorWell(style: .minimal)
     private let colorOutline = ColorWellOutline()
     private let themePicker = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -207,6 +258,11 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     private let transparencyValue = NSTextField(labelWithString: "")
     private let iconSizeValue = NSTextField(labelWithString: "")
     private let onChange: (ModuleBackground, ModuleIconSize) -> Void
+    private var backgroundRows: [NSView] = []
+    private var gradientRow: [NSView] = []
+    private var imageRow: [NSView] = []
+    private var rowSpacing: [NSLayoutConstraint] = []
+    private var backgroundEditable: Bool { settings.theme?.isMac != true }
     private var settings = ModuleBackground()
     private var iconSize = ModuleIconSize.standard
 
@@ -225,6 +281,9 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         let styleLabel = NSTextField(labelWithString: "Background style")
         let gradientLabel = NSTextField(labelWithString: "Gradient strength")
         let imageLabel = NSTextField(labelWithString: "Background image")
+        backgroundRows = [colorLabel, colorOutline, styleLabel, stylePicker]
+        gradientRow = [gradientLabel, gradientSlider, gradientValue]
+        imageRow = [imageLabel, imageButton, removeImageButton]
         imageButton.target = self
         imageButton.action = #selector(chooseImage)
         removeImageButton.target = self
@@ -267,7 +326,6 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         }
 
         let reset = NSButton(title: "Reset", target: self, action: #selector(resetSettings))
-        let done = NSButton(title: "Done", target: self, action: #selector(close))
         done.keyEquivalent = "\r"
         panel.defaultButtonCell = done.cell as? NSButtonCell
         for view in [themeLabel, themePicker, colorLabel, styleLabel, stylePicker, transparencyLabel, iconSizeLabel, colorOutline, transparencySlider,
@@ -307,14 +365,14 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             gradientValue.widthAnchor.constraint(equalTo: transparencyValue.widthAnchor),
             imageLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
             imageLabel.centerYAnchor.constraint(equalTo: imageButton.centerYAnchor),
-            imageButton.topAnchor.constraint(equalTo: gradientSlider.bottomAnchor, constant: 10),
+
             imageButton.leadingAnchor.constraint(equalTo: stylePicker.leadingAnchor),
             removeImageButton.trailingAnchor.constraint(equalTo: stylePicker.trailingAnchor),
             removeImageButton.centerYAnchor.constraint(equalTo: imageButton.centerYAnchor),
             removeImageButton.leadingAnchor.constraint(greaterThanOrEqualTo: imageButton.trailingAnchor, constant: 4),
             transparencyLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
             transparencyLabel.centerYAnchor.constraint(equalTo: transparencySlider.centerYAnchor),
-            transparencySlider.topAnchor.constraint(equalTo: imageButton.bottomAnchor, constant: 10),
+
             transparencySlider.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 135),
             transparencySlider.trailingAnchor.constraint(equalTo: transparencyValue.leadingAnchor, constant: -9),
             transparencyValue.centerYAnchor.constraint(equalTo: transparencySlider.centerYAnchor),
@@ -329,7 +387,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             iconSizeValue.trailingAnchor.constraint(equalTo: transparencyValue.trailingAnchor),
             iconSizeValue.widthAnchor.constraint(equalTo: transparencyValue.widthAnchor),
             reset.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
-            reset.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -13),
+            reset.topAnchor.constraint(equalTo: iconSizeSlider.bottomAnchor, constant: 16),
             done.trailingAnchor.constraint(equalTo: colorOutline.trailingAnchor),
             done.centerYAnchor.constraint(equalTo: reset.centerYAnchor)
         ])
@@ -357,13 +415,44 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) { colorWell.deactivate() }
 
+    private func arrangeRows() {
+        let gradient = backgroundEditable && settings.resolvedStyle.isGradient
+        let image = backgroundEditable && (settings.resolvedStyle == .image || settings.imageData != nil)
+        backgroundRows.forEach { $0.isHidden = !backgroundEditable }
+        gradientRow.forEach { $0.isHidden = !gradient }
+        imageRow.forEach { $0.isHidden = !image }
+        NSLayoutConstraint.deactivate(rowSpacing)
+        let afterStyle = gradient ? gradientSlider.bottomAnchor : stylePicker.bottomAnchor
+        let last = backgroundEditable ? (image ? imageButton.bottomAnchor : afterStyle) : themePicker.bottomAnchor
+        rowSpacing = [
+            imageButton.topAnchor.constraint(equalTo: afterStyle, constant: 10),
+            transparencySlider.topAnchor.constraint(equalTo: last, constant: 12)
+        ]
+        NSLayoutConstraint.activate(rowSpacing)
+        guard let content = panel.contentView else { return }
+        content.layoutSubtreeIfNeeded()
+        let height = ceil(content.bounds.maxY - done.frame.minY + 13)
+        var frame = panel.frame
+        let top = frame.maxY
+        frame.size.height = panel.frameRect(forContentRect: NSRect(x: 0, y: 0, width: content.bounds.width, height: height)).height
+        frame.origin.y = top - frame.height
+        if let screen = panel.screen { frame.origin.y = max(screen.visibleFrame.minY, frame.minY) }
+        panel.setFrame(frame, display: panel.isVisible)
+    }
+
     private func syncControls() {
+        let editable = backgroundEditable
+        if !editable { colorWell.deactivate() }
+        for control in [colorWell, stylePicker, imageButton] as [NSControl] {
+            control.isEnabled = editable
+        }
+        arrangeRows()
         colorWell.color = settings.color?.appKitColor ?? .windowBackgroundColor
         themePicker.selectItem(withTitle: settings.theme?.rawValue ?? "Custom")
         stylePicker.selectItem(withTitle: settings.resolvedStyle.rawValue)
         gradientSlider.integerValue = settings.strength
-        gradientSlider.isEnabled = settings.resolvedStyle.isGradient
-        removeImageButton.isEnabled = settings.imageData != nil
+        gradientSlider.isEnabled = editable && settings.resolvedStyle.isGradient
+        removeImageButton.isEnabled = editable && settings.imageData != nil
         transparencySlider.integerValue = settings.percentage
         iconSizeSlider.integerValue = iconSize.percentage
         updatePercentages()
@@ -376,10 +465,11 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     }
 
     @objc private func changeColor() {
+        guard backgroundEditable else { return }
         guard let selected = ModuleBackground.Color(colorWell.color), settings.color != selected else { return }
         settings.color = selected
         settings.theme = nil
-        themePicker.selectItem(withTitle: "Custom")
+        syncControls()
         onChange(settings, iconSize)
     }
 
@@ -401,6 +491,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     }
 
     @objc private func changeStyle() {
+        guard backgroundEditable else { return }
         guard let title = stylePicker.selectedItem?.title,
               let style = ModuleBackground.Style(rawValue: title), style != settings.resolvedStyle else { return }
         if style == .image && settings.imageData == nil {
@@ -415,6 +506,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     }
 
     @objc private func changeGradient() {
+        guard backgroundEditable else { return }
         let value = Int(gradientSlider.doubleValue.rounded())
         guard value != settings.strength else { return }
         settings.gradientStrength = value
@@ -423,11 +515,12 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     }
 
     @objc private func chooseImage() {
+        guard backgroundEditable else { return }
         let picker = NSOpenPanel()
         picker.allowedContentTypes = [.image]
         picker.prompt = "Choose"
         picker.beginSheetModal(for: panel) { [weak self] result in
-            guard let self, result == .OK, let url = picker.url else { return }
+            guard let self, self.backgroundEditable, result == .OK, let url = picker.url else { return }
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -450,6 +543,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     }
 
     @objc private func removeImage() {
+        guard backgroundEditable else { return }
         settings.imageData = nil
         if settings.resolvedStyle == .image { settings.style = nil }
         syncControls()

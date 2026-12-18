@@ -5,6 +5,20 @@ struct PlaybackSource: Identifiable, Equatable {
     let id: String
     let name: String
     let pid: pid_t
+    @MainActor func openApplication() async throws {
+        // A browser can replace its process between the last audio poll and the click.
+        let workspace = NSWorkspace.shared
+        guard let url = app?.bundleURL ?? workspace.urlForApplication(withBundleIdentifier: id) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        configuration.createsNewApplicationInstance = false
+        let opened = try await workspace.openApplication(at: url, configuration: configuration)
+        if opened.isHidden { opened.unhide() }
+        if !opened.isActive { opened.activate(options: []) }
+    }
+
     var app: NSRunningApplication? {
         guard let app = NSRunningApplication(processIdentifier: pid), app.bundleIdentifier == id else { return nil }
         return app

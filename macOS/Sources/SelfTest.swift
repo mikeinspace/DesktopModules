@@ -95,12 +95,46 @@ func runSelfTest() throws {
     precondition(idle.atRest(playing: false))
     precondition(IslandRestContent.example(.weather).summary.contains("Toronto"))
     precondition(IslandRestContent.example(.bitcoin).summary.contains("Canadian dollars"))
+    for palette in ModuleTheme.allCases where !palette.isMac {
+        let accent = ModuleBackground.Color(palette.accent)!
+        precondition(accent.prefersLightText != palette.color.prefersLightText)
+        if let island = IslandTheme(rawValue: palette.rawValue) {
+            precondition(island.accent == Color(nsColor: palette.accent))
+        }
+    }
+    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey] {
+        var background = ModuleBackground()
+        background.applyTheme(palette)
+        let restored = try JSONDecoder().decode(ModuleBackground.self, from: JSONEncoder().encode(background))
+        precondition(restored == background && restored.theme == palette)
+        precondition(restored.resolvedStyle == .diagonalGradient && palette.gradientStops.count == 1)
+        let island = IslandTheme(rawValue: palette.rawValue)!
+        precondition(island.usesPanelStyle && island.accent != nil)
+        precondition(island.scheme(system: .dark) == (palette.color.prefersLightText ? .dark : .light))
+    }
+    let legacy = try JSONDecoder().decode(ModuleBackground.self, from: Data(#"{"theme":"Graphite","transparency":12,"style":"Dots"}"#.utf8))
+    precondition(legacy.theme == .macOSDark && legacy.transparency == 12)
+    let suite = "ThemeTest." + UUID().uuidString
+    if let defaults = UserDefaults(suiteName: suite) {
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for key in ["NewTheme", "NightSurface", "Surface.Playback"] { defaults.set("Graphite", forKey: key) }
+        defaults.set("Default", forKey: IslandTheme.key)
+        StudioSettings.migrateRetiredTheme(in: defaults)
+        for key in ["NewTheme", "NightSurface", "Surface.Playback"] {
+            precondition(defaults.string(forKey: key) == "macOS Dark")
+        }
+        precondition(defaults.string(forKey: IslandTheme.key) == "Default")
+    }
     var nativeBackground = ModuleBackground()
     nativeBackground.applyTheme(.macOS)
     let savedNative = try JSONEncoder().encode(nativeBackground)
     let restoredNative = try JSONDecoder().decode(ModuleBackground.self, from: savedNative)
     precondition(restoredNative == nativeBackground && restoredNative.theme == .macOS)
     precondition(IslandTheme(rawValue: ModuleTheme.macOS.rawValue) == .macOS)
+    nativeBackground.applyTheme(.macOSDark)
+    let darkBackground = try JSONDecoder().decode(ModuleBackground.self, from: JSONEncoder().encode(nativeBackground))
+    precondition(darkBackground.theme == .macOSDark && darkBackground.theme?.isMac == true)
+    precondition(IslandTheme(rawValue: "macOS Dark") == .macOSDark)
     precondition(IslandTheme.standard.accent == nil && IslandTheme.standard.panel == IslandColors.footer)
     for theme in IslandTheme.allCases where theme != .standard {
         precondition((theme == .custom || ModuleTheme(rawValue: theme.rawValue) != nil) && theme.accent != nil)
@@ -413,6 +447,20 @@ func runSelfTest() throws {
 }
 
 private func testModuleStacks(in fixture: URL) throws {
+    let original = CGRect(x: 200, y: 200, width: 400, height: 300)
+    let limits = CGRect(x: 0, y: 0, width: 1000, height: 800)
+    let minimum = CGSize(width: 224, height: 200)
+    for corner in ModuleCorner.allCases {
+        let delta = CGPoint(x: corner.left ? -50 : 50, y: corner.top ? 40 : -40)
+        let grown = corner.resized(original, delta: delta, minimum: minimum, within: limits)
+        precondition(grown.size == CGSize(width: 450, height: 340))
+        precondition(corner.left ? grown.maxX == original.maxX : grown.minX == original.minX)
+        precondition(corner.top ? grown.minY == original.minY : grown.maxY == original.maxY)
+        let small = corner.resized(original, delta: CGPoint(x: -delta.x * 10, y: -delta.y * 10),
+                                   minimum: minimum, within: limits)
+        precondition(small.size == minimum)
+    }
+
     let frame = CGRect(x: 50, y: 30, width: 340, height: 215)
     let studio = DesktopModule(name: "Studio", frame: frame, color: 0, positionLocked: true)
     let reference = DesktopModule(name: "Reference", frame: frame.offsetBy(dx: 300, dy: 30), color: 1)

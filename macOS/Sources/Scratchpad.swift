@@ -69,6 +69,32 @@ private func scratchpadMarker(in text: NSString, at location: Int) -> String? {
 }
 
 final class ScratchpadTextView: NSTextView {
+    var accent = NSColor.controlAccentColor { didSet { needsDisplay = true } }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        for target in checkboxHitTargets() where dirtyRect.intersects(target.rect) {
+            let checked = scratchpadMarker(in: string as NSString, at: target.location) == "☑"
+            let rect = CGRect(x: target.rect.midX - 7, y: target.rect.midY - 7, width: 14, height: 14)
+            let circle = NSBezierPath(ovalIn: rect)
+            if checked {
+                accent.setFill()
+                circle.fill()
+                let mark = NSBezierPath()
+                mark.move(to: CGPoint(x: rect.minX + 3.5, y: rect.midY))
+                mark.line(to: CGPoint(x: rect.minX + 6, y: rect.midY + 3))
+                mark.line(to: CGPoint(x: rect.minX + 10.5, y: rect.minY + 4))
+                (ModuleBackground.Color(accent)?.prefersLightText == true ? NSColor.white : NSColor.black).setStroke()
+                mark.lineWidth = 1.5
+                mark.stroke()
+            } else {
+                NSColor.secondaryLabelColor.setStroke()
+                circle.lineWidth = 1.4
+                circle.stroke()
+            }
+        }
+    }
+
     var onDropHighlight: ((Bool) -> Void)?
     var onDropFiles: (([URL], Int) -> Bool)?
     var onClickMarker: ((Int) -> Bool)?
@@ -234,24 +260,6 @@ final class ScratchpadTextView: NSTextView {
 }
 
 private final class ScratchpadColorButton: NSButton {
-    static let wheel = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
-        NSColor(srgbRed: 0.70, green: 0.72, blue: 0.76, alpha: 1).setFill()
-        NSBezierPath(ovalIn: rect).fill()
-        NSColor.white.setFill()
-        NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        for angle in stride(from: 0, to: 360, by: 6) {
-            let sector = NSBezierPath()
-            sector.move(to: center)
-            sector.appendArc(withCenter: center, radius: 6.1,
-                             startAngle: CGFloat(angle - 1), endAngle: CGFloat(angle + 7))
-            sector.close()
-            NSColor(hue: CGFloat(angle) / 360, saturation: 0.78, brightness: 0.95, alpha: 1).setFill()
-            sector.fill()
-        }
-        return true
-    }
-
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
@@ -265,13 +273,13 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     var onChange: ((ScratchpadNote) -> Void)?
     var onColorChange: ((ModuleBackground.Color?) -> Void)?
     private let editor: ScratchpadTextView
+    private let scroll = NSScrollView()
     private let status = NSTextField(labelWithString: "")
     private let title = NSTextField(labelWithString: "Scratchpad")
     private let checklist = NSButton()
     private let colorButton = ScratchpadColorButton(frame: .zero)
     private let palette = NSPopover()
     private let header = NSView()
-    private let rule = NSView()
     private static let yellow = NSColor(srgbRed: 1, green: 0.94, blue: 0.69, alpha: 1)
     private static let checkboxFont = NSFont(name: "AppleSymbols", size: 21) ?? .systemFont(ofSize: 21)
     private static let bodyFont = NSFont.systemFont(ofSize: 13)
@@ -319,7 +327,6 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         editor.onDropFiles = { [weak self] in self?.insertFileLinks($0, at: $1) ?? false }
         editor.onClickMarker = { [weak self] in self?.toggleMarker(at: $0) ?? false }
 
-        let scroll = NSScrollView()
         scroll.drawsBackground = false
         scroll.documentView = editor
         scroll.hasVerticalScroller = true
@@ -329,15 +336,14 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         checklist.action = #selector(toggleChecklist)
         checklist.isBordered = false
         checklist.toolTip = "Add or toggle a checklist item"
-        title.font = NSFont(name: "Noteworthy-Bold", size: 17) ?? .systemFont(ofSize: 17, weight: .semibold)
+        title.font = .systemFont(ofSize: 13, weight: .semibold)
         title.lineBreakMode = .byTruncatingTail
         status.font = .systemFont(ofSize: 10)
         status.textColor = .secondaryLabelColor
         status.lineBreakMode = .byTruncatingTail
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         header.wantsLayer = true
-        rule.wantsLayer = true
-        colorButton.image = ScratchpadColorButton.wheel
+        colorButton.image = NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: "Scratchpad colors")
         colorButton.imagePosition = .imageOnly
         colorButton.isBordered = false
         colorButton.target = self
@@ -345,11 +351,11 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         colorButton.toolTip = "Scratchpad colors"
         colorButton.setAccessibilityLabel("Scratchpad colors")
         palette.behavior = .transient
-        for view in [header, scroll] {
+        for view in [header, scroll, status] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        for view in [title, checklist, colorButton, status, rule] as [NSView] {
+        for view in [title, checklist, colorButton] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(view)
         }
@@ -358,27 +364,23 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
             header.leadingAnchor.constraint(equalTo: leadingAnchor),
             header.trailingAnchor.constraint(equalTo: trailingAnchor),
             header.heightAnchor.constraint(equalToConstant: 34),
-            rule.leadingAnchor.constraint(equalTo: header.leadingAnchor),
-            rule.trailingAnchor.constraint(equalTo: header.trailingAnchor),
-            rule.bottomAnchor.constraint(equalTo: header.bottomAnchor),
-            rule.heightAnchor.constraint(equalToConstant: 1),
             title.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 10),
             title.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             checklist.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             checklist.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -6),
             checklist.widthAnchor.constraint(equalToConstant: 25),
             checklist.heightAnchor.constraint(equalToConstant: 22),
-            status.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 5),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: colorButton.leadingAnchor, constant: -3),
             colorButton.trailingAnchor.constraint(equalTo: checklist.leadingAnchor, constant: -2),
             colorButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             colorButton.widthAnchor.constraint(equalToConstant: 26),
             colorButton.heightAnchor.constraint(equalToConstant: 22),
-            status.trailingAnchor.constraint(equalTo: colorButton.leadingAnchor, constant: -3),
-            status.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 6),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-            scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -3)
+            scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -24),
+            status.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+            status.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
         ])
         applyAppearance(theme: nil, color: nil)
     }
@@ -402,16 +404,11 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         let base = color ?? colors.map { ModuleBackground.Color(hex: $0.paper) }
         paper = base?.appKitColor ?? Self.yellow
         let dark = base?.prefersLightText == true
-        let native = theme == .macOS && color == nil
-        title.font = theme == .macOS ? .systemFont(ofSize: 13, weight: .semibold)
-            : NSFont(name: "Noteworthy-Bold", size: 17) ?? .systemFont(ofSize: 17, weight: .semibold)
+        let native = theme?.isMac == true && color == nil
         appearance = native ? nil : NSAppearance(named: dark ? .darkAqua : .aqua)
         let headerColor: NSColor
         if native {
-            paper = NSColor(name: nil) { appearance in
-                let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                return ModuleBackground.Color(hex: dark ? 0x383536 : 0xfff9e4).appKitColor
-            }
+            paper = NSColor(name: nil) { MacGlassView.cardFill(for: $0) }
             ink = .labelColor
             headerColor = .clear
         } else if color == nil, let colors {
@@ -426,11 +423,22 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
             headerColor = !dark && ModuleBackground.Color(band)?.prefersLightText == true ? paper : band
         }
         header.layer?.backgroundColor = headerColor.cgColor
-        rule.layer?.backgroundColor = native ? nil : ink.withAlphaComponent(0.22).cgColor
+        // Deep Ocean uses light paper on a dark panel.
+        editor.accent = color != nil ? ink : theme == .deepOcean ? ModuleBackground.Color(hex: 0x126270).appKitColor : theme?.accent ?? .controlAccentColor
         title.textColor = ink
-        status.textColor = ink
+        status.textColor = native ? .secondaryLabelColor : ink.withAlphaComponent(0.72)
+        colorButton.contentTintColor = ink
+        title.stringValue = "Scratchpad"
+        if let icon = NSImage(systemSymbolName: "note", accessibilityDescription: nil) {
+            let attachment = NSTextAttachment()
+            attachment.image = icon
+            let label = NSMutableAttributedString(attachment: attachment)
+            label.addAttribute(.foregroundColor, value: editor.accent, range: NSRange(location: 0, length: 1))
+            label.append(NSAttributedString(string: "  Scratchpad", attributes: [.font: title.font!, .foregroundColor: ink]))
+            title.attributedStringValue = label
+        }
         checklist.contentTintColor = ink
-        editor.insertionPointColor = ink
+        editor.insertionPointColor = editor.accent
         editor.linkTextAttributes = [.foregroundColor: ink, .underlineStyle: NSUnderlineStyle.single.rawValue]
         editor.typingAttributes = plainAttributes
         updateTextColor()
@@ -546,14 +554,13 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         guard let length = editor.textStorage?.length, length > 0 else { return }
         editor.layoutManager?.addTemporaryAttribute(.foregroundColor, value: ink,
                                                     forCharacterRange: NSRange(location: 0, length: length))
-        guard theme == .macOS, appliedColor == nil else { return }
         let text = editor.string as NSString
         var remaining = NSRange(location: 0, length: length)
         while remaining.length > 0 {
-            let mark = text.range(of: "☑", options: [], range: remaining)
+            let mark = text.rangeOfCharacter(from: CharacterSet(charactersIn: "☐☑"), options: [], range: remaining)
             guard mark.location != NSNotFound else { break }
             if text.lineRange(for: mark).location == mark.location {
-                editor.layoutManager?.addTemporaryAttribute(.foregroundColor, value: NSColor.controlAccentColor,
+                editor.layoutManager?.addTemporaryAttribute(.foregroundColor, value: NSColor.clear,
                                                             forCharacterRange: mark)
             }
             let next = NSMaxRange(mark)
@@ -570,11 +577,11 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
 
     override func updateLayer() {
         layer?.backgroundColor = paper.cgColor
-        layer?.cornerRadius = theme == .macOS ? 14 : 10
+        layer?.cornerRadius = 14
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
         layer?.borderWidth = draggingFiles ? 2 : 0
-        layer?.borderColor = NSColor.controlAccentColor.cgColor
+        layer?.borderColor = editor.accent.cgColor
     }
 
     override func viewDidChangeEffectiveAppearance() {
