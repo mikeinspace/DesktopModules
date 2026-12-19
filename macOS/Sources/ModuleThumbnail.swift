@@ -8,6 +8,7 @@ final class ModuleSurface: NSView {
     private let gradient = CAGradientLayer()
     private let pattern = CAShapeLayer()
     private let photo = CALayer()
+    private let headerTexture = CALayer()
     var onResize: ((CGSize) -> Void)?
     override func layout() {
         super.layout()
@@ -57,6 +58,7 @@ final class ModuleSurface: NSView {
             backdrop.addSublayer(gradient)
             backdrop.addSublayer(pattern)
             backdrop.addSublayer(photo)
+            backdrop.addSublayer(headerTexture)
             photo.contentsGravity = .resizeAspectFill
             photo.opacity = 0.48
             backdrop.allowsGroupOpacity = true
@@ -68,6 +70,18 @@ final class ModuleSurface: NSView {
         gradient.frame = backdrop.bounds
         pattern.frame = backdrop.bounds
         photo.frame = backdrop.bounds
+        let headerHeight = min(38, backdrop.bounds.height)
+        headerTexture.frame = CGRect(x: 0, y: backdrop.bounds.height - headerHeight,
+                                     width: backdrop.bounds.width, height: headerHeight)
+        if background.theme?.usesSlabTexture == true {
+            headerTexture.backgroundColor = nil
+            headerTexture.contents = background.theme?.headerTexture
+            headerTexture.contentsGravity = .resizeAspectFill
+            headerTexture.masksToBounds = true
+        } else {
+            headerTexture.contents = nil
+            headerTexture.backgroundColor = background.theme?.headerTexture.map { NSColor(patternImage: $0).cgColor }
+        }
         backdrop.opacity = Float(background.opacity)
         let fill = (background.color?.appKitColor ?? .windowBackgroundColor).usingColorSpace(.sRGB) ?? .windowBackgroundColor
         let shade: NSColor = ModuleBackground.Color(fill)?.prefersLightText == true ? .white : .black
@@ -192,11 +206,11 @@ final class ModuleThumbnail: NSCollectionViewItem {
         previewHeight.constant = size.previewHeight
     }
 
-    func applyTheme(_ theme: ModuleTheme?) {
+    func applyTheme(_ theme: ModuleTheme?, accent: NSColor? = nil) {
         _ = view
         let ink = theme?.textColor ?? .labelColor
         filename.textColor = ink
-        (view as? ThumbnailFrame)?.ink = theme?.accent ?? .controlAccentColor
+        (view as? ThumbnailFrame)?.ink = accent ?? theme?.accent ?? .controlAccentColor
     }
 
     func show(_ url: URL, scale: CGFloat) {

@@ -468,7 +468,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         }
         header.layer?.backgroundColor = headerColor.cgColor
         // Deep Ocean uses light paper on a dark panel.
-        editor.accent = color != nil ? ink : theme == .deepOcean ? ModuleBackground.Color(hex: 0x126270).appKitColor : theme?.accent ?? .controlAccentColor
+        editor.accent = color != nil || theme == .leather ? ink : theme == .verdeAlpi ? ModuleBackground.Color(hex: 0x325e47).appKitColor : theme == .walnut ? ModuleBackground.Color(hex: 0x815d29).appKitColor : theme == .deepOcean ? ModuleBackground.Color(hex: 0x126270).appKitColor : theme?.accent ?? .controlAccentColor
         title.textColor = ink
         status.textColor = native ? .secondaryLabelColor : ink.withAlphaComponent(0.72)
         colorButton.contentTintColor = ink

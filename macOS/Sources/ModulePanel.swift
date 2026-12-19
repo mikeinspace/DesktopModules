@@ -113,7 +113,7 @@ private final class CornerHandle: NSView {
     init(_ corner: ModuleCorner) {
         self.corner = corner
         super.init(frame: .zero)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.cursorUpdate, .activeAlways, .inVisibleRect],
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.cursorUpdate, .mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
                                        owner: self, userInfo: nil))
     }
 
@@ -122,6 +122,11 @@ private final class CornerHandle: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func resetCursorRects() { addCursorRect(bounds, cursor: cursor) }
     override func cursorUpdate(with event: NSEvent) { cursor.set() }
+    override func mouseEntered(with event: NSEvent) { cursor.set() }
+    override func mouseMoved(with event: NSEvent) { cursor.set() }
+    override func mouseExited(with event: NSEvent) {
+        if drag == nil { NSCursor.arrow.set() }
+    }
 
     override func mouseDown(with event: NSEvent) {
         guard let window, !isHidden else { return }
@@ -305,7 +310,12 @@ private final class FileListHeader: NSTableHeaderView {
         guard let tableView else { return }
         let x = convert(event.locationInWindow,from:nil).x
         let file = tableView.rect(ofColumn:0)
-        sort?(x >= file.maxX ? "Size" : file.width >= FileListCell.dateThreshold && x >= file.maxX - 142 ? "Modified" : "Name")
+        let kindWidth = FileListCell.kindWidth(for: file.width)
+        if kindWidth > 0 && x >= file.maxX - kindWidth && x < file.maxX {
+            sort?("Kind")
+            return
+        }
+        sort?(x >= file.maxX ? "Size" : file.width >= FileListCell.dateThreshold && x >= file.maxX - kindWidth - 142 ? "Modified" : "Name")
     }
     func label(_ text:String) -> NSString {
         (order == text ? text + (descending ? " ↓" : " ↑") : text) as NSString
@@ -327,7 +337,9 @@ private final class FileListHeader: NSTableHeaderView {
             text.draw(at: CGPoint(x: right - text.size(withAttributes: style).width, y: 4), withAttributes: style)
         }
         label("Name").draw(at: CGPoint(x: file.minX + 5, y: 4), withAttributes: style)
-        if file.width >= FileListCell.dateThreshold { title(label("Modified"), right: file.maxX - 8) }
+        let kindWidth = FileListCell.kindWidth(for: file.width)
+        if kindWidth > 0 { title(label("Kind"), right: file.maxX - 8) }
+        if file.width >= FileListCell.dateThreshold { title(label("Modified"), right: file.maxX - kindWidth - 8) }
         title(label("Size"), right: size.maxX - 7)
         ink.withAlphaComponent(0.14).setFill()
         NSRect(x: 4, y: bounds.height - 1, width: bounds.width - 8, height: 1).fill()
@@ -336,17 +348,20 @@ private final class FileListHeader: NSTableHeaderView {
 
 private final class FileListCell: NSTableCellView {
     static let dateThreshold: CGFloat = 308
+    static func kindWidth(for width: CGFloat) -> CGFloat { width >= dateThreshold ? 80 : 0 }
+    private let kind = NSTextField(labelWithString: "")
     var isSize = false
     var iconSize: CGFloat = 0
     private let date = NSTextField(labelWithString: "")
     private let bytes = NSTextField(labelWithString: "")
 
     func refresh(_ url: URL) {
-        let values = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey])
+        let values = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey, .localizedTypeDescriptionKey])
         let size = values?.isDirectory == true ? "—" : values?.fileSize.map {
             ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
         } ?? "—"
         let modified = values?.contentModificationDate?.formatted(date: .numeric, time: .shortened) ?? "—"
+        kind.stringValue = values?.localizedTypeDescription ?? "—"
         if bytes.stringValue != size { bytes.stringValue = size }
         if date.stringValue != modified { date.stringValue = modified }
         toolTip = url.path + "\n" + size + " · Modified " + modified
@@ -361,6 +376,14 @@ private final class FileListCell: NSTableCellView {
         label.alignment = .right
         label.lineBreakMode = .byTruncatingTail
         addSubview(label)
+        if !isSize {
+            kind.font = label.font
+            kind.textColor = color
+            kind.alphaValue = label.alphaValue
+            kind.alignment = .right
+            kind.lineBreakMode = .byTruncatingTail
+            addSubview(kind)
+        }
     }
 
     override func layout() {
@@ -371,7 +394,10 @@ private final class FileListCell: NSTableCellView {
             return
         }
         date.isHidden = bounds.width < Self.dateThreshold
-        date.frame = CGRect(x: bounds.maxX - 142, y: y, width: 134, height: 16)
+        let kindWidth = Self.kindWidth(for: bounds.width)
+        kind.isHidden = kindWidth == 0
+        kind.frame = CGRect(x: bounds.maxX - kindWidth, y: y, width: max(0, kindWidth - 8), height: 16)
+        date.frame = CGRect(x: bounds.maxX - kindWidth - 142, y: y, width: 134, height: 16)
         imageView?.frame = CGRect(x: 5, y: floor(bounds.midY - iconSize / 2), width: iconSize, height: iconSize)
         let start = iconSize + 12
         let end = date.isHidden ? bounds.maxX : date.frame.minX
@@ -645,6 +671,7 @@ private final class DropArea: NSView {
     private let folderBar = NSStackView()
     private lazy var folderBarHeight = folderBar.heightAnchor.constraint(equalToConstant: 0)
     private lazy var folderBarBottomGap = dropArea.topAnchor.constraint(equalTo: folderBar.bottomAnchor)
+    private let breadcrumbSymbolStyle = NSImage.SymbolConfiguration(pointSize: 11, weight: .medium)
     private let folderBack = PanelButton()
     private var folderTrail: [String] = []
     private var folderBarLabels: [String] = []
@@ -862,7 +889,7 @@ private final class DropArea: NSView {
         folderBar.edgeInsets = NSEdgeInsets(top: 0, left: 4, bottom: 0, right: 4)
         folderBar.wantsLayer = true
         folderBar.layer?.cornerRadius = 8
-        folderBack.image = symbolImage("arrow.left")
+        folderBack.image = symbolImage("chevron.left").withSymbolConfiguration(breadcrumbSymbolStyle)
         folderBack.isBordered = false
         folderBack.toolTip = "Go to parent folder"
         folderBack.setAccessibilityLabel("Go to parent folder")
@@ -1236,7 +1263,7 @@ private final class DropArea: NSView {
         divider.isHidden = !state.isOpen
         divider.sideBySide = layout == .beside
         let label = state.isOpen ? "Hide Scratchpad" : "Show Scratchpad"
-        scratchpadButton.contentTintColor = state.isOpen ? (theme?.accent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
+        scratchpadButton.contentTintColor = state.isOpen ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
         scratchpadButton.toolTip = label
         scratchpadButton.setAccessibilityLabel(label)
     }
@@ -1452,12 +1479,12 @@ private final class DropArea: NSView {
         dropNote.textColor = secondary
         dropArea.accent = theme?.accent ?? moduleColors[module.color % moduleColors.count]
         dropIcon.contentTintColor = dropArea.accent
-        viewPicker.accent = theme?.accent ?? .controlAccentColor
+        viewPicker.accent = module.background?.selectionAccent ?? .controlAccentColor
         viewPicker.selectedSegment = usesListView ? 0 : 1
         headerIcon.contentTintColor = theme?.accent ?? ink
         more.contentTintColor = theme?.textColor
         addTab.contentTintColor = ink
-        scratchpadButton.contentTintColor = module.scratchpad?.isOpen == true ? (theme?.accent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
+        scratchpadButton.contentTintColor = module.scratchpad?.isOpen == true ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
         scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)
         (floatingNote?.contentView as? ScratchpadView)?.applyAppearance(theme:theme,color:module.scratchpad?.color)
     }
@@ -1609,8 +1636,8 @@ private final class DropArea: NSView {
 
     private func addChevron() {
         let chevron = NSImageView(image: symbolImage("chevron.right"))
-        chevron.symbolConfiguration = .init(pointSize: 8, weight: .medium)
-        chevron.contentTintColor = ink.withAlphaComponent(0.69)
+        chevron.symbolConfiguration = breadcrumbSymbolStyle
+        chevron.contentTintColor = ink
         chevron.setAccessibilityElement(false)
         folderBar.addArrangedSubview(chevron)
     }
@@ -1724,7 +1751,7 @@ private final class DropArea: NSView {
 
     @objc private func toggleIconPlacement() {
         let selection = selectedItems
-        module.freePlacement = module.freePlacement != true
+        module.freePlacement = !module.usesFreePlacement
         if usesListView { module.usesListView = false; updateViewMode() }
         updateIconLayout()
         selectItems(selection)
@@ -1732,14 +1759,14 @@ private final class DropArea: NSView {
     }
 
     private func updateIconLayout() {
-        let layout: NSCollectionViewLayout = module.freePlacement == true ? freeIconLayout : thumbnailLayout
+        let layout: NSCollectionViewLayout = module.usesFreePlacement ? freeIconLayout : thumbnailLayout
         freeIconLayout.itemSize = module.iconSize.thumbnailSize
         refreshIconPositions()
         if grid.collectionViewLayout !== layout { grid.collectionViewLayout = layout }
     }
 
     private func freeDrop(_ info: NSDraggingInfo, apply: Bool) -> Bool {
-        guard module.freePlacement == true, let index = reorderIndex(info, in: grid) else { return false }
+        guard module.usesFreePlacement, let index = reorderIndex(info, in: grid) else { return false }
         if apply {
             let offset = grid.dragOffset ?? CGPoint(x: module.iconSize.thumbnailSize.width / 2,
                                                     y: module.iconSize.thumbnailSize.height / 2)
@@ -1981,7 +2008,7 @@ private final class DropArea: NSView {
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         let fileRow = FileRow()
-        fileRow.accent = theme?.accent ?? .controlAccentColor
+        fileRow.accent = module.background?.selectionAccent ?? .controlAccentColor
         fileRow.alternate = !row.isMultiple(of: 2)
         return fileRow
     }
@@ -2043,7 +2070,7 @@ private final class DropArea: NSView {
         let item = collectionView.makeItem(withIdentifier: ModuleThumbnail.reuseIdentifier, for: indexPath)
         if let thumbnail = item as? ModuleThumbnail {
             thumbnail.applySize(module.iconSize)
-            thumbnail.applyTheme(theme)
+            thumbnail.applyTheme(theme, accent: module.background?.selectionAccent)
             thumbnail.show(displayedURLs[indexPath.item], scale: panel.backingScaleFactor)
         }
         return item
@@ -2099,14 +2126,14 @@ private final class DropArea: NSView {
     func collectionView(_ collectionView: NSCollectionView, validateDrop info: NSDraggingInfo,
                         proposedIndexPath indexPath: AutoreleasingUnsafeMutablePointer<NSIndexPath>,
                         dropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>) -> NSDragOperation {
-        guard module.freePlacement != true, reorderIndex(info, in: collectionView) != nil else { return [] }
+        guard !module.usesFreePlacement, reorderIndex(info, in: collectionView) != nil else { return [] }
         dropOperation.pointee = .before
         return .move
     }
 
     func collectionView(_ collectionView: NSCollectionView, acceptDrop info: NSDraggingInfo,
                         indexPath: IndexPath, dropOperation: NSCollectionView.DropOperation) -> Bool {
-        module.freePlacement != true && reorder(info, in: collectionView, before: indexPath.item)
+        !module.usesFreePlacement && reorder(info, in: collectionView, before: indexPath.item)
     }
 
     private func open(_ url: URL, reveal: Bool) {
@@ -2292,7 +2319,7 @@ private final class DropArea: NSView {
     private func addFilters(_ menu:NSMenu) {
         for (label,options,action) in [
             ("Quick Filter", ModuleRules.kinds + ["Last 7 days"], #selector(filterChoice(_:))),
-            ("Sort By", ["Manual","Name","Modified","Last Opened","Size"], #selector(sortChoice(_:)))
+            ("Sort By", ["Manual","Name","Modified","Kind","Last Opened","Size"], #selector(sortChoice(_:)))
         ] {
             let parent = NSMenuItem(title:label,action:nil,keyEquivalent:"")
             let list = NSMenu()
@@ -2383,7 +2410,7 @@ private final class DropArea: NSView {
         }
         menu.addItem(makeMenuItem(positionLocked ? "Unlock Module Position" : "Lock Module Position",
                                   action: #selector(togglePositionLock)))
-        menu.addItem(makeMenuItem(module.freePlacement == true ? "Use Thumbnail Grid" : "Freely Place Thumbnails",
+        menu.addItem(makeMenuItem(module.usesFreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails",
                                   action: #selector(toggleIconPlacement)))
         let scratchpadAction = module.scratchpad?.isOpen == true ? "Hide Scratchpad" : "Show Scratchpad"
         menu.addItem(makeMenuItem(scratchpadAction, action: #selector(toggleScratchpad)))
@@ -2487,7 +2514,7 @@ private final class DropArea: NSView {
             showItems(displayedURLs)
             table.reloadData()
             if usesListView { selectItems(selection) }
-            for case let thumbnail as ModuleThumbnail in grid.visibleItems() { thumbnail.applyTheme(theme) }
+            for case let thumbnail as ModuleThumbnail in grid.visibleItems() { thumbnail.applyTheme(theme, accent: module.background?.selectionAccent) }
         }
         if size != module.iconSize {
             let selection = selectedItems

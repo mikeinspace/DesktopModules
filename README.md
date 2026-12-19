@@ -32,7 +32,7 @@ Choose **Use Shortcuts** to collect files from several locations. For example, k
 | Browse and move files | Double-click a linked subfolder. Use the breadcrumbs to go back. Drop on the centre of a folder when **Move into** appears. Drop near the edges to reorder. |
 | Check file details | Use the list and grid buttons in the header. List view adds a **Size** column. Wider panels also show modification dates. Folders show a dash for size. |
 | Group projects | Choose **Stack With Module**, then drag tabs sideways to reorder. **Control+Tab** switches tabs. Each tab keeps its files, theme and notes. |
-| Change the palette | Choose **••• → Appearance… → Theme**. Pine and Merlot use dark backgrounds. Wisteria and Honey use light backgrounds. The Scratchpad follows the theme unless you choose a custom paper colour. |
+| Change the palette | Choose **••• → Appearance… → Theme**. Choose Walnut, Verde Alpi or Leather for a textured header, or try Abalone and Petri Dish. The Scratchpad follows the theme unless you choose a custom paper colour. |
 | Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels with slate accents in light mode and silver in dark mode. Choose **Settings → Modules → Theme gallery** to set the default for new panels. |
 | Keep notes handy | Open the scratchpad in the header. Add checklist items, drop in file links or use the colour wheel to change the paper. |
 | Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. |

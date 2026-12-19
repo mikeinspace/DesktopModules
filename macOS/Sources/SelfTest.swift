@@ -128,7 +128,7 @@ func runSelfTest() throws {
             precondition(island.accent == Color(nsColor: palette.accent))
         }
     }
-    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey] {
+    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish] {
         var background = ModuleBackground()
         background.applyTheme(palette)
         let restored = try JSONDecoder().decode(ModuleBackground.self, from: JSONEncoder().encode(background))
@@ -138,6 +138,8 @@ func runSelfTest() throws {
         precondition(island.usesPanelStyle && island.accent != nil)
         precondition(island.scheme(system: .dark) == (palette.color.prefersLightText ? .dark : .light))
     }
+    let retired = try JSONDecoder().decode(ModuleTheme.self, from: Data(#""Forgery Bureau""#.utf8))
+    precondition(retired == .wisteria)
     let legacy = try JSONDecoder().decode(ModuleBackground.self, from: Data(#"{"theme":"Graphite","transparency":12,"style":"Dots"}"#.utf8))
     precondition(legacy.theme == .macOSDark && legacy.transparency == 12)
     let suite = "ThemeTest." + UUID().uuidString

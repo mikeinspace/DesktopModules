@@ -4,6 +4,15 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.13
+
+Changes since the 0.20.2 preview:
+
+- Choose Abalone, Petri Dish, Walnut, Verde Alpi or Leather for a panel or the Island. Leather keeps its grain size as the Island expands and collapses.
+- Sort files by Kind from the list header or the Sort By menu. Thumbnail views now default to free placement and remember an explicit grid choice.
+- Hover over any unlocked panel corner to see the resize cursor before dragging.
+- Background Style selections use the panel palette. Breadcrumb arrows match, and mempool block labels have more space at the edges.
+
 ## macOS 0.20.2
 
 - Tung Tung keeps a persistent WebKit session and tries the regular TikTok video page in the same pop-up if the embed fails. Opening an external browser remains optional.

@@ -11,6 +11,11 @@ enum IslandTheme: String, CaseIterable {
     case pine = "Pine"
     case wisteria = "Wisteria"
     case merlot = "Merlot"
+    case walnut = "Walnut"
+    case verdeAlpi = "Verde Alpi"
+    case leather = "Leather"
+    case abalone = "Abalone"
+    case petriDish = "Petri Dish"
     case honey = "Honey"
     case macOS = "macOS"
     case macOSDark = "macOS Dark"
@@ -19,13 +24,13 @@ enum IslandTheme: String, CaseIterable {
 
     var isMac: Bool { self == .macOS || self == .macOSDark }
     var usesPanelStyle: Bool {
-        isMac || self == .pine || self == .wisteria || self == .merlot || self == .honey
+        isMac || self == .pine || self == .wisteria || self == .merlot || self == .honey || [.walnut, .verdeAlpi, .leather, .abalone, .petriDish].contains(self)
     }
 
     func scheme(system: ColorScheme) -> ColorScheme {
         switch self {
         case .macOS: system
-        case .wisteria, .honey: .light
+        case .wisteria, .honey, .petriDish: .light
         default: .dark
         }
     }
@@ -35,7 +40,7 @@ enum IslandTheme: String, CaseIterable {
     var accent: Color? {
         switch self {
         case .standard: nil
-        case .vaporwave, .deepOcean, .pine, .wisteria, .merlot, .honey, .macOS, .macOSDark:
+        case .vaporwave, .deepOcean, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .macOS, .macOSDark:
             ModuleTheme(rawValue: rawValue).map { Color(nsColor: $0.accent) }
         case .custom: StudioColor.read("StudioAccent",fallback:0x65ffe1)
         }
@@ -79,6 +84,34 @@ struct IslandSurface: View {
                 }
             } else {
                 LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .overlay {
+                        if preset.usesSlabTexture, let veneer = preset.headerTexture {
+                            GeometryReader { geometry in
+                                // Keep leather at its native Retina grain scale as the Island collapses.
+                                let minimumWidth = preset == .leather ? veneer.size.width / 2 : 0
+                                Image(nsImage: veneer).resizable().interpolation(.high)
+                                    .scaledToFill()
+                                    .frame(width: max(minimumWidth, geometry.size.width), height: geometry.size.height)
+                                    .frame(width: geometry.size.width, height: geometry.size.height)
+                                    .clipped()
+                            }.allowsHitTesting(false)
+                        } else if let tile = preset.headerTexture {
+                            Canvas { context, size in
+                                let image = context.resolve(Image(nsImage: tile))
+                                let width = tile.size.width, height = tile.size.height
+                                // Mirror adjacent rows so motifs meet continuously at tile edges.
+                                for row in 0..<Int(ceil(size.height / height)) {
+                                    var band = context
+                                    let mirrored = !row.isMultiple(of: 2)
+                                    band.translateBy(x: 0, y: CGFloat(row + (mirrored ? 1 : 0)) * height)
+                                    if mirrored { band.scaleBy(x: 1, y: -1) }
+                                    for x in stride(from: CGFloat.zero, to: size.width, by: width) {
+                                        band.draw(image, in: CGRect(x: x, y: 0, width: width, height: height))
+                                    }
+                                }
+                            }.allowsHitTesting(false)
+                        }
+                    }
             }
         } else {
             notch ? Color.black : Color(red: 0.04, green: 0.05, blue: 0.07)

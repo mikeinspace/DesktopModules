@@ -50,6 +50,11 @@ struct ModuleBackground: Codable, Equatable {
     var gradientStrength: Int?
     var imageData: Data?
     var theme: ModuleTheme?
+    var selectionAccent: NSColor {
+        if let theme { return theme.accent }
+        guard let color else { return .secondaryLabelColor }
+        return color.appKitColor.blended(withFraction: 0.4, of: color.prefersLightText ? .white : .black) ?? color.appKitColor
+    }
     var resolvedStyle: Style { style ?? .solid }
     var strength: Int { min(max(gradientStrength ?? 24, 0), 100) }
     var percentage: Int { min(max(transparency, 0), 100) }
@@ -77,6 +82,11 @@ enum ModuleTheme: String, CaseIterable, Codable {
     case pine = "Pine"
     case wisteria = "Wisteria"
     case merlot = "Merlot"
+    case walnut = "Walnut"
+    case verdeAlpi = "Verde Alpi"
+    case leather = "Leather"
+    case abalone = "Abalone"
+    case petriDish = "Petri Dish"
     case honey = "Honey"
     case macOS = "macOS"
     case macOSDark = "macOS Dark"
@@ -84,6 +94,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         let name = try container.decode(String.self)
+        if name == "Forgery Bureau" { self = .wisteria; return }
         if name == "Graphite" { self = .macOSDark; return }
         guard let theme = Self(rawValue: name) else {
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown module theme: \(name)")
@@ -93,7 +104,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
 
     var isMac: Bool { self == .macOS || self == .macOSDark }
 
-    var textColor: NSColor? { self == .vaporwave ? ModuleBackground.Color(hex: 0xc0ff60).appKitColor : nil }
+    var textColor: NSColor? { self == .walnut ? ModuleBackground.Color(hex: 0xffefd5).appKitColor : self == .vaporwave ? ModuleBackground.Color(hex: 0xc0ff60).appKitColor : nil }
 
     var accent: NSColor {
         if self == .macOS {
@@ -110,6 +121,11 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .pine: 0x78E5B1
         case .wisteria: 0x5B419E
         case .merlot: 0xFFA5BC
+        case .walnut: 0xd9af69
+        case .verdeAlpi: 0xb7dec6
+        case .leather: 0xe3ad81
+        case .abalone: 0xff8778
+        case .petriDish: 0x972248
         case .honey: 0x895006
         case .macOS, .macOSDark: 0xD0D4D9
         }
@@ -125,6 +141,11 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .pine: (0x244b44, 0x1c413a, 0xe6fff2)
         case .wisteria: (0xf2f0ff, 0xdcd7ff, 0x322858)
         case .merlot: (0x50253d, 0x42192f, 0xffedf2)
+        case .walnut: (0xf6e6cb,0xe9d3ad,0x3c291b)
+        case .verdeAlpi: (0xc4d7c6,0xb0c9b6,0x193328)
+        case .leather: (0xe8d6bd,0xdcc4a7,0x382719)
+        case .abalone: (0x193d42,0x275356,0xeefdfa)
+        case .petriDish: (0xf8ebbd,0xe9d79a,0x332c15)
         case .honey: (0xfff7da, 0xfce9b0, 0x493719)
         case .macOS: (0xf5f5f6, 0xf5f5f6, 0x17202b)
         case .macOSDark: (0x393647, 0x393647, 0xffffff)
@@ -133,7 +154,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
 
     var style: ModuleBackground.Style {
         switch self {
-        case .vaporwave, .deepOcean, .terracotta, .pine, .wisteria, .merlot, .honey: .diagonalGradient
+        case .vaporwave, .deepOcean, .terracotta, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish: .diagonalGradient
         case .matcha: .pinstripes
         case .macOS, .macOSDark: .solid
         }
@@ -148,6 +169,11 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .pine: .init(hex: 0x0c302f)
         case .wisteria: .init(hex: 0xe8e4ff)
         case .merlot: .init(hex: 0x32172d)
+        case .walnut: .init(hex: 0x271b16)
+        case .verdeAlpi: .init(hex: 0x0a2118)
+        case .leather: .init(hex: 0x241a16)
+        case .abalone: .init(hex: 0x103033)
+        case .petriDish: .init(hex: 0xffedbb)
         case .honey: .init(hex: 0xffedbc)
         case .macOSDark: .init(hex: 0x23213c)
         case .macOS: .init(hex: 0xeff0f1)
@@ -162,6 +188,11 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .pine: [.init(hex: 0x28614e)]
         case .wisteria: [.init(hex: 0xbbbff1)]
         case .merlot: [.init(hex: 0x792d48)]
+        case .walnut: [.init(hex: 0x412c21)]
+        case .verdeAlpi: [.init(hex: 0x1b392d)]
+        case .leather: [.init(hex: 0x3a2a22)]
+        case .abalone: [.init(hex: 0x235456)]
+        case .petriDish: [.init(hex: 0xe4ce95)]
         case .honey: [.init(hex: 0xeac373)]
         case .matcha, .macOS, .macOSDark: []
         }
@@ -247,7 +278,8 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     private let colorOutline = ColorWellOutline()
     private let gallery = NSPopover()
     private let themePicker = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let stylePicker = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let stylePicker = NSButton(title: "", target: nil, action: nil)
+    private let stylePopover = NSPopover()
     private let gradientSlider = NSSlider(value: 24, minValue: 0, maxValue: 100, target: nil, action: nil)
     private let gradientValue = NSTextField(labelWithString: "")
     private let imageButton = NSButton(title: "Choose Image…", target: nil, action: nil)
@@ -309,9 +341,11 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         themePicker.target = self
         themePicker.action = #selector(changeTheme)
         themePicker.setAccessibilityLabel(themeLabel.stringValue)
-        stylePicker.addItems(withTitles: ModuleBackground.Style.allCases.map(\.rawValue))
+        stylePicker.bezelStyle = .rounded
+        stylePicker.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+        stylePicker.imagePosition = .imageTrailing
         stylePicker.target = self
-        stylePicker.action = #selector(changeStyle)
+        stylePicker.action = #selector(showStyles)
         stylePicker.setAccessibilityLabel(styleLabel.stringValue)
         for (slider, label, action) in [
             (gradientSlider, gradientLabel, #selector(changeGradient)),
@@ -417,7 +451,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
 
     @objc func close() { panel.close() }
 
-    func windowWillClose(_ notification: Notification) { gallery.close(); colorWell.deactivate() }
+    func windowWillClose(_ notification: Notification) { gallery.close(); stylePopover.close(); colorWell.deactivate() }
 
     private func arrangeRows() {
         let gradient = backgroundEditable && settings.resolvedStyle.isGradient
@@ -453,7 +487,8 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         arrangeRows()
         colorWell.color = settings.color?.appKitColor ?? .windowBackgroundColor
         themePicker.selectItem(withTitle: settings.theme?.rawValue ?? "Custom")
-        stylePicker.selectItem(withTitle: settings.resolvedStyle.rawValue)
+        stylePicker.title = settings.resolvedStyle.rawValue
+        stylePicker.bezelColor = settings.selectionAccent
         gradientSlider.integerValue = settings.strength
         gradientSlider.isEnabled = editable && settings.resolvedStyle.isGradient
         removeImageButton.isEnabled = editable && settings.imageData != nil
@@ -506,17 +541,46 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         onChange(settings, iconSize)
     }
 
-    @objc private func changeStyle() {
+    @objc private func showStyles() {
         guard backgroundEditable else { return }
-        guard let title = stylePicker.selectedItem?.title,
-              let style = ModuleBackground.Style(rawValue: title), style != settings.resolvedStyle else { return }
+        let accent = settings.selectionAccent
+        let foreground: SwiftUI.Color = ModuleBackground.Color(accent)?.prefersLightText == true ? .white : .black
+        let choices = VStack(alignment: .leading, spacing: 2) {
+            ForEach(ModuleBackground.Style.allCases, id: \.self) { [weak self] style in
+                let selected = style == self?.settings.resolvedStyle
+                Button {
+                    guard let self else { return }
+                    self.stylePopover.close()
+                    self.stylePopover.contentViewController = nil
+                    self.changeStyle(style)
+                } label: {
+                    HStack {
+                        Text(style.rawValue)
+                        Spacer()
+                        if selected { Image(systemName: "checkmark") }
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .foregroundStyle(selected ? foreground : .primary)
+                    .background(selected ? SwiftUI.Color(nsColor: accent) : .clear, in: RoundedRectangle(cornerRadius: 5))
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                 .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }.padding(5).frame(width: 176)
+        stylePopover.behavior = .transient
+        stylePopover.contentViewController = NSHostingController(rootView: choices)
+        stylePopover.show(relativeTo: stylePicker.bounds, of: stylePicker, preferredEdge: .maxY)
+    }
+
+    private func changeStyle(_ style: ModuleBackground.Style) {
+        guard backgroundEditable else { return }
+        guard style != settings.resolvedStyle else { return }
         if style == .image && settings.imageData == nil {
             syncControls()
             chooseImage()
             return
         }
         settings.style = style == .solid ? nil : style
-        settings.theme = nil
         syncControls()
         onChange(settings, iconSize)
     }
@@ -552,7 +616,6 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             }
             self.settings.imageData = data
             self.settings.style = .image
-            self.settings.theme = nil
             self.syncControls()
             self.onChange(self.settings, self.iconSize)
         }

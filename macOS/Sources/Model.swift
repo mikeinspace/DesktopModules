@@ -46,7 +46,8 @@ struct DesktopModule: Codable, Identifiable {
     var background: ModuleBackground? = nil
     var iconSizePercent: Int? = nil
     var scratchpad: ModuleScratchpad? = nil
-    var freePlacement: Bool? = nil
+    var freePlacement: Bool? = true
+    var usesFreePlacement: Bool { freePlacement ?? true }
     var iconPositions: [String: CGPoint]? = nil
     var positionLocked: Bool? = nil
     var stack: ModuleStackMembership? = nil

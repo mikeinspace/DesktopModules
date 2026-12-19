@@ -74,6 +74,7 @@ extension DesktopModule {
         var keys: Set<URLResourceKey> = [
             .fileSizeKey, .isDirectoryKey, .contentModificationDateKey,
         ]
+        if sortColumn == "Kind" { keys.insert(.localizedTypeDescriptionKey) }
         if sortColumn == "Last Opened" || rules?.kind == "Opened This Week" { keys.insert(.contentAccessDateKey) }
         if rules?.tag.isEmpty == false { keys.insert(.tagNamesKey) }
         var values = urls.map {
@@ -86,6 +87,10 @@ extension DesktopModule {
                 let (left, right) = reverse ? (b, a) : (a, b)
                 if sortColumn == "Last Opened", left.1.contentAccessDate != right.1.contentAccessDate {
                     return (left.1.contentAccessDate ?? .distantPast) < (right.1.contentAccessDate ?? .distantPast)
+                }
+                if sortColumn == "Kind" {
+                    let order = (left.1.localizedTypeDescription ?? "—").localizedStandardCompare(right.1.localizedTypeDescription ?? "—")
+                    if order != .orderedSame { return order == .orderedAscending }
                 }
                 if sortColumn == "Size", left.1.fileSize != right.1.fileSize {
                     return (left.1.fileSize ?? -1) < (right.1.fileSize ?? -1)
