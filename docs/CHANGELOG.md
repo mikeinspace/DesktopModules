@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.14
+
+- Selected tabs have a solid brass fill in Walnut, mint in Verde Alpi, and saddle tan in Leather, with bold black labels.
+
 ## macOS 0.20.13
 
 Changes since the 0.20.2 preview:

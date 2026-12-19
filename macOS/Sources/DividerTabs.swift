@@ -152,7 +152,12 @@ final class DividerTabs: NSView {
             let opening = NSBezierPath(roundedRect: rect.union(rect.offsetBy(dx: 0, dy: -10)),
                                        xRadius: 10, yRadius: 10)
             opening.addClip()
-            bounds.fill(using: .clear)
+            if let theme = tabs[index].theme, theme.usesSlabTexture {
+                theme.accent.setFill()
+                bounds.fill()
+            } else {
+                bounds.fill(using: .clear)
+            }
         }
     }
 
@@ -183,8 +188,9 @@ final class DividerTabs: NSView {
             let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             return (dark ? NSColor.white : NSColor.black).withAlphaComponent(0.80)
         }
+        let selectedInk: NSColor = theme?.usesSlabTexture == true ? .black : active
         buttons = tabs.enumerated().map { index, entry in
-            let ink = entry.selected ? active : inactive
+            let ink = entry.selected ? selectedInk : inactive
             let button = DividerTabButton(title: entry.name, ink: ink, selected: entry.selected,
                                           target: self, action: #selector(selectModule(_:)))
             if let icon = entry.image.flatMap({ NSImage(data:$0) }) ?? entry.symbol.flatMap({ NSImage(systemSymbolName:$0,accessibilityDescription:nil) }) {
