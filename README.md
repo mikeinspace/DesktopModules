@@ -8,17 +8,13 @@ Keep a project’s files and checklist side by side on your desktop. Give each p
 
 ## Get started
 
-Check [GitHub Releases](https://github.com/mikeinspace/DesktopModules/releases) for packaged previews. For development builds, sign in to GitHub, open the [builds for main](https://github.com/mikeinspace/DesktopModules/actions/workflows/build.yml?query=branch%3Amain) and choose a run with a green check. Scroll to **Artifacts** and download the ZIP for your computer.
+| Download | How to install |
+| --- | --- |
+| [Mac · Apple silicon and Intel](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.2-win-0.11.0/Desktop-Modules-macOS.dmg) | Open the disk image and drag Desktop Modules to Applications. Requires macOS 14 or later. |
+| [Windows 11 · most PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.2-win-0.11.0/Desktop-Modules-win-x64-Setup.exe) | Run the installer, then open Desktop Modules from Start. |
+| [Windows 11 · Arm PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.2-win-0.11.0/Desktop-Modules-win-arm64-Setup.exe) | Choose this installer if Settings → System → About lists an Arm-based processor. |
 
-| Platform | Version | Artifact |
-| --- | --- | --- |
-| macOS 14 or later, Apple silicon and Intel | 0.20.0 | Desktop Modules macOS |
-| Windows 11 preview, x64 | 0.11.0 | Desktop Modules win-x64 |
-| Windows 11 preview, ARM64 | 0.11.0 | Desktop Modules win-arm64 |
-
-**Mac.** Extract the ZIP. For Actions artifacts, extract the second ZIP inside it too. Move Desktop Modules to Applications and launch it. Choose **New Module…** from the menu bar. Development builds use ad hoc signing.
-
-**Windows.** Extract the whole archive and run `DesktopModules.exe` from the extracted folder. Choose **New Module…** from the notification-area menu. The .NET runtime is included.
+Choose **New Module…** from the Mac menu bar or Windows notification area to get started. These preview builds may show a publisher warning. The Mac build is ad hoc signed. Portable ZIPs are also available on the [releases page](https://github.com/mikeinspace/DesktopModules/releases).
 
 ## Desktop panels
 
@@ -37,7 +33,7 @@ Choose **Use Shortcuts** to collect files from several locations. For example, k
 | Check file details | Use the list and grid buttons in the header. List view adds a **Size** column. Wider panels also show modification dates. Folders show a dash for size. |
 | Group projects | Choose **Stack With Module**, then drag tabs sideways to reorder. **Control+Tab** switches tabs. Each tab keeps its files, theme and notes. |
 | Change the palette | Choose **••• → Appearance… → Theme**. Pine and Merlot use dark backgrounds. Wisteria and Honey use light backgrounds. The Scratchpad follows the theme unless you choose a custom paper colour. |
-| Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels with slate accents in light mode and lavender in dark mode. Choose **Settings → Modules → Theme gallery** to set the default for new panels. |
+| Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels with slate accents in light mode and silver in dark mode. Choose **Settings → Modules → Theme gallery** to set the default for new panels. |
 | Keep notes handy | Open the scratchpad in the header. Add checklist items, drop in file links or use the colour wheel to change the paper. |
 | Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. |
 
@@ -71,7 +67,7 @@ Choose **Add Dynamic Island** from the menu bar. Hover to expand it, click to pi
 
 ![Vaporwave Notch attached to the top edge with Quick Capture, Calculator and World Clock](docs/screenshots/macos-notch.png)
 
-Under **Settings → Island → Live activity**, enable download notices to watch for new files and partial downloads in the Downloads folder. An upcoming supported meeting can show a **Join** button. Hover over a playing track to reveal the mini controls for supported players. If volume notices are enabled, drag the volume bar to adjust compatible output devices.
+Under **Settings → Island → Live activity**, enable download notices to watch for new files and partial downloads in the Downloads folder. An upcoming supported meeting can show a **Join** button. Hover to expand the Island and use the Playback card to control supported players. If volume notices are enabled, drag the volume bar to adjust compatible output devices.
 
 ### What goes on Home?
 
@@ -114,7 +110,7 @@ Choose from 25 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 - **Blockfall** — Drag to aim or use the arrow keys. Press Space to drop and P to pause. Fill a ten-cell strip to clear it.
 - **Game of Life** — Draw or erase cells, then press Play or advance a single generation. Reset returns to the starting pattern.
 - **Rare Pepe of the Day** — A new card appears at local midnight. All 31 bundled [Series 1 collectibles](https://pepe.wtf/sets/Series-1) appear once per shuffle. Use **View card** to open the collection entry. Click the heart to save a favourite and right-click it to browse saved cards.
-- **Tung Tung Tung Sahur** — Tap the village scene to count taps and hear a wooden knock. The top-left play button opens a floating player with a random clip from a saved selection by [@creativestorydiy](https://www.tiktok.com/@creativestorydiy). Skip, shuffle, pause, mute or unpin the player. If a clip fails to load, retry or open it in your browser. Right-click Play for browser playback or the full TikTok profile. Click the music note to toggle the built-in night loop. Right-click the note to choose a local audio file. The loop stops when you leave the card. The speaker mutes card audio.
+- **Tung Tung Tung Sahur** — Tap the village scene to count taps and hear a wooden knock. The top-left play button opens a floating player with a random clip from a saved selection by [@creativestorydiy](https://www.tiktok.com/@creativestorydiy). Skip, shuffle, pause, mute or unpin the player. If the embed fails, the same pop-up opens the clip on TikTok. Use the page’s own playback controls there. The app retains TikTok cookies and site data between sessions. The arrow opens the clip in your browser. Right-click Play for browser playback or the full TikTok profile. Click the music note to toggle the built-in night loop. Right-click the note to choose a local audio file. The loop stops when you leave the card. The speaker mutes card audio.
 
 ## Windows preview
 
