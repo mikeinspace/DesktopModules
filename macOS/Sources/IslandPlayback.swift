@@ -554,7 +554,7 @@ struct IslandPlaybackView<Artwork: View>: View {
     private func controls(for track: IslandPlayback.Track) -> some View {
         VStack(spacing: cassetteMode ? 1 : 4) {
             if cassetteMode {
-                PlaybackCassette(title: track.title, artist: subtitle(for: track),
+                PlaybackCassette(title: track.title, artist: track.artist,
                                 spinning: track.playing && motion && !reduced)
                     .frame(height: track.duration > 0 ? 64 : 74)
                     .offset(y: -3)

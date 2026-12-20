@@ -31,6 +31,8 @@ struct PlaybackCassette: View {
     private static let foot = detail(160, 491, 760, 158)
 
     var body: some View {
+        let credit = artist.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasCredit = !credit.isEmpty
         GeometryReader { proxy in
             let height = fillsCard ? proxy.size.height : min(proxy.size.height, proxy.size.width / 1.65)
             let width = fillsCard ? proxy.size.width : height * 1.65
@@ -40,8 +42,8 @@ struct PlaybackCassette: View {
             let small = width <= 194
             let labelInset = (small ? 37 : 29) * unit
             let labelWidth = max(0, width - 2 * labelInset)
-            let labelHeight = height * (small ? 0.28 : 0.26)
-            let labelY = height * 0.095 + labelHeight / 2
+            let labelHeight = height * (hasCredit ? 0.30 : (small ? 0.28 : 0.26))
+            let labelY = height * (hasCredit ? 0.075 : 0.095) + labelHeight / 2
             let reelY = height * 0.515
             let screwInset = max(31 * unit, radius * 0.68)
             ZStack {
@@ -62,11 +64,23 @@ struct PlaybackCassette: View {
                     .shadow(color: .black.opacity(0.9), radius: unit, y: -1.6 * unit)
                     .frame(width: labelWidth, height: labelHeight)
                     .position(x: width / 2, y: labelY)
-                Text(title)
-                    .font(.custom("Noteworthy-Bold", size: min(22, height * (small ? 0.142 : 0.16))))
-                    .lineLimit(1).truncationMode(.tail).foregroundStyle(Color(white: 0.10))
-                    .frame(width: max(0, labelWidth - (small ? 44 : 26) * unit))
-                    .position(x: width / 2, y: labelY)
+                VStack(spacing: 0) {
+                    Text(title)
+                        .font(.custom("Noteworthy-Bold", size: hasCredit ? min(18, labelHeight * 0.45)
+                                      : min(22, height * (small ? 0.142 : 0.16))))
+                        .foregroundStyle(Color(white: 0.10))
+                        .frame(height: hasCredit ? labelHeight * 0.51 : labelHeight)
+                    if hasCredit {
+                        Text(credit)
+                            .font(.custom("Noteworthy-Light", size: min(13, labelHeight * 0.36)))
+                            .foregroundStyle(Color(red: 0.30, green: 0.20, blue: 0.13))
+                            .frame(height: labelHeight * 0.39)
+                    }
+                }
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(width: max(0, labelWidth - (small ? 44 : 26) * unit))
+                .position(x: width / 2, y: labelY)
 
                 Self.window.resizable()
                     .clipShape(RoundedRectangle(cornerRadius: 5 * unit))
@@ -143,12 +157,22 @@ private struct CassetteFoot: Shape {
 struct CassetteGlyph: View {
     var body: some View {
         Canvas { context, size in
-            let border = CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)
-            context.stroke(Path(roundedRect: border, cornerRadius: 2), with: .foreground, lineWidth: 1.5)
-            for x in [4.8, 12.2] {
-                context.fill(Path(ellipseIn: CGRect(x:x-1.6,y:3.2,width:3.2,height:3.2)),with:.foreground)
+            let shell = CGRect(origin: .zero, size: size).insetBy(dx: 0.75, dy: 0.75)
+            context.stroke(Path(roundedRect: shell, cornerRadius: 1.25), with: .foreground, lineWidth: 1.25)
+            let window = CGRect(x: 3, y: 2.9, width: 12, height: 4)
+            context.stroke(Path(roundedRect: window, cornerRadius: 2), with: .foreground, lineWidth: 0.95)
+            for center in [5.2, 12.8] {
+                context.fill(Path(ellipseIn: CGRect(x: center - 0.9, y: 4, width: 1.8, height: 1.8)),
+                             with: .foreground)
             }
-            context.fill(Path(roundedRect:CGRect(x:4,y:8,width:9,height:1.2),cornerRadius:0.5),with:.foreground)
-        }.frame(width:17,height:12)
+            let foot = Path { path in
+                path.move(to: CGPoint(x: 3.7, y: shell.maxY))
+                path.addLine(to: CGPoint(x: 5, y: 8.8))
+                path.addLine(to: CGPoint(x: 13, y: 8.8))
+                path.addLine(to: CGPoint(x: 14.3, y: shell.maxY))
+            }
+            context.stroke(foot, with: .foreground, style: StrokeStyle(lineWidth: 1, lineJoin: .round))
+        }
+        .frame(width: 18, height: 12)
     }
 }

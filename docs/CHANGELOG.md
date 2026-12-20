@@ -4,6 +4,11 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.26
+
+- The cassette label puts the song title above a smaller handwritten artist credit in both states. Tracks without an artist credit use a single centered title.
+- The Playback appearance toggle uses a tape-window icon. Playback controls accept the first click after the Island opens on hover.
+
 ## macOS 0.20.24
 
 - Cassette mode fills the rounded Playback card at rest, with the visualizer between the reels. Hover to reveal the controls and right-side visualizer. Both views use the same handwritten title.

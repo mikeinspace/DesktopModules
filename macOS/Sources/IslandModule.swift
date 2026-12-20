@@ -1631,6 +1631,10 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
     private var lastScrollTimestamp: TimeInterval = 0
     private var hoverTracking: NSTrackingArea?
 
+    // Hover expansion leaves focus with the current app. Deliver the first click
+    // to the SwiftUI control in the non-key Island panel.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let hoverTracking { removeTrackingArea(hoverTracking) }
@@ -1712,6 +1716,8 @@ private final class IslandModulePanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
+        // Take keyboard focus on the click itself, before the hosting view handles it.
+        if event.type == .leftMouseDown, !isKeyWindow { makeKey() }
         if event.type == .keyDown, !(firstResponder is NSTextView), onKey?(event) == true { return }
         if event.type == .scrollWheel, onScroll?(event) == true { return }
         super.sendEvent(event)
