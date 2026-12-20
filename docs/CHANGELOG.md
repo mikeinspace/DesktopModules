@@ -4,6 +4,13 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.24
+
+- Cassette mode fills the rounded Playback card at rest, with the visualizer between the reels. Hover to reveal the controls and right-side visualizer. Both views use the same handwritten title.
+- Tabbed modules have drag grips, a thin overlay scrollbar, clearer hover highlights, and consistent title sizing. In Walnut, Verde Alpi, and Leather, the lighter band edge follows the active tab.
+- The expanded Island uses Medium width. Collapsed width remains adjustable.
+- Thumbnails follow the selected sort order and restore their saved positions in Manual mode. File search explains when a module filter hides a result.
+
 ## macOS 0.20.18
 
 - Switch Playback to cassette mode using the icon in the card header. The tape window shows the visualizer during playback. Hover to reveal the controls. The cassette keeps its proportions at every card size.

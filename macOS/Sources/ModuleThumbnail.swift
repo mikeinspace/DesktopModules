@@ -9,6 +9,8 @@ final class ModuleSurface: NSView {
     private let pattern = CAShapeLayer()
     private let photo = CALayer()
     private let headerTexture = CALayer()
+    private let veneerMask = CAShapeLayer()
+    weak var tabStrip: DividerTabs?
     var onResize: ((CGSize) -> Void)?
     override func layout() {
         super.layout()
@@ -70,7 +72,8 @@ final class ModuleSurface: NSView {
         gradient.frame = backdrop.bounds
         pattern.frame = backdrop.bounds
         photo.frame = backdrop.bounds
-        let headerHeight = min(38, backdrop.bounds.height)
+        let bandEdge: CGFloat = 2
+        let headerHeight = min(DividerTabs.height - bandEdge, backdrop.bounds.height)
         headerTexture.frame = CGRect(x: 0, y: backdrop.bounds.height - headerHeight,
                                      width: backdrop.bounds.width, height: headerHeight)
         if background.theme?.usesSlabTexture == true {
@@ -81,6 +84,24 @@ final class ModuleSurface: NSView {
         } else {
             headerTexture.contents = nil
             headerTexture.backgroundColor = background.theme?.headerTexture.map { NSColor(patternImage: $0).cgColor }
+        }
+        if background.theme?.usesSlabTexture == true, let tabStrip, let opening = tabStrip.selectedOutline {
+            let origin = tabStrip.convert(.zero as CGPoint, to: self)
+            let shift = CGAffineTransform(translationX: origin.x - headerTexture.frame.minX,
+                                          y: origin.y - headerTexture.frame.minY)
+            let mask = CGMutablePath()
+            mask.addRect(headerTexture.bounds)
+            // Expose the same tinted backing around the tab as along the bottom
+            // of the veneer. The tab face itself still opens directly onto the toolbar.
+            let edge = opening.copy(strokingWithWidth: 2 * bandEdge, lineCap: .round,
+                                    lineJoin: .round, miterLimit: 1)
+            mask.addPath(opening.union(edge).intersection(tabStrip.tabViewport), transform: shift)
+            veneerMask.frame = headerTexture.bounds
+            veneerMask.fillRule = .evenOdd
+            veneerMask.path = mask
+            headerTexture.mask = veneerMask
+        } else {
+            headerTexture.mask = nil
         }
         backdrop.opacity = Float(background.opacity)
         let fill = (background.color?.appKitColor ?? .windowBackgroundColor).usingColorSpace(.sRGB) ?? .windowBackgroundColor

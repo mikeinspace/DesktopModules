@@ -95,7 +95,6 @@ struct IslandSettings: View {
     #endif
     @AppStorage("IslandOpenOnHover") var hover = true
     @AppStorage(IslandWidth.Mode.collapsed.rawValue) var collapsedWidth = IslandWidth.saved(.collapsed)
-    @AppStorage(IslandWidth.Mode.expanded.rawValue) var expandedWidth = IslandWidth.saved(.expanded)
     @AppStorage(IslandDisplayMode.key) var displayMode = IslandDisplayMode.saved()
     private var notch: Bool {
         navigation.display.map { displayMode.usesNotch(on: $0) } ?? (displayMode == .notch)
@@ -167,7 +166,7 @@ struct IslandSettings: View {
                 }.formStyle(.grouped)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }.frame(width: 700, height: 515).background(Color(nsColor: .windowBackgroundColor))
-        .onChange(of: [collapsedWidth.rawValue, expandedWidth.rawValue, String(rows), displayMode.rawValue, String(hover), String(follow), String(hide), accent, islandTheme.rawValue, String(motion)]) { changed() }
+        .onChange(of: [collapsedWidth.rawValue, String(rows), displayMode.rawValue, String(hover), String(follow), String(hide), accent, islandTheme.rawValue, String(motion)]) { changed() }
     }
 
     private var general: some View {
@@ -229,9 +228,6 @@ struct IslandSettings: View {
     private var island: some View {
         Form {
             Picker("Collapsed width", selection: $collapsedWidth) {
-                ForEach(IslandWidth.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented)
-            Picker("Expanded width", selection: $expandedWidth) {
                 ForEach(IslandWidth.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented)
             IslandRestPicker(notch: notch)

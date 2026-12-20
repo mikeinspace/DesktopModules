@@ -361,10 +361,11 @@ private final class FileListCell: NSTableCellView {
             ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
         } ?? "—"
         let modified = values?.contentModificationDate?.formatted(date: .numeric, time: .shortened) ?? "—"
-        kind.stringValue = values?.localizedTypeDescription ?? "—"
+        let type = values?.localizedTypeDescription ?? "—"
+        if kind.stringValue != type { kind.stringValue = type }
         if bytes.stringValue != size { bytes.stringValue = size }
         if date.stringValue != modified { date.stringValue = modified }
-        toolTip = url.path + "\n" + size + " · Modified " + modified
+        toolTip = url.path + "\n" + type + " · " + size + " · Modified " + modified
     }
 
     func configure(_ url: URL, color: NSColor) {
@@ -878,6 +879,11 @@ private final class DropArea: NSView {
             return view === self.table || view === self.grid
         }
         let body = moduleBody
+        surface.tabStrip = dividerTabs
+        dividerTabs.onStripChanged = { [weak self] in
+            guard let self, self.theme?.usesSlabTexture == true else { return }
+            self.surface.needsDisplay = true
+        }
         dividerTabs.isHidden = true
         dividerTabs.onMove = { [weak self] in self?.onMoveTab?($0, $1) }
         dividerTabs.onSelect = { [weak self] in self?.onSelectTab?($0) }
@@ -1310,6 +1316,7 @@ private final class DropArea: NSView {
         dividerTabs.isHidden = membership == nil
         dividerTabsHeight.constant = membership == nil ? 0 : DividerTabs.height
         dividerTabs.show(tabs)
+        surface.needsDisplay = true
         addTab.isHidden = membership == nil
         addTabWidth.constant = membership == nil ? 0 : 29
         headerHeight.constant = membership == nil ? 36 : 44
@@ -1432,11 +1439,15 @@ private final class DropArea: NSView {
         let previous = folderTrail
         folderTrail = result.folderTrail
         refreshFolder()
-        guard let item = displayedURLs.first(where: { $0.path == result.url.path ||
-            $0.resolvingSymlinksInPath().path == result.url.resolvingSymlinksInPath().path }) else {
+        let resolvedPath = result.url.resolvingSymlinksInPath().path
+        let matches: (URL) -> Bool = { $0.path == result.url.path || $0.resolvingSymlinksInPath().path == resolvedPath }
+        guard let item = displayedURLs.first(where: matches) else {
+            let candidates = module.linkedFolder == nil ? module.files.map(\.url) : (try? browsedFolder()?.contents()) ?? []
+            let hidden = module.rules != nil && candidates.contains(where: matches)
             folderTrail = previous
             refreshFolder()
-            showError("The item is no longer in this module", result.url.path)
+            showError(hidden ? "This item is hidden by the module’s filter" : "The item is no longer in this module",
+                      hidden ? "Clear the module’s filter to show this item.\n" + result.url.path : result.url.path)
             return
         }
         selectItem(item, scrollToItem: true)
@@ -1521,6 +1532,7 @@ private final class DropArea: NSView {
         headerIcon.image = symbolImage(icon)
         headerIcon.toolTip = module.linkedFolder?.url.path ?? (linking ? "Link a folder" : "Shortcuts")
         updateViewMode()
+        updateIconLayout()
         surface.applyBackground(module.background ?? ModuleBackground())
         applyTheme()
         if module.linkedFolder != nil {
@@ -1750,6 +1762,7 @@ private final class DropArea: NSView {
     }
 
     @objc private func toggleIconPlacement() {
+        guard module.sortColumn == nil else { return }
         let selection = selectedItems
         module.freePlacement = !module.usesFreePlacement
         if usesListView { module.usesListView = false; updateViewMode() }
@@ -1759,14 +1772,14 @@ private final class DropArea: NSView {
     }
 
     private func updateIconLayout() {
-        let layout: NSCollectionViewLayout = module.usesFreePlacement ? freeIconLayout : thumbnailLayout
+        let layout: NSCollectionViewLayout = module.usesFreePlacementLayout ? freeIconLayout : thumbnailLayout
         freeIconLayout.itemSize = module.iconSize.thumbnailSize
         refreshIconPositions()
         if grid.collectionViewLayout !== layout { grid.collectionViewLayout = layout }
     }
 
     private func freeDrop(_ info: NSDraggingInfo, apply: Bool) -> Bool {
-        guard module.usesFreePlacement, let index = reorderIndex(info, in: grid) else { return false }
+        guard module.usesFreePlacementLayout, let index = reorderIndex(info, in: grid) else { return false }
         if apply {
             let offset = grid.dragOffset ?? CGPoint(x: module.iconSize.thumbnailSize.width / 2,
                                                     y: module.iconSize.thumbnailSize.height / 2)
@@ -2126,14 +2139,14 @@ private final class DropArea: NSView {
     func collectionView(_ collectionView: NSCollectionView, validateDrop info: NSDraggingInfo,
                         proposedIndexPath indexPath: AutoreleasingUnsafeMutablePointer<NSIndexPath>,
                         dropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>) -> NSDragOperation {
-        guard !module.usesFreePlacement, reorderIndex(info, in: collectionView) != nil else { return [] }
+        guard !module.usesFreePlacementLayout, reorderIndex(info, in: collectionView) != nil else { return [] }
         dropOperation.pointee = .before
         return .move
     }
 
     func collectionView(_ collectionView: NSCollectionView, acceptDrop info: NSDraggingInfo,
                         indexPath: IndexPath, dropOperation: NSCollectionView.DropOperation) -> Bool {
-        !module.usesFreePlacement && reorder(info, in: collectionView, before: indexPath.item)
+        !module.usesFreePlacementLayout && reorder(info, in: collectionView, before: indexPath.item)
     }
 
     private func open(_ url: URL, reveal: Bool) {
@@ -2304,9 +2317,11 @@ private final class DropArea: NSView {
     }
 
     private func sortItems(_ column:String) {
+        let selection = selectedItems
         module.descending = module.sortColumn == column ? module.descending != true : column != "Name"
         module.sortColumn = column == "Manual" ? nil : column
         update()
+        selectItems(selection)
         onChange?(module)
     }
 
@@ -2410,8 +2425,10 @@ private final class DropArea: NSView {
         }
         menu.addItem(makeMenuItem(positionLocked ? "Unlock Module Position" : "Lock Module Position",
                                   action: #selector(togglePositionLock)))
-        menu.addItem(makeMenuItem(module.usesFreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails",
-                                  action: #selector(toggleIconPlacement)))
+        if module.sortColumn == nil {
+            menu.addItem(makeMenuItem(module.usesFreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails",
+                                      action: #selector(toggleIconPlacement)))
+        }
         let scratchpadAction = module.scratchpad?.isOpen == true ? "Hide Scratchpad" : "Show Scratchpad"
         menu.addItem(makeMenuItem(scratchpadAction, action: #selector(toggleScratchpad)))
         openNotesMenu(menu)

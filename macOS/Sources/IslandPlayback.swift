@@ -470,10 +470,12 @@ struct IslandPlaybackView<Artwork: View>: View {
     @ObservedObject var playback: IslandPlayback
     let interactionChanged: (Bool) -> Void
     let sourceOpened: () -> Void
-    var cardHovered = false
+    var cassetteRadius = IslandDashboardModule.cardRadius
+    let cassetteAtRest: Bool
+    @Binding var playbackInteraction: Bool
     @State private var seeking = false
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var openError: String?
+    @State private var openingSource = false
     @ViewBuilder var artwork: () -> Artwork
 
     @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
@@ -502,7 +504,30 @@ struct IslandPlaybackView<Artwork: View>: View {
     }
 
     var body: some View {
-        if let track = playback.track {
+        content
+            .onChange(of: seeking || openingSource || openError != nil) { _, active in
+                playbackInteraction = active
+                interactionChanged(active)
+            }
+            .onDisappear {
+                if playbackInteraction { interactionChanged(false) }
+                playbackInteraction = false
+            }
+            .alert("Playback source", isPresented: Binding(
+                get: { openError != nil }, set: { if !$0 { openError = nil } }
+            )) {
+                Button("OK") { openError = nil }
+            } message: { Text(openError ?? "") }
+    }
+
+    @ViewBuilder private var content: some View {
+        if cassetteAtRest {
+            PlaybackCassette(title: playback.track?.title ?? playback.message ?? "Waiting for audio",
+                             artist: playback.track?.artist ?? "",
+                             spinning: playback.track?.playing == true && motion && !reduced,
+                             fillsCard: true, showMeter: playback.track?.playing == true,
+                             spectrum: showSpectrum, cardRadius: cassetteRadius)
+        } else if let track = playback.track {
             controls(for: track)
         } else if cassetteMode {
             PlaybackCassette(title: playback.message ?? "Waiting for audio", artist: "", spinning: false)
@@ -527,13 +552,12 @@ struct IslandPlaybackView<Artwork: View>: View {
     }
 
     private func controls(for track: IslandPlayback.Track) -> some View {
-        let reveal = !cassetteMode || cardHovered || seeking || openError != nil || voiceOver || NSApp.isFullKeyboardAccessEnabled
-        return VStack(spacing: cassetteMode ? 1 : 4) {
+        VStack(spacing: cassetteMode ? 1 : 4) {
             if cassetteMode {
                 PlaybackCassette(title: track.title, artist: subtitle(for: track),
-                                spinning: track.playing && motion && !reduced,
-                                meter: !reveal && track.playing, spectrum: showSpectrum)
-                    .frame(height: reveal ? (track.duration > 0 ? 64 : 74) : nil)
+                                spinning: track.playing && motion && !reduced)
+                    .frame(height: track.duration > 0 ? 64 : 74)
+                    .offset(y: -3)
             } else {
                 HStack(alignment: .center, spacing: 9) {
                     artwork()
@@ -546,7 +570,7 @@ struct IslandPlaybackView<Artwork: View>: View {
                             .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                         if track.duration > 0 {
                             IslandPlaybackProgress(elapsed: track.elapsed, duration: track.duration,
-                                                   seek: { playback.send(.seek($0)) }, interactionChanged: interactionChanged)
+                                                   seek: { playback.send(.seek($0)) }, interactionChanged: { seeking = $0 })
                         } else if showSpectrum {
                             SoundStrip(style: .spectrum, sample: false, playing: true).frame(height: 19)
                                 .help("Combined system audio").accessibilityLabel("System audio spectrum")
@@ -555,71 +579,68 @@ struct IslandPlaybackView<Artwork: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            if reveal {
-                let showSources = playback.sources.count > 1 || playback.preferredID != nil
-                if playback.canControl {
-                    // Equal flexible side widths keep play/pause on the card's centerline.
-                    HStack(spacing: 2) {
-                        Color.clear.overlay(alignment: .leading) {
-                            if showSources { sourceMenu }
-                        }
-                        HStack(spacing: cassetteMode ? 3 : 0) {
-                            control(.previous, "backward.fill", "Previous track")
-                            control(.toggle, track.playing ? "pause.fill" : "play.fill", track.playing ? "Pause" : "Play")
-                            control(.next, "forward.fill", "Next track")
-                        }.fixedSize()
-                        Color.clear.overlay(alignment: .trailing) {
-                            if showSpectrum && track.duration > 0 {
-                                SoundStrip(style: .spectrum, sample: false, playing: true)
-                                    .frame(maxWidth: 36, maxHeight: 18).help("Combined system audio")
-                            } else {
-                                IslandWaveform(playing: track.playing).allowsHitTesting(false)
-                            }
-                        }
-                    }.frame(height: cassetteMode ? 24 : 38)
-                } else {
-                    HStack(spacing: 0) {
+            let showSources = playback.sources.count > 1 || playback.preferredID != nil
+            if playback.canControl {
+                // Equal flexible side widths keep play/pause on the card's centerline.
+                HStack(spacing: 2) {
+                    Color.clear.overlay(alignment: .leading) {
                         if showSources { sourceMenu }
-                        Spacer(minLength: 2)
-                        if let source = playback.selected {
-                            Button {
-                                Task { @MainActor in
-                                    do {
-                                        try await source.openApplication()
-                                        sourceOpened()
-                                    } catch {
-                                        openError = "Couldn’t open " + source.name + ". " + error.localizedDescription
-                                    }
-                                }
-                            } label: {
-                                Label("Open " + source.name, systemImage: "arrow.up.forward.app")
-                                    .font(.system(size: 11, weight: .semibold)).lineLimit(1)
-                                    .padding(.horizontal, 10).frame(height: 27)
-                                    .background(.primary.opacity(0.10), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .alert("Playback source", isPresented: Binding(
-                                get: { openError != nil }, set: { if !$0 { openError = nil } }
-                            )) {
-                                Button("OK") { openError = nil }
-                            } message: { Text(openError ?? "") }
+                    }
+                    HStack(spacing: cassetteMode ? 3 : 0) {
+                        control(.previous, "backward.fill", "Previous track")
+                        control(.toggle, track.playing ? "pause.fill" : "play.fill", track.playing ? "Pause" : "Play")
+                        control(.next, "forward.fill", "Next track")
+                    }.fixedSize()
+                    Color.clear.overlay(alignment: .trailing) {
+                        if showSpectrum && track.duration > 0 {
+                            SoundStrip(style: .spectrum, sample: false, playing: true)
+                                .frame(maxWidth: 36, maxHeight: 18).help("Combined system audio")
+                        } else {
+                            IslandWaveform(playing: track.playing).allowsHitTesting(false)
                         }
-                    }.frame(height: cassetteMode ? 24 : 38)
-                }
-                if cassetteMode && track.duration > 0 {
-                    IslandPlaybackProgress(elapsed: track.elapsed, duration: track.duration,
-                                           seek: { playback.send(.seek($0)) }, interactionChanged: { active in
-                                               seeking = active
-                                               interactionChanged(active)
-                                           },
-                                           accentOverride: PlaybackCassette.amber)
-                        .environment(\.macAccent, nil)
-                }
+                    }
+                }.frame(height: cassetteMode ? 24 : 38)
+            } else {
+                HStack(spacing: 0) {
+                    if showSources { sourceMenu }
+                    Spacer(minLength: 2)
+                    if let source = playback.selected {
+                        Button {
+                            openingSource = true
+                            Task { @MainActor in
+                                defer { openingSource = false }
+                                do {
+                                    try await source.openApplication()
+                                    sourceOpened()
+                                } catch {
+                                    openError = "Couldn’t open " + source.name + ". " + error.localizedDescription
+                                }
+                            }
+                        } label: {
+                            Label("Open " + source.name, systemImage: "arrow.up.forward.app")
+                                .font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                                .padding(.horizontal, 10).frame(height: cassetteMode ? 24 : 27)
+                                .background(.primary.opacity(0.10), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(openingSource)
+                        .help("Open " + source.name)
+                    }
+                    if cassetteMode {
+                        IslandWaveform(playing: track.playing).padding(.leading, 4)
+                            .allowsHitTesting(false)
+                    }
+                }.frame(height: cassetteMode ? 24 : 38)
+            }
+            if cassetteMode && track.duration > 0 {
+                IslandPlaybackProgress(elapsed: track.elapsed, duration: track.duration,
+                                       seek: { playback.send(.seek($0)) }, interactionChanged: { seeking = $0 },
+                                       accentOverride: PlaybackCassette.amber)
+                    .environment(\.macAccent, nil)
             }
         }
         .frame(maxHeight: .infinity, alignment: .center)
-        .padding(.horizontal, cassetteMode && !reveal ? 6 : 12).padding(.vertical, cassetteMode ? (reveal ? 0 : 2) : 4)
-        .animation(cassetteMode && motion && !reduced ? .easeInOut(duration: 0.16) : nil, value: reveal)
+        .padding(.horizontal, 12).padding(.vertical, cassetteMode ? 0 : 4)
     }
 
     private func subtitle(for track: IslandPlayback.Track) -> String {

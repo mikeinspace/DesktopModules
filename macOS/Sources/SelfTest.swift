@@ -493,6 +493,13 @@ private func testModuleStacks(in fixture: URL) throws {
     let studio = DesktopModule(name: "Studio", frame: frame, color: 0, positionLocked: true)
     let reference = DesktopModule(name: "Reference", frame: frame.offsetBy(dx: 300, dy: 30), color: 1)
     let archive = DesktopModule(name: "Archive", frame: frame.offsetBy(dx: 300, dy: -40), color: 2)
+    var sorted = studio
+    precondition(sorted.usesFreePlacementLayout)
+    sorted.sortColumn = "Kind"
+    precondition(sorted.usesFreePlacement && !sorted.usesFreePlacementLayout)
+    sorted.sortColumn = nil
+    precondition(sorted.usesFreePlacementLayout)
+
     var modules = [studio, reference, archive]
     precondition(ModuleStacks.attach(reference.id, to: studio.id, in: &modules))
     precondition(ModuleStacks.attach(archive.id, to: reference.id, in: &modules))

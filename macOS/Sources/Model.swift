@@ -48,6 +48,7 @@ struct DesktopModule: Codable, Identifiable {
     var scratchpad: ModuleScratchpad? = nil
     var freePlacement: Bool? = true
     var usesFreePlacement: Bool { freePlacement ?? true }
+    var usesFreePlacementLayout: Bool { usesFreePlacement && sortColumn == nil }
     var iconPositions: [String: CGPoint]? = nil
     var positionLocked: Bool? = nil
     var stack: ModuleStackMembership? = nil

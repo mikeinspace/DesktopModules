@@ -474,7 +474,8 @@ final class IslandModuleState: ObservableObject {
     }
     @Published fileprivate var dashboardSelection = IslandOptions.cards
     @Published var calculator = IslandCalculator()
-    @Published fileprivate var expandedWidth = IslandWidth.saved(.expanded)
+    // Keep the saved preference available for when the picker returns.
+    fileprivate let expandedWidth = IslandWidth.medium
     @Published fileprivate var collapsedWidth = IslandWidth.saved(.collapsed)
     @Published fileprivate var dashboardRows = IslandModuleController.rows()
     @Published fileprivate var dashboardGroup = IslandOptions.initialGroup {
@@ -766,6 +767,14 @@ private struct IslandModuleView: View {
     @AppStorage(IslandRestStyle.key) private var restStyle = IslandRestStyle.calendar
     @State private var hovering: IslandDashboardModule?
     @State private var photoHovered = false
+    @State private var playbackPageHovered = false
+    @State private var playbackInteraction = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    private var cassetteAtRest: Bool {
+        let hovered = state.page == .playback ? playbackPageHovered : hovering == .playback
+        return cassetteMode && !hovered && !playbackInteraction && chooser != .playback &&
+            cardDrag?.module != .playback && !voiceOver && !NSApp.isFullKeyboardAccessEnabled
+    }
     @AppStorage("IslandOpacity") private var opacity = 1.0
     @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
     @AppStorage("IslandMotion") private var motion = true
@@ -1044,6 +1053,12 @@ private struct IslandModuleView: View {
         case .playback:
             playbackControls
                 .frame(width: state.expandedWidth.card, height: 160)
+                .clipShape(RoundedRectangle(cornerRadius: IslandDashboardModule.cardRadius))
+                .contentShape(Rectangle())
+                .onHover { inside in
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) { playbackPageHovered = inside }
+                }
+                .onDisappear { playbackPageHovered = false }
                 .background(cardBackground(.playback), in: RoundedRectangle(cornerRadius: IslandDashboardModule.cardRadius))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -1090,7 +1105,8 @@ private struct IslandModuleView: View {
                 let cardAccent = native ? cardTheme.accent : nil
                 let offset = dragging ? cardDrag?.translation ?? .zero : .zero
                 let radius = min(IslandDashboardModule.cardRadius,corner)
-                let headerHeight = module == .photos ? 0 : IslandDashboardModule.headerHeight
+                let hidePlaybackHeader = module == .playback && cassetteAtRest
+                let headerHeight = module == .photos || hidePlaybackHeader ? 0 : IslandDashboardModule.headerHeight
                 dashboardCard(module)
                     .tint(custom?.accent ?? highlight)
                     .frame(height: height - headerHeight)
@@ -1100,10 +1116,11 @@ private struct IslandModuleView: View {
                         cardSurface(module, custom: custom, native: native, cardScheme: cardScheme)
                     }
                     .overlay(alignment: .top) {
-                        let visible = module != .photos || photoHovered || chooser == module || dragging
+                        let visible = !hidePlaybackHeader && (module != .photos || photoHovered || chooser == module || dragging)
                         cardHeader(module, index: index)
                             .opacity(visible ? 1 : 0)
                             .allowsHitTesting(visible)
+                            .accessibilityHidden(!visible)
                     }
                     .environment(\.colorScheme, native ? cardScheme : .dark)
                     .environment(\.macAccent, cardAccent)
@@ -1114,7 +1131,11 @@ private struct IslandModuleView: View {
                             .allowsHitTesting(false)
                     }
                     .onHover { inside in
-                        if inside { hovering = module } else if hovering == module { hovering = nil }
+                        if module == .playback && cassetteMode {
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
+                                if inside { hovering = module } else if hovering == module { hovering = nil }
+                            }
+                        } else if inside { hovering = module } else if hovering == module { hovering = nil }
                     }
                     // Keep the header, grip and border together as a card moves between rows.
                     .compositingGroup()
@@ -1141,6 +1162,7 @@ private struct IslandModuleView: View {
         .onDisappear {
             if cardDrag != nil || chooser != nil { interactionChanged(false) }
             chooser = nil
+            hovering = nil
             NSCursor.arrow.set()
         }
     }
@@ -1473,7 +1495,8 @@ private struct IslandModuleView: View {
     private var playbackControls: some View {
         IslandPlaybackView(playback: playback, interactionChanged: interactionChanged, sourceOpened: {
             if state.expanded && !state.pinned { toggle() }
-        }, cardHovered: hovering == .playback) {
+        }, cassetteRadius: state.page == .playback ? IslandDashboardModule.cardRadius : min(IslandDashboardModule.cardRadius, corner),
+           cassetteAtRest: cassetteAtRest, playbackInteraction: $playbackInteraction) {
             artwork(width: 56, height: 56)
         }
     }
@@ -1907,7 +1930,6 @@ final class IslandModuleController: NSObject {
     func rowPreferenceChanged() {
         state.swipeForward = nil
         let first = state.dashboardGroupStart
-        state.expandedWidth = .saved(.expanded)
         state.collapsedWidth = .saved(.collapsed)
         state.dashboardRows = Self.rows()
         state.wide = CardLayout.savedWide
