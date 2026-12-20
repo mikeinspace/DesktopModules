@@ -254,17 +254,8 @@ struct IslandBitcoinCard: View {
                     : size.height - 2 - (value - minimum) / range * max(0, size.height - 4)
                 return CGPoint(x: x, y: y)
             }
-            guard let start = points.first, let end = points.last else { return }
             var line = Path()
             line.addLines(points)
-            var area = line
-            area.addLine(to: CGPoint(x: end.x, y: size.height))
-            area.addLine(to: CGPoint(x: start.x, y: size.height))
-            area.closeSubpath()
-            context.fill(area, with: .linearGradient(
-                Gradient(colors: [color.opacity(0.32), color.opacity(0)]),
-                startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)
-            ))
             context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
         }
         .accessibilityHidden(true)

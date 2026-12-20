@@ -4,6 +4,12 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.18
+
+- Switch Playback to cassette mode using the icon in the card header. The tape window shows the visualizer during playback. Hover to reveal the controls. The cassette keeps its proportions at every card size.
+- Rare Pepe of the Day now rotates through all 1,774 cards in Series 1–36 and fits the original artwork inside the frame.
+- Bitcoin and Stocks show a clean price line without the shaded area beneath it.
+
 ## macOS 0.20.14
 
 - Selected tabs have a solid brass fill in Walnut, mint in Verde Alpi, and saddle tan in Leather, with bold black labels.

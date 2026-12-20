@@ -920,14 +920,15 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(IslandOptions.visibleCards(in: preferences) == Array(cards.suffix(1)))
     precondition(cards.contains(.rarePepe))
     let collection = RarePepe.collection
-    precondition(collection.count == 31 && Set(collection.map(\.name)).count == collection.count)
-    precondition(Set(collection.map(\.number)).count == collection.count)
+    precondition(collection.count == 1774 && Set(collection.map(\.name)).count == collection.count)
+    precondition(Set(collection.map(\.series)) == Set(1...36))
+    precondition(Set(collection.map { "\($0.series)-\($0.number)" }).count == collection.count)
     var toronto = Calendar(identifier: .gregorian)
     toronto.timeZone = TimeZone(identifier: "America/Toronto")!
     let origin = toronto.date(from: DateComponents(year: 2026, month: 12, day: 13))!
     var previousOrder: [String] = []
     var order: [String] = []
-    for day in (-4 * collection.count)..<(12 * collection.count) {
+    for day in (-collection.count)..<(2 * collection.count) {
         let start = toronto.date(byAdding: .day, value: day, to: origin)!
         let card = RarePepe.daily(start, zone: toronto.timeZone)
         let tomorrow = toronto.date(byAdding: .day, value: 1, to: start)!
@@ -941,7 +942,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
         }
         precondition(card.name != RarePepe.daily(start.addingTimeInterval(-1), zone: toronto.timeZone).name)
         precondition(card.url.absoluteString == "https://pepe.wtf/asset/" + card.name)
-        if Bundle.main.bundleURL.pathExtension == "app" { precondition(card.image?.isValid == true) }
+        precondition(card.artworkURL.scheme == "https")
     }
     precondition(cards.contains(.sahur))
     precondition(SahurVideos.ids.count > 1 && Set(SahurVideos.ids).count == SahurVideos.ids.count)

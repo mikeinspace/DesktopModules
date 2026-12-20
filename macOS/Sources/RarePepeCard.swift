@@ -2,47 +2,27 @@ import SwiftUI
 import AppKit
 import GameplayKit
 
-struct RarePepe: Identifiable {
+struct RarePepe: Identifiable, Decodable {
     let name: String
     let number: Int
     let artist: String?
     var id: String { name }
     var url: URL { URL(string: "https://pepe.wtf/asset/" + name)! }
 
-    // Still artwork and catalogue numbers from https://pepe.wtf/sets/Series-1
-    static let collection = [
-        RarePepe(name: "RAREPEPE", number: 1, artist: "Mike"),
-        RarePepe(name: "GOXPEPE", number: 2, artist: "Mike"),
-        RarePepe(name: "PEPENATION", number: 4, artist: "Theo Goodman"),
-        RarePepe(name: "DANKPEPE", number: 5, artist: "Shawn Leary"),
-        RarePepe(name: "PEPEPARTY", number: 7, artist: "Looney"),
-        RarePepe(name: "KEISERPEPE", number: 8, artist: "Theo Goodman"),
-        RarePepe(name: "BUPEPE", number: 9, artist: "Shawn Leary"),
-        RarePepe(name: "STILLPEPE", number: 10, artist: "Looney"),
-        RarePepe(name: "PEPECASH", number: 11, artist: "Mike"),
-        RarePepe(name: "LOVEPEPETATO", number: 12, artist: "John Villar"),
-        RarePepe(name: "HAIRPEPE", number: 18, artist: "Hairpepe"),
-        RarePepe(name: "LUCKYPEPE", number: 19, artist: "DanDarkPill"),
-        RarePepe(name: "CHERPEPEFOIL", number: 20, artist: "John Villar"),
-        RarePepe(name: "PEPEBROS", number: 21, artist: nil),
-        RarePepe(name: "DAOPEPEHACK", number: 22, artist: "Hcarpach"),
-        RarePepe(name: "PEPEONECOIN", number: 24, artist: "DanDarkPill"),
-        RarePepe(name: "DASHPEPE", number: 28, artist: "ICQPEPE"),
-        RarePepe(name: "TLCPEPE", number: 29, artist: "Shawn Leary"),
-        RarePepe(name: "BANEPEPE", number: 30, artist: nil),
-        RarePepe(name: "HARDPEPEFORK", number: 31, artist: "Hcarpach"),
-        RarePepe(name: "ONLYONEPEPE", number: 32, artist: "DanDarkPill"),
-        RarePepe(name: "PEPEKACHU", number: 33, artist: "DanDarkPill"),
-        RarePepe(name: "LORDKEK", number: 34, artist: "Kek"),
-        RarePepe(name: "XOBLORTPEPE", number: 35, artist: nil),
-        RarePepe(name: "MAGICPEPEYE", number: 36, artist: nil),
-        RarePepe(name: "PEPELLUM", number: 38, artist: nil),
-        RarePepe(name: "PEPEBEEFTAXI", number: 39, artist: "Robness"),
-        RarePepe(name: "TROUTPEPE", number: 44, artist: nil),
-        RarePepe(name: "PEPEMINING", number: 46, artist: "Hcarpach"),
-        RarePepe(name: "PEPEPOPE", number: 48, artist: "Boost"),
-        RarePepe(name: "FORTYTWOPEPE", number: 50, artist: "NeedMoney90"),
-    ]
+    let series: Int
+    let artworkURL: URL
+
+    // Catalog snapshot from rarepepes.com/search/, original Series 1–36.
+    static let collection: [RarePepe] = {
+        guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json", subdirectory: "RarePepe"),
+              let data = try? Data(contentsOf: url),
+              let cards = try? JSONDecoder().decode([RarePepe].self, from: data), !cards.isEmpty
+        else { return [RarePepe(name: "RAREPEPE", number: 1, artist: "Mike", series: 1,
+                                artworkURL: URL(string: "https://rarepepes.com/wp-content/assets/rarepepe/RAREPEPE.jpg")!)] }
+        return cards
+    }()
+
+    private static let decks = NSCache<NSNumber, NSArray>()
 
     static func daily(_ date: Date, zone: TimeZone = .current) -> RarePepe {
         var calendar = Calendar(identifier: .gregorian)
@@ -55,21 +35,26 @@ struct RarePepe: Identifiable {
         let cycle = (days - position) / count
 
         // A date-seeded shuffle survives restarts without storing a play history.
-        func deck(_ cycle: Int) -> [Int] {
+        func deck(_ cycle: Int) -> NSArray {
+            let key = NSNumber(value: cycle)
+            if let cached = decks.object(forKey: key) { return cached }
             let random = GKMersenneTwisterRandomSource(seed: UInt64(truncatingIfNeeded: cycle))
             var order = Array(collection.indices)
             for i in order.indices.reversed() where i > 0 {
                 order.swapAt(i, random.nextInt(upperBound: i + 1))
             }
-            return order
+            let result = order as NSArray
+            decks.countLimit = 3
+            decks.setObject(result, forKey: key)
+            return result
         }
 
-        var order = deck(cycle)
-        // Only swap the first two so the previous cycle's last card is always predictable.
-        if position < 2, count > 2, order.first == deck(cycle - 1).last {
-            order.swapAt(0, 1)
+        let order = deck(cycle)
+        var index = position
+        if position < 2, count > 2, order[0] as? Int == deck(cycle - 1).lastObject as? Int {
+            index = 1 - position
         }
-        return collection[order[position]]
+        return collection[order[index] as! Int]
     }
 
     @MainActor private static let images = NSCache<NSString, NSImage>()
@@ -215,20 +200,30 @@ struct RarePepeCard: View {
             let small = proxy.size.width < 215
             let wide = proxy.size.width > 300
             HStack(spacing: small ? 9 : 14) {
-                if let art = card.image {
-                    Image(nsImage: art).resizable().interpolation(.high).scaledToFit()
+                Group {
+                    if let art = card.image {
+                        Image(nsImage: art).resizable().interpolation(.high).scaledToFit()
+                    } else {
+                        AsyncImage(url: card.artworkURL) { phase in
+                            switch phase {
+                            case .success(let image): image.resizable().interpolation(.high).scaledToFit()
+                            case .failure: Image(systemName: "photo").foregroundStyle(Self.gold)
+                            default: ProgressView().controlSize(.small)
+                            }
+                        }
+                    }
+                }
                         .frame(width: 70, height: 98)
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                        .padding(2)
                         .overlay(RoundedRectangle(cornerRadius: 4).stroke(Self.gold.opacity(0.72), lineWidth: 0.6))
                         .shadow(color: .black.opacity(0.45), radius: 3, y: 2)
                         .accessibilityHidden(true)
-                }
                 VStack(alignment: .leading, spacing: 0) {
                     Text(date.formatted(.dateTime.month(.abbreviated).day()).uppercased())
                         .font(.system(size: 9, weight: .bold)).tracking(1.1).foregroundStyle(Self.gold)
                     Text(card.name).font(.system(size: 18, weight: .bold, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.56).padding(.top, 4)
-                    Text("Series 1  ·  Card \(card.number)")
+                    Text("Series \(card.series)  ·  Card \(card.number)")
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.84)
                         .foregroundStyle(Color(red: 0.77, green: 0.85, blue: 0.78)).padding(.top, 2)

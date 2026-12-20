@@ -767,6 +767,7 @@ private struct IslandModuleView: View {
     @State private var hovering: IslandDashboardModule?
     @State private var photoHovered = false
     @AppStorage("IslandOpacity") private var opacity = 1.0
+    @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
     @AppStorage("IslandMotion") private var motion = true
     @AppStorage("IslandAccent") private var accentName = "Orange"
     @AppStorage(IslandTheme.key) private var selectedTheme = IslandTheme.standard
@@ -1175,6 +1176,18 @@ private struct IslandModuleView: View {
                 .foregroundStyle(ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
+            if module == .playback {
+                Button { cassetteMode.toggle() } label: {
+                    CassetteGlyph()
+                        .foregroundStyle(cassetteMode ? Color.black : ink)
+                        .frame(width: 24, height: 19)
+                        .background(cassetteMode ? PlaybackCassette.amber : .clear, in: Capsule())
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .help(cassetteMode ? "Use standard playback appearance" : "Use cassette appearance")
+                    .accessibilityLabel("Cassette appearance")
+                    .accessibilityValue(cassetteMode ? "On" : "Off")
+            }
             Button {
                 chooser = chooser == module ? nil : module
             } label: {
@@ -1460,7 +1473,7 @@ private struct IslandModuleView: View {
     private var playbackControls: some View {
         IslandPlaybackView(playback: playback, interactionChanged: interactionChanged, sourceOpened: {
             if state.expanded && !state.pinned { toggle() }
-        }) {
+        }, cardHovered: hovering == .playback) {
             artwork(width: 56, height: 56)
         }
     }
