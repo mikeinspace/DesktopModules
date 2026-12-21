@@ -1,0 +1,175 @@
+# Desktop Modules — maintainer handover
+
+This is the working guide for Claude and other coding agents maintaining Desktop Modules. Read it before changing code. The repository is [mikeinspace/DesktopModules](https://github.com/mikeinspace/DesktopModules), default branch `main`. The owner builds the product iteratively and cares about faithful visual implementation, preserving existing layouts, and distributing working downloads rather than just pushing source.
+
+**Baseline reviewed: 2026-12-21.** Published preview: macOS **0.20.32** / Windows **0.12.0**. Release tag: `preview-0.20.32-win-0.12.0`; release commit `c65ea1c62f7561dfbdf01a36c73af200adb56d3d`. [Successful release workflow](https://github.com/mikeinspace/DesktopModules/actions/runs/50802203108). Check current source, versions, and releases before relying on these numbers.
+
+- `README.md` is the user guide and public download landing page; `docs/CHANGELOG.md` records behavior by version. Source and tests are authoritative if older documentation disagrees.
+- Keep changes focused. Do not change user layouts, install an app, push, or publish a release unless the owner requests that action. Use generated sample fixtures for UI captures, not the owner's real files, clipboard, account data, or desktop. Do not publish private mockups without permission.
+- No dependencies, telemetry, credentials, or new network access simply to improve visuals. Never commit keys, tokens, personal configuration, recovery layouts, installer binaries, or generated QA artifacts.
+
+## 1. Architecture overview
+
+Desktop Modules is a native, local-first desktop organizer with two independent implementations. It is not a web/Electron app and does not need a server for layouts. Desktop panels hold shortcuts or browse linked folders, notes, and cards. The Island is a separate compact/expanded utility dashboard with a file tray; it is not an ordinary file panel. Each OS has its own layout/notes/preferences; importing a layout is not cloud sync and does not copy original files.
+
+| Area | macOS | Windows |
+| --- | --- | --- |
+| Stack | Swift, AppKit windows/hosting, SwiftUI dashboard/cards | C#, .NET 10, WPF, native Win32/Windows Forms interop |
+| Supported build | macOS 14+; universal x86_64 + arm64 | Windows 11 preview; self-contained x64 + arm64 |
+| Entry / ownership | `macOS/Sources/main.swift`: `DesktopModulesApp` | `windows/DesktopModules/App.cs`: `App` |
+| Layout model | `Model.swift`: `DesktopModule`, `FileLink`, `LayoutBackup`, `ModuleStorage` | `DesktopModules.Core/Layout.cs`: `Module`, `LayoutBackup`, `LayoutStore` |
+| Desktop panel | `ModulePanel.swift`: `ModulePanelController`, native borderless panel | `ModuleWindow.cs`, `ModuleScroll.xaml`, `FreeTilePanel.cs`, `WindowsShell.cs` |
+| Dashboard | `IslandModule.swift`, `IslandSettings.swift`, `IslandRest.swift` | `IslandWindow.xaml` + `.xaml.cs`, `IslandTools.cs` |
+| Cards in desktop panels | `ModuleCards.swift`, `ModuleCardSidebar`, `ModuleCardsView` | `CardShelf.cs`, `CardDrag.cs`, core `ModuleCards.cs` |
+| Tests | `macOS/Sources/SelfTest.swift` | `windows/DesktopModules.Tests/Program.cs`; UI self-test in app |
+
+### macOS source map
+
+Paths below are relative to `macOS/Sources/`.
+
+- **Lifecycle:** `main.swift` owns layout load/save, menu-bar actions, the Dock choice, module controllers, the Island controller, workspace/stack coordination, update checks and quit cleanup. Do not create a second app-wide controller for existing state.
+- **Windows and file panels:** `ModulePanel.swift` combines native panel/window events, list/grid/free-placement rendering, header controls, resize/drag/drop, sidebar, and lifecycle. `PanelAlignment.swift`, `FreeIconLayout.swift`, `ModuleStacks.swift`, `DividerTabs.swift`, `ModuleRules.swift` handle layout, snap guides, tabs and workspace rules. `ModuleThumbnail.swift` / `ModuleQuickLook.swift` handle file visuals/preview.
+- **File operations:** `LinkedFolder.swift`, `FileItemOperations.swift`, `FileMoveHistory.swift`, `ModuleSearch.swift` implement real file operations, ordering, searches and safe undo. `FileLink` stores a stable UUID, standardized path and optional bookmark. Avoid duplicating file-operation code inside a card.
+- **Notes:** `Scratchpad.swift`, `NoteFormatting.swift`, `MarkdownSync.swift` manage rich notes, checklists, file references, note windows and opt-in plain-text Markdown sync. Keep inline images and linked files local; do not pretend a notes sync transfers them.
+- **Island:** `IslandModuleController` manages native panel placement, state, hover/pin/focus, screen transitions and refreshing. `IslandModuleState` publishes transient UI state; `IslandModuleView` renders it. `IslandDisplay`, `IslandPlacement` and `IslandOutline` are the geometry sources of truth. `IslandSettings.swift` owns preferences and visible-card ordering; `StudioSettings.swift` owns `CardLayout` (slots, spans, pages, reorder), theme rotation/overrides and related settings.
+- **Card content:** `IslandUtilityCards.swift`, `StudioCards.swift`, `IslandVisuals.swift`, `IslandAudioVisuals.swift`, `IslandPlayback.swift`, `PlaybackSources.swift`, `PlaybackCassette.swift`, `IslandWeather.swift`, `IslandBitcoin.swift`, `IslandNews.swift`, `Agenda.swift`, `InternetCard.swift`, `MempoolCard.swift`, `MempoolStrip.swift`, `PixelGarden.swift`, `LifeCard.swift`, `Blockfall.swift`, `RarePepeCard.swift` and other focused files. Prefer extending existing providers/views.
+- **Card reuse:** `ModuleCard` aliases `IslandDashboardModule`; `ModuleCardSidebar` persists ordered distinct card IDs and sidebar choice. `DesktopCardReadings.shared` provides shared battery, playback, weather, Bitcoin and news readings. Separate local card interaction state from shared provider state. `IslandCardDragGrip` / `IslandCardDragView` own native card drag initiation and validate app-internal drag payloads.
+- **Visual system:** `ModuleAppearance.swift` (`ModuleTheme`, `ModuleBackground`); `ThemeTexture.swift` (`PremiumTextureGrid`), `MacTheme.swift`, `ThemeGallery.swift`, `CardArtwork.swift`, `StudioSettings.swift`. Keep theme data/rendering centralized. Resources live in `macOS/Resources/`; packaging must include them, notably `RarePepe/`, premium textures, IslandWeatherCloud, cassette and Sahur assets.
+- **Updates:** `PreviewUpdates.swift` parses public GitHub preview tags and eligible assets and handles safe manual-download offers. `main.swift` conditionally uses Sparkle for signed builds.
+
+### Windows source map
+
+- `windows/DesktopModules/` is the WPF application: `App.cs` owns notification-area menu, lifecycle, layout save, undo, stack/window coordination and preferences. `ModuleWindow.cs` and `FreeTilePanel.cs` own desktop panels/list/grid/free layout. `WindowsShell.cs` contains shell/desktop interop; preserve desktop behavior rather than switching panels to ordinary always-on-top windows.
+- `IslandWindow.xaml` and `IslandWindow.xaml.cs` own the three-page dashboard (Home, Tray, Tools), visual states and events. `IslandTools.cs` provides utilities. `Visuals.cs`, `Scratchpad.cs`, `PreviewWindow.cs` provide themes, notes and file preview.
+- `CardShelf.cs` and `CardDrag.cs` implement reusable panel cards and native drag/drop. `DesktopModules.Core/ModuleCards.cs` defines the six supported card IDs and normalization/add/reorder rules. The core library also holds `FileMoves.cs`, `FolderSearch.cs`, `ModuleItems.cs`, `ModuleStacks.cs`, `Layout.cs`, `Life.cs`, `PreviewUpdates.cs` (testable, UI-independent logic).
+- `PreviewUpdateChecker.cs` coordinates periodic/manual checks and the browser release offer. The core parser validates the architecture-specific installer.
+- Version in `windows/DesktopModules/DesktopModules.csproj`. Installer definition: `windows/Installer.iss` (Inno Setup, per-user installation in LocalAppData, no admin elevation required).
+
+### Persistence and safety invariants
+
+- Mac: `~/Library/Application Support/Desktop Modules/layout.json`, `Recovery/` (seven daily rotating snapshots), app-domain UserDefaults (`local.desktopmodules.app`) for preferences. Windows: `%LOCALAPPDATA%\Desktop Modules\layout.json`, `island.json`, `themes.json`, `updates.json`, `Recovery\`. Do not edit or delete a live user's stores to test.
+- Preserve stable IDs, existing Codable/JSON keys, migration behavior, theme aliases, hidden/paused card order, notes, saved positions and stack membership. Add optional/defaultable fields for backward compatibility; do not convert saved standalone card panels into a breaking new enum case. Validate imported layouts and retain recovery snapshots. Writes should be atomic when supported.
+- **Links are not moves.** First drop into a link-on-first-drop panel links the existing folder (a file links its parent folder); shortcut mode collects references. Dropping into an already linked folder may move real originals. Distinguish center-of-folder move from edge reorder; confirm destructive/move intent, handle conflicts without overwrite, preserve receipts and undo. Tray drops/exports preserve originals; card-only modules must not accept file content or appear in file searches. Card drags copy the card to the destination, not remove it from the Island. Test with temp fixtures only.
+- No data exfiltration: clipboard opt-in, camera off until explicitly enabled, local-first notes, network only for intentional live data/update features. Keep permission-denied and offline states usable. Do not log credentials or sensitive content. Layout exports contain references/notes, not backups of linked files.
+
+## 2. Design and interaction rules
+
+**Goal:** compact, polished native utility panels, not a generic dashboard. Respect the owner's reference mockup and the existing interaction model; use actual app renders with sample data to assess proportions. See the public screenshots in `docs/screenshots/` (especially `macos-notch.png`, `macos-island.png`, `macos-card-module.jpg`, `macos-card-sidebar.jpg`) and recent changelog. Do not add decorative labels, padding, bevels, or chrome without a reason.
+
+### Island / Notch
+
+- Modes are intentionally distinct: **Automatic** attaches to a fixed physical camera notch and floats on other displays (including the known native-system-Island models); **Notch** attaches to the top edge even without a physical notch; **Island** is detached. Respect actual screen safe area, display scale, menu-bar/fullscreen settings and multi-display placement. The physical camera housing is hardware and cannot be recolored.
+- **0.20.32 reference appearance:** on a fixed-notch MacBook, Notch mode shows the theme around both sides of the black camera housing in both states; its collapsed surface continues below the camera with curved shoulders. Island mode is a black, compact, rounded pill beneath the camera when collapsed and expands into the selected theme; Vaporwave floating expanded surface is subdued with a dark overlay. Non-fixed-notch displays keep their existing themed behavior. Calendar/clock accents are white around a physical housing. Do not replace this with a theme-wide black default.
+- Measure housing from the gap between `NSScreen.auxiliaryTopLeftArea` and `auxiliaryTopRightArea`; `IslandDisplay` falls back to safe-top × 5.2 when measurement is unavailable. `IslandPlacement.compactWidth` includes themed shoulders plus the user's compact width preference and extra space for live content. Keep logically centered, pixel-aligned placement and camera clearance. Do not hardcode measurements from a screenshot or model ID without hardware evidence.
+- Detached shape is a continuous rounded pill, attached shape uses tangent curves into the screen top. Geometry is shared between clipping, rendering and events; preserve shape in transition and both states. No extra bevel/outline on the black pill or attached notch. Some existing panel-style themes intentionally use a subtle border elsewhere. At rest keep content centered; no permanent drag grip or chooser arrow on the collapsed Island. Expand/collapse without jumping on desktop reveal or tab changes; preserve hover, pin, Esc, animation/reduced-motion, drag and accessibility behavior.
+- Source geometry baseline: standard collapsed size 210×40 points (Small 178, Large 270); physical camera modifies width. Three equal columns, Medium cards 224×140 points, spacing 10, inset 10, grip size/inset 10, footer 42; default one row, with 1–3 row preference, pagination. Expanded width currently fixed to Medium. Existing saved two-column spans still work; width/span controls are deliberately not exposed. Preserve stable card sizes and footer/content layout rather than resizing the entire Island to fit text or changing page dimensions arbitrarily. Camera, Tray/Clipboard and other special pages have explicit minimum/appropriate heights in the controller.
+- Card header: grip top-left, proportional title immediately right, chooser/menu chevron at right. Drag to reorder within grid or copy to desktop shelf; maintain honest drop targets and distinct drag semantics. Don't introduce the old separate Modules dropdown. Keep the weather artwork appropriate to reported conditions, battery green (red for low unplugged), sticky-note notepad, readable analog/digital world clocks, and usable playback controls. Respect built-in card artwork/individual surface overrides.
+
+### Desktop modules and themes
+
+- Panels remain desktop-native, resize cleanly from corners, support snap guides, locking, tab stacks, list/grid/manual icon positioning, and restoration across displays/workspaces. Keep independent per-module notes/cards/themes; a stacked tab selection should not discard another tab's data. Maintain sidebar modes and responsive narrow/wide layout without clipping.
+- Standalone card modules omit file browser and Scratchpad, use whole panel and scroll to extra cards. Module header has add/menu actions; cards are responsive and independently reorderable/removable. A card module can exist without a visible Island. Avoid duplicating polling/audio work per card or leaving observers/timers running when hidden/disposed.
+- Keep consistent accents, legible contrast, rounded corners and typography across module/Island/card. Native macOS light/dark themes follow their selected appearance rules. Windows retains Graphite; Mac migrates older Graphite to macOS Dark. Do not rename serialized theme/card strings casually.
+- **Premium textures are fixed scale.** Walnut, Verde Alpi and Leather expose more or less of the same grain when resized. `PremiumTextureGrid` uses two pixels per logical point, top-left anchoring, mirrored adjacent tiles. Preserve scale, seam continuity, and anchoring in both AppKit modules and SwiftUI Island. Do not stretch to fill a bounding box. Abalone/Petri Dish have their own generated pattern logic.
+- Public screenshots should be truthful, crisp and eye-catching: actual rendered UI, sample files/data, consistent theme and state. Clearly label composited or simulated hardware previews; never pass a simulation off as physical-device verification. Private concept images are not automatically public README assets.
+
+## 3. Testing and verification
+
+Work in the existing project's source. Prefer isolated test output under ignored `macOS/build/` / `dist/` or a temporary fixture. Never overwrite the installed copy or production layout just to run QA.
+
+### Mac
+
+Prerequisites: Apple command-line development tools (Swift, macOS 14+ SDK support) and Python 3. The GitHub runner is `macos-15`; a newer local compiler may accept code that CI rejects.
+
+```sh
+# Fast local type-check, from repo root; no output binary or user layout.
+xcrun swiftc -typecheck -module-cache-path "$PWD/macOS/module-cache" \
+  -target "$(uname -m)-apple-macosx14.0" macOS/Sources/*.swift
+
+# Canonical universal, optimized build; packages resources, runs self-tests,
+# creates icon, signs ad hoc by default, and creates dist ZIP.
+./macOS/build.sh
+
+# Run tests again against the assembled preview bundle.
+"macOS/build/Desktop Modules.app/Contents/MacOS/DesktopModules" --self-test
+# Optional isolated native UI test (requires a graphical macOS session).
+"macOS/build/Desktop Modules.app/Contents/MacOS/DesktopModules" --card-panel-ui-test
+
+# Create and verify preview DMG.
+zsh macOS/package-dmg.sh
+```
+
+- `SelfTest.swift` covers layout migration/storage/recovery, move/undo, notes, theme/texture, card layout/drag and Island geometry, provider logic and release parsing. Run it from an assembled app bundle so `Bundle.main` can find the packaged resources. A missing RarePepe catalog can fail the collection checks even when source logic is correct.
+- When editing SwiftUI, keep complex modifier chains broken into separate typed computed views (notably `islandContents`, `islandBackground`, `islandWithSurface`, `islandWithIndicators`). Avoid adding type-erasure or extra identity boundaries just to suppress compiler errors. The first 0.20.32 CI attempt failed to type-check a monolithic `body` despite compiling locally; splitting it fixed the build. CI is the final authority across SDKs.
+- For appearance work, render an isolated QA app using the real view, test collapsed+expanded and both Notch/Island modes, check all cards at 1–3 rows, verify clipping, hover/pin, keyboard/drag, gradient/texture during resize, default/alternate themes and small/narrow screens. Test physical fixed-notch MacBook at multiple scaled resolutions, external monitor/non-notch, menu bar hide/show, native system Island where available, fullscreen, display changes and desktop reveal. A simulated 190×37-point camera housing is a fixture, not a verified hardware measurement.
+
+### Windows
+
+On a Windows development machine (or GitHub CI) with .NET 10 SDK; use WPF UI only on a graphical Windows session.
+
+```powershell
+dotnet run --project windows/DesktopModules.Tests/DesktopModules.Tests.csproj -c Release
+dotnet publish windows/DesktopModules/DesktopModules.csproj -c Release -r win-x64 --self-contained true -o dist/win-x64
+dotnet dist/win-x64/DesktopModules.dll --ui-self-test
+dotnet publish windows/DesktopModules/DesktopModules.csproj -c Release -r win-arm64 --self-contained true -o dist/win-arm64
+```
+
+CI exercises UI on x64 and packages both runtimes with Inno Setup 6.4.3. Do not claim a Windows UI test ran when only inspecting source or building on a Mac. Verify fresh install/upgrade, tray menu, clipboard opt-in, panels behind apps, DPI/scaling/multi-display, file move undo, themes, notes/cards, narrow/wide resize and app restart/restore.
+
+## 4. Known bugs, limitations and regression watch
+
+The GitHub issue list was empty for open issues when reviewed. Do not interpret that as zero bugs. Separate reproducible defects, documentation drift, designed limitations, and untested configurations.
+
+| Status | Item / next action |
+| --- | --- |
+| **Verified documentation drift (open)** | README says expanded width is user-adjustable and the two-column width picker is available. Current code deliberately uses Medium expanded width (`IslandModuleState.expandedWidth`) and `CardOptions.showWidthControl = false`; old saved spans are preserved. Align documentation to source or restore controls only when explicitly requested. |
+| **Needs hardware verification** | 0.20.32 notch sizing/black detached pill passes geometry and CI checks and real-view simulated previews; no physical notched MacBook validation was recorded. Verify safe-area measurement, colors around the housing, alternate scaling, native system Island models and all display transitions before declaring hardware support flawless. |
+| **Feature gap, not a crash** | Windows preview is not full macOS parity. Windows has six panel cards (World Clock, Calculator, Notepad, Battery, System Monitor, Game of Life), supported drag sources, and Home/Tray/Tools; Mac has 25 available dashboard cards, richer notes/themes, additional pages and Mac-specific services. Windows does not implement fixed hardware notch behavior. Prioritize shared core behavior and native Windows equivalents over copying Mac-specific APIs. |
+| **Intentional pause** | Word Clues, Package Tracker and Habit Tracker exist in Mac code but are excluded from `IslandDashboardModule.available`. Preserve hidden/paused preferences and saved ordering; don't silently re-enable or advertise them. |
+| **External/system limits** | Mac accessory charge availability depends on IOKit/device reporting; playback control needs Automation permission, optional browser detection sees the front tab rather than necessarily the playing tab. Weather/news/BTC/mempool may be unavailable or stale offline. Calendar/reminders, camera, location/audio/screen recording and Bluetooth are permission-dependent. Windows weather is on request, local reminder while Island is open, battery falls back to power status on a desktop. |
+| **Privacy / sync / filesystem limits** | Clipboard history can capture sensitive data; opt-in and pause are essential. Mac application exclusions can miss background copies; Windows clipboard is in-memory text (20 entries) and clears on stop/close. Markdown sync transfers plain text while a note is selected, pauses on conflicting edits; attachments are local. Access-date sorting can change after previews. Windows folder moves stay on the same volume; undo skips occupied paths. Do not claim universal sync or file backup. |
+| **Release/signing limitation** | Public Mac previews are ad hoc signed, not notarized; Windows previews are not publisher-signed. Daily automatic checks prompt/open the official release; they never auto-install unsigned binaries. Developer ID/Windows signing credentials have not been supplied. Sparkle notarized release support exists but is not the public preview path. |
+| **Fixed; watch regressions** | SwiftUI “unable to type-check this expression in reasonable time” on the first 0.20.32 CI attempt (split view chain; successful run above). Old README installer links lagged published releases (always check and update after publication). Premium material stretching on resize fixed in 0.20.30. Standalone card layouts/sidebars previously needed clipping and visibility fixes; keep self-tests and visual checks. |
+
+When debugging, reproduce with a disposable layout and exact OS/architecture, snapshot before modifying behavior, add a test for the underlying rule and record the remaining limitation. Do not “fix” permission failures by granting broad access or weakening release checks. Avoid hardcoding a user's device, title, weather, folder path or UI state.
+
+## 5. Release and GitHub workflow (required)
+
+The workflow is `.github/workflows/build.yml` (**Build desktop apps**). It builds on push/PR/manual dispatch, and publishes a **prerelease only for a push to `main` whose HEAD commit message begins with `[preview] `**. A regular commit is not a new published build. A prerelease needs a unique combined version tag.
+
+1. Confirm repo/branch, upstream HEAD and pending local changes. Do not overwrite unrelated changes or force-push. Some workspace copies lack writable `.git` metadata; if so, compare local baseline blob hashes against the current GitHub files, create the intended commit atomically through the authenticated GitHub connector and update the branch with an expected-head check. Never push a whole scratch checkout or expose auth material.
+2. Make the requested changes only, update affected tests, and run appropriate checks from section 3. Verify generated files are excluded (`.gitignore`: builds, module caches, dist, bin/obj); review exact changed source/docs/assets.
+3. For a requested preview, bump **only changed platform(s)**: Mac `macOS/Info.plist` `CFBundleShortVersionString` and increment `CFBundleVersion`; Windows `windows/DesktopModules/DesktopModules.csproj` `<Version>`. The combined tag uses both current versions. Add dated/versioned release notes in `docs/CHANGELOG.md` with actual features and limitations. Leave working README download URLs unchanged until the new assets exist.
+4. Commit e.g. `[preview] Improve <feature> (macOS X.Y.Z; Windows A.B.C)` and push to `main` when authorized. For documentation-only changes use a normal commit, optionally `[skip ci]` to avoid rebuilding; do not bump versions or publish a redundant preview.
+5. Inspect GitHub Actions for **that commit**. Windows x64/arm64 run core tests and publish self-contained, x64 runs UI self-test, Inno Setup produces installers. Mac runs optimized universal build, self-test, signs ad hoc and creates verified DMG. The `Publish preview archives` job depends on all platforms passing, checks ZIP integrity and generates SHA-256 sums before creating the prerelease. If build fails, inspect failed job logs, fix and retest. If tag was never successfully published, reuse the intended version with a corrected `[preview]` commit; never overwrite a published tag/release casually.
+6. Verify workflow conclusion is **success** AND the actual release at `releases/tag/preview-<mac>-win-<win>` exists, is non-draft and points to the tested commit, and all expected release assets have upload state and nonzero size:
+
+   - `Desktop-Modules-macOS.dmg` (universal)
+   - `Desktop-Modules-macOS-<mac>.zip`
+   - `Desktop-Modules-win-x64-Setup.exe`, `Desktop-Modules-win-arm64-Setup.exe`
+   - `Desktop-Modules-Windows-x64-<win>.zip`, `Desktop-Modules-Windows-arm64-<win>.zip`
+   - `SHA256SUMS.txt`
+
+7. **Update README homepage installer links** to the newly verified tag (Mac DMG and both Windows Setup EXEs). Prereleases do not reliably resolve through GitHub's stable latest-release shortcut, so keep direct versioned links and the releases page link. Use a separate README-only commit, optionally `[skip ci]`; confirm the remote main page references the correct tag. This is a required step, not optional polish.
+8. Report source commit, workflow outcome, release page, appropriate download(s) (portable ZIP when requested), and untested hardware/OS behavior. Never label a queued or failed workflow as released. Do not install on the user's machine unless asked; verify the installed app's executable version after any requested installation.
+
+Latest verified downloads at this baseline (check for newer releases first):
+- [Release page](https://github.com/mikeinspace/DesktopModules/releases/tag/preview-0.20.32-win-0.12.0)
+- [Mac DMG](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.32-win-0.12.0/Desktop-Modules-macOS.dmg)
+- [Windows x64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.32-win-0.12.0/Desktop-Modules-Windows-x64-0.12.0.zip)
+- [Windows ARM64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.32-win-0.12.0/Desktop-Modules-Windows-arm64-0.12.0.zip)
+
+### Safe automatic updates and future signed distribution
+
+Public previews query the official GitHub release list with the strictly validated `preview-<mac>-win-<win>` tag and expected uploaded installer; compare platform version, avoid downgrades, and construct an official repository release URL rather than trusting remote body/asset URLs. At most one automatic check per day; manual **Check for Updates…** and opt-out available. Do not replace this with executable download/launch or auto-install while unsigned.
+
+Signed Mac path (not configured for public previews): `macOS/build.sh` accepts `DESKTOP_MODULES_SIGNING_IDENTITY`, `DESKTOP_MODULES_FEED_URL` (HTTPS), and `DESKTOP_MODULES_UPDATE_PUBLIC_KEY` (Sparkle EdDSA public key). It verifies pinned Sparkle 2.10.1 archive, signs the framework/bundle and uses a separate `macOS/build/release` bundle. With a Keychain notarytool profile (`DESKTOP_MODULES_NOTARY_PROFILE`), run `zsh macOS/notarize.sh` to build, submit, staple, validate and repackage the ZIP. Sign the ZIP/generate appcast with Sparkle tools, test signed upgrades before publishing. Keep private keys and identities in approved credential storage; the scripts do not publish the feed. Preview DMG packaging targets the ordinary preview bundle, not the signed release bundle.
+
+Windows signing/automatic installation remains future work requiring a trusted Windows publisher certificate and a verified update mechanism. Obtain the owner's permission and design safe rollback/verification rather than downloading and launching an unsigned installer.
+
+## 6. Suggested next work
+
+1. Verify the revised notch on physical MacBook hardware and capture actual, privacy-safe screenshots; refine only if measured behavior differs from the reference.
+2. Correct stale README width/span guidance; retain the intentional fixed expanded layout unless the owner reopens size controls.
+3. Expand Windows card/module feature parity gradually using the existing core model and native APIs; preserve file safety and tested layout migrations.
+4. When signing certificates are available, add the signed distribution/update pipeline and upgrade/rollback tests. Until then, keep safe download prompts and current manual installation.
