@@ -443,6 +443,12 @@ func runSelfTest() throws {
             precondition(IslandPlacement.contentSize(in: expandedNotch, cameraInset: cameraInset, notch: true)
                          == CGSize(width: 716 - 2 * IslandPlacement.expandedNotchGutter, height: 213))
             precondition(notch.height == 40 + cameraInset + IslandPlacement.edgeInset)
+            if cameraInset > 0 {
+                let floating = IslandPlacement.frame(for: CGSize(width: 210, height: 40),
+                    in: display, scale: scale, cameraInset: cameraInset)
+                precondition(display.maxY - cameraInset - floating.maxY + IslandPlacement.edgeInset
+                             == IslandPlacement.detachedCameraGap)
+            }
         }
     }
     precondition(!IslandWeatherView.showsCloud(for: nil) && !IslandWeatherView.showsCloud(for: 1))
@@ -903,8 +909,27 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     preferences.set("Automatic", forKey: IslandDisplayMode.key)
     let auto = IslandDisplayMode.saved(in: preferences)
     let display = CGRect(x: -1512, y: 240, width: 1512, height: 982)
-    let fixed = IslandDisplay(safeTop: 32, menuHeight: 38, builtIn: true, model: "Mac17,7")
+    let leftArea = CGRect(x: -1512, y: 1185, width: 661, height: 37)
+    let rightArea = CGRect(x: -661, y: 1185, width: 661, height: 37)
+    let measured = IslandDisplay.measuredCameraWidth(left: leftArea, right: rightArea, screenWidth: 1512)
+    precondition(measured == 190)
+    precondition(IslandDisplay.measuredCameraWidth(left: nil, right: rightArea, screenWidth: 1512) == nil)
+    precondition(IslandDisplay.measuredCameraWidth(left: rightArea, right: leftArea, screenWidth: 1512) == nil)
+    let fixed = IslandDisplay(safeTop: 37, menuHeight: 38, builtIn: true, model: "Mac17,7", measuredCameraWidth: measured)
     precondition(auto.usesNotch(on: fixed) && !IslandDisplayMode.island.usesNotch(on: fixed))
+    precondition(fixed.cameraHousingWidth == 190)
+    let fallback = IslandDisplay(safeTop: 37, menuHeight: 38, builtIn: true, model: "Mac17,7")
+    precondition(fallback.cameraHousingWidth > 190 && fallback.cameraHousingWidth < 200)
+    for width in IslandWidth.allCases {
+        let compact = IslandPlacement.compactWidth(preferred: width, content: width.compact, cameraWidth: 190, notch: true)
+        let island = IslandPlacement.compactWidth(preferred: width, content: width.compact, cameraWidth: 190, notch: false)
+        precondition(compact - 190 >= 2 * (IslandPlacement.compactNotchShoulderWidth + 20))
+        precondition(compact > island && island >= width.compact)
+        precondition(IslandPlacement.compactWidth(preferred: width, content: width.compact + 88,
+            cameraWidth: 190, notch: true) >= compact + 88)
+        precondition(IslandPlacement.compactWidth(preferred: width, content: width.compact,
+            cameraWidth: 0, notch: true) == width.compact)
+    }
     for model in ["Mac17,10", "Mac17,11", "Mac17,12", "Mac17,13"] {
         let external = IslandDisplay(safeTop: 0, menuHeight: 24, builtIn: false, model: model)
         precondition(!auto.usesNotch(on: external) && external.clearance == 0 && !external.systemIsland)
@@ -912,6 +937,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
         for top: CGFloat in [0, 32, 48] {
             let native = IslandDisplay(safeTop: top, menuHeight: 0, builtIn: true, model: model)
             precondition(!auto.usesNotch(on: native) && native.clearance >= max(40, top))
+            precondition(native.cameraHousingWidth == 0)
             let panel = IslandPlacement.frame(for: CGSize(width: 210, height: 40), in: display,
                                               scale: 2, cameraInset: native.clearance)
             precondition(panel.maxY < display.maxY - native.clearance)

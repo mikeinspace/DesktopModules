@@ -4,6 +4,12 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.32
+
+- On MacBooks with a fixed camera notch, Notch mode measures the camera housing and extends the selected theme around it. Collapsed width remains adjustable, with space for the themed shoulders and live content.
+- Island mode floats below the camera with a black compact surface and expands into the selected theme. The Vaporwave dashboard in Island mode uses a darker gradient.
+- The calendar and clock retain their existing information with white accents around a physical notch. Displays without a fixed camera housing retain their existing Island appearance.
+
 ## macOS 0.20.31
 
 - Public previews check GitHub for a newer Mac version at most once a day. Choose **Check for Updates…** or disable automatic checks from the menu bar. The app opens the official release page for manual installation; signed Sparkle builds retain their existing updater.

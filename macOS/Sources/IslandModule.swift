@@ -405,6 +405,7 @@ final class IslandModuleState: ObservableObject {
     @Published fileprivate var expandedContentSize: CGSize = .zero
     @Published fileprivate var notch = false
     @Published fileprivate var notchContentInset: CGFloat = 0
+    @Published fileprivate var cameraHousingWidth: CGFloat = 0
     @Published fileprivate var presented = false
     @Published fileprivate var pinned = false
     @Published fileprivate var dropConfirmation: String?
@@ -624,6 +625,7 @@ struct IslandDisplay: Equatable {
     let safeTop: CGFloat
     let systemIsland: Bool
     let clearance: CGFloat
+    let cameraHousingWidth: CGFloat
 
     // The top safe inset alone doesn't identify the camera housing.
     // https://support.apple.com/en-ge/108052
@@ -636,24 +638,56 @@ struct IslandDisplay: Equatable {
         return String(cString: bytes)
     }()
 
-    init(safeTop: CGFloat, menuHeight: CGFloat, builtIn: Bool, model: String) {
+    init(safeTop: CGFloat, menuHeight: CGFloat, builtIn: Bool, model: String, measuredCameraWidth: CGFloat? = nil) {
         self.safeTop = safeTop
         systemIsland = builtIn && Self.systemIslandModels.contains(model)
         // Retain clearance even if the user auto-hides the menu bar.
         clearance = systemIsland ? max(40, safeTop, menuHeight) : safeTop
+        // The gap between the two unobscured top areas is the physical
+        // camera housing, expressed in the current display's logical points.
+        // Use a proportional fallback if the OS reports only a safe inset.
+        if safeTop > 0 && !systemIsland {
+            cameraHousingWidth = measuredCameraWidth.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? safeTop * 5.2
+        } else {
+            cameraHousingWidth = 0
+        }
+    }
+
+    static func measuredCameraWidth(left: CGRect?, right: CGRect?, screenWidth: CGFloat) -> CGFloat? {
+        guard let left, let right, !left.isEmpty, !right.isEmpty else { return nil }
+        let gap = right.minX - left.maxX
+        return gap.isFinite && gap > 0 && gap < screenWidth ? gap : nil
     }
 
     @MainActor init(_ screen: NSScreen) {
         let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
         self.init(safeTop: screen.safeAreaInsets.top, menuHeight: screen.frame.maxY - screen.visibleFrame.maxY,
-                  builtIn: id.map { CGDisplayIsBuiltin($0.uint32Value) != 0 } ?? false, model: Self.model)
+                  builtIn: id.map { CGDisplayIsBuiltin($0.uint32Value) != 0 } ?? false, model: Self.model,
+                  measuredCameraWidth: Self.measuredCameraWidth(left: screen.auxiliaryTopLeftArea,
+                    right: screen.auxiliaryTopRightArea, screenWidth: screen.frame.width))
     }
 }
 
 enum IslandPlacement {
     static let edgeInset: CGFloat = 1
     static let notchShoulderWidth: CGFloat = 9
+    static let compactNotchShoulderWidth: CGFloat = 14
     static let expandedNotchGutter: CGFloat = 13
+    static let detachedCameraGap: CGFloat = 10
+
+    static func compactWidth(preferred: IslandWidth, content: CGFloat, cameraWidth: CGFloat, notch: Bool) -> CGFloat {
+        guard cameraWidth > 0, cameraWidth.isFinite else { return content }
+        let preferenceOffset = preferred.compact - IslandWidth.medium.compact
+        let contentExtra = max(0, content - preferred.compact)
+        if notch {
+            // Show a generous themed shoulder on each side of the black
+            // camera housing, while retaining the Small/Medium/Large choices.
+            let target = cameraWidth * 1.55 + 2 * compactNotchShoulderWidth + preferenceOffset
+            let minimum = cameraWidth + 2 * (compactNotchShoulderWidth + 20)
+            return max(content, max(target, minimum) + contentExtra)
+        }
+        return max(content, cameraWidth * 1.24 + preferenceOffset + contentExtra)
+    }
 
     static func settled(from start: CGPoint, to end: CGPoint) -> Bool {
         hypot(end.x - start.x, end.y - start.y) <= 5
@@ -667,7 +701,8 @@ enum IslandPlacement {
 
     static func frame(for size: CGSize, in screen: CGRect, scale: CGFloat, cameraInset: CGFloat,
                       notch: Bool = false) -> CGRect {
-        let top = notch ? screen.maxY : screen.maxY - cameraInset - 10 / scale + edgeInset
+        let gap = cameraInset > 0 ? max(detachedCameraGap, 10 / scale) : 10 / scale
+        let top = notch ? screen.maxY : screen.maxY - cameraInset - gap + edgeInset
         let width = min(size.width + 2 * edgeInset, screen.width)
         let height = min(size.height + edgeInset + (notch ? cameraInset : edgeInset), top - screen.minY)
         let x = ((screen.midX - width / 2) * scale).rounded() / scale
@@ -697,7 +732,9 @@ struct IslandOutline: Shape {
         guard notch else {
             return RoundedRectangle(cornerRadius: current, style: .continuous).path(in: rect)
         }
-        let shoulder = min(IslandPlacement.notchShoulderWidth + expansion * IslandPlacement.expandedNotchGutter,
+        let expandedShoulder = IslandPlacement.notchShoulderWidth + IslandPlacement.expandedNotchGutter
+        let compactShoulder = IslandPlacement.compactNotchShoulderWidth
+        let shoulder = min(compactShoulder + expansion * (expandedShoulder - compactShoulder),
                            rect.height / 4, rect.width / 6)
         let radius = min(current, rect.height / 2, (rect.width - 2 * shoulder) / 2)
         let left = rect.minX + shoulder
@@ -786,6 +823,14 @@ private struct IslandModuleView: View {
     @AppStorage("ShowTransfer") private var showTransfer=true
     @AppStorage("StudioGlass") private var glass = 1.0
     private var theme:IslandTheme { StudioSettings.effective(selectedTheme,at:state.now) }
+    // On a MacBook with a fixed camera housing, Island mode is a separate
+    // black pill at rest. Notch mode carries the selected theme around it.
+    private var detachedCameraRest: Bool {
+        state.cameraHousingWidth > 0 && !state.notch && !state.expanded
+    }
+    private var surfaceScheme: ColorScheme {
+        detachedCameraRest ? .dark : theme.scheme(system: systemScheme)
+    }
     @AppStorage(GardenProgress.key) private var gardenData = Data()
     @State private var compactHovered=false
     private var highlight: Color { theme.accent ?? IslandOptions.color(accentName) }
@@ -845,9 +890,22 @@ private struct IslandModuleView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.top, state.notchContentInset)
         .padding(.horizontal, state.notch && state.expanded ? IslandPlacement.expandedNotchGutter : 0)
-        .background { IslandSurface(theme: theme, notch: state.notch, expanded: state.expanded, corner: corner) }
+        .background {
+            if detachedCameraRest {
+                Color.black
+            } else {
+                IslandSurface(theme: theme, notch: state.notch, expanded: state.expanded, corner: corner)
+                    .overlay {
+                        // A subdued Vaporwave surface distinguishes the
+                        // floating dashboard from the top-attached notch.
+                        if state.cameraHousingWidth > 0 && !state.notch && state.expanded && theme == .vaporwave {
+                            Color.black.opacity(0.28)
+                        }
+                    }
+            }
+        }
         .overlay {
-            if !state.notch && theme.usesPanelStyle {
+            if !state.notch && !detachedCameraRest && theme.usesPanelStyle {
                 outline.stroke(LinearGradient(colors: [.white.opacity(theme.scheme(system: systemScheme) == .dark ? 0.44 : 0.95),
                     .white.opacity(0.10), .white.opacity(0.48)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2).allowsHitTesting(false)
             }
@@ -888,7 +946,7 @@ private struct IslandModuleView: View {
         .padding([.horizontal, .bottom], IslandPlacement.edgeInset)
         .padding(.top, state.notch ? 0 : IslandPlacement.edgeInset)
         .environment(\.macAccent, theme.usesPanelStyle ? highlight : nil)
-        .environment(\.colorScheme, theme.scheme(system: systemScheme))
+        .environment(\.colorScheme, surfaceScheme)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.19), value: state.page)
         .animation(reduceMotion ? nil : .easeOut(duration: state.expanded ? 0.27 : 0.20), value: state.expanded)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: state.dropTargeted)
@@ -909,10 +967,11 @@ private struct IslandModuleView: View {
         let showingTrack = showsCompactTrack && !drop && !focus
         let sprout = state.gardenReminder(gardenData)
         let style = StudioSettings.rotated(restStyle, at: state.now)
+        let idleAccent: Color = state.cameraHousingWidth > 0 && (style == .calendar || style == .clock) ? .white : highlight
         let idle = IslandRestContent(style: style, date: state.now, weather: weather.forecast?.current,
                                      city: weather.place?.name, weatherStale: weather.unavailable,
                                      quote: bitcoin.tickerQuote, quoteStale: bitcoin.tickerStale,
-                                     batteries: state.batteries, accent: highlight, place: weather.place, hasLeadingReminder:sprout)
+                                     batteries: state.batteries, accent: idleAccent, place: weather.place, hasLeadingReminder:sprout)
         return Button(action: openCompact) {
             Group {
                 if let notice=live.notice, !drop {
@@ -2254,6 +2313,7 @@ final class IslandModuleController: NSObject {
         }
         let notch = IslandDisplayMode.saved().usesNotch(on: display)
         if state.notch != notch { state.notch = notch }
+        if state.cameraHousingWidth != display.cameraHousingWidth { state.cameraHousingWidth = display.cameraHousingWidth }
         let level: NSWindow.Level = display.systemIsland ? .floating : .statusBar
         if panel.level != level { panel.level = level }
         let cameraInset = display.clearance
@@ -2263,8 +2323,11 @@ final class IslandModuleController: NSObject {
         let cardsWidth = state.dashboardContentWidth
         let cardsHeight = state.dashboardContentHeight + IslandDashboardModule.footerHeight
         let notchGutters = state.notch ? 2 * IslandPlacement.expandedNotchGutter : 0
+        let compactWidth = state.compactWidth(track: playback.track, notice: IslandLive.shared.notice,
+            gardenData:UserDefaults.standard.data(forKey:GardenProgress.key) ?? Data())
         let width = state.expanded ? max(465, cardsWidth) + notchGutters :
-            state.compactWidth(track: playback.track, notice: IslandLive.shared.notice, gardenData:UserDefaults.standard.data(forKey:GardenProgress.key) ?? Data())
+            IslandPlacement.compactWidth(preferred: state.collapsedWidth, content: compactWidth,
+                cameraWidth: display.cameraHousingWidth, notch: notch)
         let horizontalInsets = notchGutters + 2 * (state.dashboardHorizontalInset + IslandPlacement.edgeInset)
         let previewWidth = max(0, min(state.expandedWidth.grid, primary.frame.width - horizontalInsets))
         let cameraHeight = previewWidth * 0.75
