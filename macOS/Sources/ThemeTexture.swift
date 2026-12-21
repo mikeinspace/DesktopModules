@@ -1,5 +1,35 @@
 import AppKit
 
+/// A premium material is a fixed-size, two-pixels-per-point veneer. Resizing
+/// exposes another part of the same surface rather than resampling the grain.
+/// Tile coordinates use a top-left origin, so the grain remains anchored to
+/// the top-left of a panel during a resize.
+enum PremiumTextureGrid {
+    struct Tile: Equatable {
+        let rect: CGRect
+        let mirrorX: Bool
+        let mirrorY: Bool
+    }
+
+    static func tiles(in size: CGSize, imageSize: CGSize) -> [Tile] {
+        let tile = CGSize(width: imageSize.width / 2, height: imageSize.height / 2)
+        guard size.width.isFinite, size.height.isFinite,
+              tile.width.isFinite, tile.height.isFinite,
+              size.width > 0, size.height > 0, tile.width > 0, tile.height > 0 else { return [] }
+        let columns = Int(ceil(size.width / tile.width))
+        let rows = Int(ceil(size.height / tile.height))
+        return (0..<rows).flatMap { row in
+            (0..<columns).map { column in
+                // Reflect each adjacent copy to keep the shared edges continuous.
+                Tile(rect: CGRect(x: CGFloat(column) * tile.width,
+                                  y: CGFloat(row) * tile.height,
+                                  width: tile.width, height: tile.height),
+                     mirrorX: !column.isMultiple(of: 2), mirrorY: !row.isMultiple(of: 2))
+            }
+        }
+    }
+}
+
 extension ModuleTheme {
     var usesSlabTexture: Bool { self == .walnut || self == .verdeAlpi || self == .leather }
 

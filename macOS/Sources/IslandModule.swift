@@ -86,14 +86,15 @@ struct IslandSurface: View {
                 LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
                     .overlay {
                         if preset.usesSlabTexture, let veneer = preset.headerTexture {
-                            GeometryReader { geometry in
-                                // Keep leather at its native Retina grain scale as the Island collapses.
-                                let minimumWidth = preset == .leather ? veneer.size.width / 2 : 0
-                                Image(nsImage: veneer).resizable().interpolation(.high)
-                                    .scaledToFill()
-                                    .frame(width: max(minimumWidth, geometry.size.width), height: geometry.size.height)
-                                    .frame(width: geometry.size.width, height: geometry.size.height)
-                                    .clipped()
+                            Canvas { context, size in
+                                let image = context.resolve(Image(nsImage: veneer).interpolation(.high))
+                                for tile in PremiumTextureGrid.tiles(in: size, imageSize: veneer.size) {
+                                    var copy = context
+                                    copy.translateBy(x: tile.mirrorX ? tile.rect.maxX : tile.rect.minX,
+                                                     y: tile.mirrorY ? tile.rect.maxY : tile.rect.minY)
+                                    copy.scaleBy(x: tile.mirrorX ? -1 : 1, y: tile.mirrorY ? -1 : 1)
+                                    copy.draw(image, in: CGRect(origin: .zero, size: tile.rect.size))
+                                }
                             }.allowsHitTesting(false)
                         } else if let tile = preset.headerTexture {
                             Canvas { context, size in

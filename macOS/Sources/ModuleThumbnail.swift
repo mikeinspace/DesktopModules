@@ -9,6 +9,7 @@ final class ModuleSurface: NSView {
     private let pattern = CAShapeLayer()
     private let photo = CALayer()
     private let headerTexture = CALayer()
+    private var veneerTiles: [CALayer] = []
     private let veneerMask = CAShapeLayer()
     weak var tabStrip: DividerTabs?
     var cardDropAllowed: ((NSPoint) -> Bool)?
@@ -102,12 +103,28 @@ final class ModuleSurface: NSView {
         let headerHeight = min(DividerTabs.height - bandEdge, backdrop.bounds.height)
         headerTexture.frame = CGRect(x: 0, y: backdrop.bounds.height - headerHeight,
                                      width: backdrop.bounds.width, height: headerHeight)
-        if background.theme?.usesSlabTexture == true {
+        if background.theme?.usesSlabTexture == true, let veneer = background.theme?.headerTexture {
             headerTexture.backgroundColor = nil
-            headerTexture.contents = background.theme?.headerTexture
-            headerTexture.contentsGravity = .resizeAspectFill
+            headerTexture.contents = nil
             headerTexture.masksToBounds = true
+            let tiles = PremiumTextureGrid.tiles(in: headerTexture.bounds.size, imageSize: veneer.size)
+            while veneerTiles.count > tiles.count { veneerTiles.removeLast().removeFromSuperlayer() }
+            while veneerTiles.count < tiles.count {
+                let layer = CALayer()
+                layer.contentsGravity = .resize
+                headerTexture.addSublayer(layer)
+                veneerTiles.append(layer)
+            }
+            for (layer, tile) in zip(veneerTiles, tiles) {
+                layer.contents = veneer
+                layer.bounds = CGRect(origin: .zero, size: tile.rect.size)
+                layer.position = CGPoint(x: tile.rect.midX, y: headerTexture.bounds.height - tile.rect.midY)
+                layer.setAffineTransform(CGAffineTransform(scaleX: tile.mirrorX ? -1 : 1,
+                                                           y: tile.mirrorY ? -1 : 1))
+            }
         } else {
+            veneerTiles.forEach { $0.removeFromSuperlayer() }
+            veneerTiles.removeAll()
             headerTexture.contents = nil
             headerTexture.backgroundColor = background.theme?.headerTexture.map { NSColor(patternImage: $0).cgColor }
         }

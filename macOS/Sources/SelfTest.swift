@@ -138,6 +138,18 @@ func runSelfTest() throws {
         precondition(island.usesPanelStyle && island.accent != nil)
         precondition(island.scheme(system: .dark) == (palette.color.prefersLightText ? .dark : .light))
     }
+    // Native texture pixels map to two pixels per point at all panel sizes.
+    let materialImageSize = CGSize(width: 2172, height: 724)
+    let compactTiles = PremiumTextureGrid.tiles(in: CGSize(width: 210, height: 32), imageSize: materialImageSize)
+    let regularTiles = PremiumTextureGrid.tiles(in: CGSize(width: 780, height: 340), imageSize: materialImageSize)
+    let wideTiles = PremiumTextureGrid.tiles(in: CGSize(width: 1800, height: 500), imageSize: materialImageSize)
+    precondition(compactTiles == regularTiles && compactTiles.count == 1)
+    precondition(wideTiles.count == 4 && wideTiles[0] == compactTiles[0])
+    precondition(wideTiles[0].rect == CGRect(x: 0, y: 0, width: 1086, height: 362))
+    precondition(wideTiles[1].rect.minX == wideTiles[0].rect.maxX && wideTiles[1].mirrorX)
+    precondition(wideTiles[2].rect.minY == wideTiles[0].rect.maxY && wideTiles[2].mirrorY)
+    precondition(wideTiles[3].mirrorX && wideTiles[3].mirrorY)
+    precondition(PremiumTextureGrid.tiles(in: .zero, imageSize: materialImageSize).isEmpty)
     let retired = try JSONDecoder().decode(ModuleTheme.self, from: Data(#""Forgery Bureau""#.utf8))
     precondition(retired == .wisteria)
     let legacy = try JSONDecoder().decode(ModuleBackground.self, from: Data(#"{"theme":"Graphite","transparency":12,"style":"Dots"}"#.utf8))

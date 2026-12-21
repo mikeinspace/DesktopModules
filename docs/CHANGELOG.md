@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.30
+
+- Walnut, Verde Alpi and Leather keep their material grain at a fixed scale when desktop modules are resized. Larger panels expose more of the texture instead of stretching it, and the Island uses the same fixed material scale.
+
 ## macOS 0.20.29
 
 - Create standalone card modules directly from the menu bar. Start with any available Island card or an empty module and add cards with the plus button or drag and drop.
