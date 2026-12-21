@@ -4,6 +4,12 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.29
+
+- Create standalone card modules directly from the menu bar. Start with any available Island card or an empty module and add cards with the plus button or drag and drop.
+- Card modules use the full panel without a file browser or Scratchpad. Resize them to arrange multiple cards in a responsive grid, scroll to more cards, and reorder or remove each card independently.
+- Card modules support themes, stacks, position locking, collapse, workspaces and saved layouts. File searches and file transfers exclude them.
+
 ## macOS 0.20.28
 
 - Switch each desktop module's sidebar between Scratchpad and Cards. Drag cards from the Island to copy them to a module, or add them through the module menu. Reorder or remove cards independently of the Island.

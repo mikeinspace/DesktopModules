@@ -47,6 +47,11 @@ struct DesktopModule: Codable, Identifiable {
     var iconSizePercent: Int? = nil
     var scratchpad: ModuleScratchpad? = nil
     var cardSidebar: ModuleCardSidebar? = nil
+    // Optional so older layouts still decode, and older builds can show the
+    // saved cards in a regular module sidebar instead of rejecting a new kind.
+    var cardOnly: Bool? = nil
+    var isCardOnly: Bool { cardOnly == true && kind == nil }
+    var acceptsFileContent: Bool { kind == nil && !isCardOnly }
     var freePlacement: Bool? = true
     var usesFreePlacement: Bool { freePlacement ?? true }
     var usesFreePlacementLayout: Bool { usesFreePlacement && sortColumn == nil }
@@ -66,6 +71,16 @@ struct DesktopModule: Codable, Identifiable {
     static func dynamicIsland() -> DesktopModule {
         DesktopModule(name: "Dynamic Island", frame: dynamicIslandFrame,
                       color: 0, kind: .dynamicIsland)
+    }
+
+    static func cardPanel(name: String, frame: CGRect, color: Int, initialCard: ModuleCard? = nil) -> DesktopModule {
+        var shelf = ModuleCardSidebar()
+        shelf.showsCards = true
+        if let initialCard { shelf.insert(initialCard) }
+        var notes = ModuleScratchpad()
+        notes.isOpen = true
+        return DesktopModule(name: name, frame: frame, color: color, scratchpad: notes,
+                             cardSidebar: shelf, cardOnly: true)
     }
 
     func iconKey(at index: Int, url: URL, subfolder: String = "") -> String {
@@ -138,6 +153,8 @@ struct DesktopModule: Codable, Identifiable {
     }
 
     mutating func add(_ urls: [URL]) {
+        // The Island still stores tray references in this same model.
+        guard !isCardOnly else { return }
         var known = Set(files.map { $0.url.resolvingSymlinksInPath().path })
         for url in urls where url.isFileURL {
             let standardized = url.standardizedFileURL

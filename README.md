@@ -24,6 +24,10 @@ Choose **Use Shortcuts** to collect files from several locations. For example, k
 
 On Mac, the sidebar switches between **Scratchpad** and **Cards**. Drag a card by its grip from the expanded Island to the module's sidebar to copy it without removing it from the Island. You can also use **••• → Add Sidebar Card**. Use a card's chevron to reorder or remove it. Each module saves its own selection, and narrow panels place cards below the files. Some cards share live data and settings with the Island.
 
+### Standalone card modules on Mac
+
+Choose **New Card Module** from the menu bar and select a card, or choose **Empty Card Module…** to start with a named blank panel. These modules have no file browser or Scratchpad. Click **+** or drag a card from the Island to add more cards; use each card's menu to reorder or remove it. Resize the panel to arrange cards side by side or in a single column, and scroll to reach additional cards. Use the module menu to change its theme, rename, lock or stack it with another module. Standalone cards work even without an Island on the desktop and are saved with your layout.
+
 ![The same project in Honey with the app icon selected in thumbnail view and the checklist beside it](docs/screenshots/macos-studio-tiles.png)
 
 *In Honey, the thumbnail outline, view switch, active tab and completed tasks use the same amber accent. All screenshots show macOS with sample data.*

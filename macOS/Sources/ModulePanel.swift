@@ -658,7 +658,7 @@ private final class DropArea: NSView {
     private let surface = ModuleSurface()
     private var bodyBottom: NSLayoutConstraint!
     private var appearanceEditor: ModuleAppearanceEditor?
-    private enum ScratchpadLayout { case closed, beside, below, cardsBelow }
+    private enum ScratchpadLayout { case closed, beside, below, cardsBelow, cardsOnly }
 
     private let scratchpad = ScratchpadView()
     private let sidebar = NSView()
@@ -668,7 +668,8 @@ private final class DropArea: NSView {
     private let cardDropHighlight = CardDropHighlight()
     private let cardVideo = SahurPlayer()
     private var renderedCards: [ModuleCard]?
-    private var showingCards: Bool { module.cardSidebar?.showsCards == true }
+    private var showingCards: Bool { module.isCardOnly || module.cardSidebar?.showsCards == true }
+    private var sidebarOpen: Bool { module.isCardOnly || module.scratchpad?.isOpen == true }
     private let scratchpadButton = PanelButton()
     private let divider = ScratchpadDivider()
     private lazy var scratchpadWidth = sidebar.widthAnchor.constraint(equalToConstant: 226)
@@ -766,7 +767,15 @@ private final class DropArea: NSView {
         scratchpadButton.action = #selector(toggleScratchpad)
         scratchpadButton.isBordered = false
         scratchpadButton.imagePosition = .imageOnly
-        scratchpadButton.image = symbolImage("sidebar.right")
+        if module.isCardOnly {
+            scratchpadButton.image = symbolImage("plus.circle", description: "Add Card")
+            scratchpadButton.action = #selector(showAddCardMenu(_:))
+            scratchpadButton.toolTip = "Add Card"
+            scratchpadButton.setAccessibilityLabel("Add Card")
+            viewPicker.isHidden = true
+        } else {
+            scratchpadButton.image = symbolImage("sidebar.right")
+        }
         scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)
         scratchpad.load(module.scratchpad?.note ?? ScratchpadNote())
         scratchpad.onColorChange = { [weak self] color in
@@ -930,7 +939,7 @@ private final class DropArea: NSView {
                      folderBar, dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, scroll, gridScroll, empty] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
-        bodyBottom = body.bottomAnchor.constraint(equalTo:surface.bottomAnchor,constant:-footerHeight)
+        bodyBottom = body.bottomAnchor.constraint(equalTo:surface.bottomAnchor,constant:module.isCardOnly ? -8 : -footerHeight)
         bodyBottom.priority = .init(999)
         NSLayoutConstraint.activate([
             dividerTabs.topAnchor.constraint(equalTo: surface.topAnchor),
@@ -946,7 +955,7 @@ private final class DropArea: NSView {
             headerIcon.widthAnchor.constraint(equalToConstant: 16),
             headerIcon.heightAnchor.constraint(equalToConstant: 16),
             title.leadingAnchor.constraint(equalTo: headerIcon.trailingAnchor, constant: 8),
-            title.trailingAnchor.constraint(lessThanOrEqualTo: viewPicker.leadingAnchor, constant: -6),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: module.isCardOnly ? scratchpadButton.leadingAnchor : viewPicker.leadingAnchor, constant: -6),
             title.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             viewPicker.trailingAnchor.constraint(equalTo: scratchpadButton.leadingAnchor, constant: -8),
             viewPicker.centerYAnchor.constraint(equalTo: header.centerYAnchor),
@@ -1048,6 +1057,14 @@ private final class DropArea: NSView {
                 sidebar.centerXAnchor.constraint(equalTo: body.centerXAnchor),
                 sidebar.bottomAnchor.constraint(equalTo: body.bottomAnchor),
                 scratchpadWidth, scratchpadHeight
+            ],
+            .cardsOnly: [
+                dropArea.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+                dropArea.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+                sidebar.leadingAnchor.constraint(equalTo: body.leadingAnchor),
+                sidebar.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+                sidebar.topAnchor.constraint(equalTo: body.topAnchor),
+                sidebar.bottomAnchor.constraint(equalTo: body.bottomAnchor)
             ]
         ]
     }
@@ -1060,20 +1077,28 @@ private final class DropArea: NSView {
         sidebarMode.action = #selector(chooseSidebarMode)
         sidebarMode.setAccessibilityLabel("Module sidebar")
         cardsView.sizingOptions = []
-        for view in [sidebarMode, scratchpad, cardsView] as [NSView] {
+        let contents: [NSView] = module.isCardOnly ? [cardsView] : [sidebarMode, scratchpad, cardsView]
+        for view in contents {
             view.translatesAutoresizingMaskIntoConstraints = false
             sidebar.addSubview(view)
             view.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor).isActive = true
             view.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor).isActive = true
         }
-        NSLayoutConstraint.activate([
-            sidebarMode.topAnchor.constraint(equalTo: sidebar.topAnchor),
-            sidebarMode.heightAnchor.constraint(equalToConstant: 23),
-            scratchpad.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: 3),
-            scratchpad.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
-            cardsView.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: 3),
-            cardsView.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor)
-        ])
+        if module.isCardOnly {
+            NSLayoutConstraint.activate([
+                cardsView.topAnchor.constraint(equalTo: sidebar.topAnchor),
+                cardsView.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor)
+            ])
+        } else {
+            NSLayoutConstraint.activate([
+                sidebarMode.topAnchor.constraint(equalTo: sidebar.topAnchor),
+                sidebarMode.heightAnchor.constraint(equalToConstant: 23),
+                scratchpad.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: 3),
+                scratchpad.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
+                cardsView.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: 3),
+                cardsView.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor)
+            ])
+        }
 
         cardDropHighlight.isHidden = true
         surface.addSubview(cardDropHighlight, positioned: .above, relativeTo: nil)
@@ -1110,7 +1135,7 @@ private final class DropArea: NSView {
         var shelf = module.cardSidebar ?? ModuleCardSidebar()
         update(&shelf)
         module.cardSidebar = shelf
-        if open {
+        if open || module.isCardOnly {
             var notes = module.scratchpad ?? ModuleScratchpad()
             notes.isOpen = true
             module.scratchpad = notes
@@ -1134,6 +1159,23 @@ private final class DropArea: NSView {
         updateCardSidebar(open: true) { $0.insert(card) }
     }
 
+    private func cardChoicesMenu() -> NSMenu {
+        let choices = NSMenu()
+        for card in ModuleCard.available where module.cardSidebar?.cards.contains(card) != true {
+            choices.addItem(makeMenuItem(card.rawValue, action: #selector(addSidebarCard(_:)), value: card.rawValue))
+        }
+        return choices
+    }
+
+    @objc private func showAddCardMenu(_ sender: NSButton) {
+        let choices = cardChoicesMenu()
+        if choices.items.isEmpty {
+            choices.addItem(NSMenuItem(title: "All cards added", action: nil, keyEquivalent: ""))
+        }
+        choices.appearance = surface.effectiveAppearance
+        choices.popUp(positioning: nil, at: CGPoint(x: 0, y: sender.bounds.minY), in: sender)
+    }
+
     private func updateCardContents(open: Bool, visible: Bool? = nil) {
         let showCards = open && showingCards && module.collapsed != true && (visible ?? panel.isVisible)
         let next = showCards ? module.cardSidebar?.cards ?? [] : nil
@@ -1151,7 +1193,7 @@ private final class DropArea: NSView {
             }, playVideo: { [weak self] video in
                 guard let self, let screen = panel.screen else { return }
                 cardVideo.show(video, below: panel.frame, screen: screen)
-            })
+            }, standalone: module.isCardOnly)
         }
     }
 
@@ -1159,12 +1201,45 @@ private final class DropArea: NSView {
     // hierarchy. Remove live cards explicitly so hidden tabs stop polling,
     // playing audio and using the camera.
     func refreshCardVisibility() {
-        updateCardContents(open: module.scratchpad?.isOpen == true)
+        updateCardContents(open: sidebarOpen)
     }
 
     func suspendCards() {
-        updateCardContents(open: module.scratchpad?.isOpen == true, visible: false)
+        updateCardContents(open: sidebarOpen, visible: false)
         cardDropHighlight.isHidden = true
+    }
+
+    // Exercise the real AppKit layout and hosting view without showing a
+    // window or modifying a user's saved desktop.
+    func checkStandaloneCardLayout() {
+        precondition(module.isCardOnly)
+        for width in [CGFloat(244), CGFloat(520)] {
+            var frame = panel.frame
+            frame.size = CGSize(width: width, height: 210)
+            panel.setFrame(frame, display: false)
+            updateScratchpadLayout(for: frame.size)
+            updateCardContents(open: true, visible: true)
+            surface.layoutSubtreeIfNeeded()
+            precondition(activeScratchpadLayout == .cardsOnly)
+            precondition(dropArea.isHidden && divider.isHidden && viewPicker.isHidden)
+            precondition(count.isHidden && folderPath.isHidden && sidebarMode.superview == nil)
+            precondition(!sidebar.isHidden && !cardsView.isHidden && renderedCards == module.cardSidebar?.cards)
+            precondition(abs(sidebar.frame.width - moduleBody.bounds.width) < 1)
+            precondition(abs(sidebar.frame.height - moduleBody.bounds.height) < 1)
+            precondition(abs(cardsView.frame.width - sidebar.bounds.width) < 1)
+            precondition(abs(cardsView.frame.height - sidebar.bounds.height) < 1)
+            precondition(!cardDropRect.isEmpty &&
+                         cardDropRect.contains(CGPoint(x: cardDropRect.midX, y: cardDropRect.midY)))
+        }
+        let originalCards = module.cardSidebar?.cards ?? []
+        surface.cardDropped?(.worldClock)
+        surface.cardDropped?(.worldClock)
+        precondition(module.cardSidebar?.cards == originalCards + [.worldClock])
+        precondition(!receiveDrop([URL(fileURLWithPath: "/tmp/card-panel-test")], folderTarget: nil))
+        updateCardContents(open: true, visible: true)
+        precondition(renderedCards == module.cardSidebar?.cards)
+        suspendCards()
+        precondition(cardsView.isHidden && renderedCards == nil)
     }
 
     private func updateScratchpad(_ update: (inout ModuleScratchpad) -> Void) {
@@ -1381,6 +1456,7 @@ private final class DropArea: NSView {
     }
 
     @objc private func toggleScratchpad() {
+        guard !module.isCardOnly else { return }
         floatingNote?.close()
         updateScratchpad { $0.isOpen.toggle() }
         updateScratchpadLayout()
@@ -1395,21 +1471,24 @@ private final class DropArea: NSView {
     private func updateScratchpadLayout(for size: CGSize? = nil) {
         let state = module.scratchpad ?? ModuleScratchpad()
         let size = size ?? panel.frame.size
-        let layout: ScratchpadLayout = !state.isOpen ? .closed : (size.width >= 445 ? .beside : (showingCards ? .cardsBelow : .below))
+        let layout: ScratchpadLayout = module.isCardOnly ? .cardsOnly :
+            (!state.isOpen ? .closed : (size.width >= 445 ? .beside : (showingCards ? .cardsBelow : .below)))
         scratchpadWidth.constant = showingCards ? ModuleCardSidebar.displayWidth(in: size.width - 20)
             : clampedScratchpadWidth(state.width, frameWidth: size.width)
         divider.allowsResize = !showingCards || layout != .beside
         scratchpadHeight.constant = clampedScratchpadHeight(state.height, frameHeight: size.height)
-        updateCardContents(open: state.isOpen)
+        updateCardContents(open: sidebarOpen)
         guard layout != activeScratchpadLayout, let constraints = scratchpadLayouts[layout] else { return }
         if let activeScratchpadLayout {
             NSLayoutConstraint.deactivate(scratchpadLayouts[activeScratchpadLayout] ?? [])
         }
         NSLayoutConstraint.activate(constraints)
         activeScratchpadLayout = layout
-        sidebar.isHidden = !state.isOpen
-        divider.isHidden = !state.isOpen
+        sidebar.isHidden = !sidebarOpen
+        divider.isHidden = module.isCardOnly || !state.isOpen
+        dropArea.isHidden = module.isCardOnly
         divider.sideBySide = layout == .beside
+        guard !module.isCardOnly else { return }
         let label = state.isOpen ? "Hide Sidebar" : "Show Sidebar"
         scratchpadButton.contentTintColor = state.isOpen ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
         scratchpadButton.toolTip = label
@@ -1516,10 +1595,10 @@ private final class DropArea: NSView {
         // Keep the hidden folder and scratchpad from setting the window's minimum height.
         bodyBottom.priority = closed ? .defaultLow : .init(999)
         moduleBody.isHidden = closed
-        updateCardContents(open: module.scratchpad?.isOpen == true)
+        updateCardContents(open: sidebarOpen)
         updatePositionLock()
-        count.isHidden = closed || module.linkedFolder != nil
-        for view in [linkedLabel, linkedCount, folderPath] as [NSView] { view.isHidden = closed || module.linkedFolder == nil }
+        count.isHidden = module.isCardOnly || closed || module.linkedFolder != nil
+        for view in [linkedLabel, linkedCount, folderPath] as [NSView] { view.isHidden = module.isCardOnly || closed || module.linkedFolder == nil }
         if panel.frame != frame { panel.setFrame(frame,display:true) }
     }
 
@@ -1570,14 +1649,14 @@ private final class DropArea: NSView {
     }
 
     func replaceShortcuts(_ files: [FileLink]) {
-        guard module.linkedFolder == nil else { return }
+        guard module.acceptsFileContent, module.linkedFolder == nil else { return }
         module.files = files
         update()
         onChange?(module)
     }
 
     func receiveShortcuts(_ urls: [URL]) {
-        guard module.linkedFolder == nil else { return }
+        guard module.acceptsFileContent, module.linkedFolder == nil else { return }
         addFiles(urls)
     }
 
@@ -1642,7 +1721,7 @@ private final class DropArea: NSView {
         headerIcon.contentTintColor = theme?.accent ?? ink
         more.contentTintColor = theme?.textColor
         addTab.contentTintColor = ink
-        scratchpadButton.contentTintColor = module.scratchpad?.isOpen == true ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
+        scratchpadButton.contentTintColor = module.isCardOnly || module.scratchpad?.isOpen == true ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
         scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)
         (floatingNote?.contentView as? ScratchpadView)?.applyAppearance(theme:theme,color:module.scratchpad?.color)
     }
@@ -1674,6 +1753,16 @@ private final class DropArea: NSView {
     private func update() {
         panel.title = module.name
         title.stringValue = module.name
+        if module.isCardOnly {
+            headerIcon.image = symbolImage("rectangle.grid.2x2", description: "Card module")
+            headerIcon.toolTip = "Card module"
+            title.toolTip = module.name
+            for view in [count, linkedLabel, folderPath, linkedCount, folderBar, dropArea] as [NSView] { view.isHidden = true }
+            dropArea.acceptsItems = false
+            surface.applyBackground(module.background ?? ModuleBackground())
+            applyTheme()
+            return
+        }
         let linking = module.linkOnFirstDrop == true
         let icon = module.linkedFolder != nil ? "folder.fill" : linking ? "folder.badge.plus" : "arrowshape.turn.up.right.fill"
         headerIcon.image = symbolImage(icon)
@@ -1706,6 +1795,7 @@ private final class DropArea: NSView {
     }
 
     func refreshFolder() {
+        guard module.acceptsFileContent else { return }
         refreshListDetails()
         guard let link = module.linkedFolder else {
             if module.rules != nil || module.sortColumn != nil { showItems(module.files.map(\.url)) }
@@ -1833,6 +1923,7 @@ private final class DropArea: NSView {
     }
 
     private func showItems(_ raw: [URL]) {
+        guard module.acceptsFileContent else { return }
         let urls = module.visibleItems(raw)
         if module.rules != nil { title.stringValue = module.name + "  •  Filtered" }
         let column = table.headerView as? FileListHeader
@@ -2090,6 +2181,7 @@ private final class DropArea: NSView {
     }
 
     private func receiveDrop(_ urls: [URL], folderTarget: URL?) -> Bool {
+        guard module.acceptsFileContent else { return false }
         if let folderTarget {
             guard let folder = try? LinkedFolder(url: folderTarget) else { return false }
             if module.linkedFolder == nil {
@@ -2555,7 +2647,7 @@ private final class DropArea: NSView {
         menu.addItem(makeMenuItem("Rename…", action: #selector(renameModule)))
         menu.addItem(makeMenuItem("Tab Symbol…",action:#selector(chooseSymbol)))
         menu.addItem(makeMenuItem("Choose Tab Image…",action:#selector(chooseTabImage)))
-        addFilters(menu)
+        if !module.isCardOnly { addFilters(menu) }
         menu.addItem(makeMenuItem("Appearance…", action: #selector(editAppearance)))
         if let submenu = addToStackMenu?(), !submenu.items.isEmpty {
             let attach = NSMenuItem(title: module.stack == nil ? "Stack With Module" : "Add Module to Stack",
@@ -2572,6 +2664,18 @@ private final class DropArea: NSView {
         }
         menu.addItem(makeMenuItem(positionLocked ? "Unlock Module Position" : "Lock Module Position",
                                   action: #selector(togglePositionLock)))
+        if module.isCardOnly {
+            let choices = cardChoicesMenu()
+            if !choices.items.isEmpty {
+                let add = NSMenuItem(title: "Add Card", action: nil, keyEquivalent: "")
+                add.submenu = choices
+                menu.addItem(add)
+            }
+            menu.addItem(.separator())
+            menu.addItem(makeMenuItem("Remove Module…", action: #selector(deleteModule)))
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.minY), in: sender)
+            return
+        }
         if module.sortColumn == nil {
             menu.addItem(makeMenuItem(module.usesFreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails",
                                       action: #selector(toggleIconPlacement)))
@@ -2579,13 +2683,9 @@ private final class DropArea: NSView {
         let sidebarAction = module.scratchpad?.isOpen == true ? "Hide Sidebar" : "Show Sidebar"
         menu.addItem(makeMenuItem(sidebarAction, action: #selector(toggleScratchpad)))
         menu.addItem(makeMenuItem("Show Cards", action: #selector(showCardsSidebar)))
-        let availableCards = ModuleCard.available.filter { module.cardSidebar?.cards.contains($0) != true }
-        if !availableCards.isEmpty {
+        let choices = cardChoicesMenu()
+        if !choices.items.isEmpty {
             let add = NSMenuItem(title: "Add Sidebar Card", action: nil, keyEquivalent: "")
-            let choices = NSMenu()
-            for card in availableCards {
-                choices.addItem(makeMenuItem(card.rawValue, action: #selector(addSidebarCard(_:)), value: card.rawValue))
-            }
             add.submenu = choices
             menu.addItem(add)
         }
@@ -2666,7 +2766,7 @@ private final class DropArea: NSView {
 
     @objc private func editAppearance() {
         if appearanceEditor == nil {
-            appearanceEditor = ModuleAppearanceEditor { [weak self] background, size in
+            appearanceEditor = ModuleAppearanceEditor(showIconSize: !module.isCardOnly) { [weak self] background, size in
                 self?.updateAppearance(background: background, size: size)
             }
         }
@@ -2682,6 +2782,11 @@ private final class DropArea: NSView {
             if !themeChanged, theme == nil {
                 updateColumnColor()
             }
+        }
+        if module.isCardOnly {
+            applyTheme()
+            onChange?(module)
+            return
         }
         if themeChanged {
             let selection = selectedItems

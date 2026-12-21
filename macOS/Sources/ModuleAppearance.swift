@@ -300,7 +300,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     private var settings = ModuleBackground()
     private var iconSize = ModuleIconSize.standard
 
-    init(onChange: @escaping (ModuleBackground, ModuleIconSize) -> Void) {
+    init(showIconSize: Bool = true, onChange: @escaping (ModuleBackground, ModuleIconSize) -> Void) {
         self.onChange = onChange
         super.init()
         panel.delegate = self
@@ -325,6 +325,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         removeImageButton.setAccessibilityLabel("Remove background image")
         let transparencyLabel = NSTextField(labelWithString: "Transparency")
         let iconSizeLabel = NSTextField(labelWithString: "Icon size")
+        for view in [iconSizeLabel, iconSizeSlider, iconSizeValue] as [NSView] { view.isHidden = !showIconSize }
         colorWell.supportsAlpha = false
         colorWell.target = self
         colorWell.action = #selector(changeColor)
@@ -425,7 +426,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             iconSizeValue.trailingAnchor.constraint(equalTo: transparencyValue.trailingAnchor),
             iconSizeValue.widthAnchor.constraint(equalTo: transparencyValue.widthAnchor),
             reset.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
-            reset.topAnchor.constraint(equalTo: iconSizeSlider.bottomAnchor, constant: 16),
+            reset.topAnchor.constraint(equalTo: showIconSize ? iconSizeSlider.bottomAnchor : transparencySlider.bottomAnchor, constant: 16),
             done.trailingAnchor.constraint(equalTo: colorOutline.trailingAnchor),
             done.centerYAnchor.constraint(equalTo: reset.centerYAnchor)
         ])

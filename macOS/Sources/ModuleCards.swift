@@ -77,25 +77,31 @@ struct ModuleCardsView: View {
     let move: (ModuleCard, Int) -> Void
     let remove: (ModuleCard) -> Void
     var playVideo: (String) -> Void = { _ in }
+    var standalone = false
     @ObservedObject private var readings = DesktopCardReadings.shared
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 6) {
+            VStack(spacing: 6) {
                 if cards.isEmpty {
-                    Text("Drag a card here from the Island.")
+                    Text(standalone ? "Drag a card here from the Island or click + to add one." :
+                         "Drag a card here from the Island.")
                         .font(.caption).multilineTextAlignment(.center)
                         .foregroundStyle(.secondary).padding(8)
                 }
-                ForEach(Array(cards.enumerated()), id: \.element) { index, card in
+                LazyVGrid(columns: standalone && cards.count > 1
+                    ? [GridItem(.adaptive(minimum: IslandWidth.small.card), spacing: 8, alignment: .top)]
+                    : [GridItem(.flexible(minimum: 0), spacing: 6, alignment: .top)],
+                          alignment: .leading, spacing: standalone ? 8 : 6) {
+                  ForEach(Array(cards.enumerated()), id: \.element) { index, card in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(card.rawValue).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                                 .accessibilityAddTraits(.isHeader)
                             Spacer()
                             Menu {
-                                Button("Move Up") { move(card, -1) }.disabled(index == 0)
-                                Button("Move Down") { move(card, 1) }.disabled(index == cards.count - 1)
+                                Button(standalone ? "Move Earlier" : "Move Up") { move(card, -1) }.disabled(index == 0)
+                                Button(standalone ? "Move Later" : "Move Down") { move(card, 1) }.disabled(index == cards.count - 1)
                                 Divider()
                                 Button("Remove Card") { remove(card) }
                             } label: { Image(systemName: "chevron.down") }
@@ -115,6 +121,7 @@ struct ModuleCardsView: View {
                     .background { background(card) }
                     .clipShape(RoundedRectangle(cornerRadius: 9))
                     .environment(\.colorScheme, .dark)
+                  }
                 }
             }
             .padding(.vertical, 5)

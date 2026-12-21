@@ -197,6 +197,17 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         rebuildWorkspaces()
         menu.addItem(work)
         menu.addItem(menuItem("New Module…", #selector(createModule), "n"))
+        let cardModule = NSMenuItem(title: "New Card Module", action: nil, keyEquivalent: "")
+        let cardChoices = NSMenu()
+        cardChoices.addItem(menuItem("Empty Card Module…", #selector(createCardModule(_:)), ""))
+        cardChoices.addItem(.separator())
+        for card in ModuleCard.available {
+            let item = menuItem(card.rawValue, #selector(createCardModule(_:)), "")
+            item.representedObject = card.rawValue
+            cardChoices.addItem(item)
+        }
+        cardModule.submenu = cardChoices
+        menu.addItem(cardModule)
         let islandAction = menuItem("Add Dynamic Island", #selector(toggleIslandModule), "")
         menu.addItem(islandAction)
         islandItem = islandAction
@@ -637,10 +648,29 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         if !modulesVisible { toggleModules() }
         let count = panels.count
         let defaults = UserDefaults.standard
-        var module = DesktopModule(name: name, frame: newFrame(at: count), color: count % moduleColors.count,
+        let module = DesktopModule(name: name, frame: newFrame(at: count), color: count % moduleColors.count,
                                    linkOnFirstDrop: !defaults.bool(forKey: "NewShortcuts"),
                                    usesListView: defaults.bool(forKey: "NewList"),
                                    positionLocked: defaults.bool(forKey: "NewLocked"))
+        createPanel(module, defaults: defaults)
+    }
+
+    @objc private func createCardModule(_ sender: NSMenuItem) {
+        let initial = (sender.representedObject as? String).flatMap(ModuleCard.init(rawValue:))
+        guard let name = initial?.rawValue ?? askName(title: "New Card Module") else { return }
+        if !modulesVisible { toggleModules() }
+        let defaults = UserDefaults.standard
+        let count = panels.count
+        var frame = newFrame(at: count)
+        frame.size.width = IslandWidth.medium.card + 20
+        var module = DesktopModule.cardPanel(name: name, frame: frame, color: count % moduleColors.count,
+                                             initialCard: initial)
+        module.positionLocked = defaults.bool(forKey: "NewLocked")
+        createPanel(module, defaults: defaults)
+    }
+
+    private func createPanel(_ saved: DesktopModule, defaults: UserDefaults) {
+        var module = saved
         if let theme = ModuleTheme(rawValue: defaults.string(forKey: "NewTheme") ?? "") {
             var background = ModuleBackground()
             background.applyTheme(theme)
@@ -739,7 +769,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private func transferMenu(_ urls: [URL], from id: UUID) -> NSMenu {
         let menu = NSMenu()
         let sourceFolder = modules.first { $0.id == id }?.linkedFolder?.url
-        for target in modules where target.id != id && target.kind == nil {
+        for target in modules where target.id != id && target.acceptsFileContent {
             if let sourceFolder, target.linkedFolder?.url == sourceFolder { continue }
             let title = target.linkedFolder == nil
                 ? (sourceFolder == nil ? "Move shortcuts to \(target.name)" : "Add shortcuts to \(target.name)")
@@ -754,7 +784,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     @objc private func transferFiles(_ sender: NSMenuItem) {
         guard let transfer = sender.representedObject as? Transfer, !FileMoveHistory.shared.isMoving,
               let source = modules.first(where: { $0.id == transfer.from }),
-              let target = modules.first(where: { $0.id == transfer.to }) else { return }
+              let target = modules.first(where: { $0.id == transfer.to }),
+              source.acceptsFileContent, target.acceptsFileContent else { return }
         if let folder = target.linkedFolder {
             FileMoveHistory.shared.move(transfer.urls, into: folder) { [weak self] error, failures, moved, batch in
                 self?.panels[target.id]?.showMoveNotice(count: moved.count, destination: folder.url, batch: batch)
@@ -811,7 +842,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     @objc private func findFile() {
-        let sources = modules.filter { $0.kind == nil }.map {
+        let sources = modules.filter(\.acceptsFileContent).map {
             ModuleSearch.Source(moduleID: $0.id, module: $0.name, folder: $0.linkedFolder?.url,
                                 shortcuts: $0.linkedFolder == nil ? $0.files.map(\.url) : [])
         }
@@ -906,6 +937,14 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
 try MainActor.assumeIsolated {
     if CommandLine.arguments.contains("--self-test") {
         try runSelfTest()
+    } else if CommandLine.arguments.contains("--card-panel-ui-test") {
+        _ = NSApplication.shared
+        let module = DesktopModule.cardPanel(name: "Test Cards", frame: CGRect(x: 100, y: 100, width: 244, height: 210),
+                                             color: 0, initialCard: .calculator)
+        let controller = ModulePanelController(module: module)
+        controller.checkStandaloneCardLayout()
+        controller.panel.close()
+        print("Passed standalone card panel layout and visibility checks.")
     } else {
         let application = NSApplication.shared
         let delegate = DesktopModulesApp()

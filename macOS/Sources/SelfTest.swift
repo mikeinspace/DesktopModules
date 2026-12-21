@@ -522,6 +522,27 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(ModuleCardSidebar.displayWidth(in: 425) == IslandWidth.medium.card)
     precondition(ModuleCardSidebar.displayWidth(in: 0) == 0)
 
+    // Card-only modules are ordinary desktop panels for layout and stack
+    // purposes; file moves and searches must never treat them as destinations.
+    var cardPanel = DesktopModule.cardPanel(name: "Weather station", frame: frame, color: 1, initialCard: .weather)
+    precondition(cardPanel.isCardOnly && !cardPanel.acceptsFileContent && studio.acceptsFileContent)
+    precondition(cardPanel.kind == nil && cardPanel.cardSidebar?.cards == [.weather])
+    precondition(cardPanel.scratchpad?.isOpen == true && cardPanel.cardSidebar?.showsCards == true)
+    cardPanel.cardSidebar?.insert(.worldClock)
+    cardPanel.add([fixture.appendingPathComponent("not-a-card.txt")])
+    precondition(cardPanel.files.isEmpty)
+    let cardPanelLayout = try JSONDecoder().decode(LayoutBackup.self, from: JSONEncoder().encode(
+        LayoutBackup(modules: [studio, cardPanel], home: fixture, desktop: fixture)))
+    precondition(cardPanelLayout.modules[0].cardOnly == nil && !cardPanelLayout.modules[0].isCardOnly)
+    precondition(cardPanelLayout.modules[1].isCardOnly && cardPanelLayout.modules[1].cardSidebar?.cards == [.weather, .worldClock])
+    var cardStack = [studio, cardPanel]
+    precondition(ModuleStacks.attach(cardPanel.id, to: studio.id, in: &cardStack))
+    precondition(cardStack[1].isCardOnly && cardStack[1].stack?.selected == true)
+    precondition(ModuleStacks.detach(cardPanel.id, in: &cardStack))
+    precondition(cardStack.allSatisfy { $0.stack == nil } && cardStack[1].isCardOnly)
+    let emptyCardPanel = DesktopModule.cardPanel(name: "Blank", frame: frame, color: 0)
+    precondition(emptyCardPanel.isCardOnly && emptyCardPanel.cardSidebar?.cards.isEmpty == true)
+
     var sorted = studio
     precondition(sorted.usesFreePlacementLayout)
     sorted.sortColumn = "Kind"
