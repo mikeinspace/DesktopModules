@@ -493,6 +493,35 @@ private func testModuleStacks(in fixture: URL) throws {
     let studio = DesktopModule(name: "Studio", frame: frame, color: 0, positionLocked: true)
     let reference = DesktopModule(name: "Reference", frame: frame.offsetBy(dx: 300, dy: 30), color: 1)
     let archive = DesktopModule(name: "Archive", frame: frame.offsetBy(dx: 300, dy: -40), color: 2)
+    var cards = ModuleCardSidebar()
+    cards.insert(.battery)
+    cards.insert(.weather)
+    cards.insert(.battery)
+    precondition(cards.showsCards && cards.cards == [.battery, .weather])
+    cards.move(.weather, by: -1)
+    cards.move(.weather, by: -1)
+    var withCards = studio
+    withCards.cardSidebar = cards
+    let cardBackup = LayoutBackup(modules: [withCards], home: fixture, desktop: fixture)
+    let restoredCards = try JSONDecoder().decode(LayoutBackup.self, from: JSONEncoder().encode(cardBackup))
+    precondition(restoredCards.modules.first?.cardSidebar?.cards == [.weather, .battery])
+    precondition(restoredCards.modules.first?.cardSidebar?.showsCards == true)
+    var allCards = ModuleCardSidebar()
+    for card in IslandDashboardModule.available { allCards.insert(card) }
+    let encodedCards = try JSONEncoder().encode(allCards)
+    let decodedCards = try JSONDecoder().decode(ModuleCardSidebar.self, from: encodedCards)
+    precondition(decodedCards.cards == IslandDashboardModule.available)
+    cards.insert(.wordClues)
+    precondition(cards.cards == [.weather, .battery])
+    let staleCards = Data(#"{"cards":["Weather","Unknown Future Card","Weather","Word Clues","Battery"],"showsCards":true}"#.utf8)
+    let recoveredCards = try JSONDecoder().decode(ModuleCardSidebar.self, from: staleCards)
+    precondition(recoveredCards.cards == [.weather, .battery] && recoveredCards.showsCards)
+    let legacySidebar = try JSONDecoder().decode(ModuleCardSidebar.self, from: Data("{}".utf8))
+    precondition(legacySidebar.cards.isEmpty && !legacySidebar.showsCards)
+    precondition(ModuleCardSidebar.displayWidth(in: 204) == 204)
+    precondition(ModuleCardSidebar.displayWidth(in: 425) == IslandWidth.medium.card)
+    precondition(ModuleCardSidebar.displayWidth(in: 0) == 0)
+
     var sorted = studio
     precondition(sorted.usesFreePlacementLayout)
     sorted.sortColumn = "Kind"

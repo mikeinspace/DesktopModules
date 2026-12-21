@@ -770,10 +770,14 @@ final class ScratchpadDivider: NSView {
     var sideBySide = true {
         didSet { window?.invalidateCursorRects(for: self) }
     }
+    var allowsResize = true {
+        didSet { if oldValue != allowsResize { window?.invalidateCursorRects(for: self); needsDisplay = true } }
+    }
     var onResize: ((CGFloat) -> Void)?
     private var lastPoint = CGPoint.zero
 
     override func resetCursorRects() {
+        guard allowsResize else { return }
         addCursorRect(bounds, cursor: sideBySide ? .resizeLeftRight : .resizeUpDown)
     }
 
@@ -781,12 +785,14 @@ final class ScratchpadDivider: NSView {
     override func mouseDown(with event: NSEvent) { lastPoint = NSEvent.mouseLocation }
 
     override func mouseDragged(with event: NSEvent) {
+        guard allowsResize else { return }
         let point = NSEvent.mouseLocation
         onResize?(sideBySide ? lastPoint.x - point.x : point.y - lastPoint.y)
         lastPoint = point
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        guard allowsResize else { return }
         NSColor.separatorColor.setFill()
         let grip = sideBySide
             ? CGRect(x: bounds.midX - 0.5, y: bounds.midY - 13, width: 1, height: 26)

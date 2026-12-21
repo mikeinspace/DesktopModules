@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import UniformTypeIdentifiers
 import ImageIO
 
@@ -657,13 +658,21 @@ private final class DropArea: NSView {
     private let surface = ModuleSurface()
     private var bodyBottom: NSLayoutConstraint!
     private var appearanceEditor: ModuleAppearanceEditor?
-    private enum ScratchpadLayout { case closed, beside, below }
+    private enum ScratchpadLayout { case closed, beside, below, cardsBelow }
 
     private let scratchpad = ScratchpadView()
+    private let sidebar = NSView()
+    private let sidebarMode = NSSegmentedControl(labels: ["Scratchpad", "Cards"], trackingMode: .selectOne,
+                                                  target: nil, action: nil)
+    private let cardsView = NSHostingView(rootView: ModuleCardsView(cards: [], move: { _, _ in }, remove: { _ in }))
+    private let cardDropHighlight = CardDropHighlight()
+    private let cardVideo = SahurPlayer()
+    private var renderedCards: [ModuleCard]?
+    private var showingCards: Bool { module.cardSidebar?.showsCards == true }
     private let scratchpadButton = PanelButton()
     private let divider = ScratchpadDivider()
-    private lazy var scratchpadWidth = scratchpad.widthAnchor.constraint(equalToConstant: 226)
-    private lazy var scratchpadHeight = scratchpad.heightAnchor.constraint(equalToConstant: 128)
+    private lazy var scratchpadWidth = sidebar.widthAnchor.constraint(equalToConstant: 226)
+    private lazy var scratchpadHeight = sidebar.heightAnchor.constraint(equalToConstant: 128)
     private var scratchpadLayouts: [ScratchpadLayout: [NSLayoutConstraint]] = [:]
     private var activeScratchpadLayout: ScratchpadLayout?
     private var displayedURLs: [URL] = []
@@ -888,7 +897,8 @@ private final class DropArea: NSView {
         dividerTabs.onMove = { [weak self] in self?.onMoveTab?($0, $1) }
         dividerTabs.onSelect = { [weak self] in self?.onSelectTab?($0) }
         for view in [dividerTabs, header, body, count, linkedLabel, folderPath, linkedCount] as [NSView] { surface.addSubview(view) }
-        for view in [folderBar, dropArea, divider, scratchpad] as [NSView] { body.addSubview(view) }
+        for view in [folderBar, dropArea, divider, sidebar] as [NSView] { body.addSubview(view) }
+        configureSidebar()
         folderBar.orientation = .horizontal
         folderBar.alignment = .centerY
         folderBar.spacing = 4
@@ -1010,10 +1020,10 @@ private final class DropArea: NSView {
                 divider.topAnchor.constraint(equalTo: body.topAnchor),
                 divider.bottomAnchor.constraint(equalTo: body.bottomAnchor),
                 divider.widthAnchor.constraint(equalToConstant: 8),
-                scratchpad.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
-                scratchpad.trailingAnchor.constraint(equalTo: body.trailingAnchor),
-                scratchpad.topAnchor.constraint(equalTo: body.topAnchor),
-                scratchpad.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+                sidebar.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
+                sidebar.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+                sidebar.topAnchor.constraint(equalTo: body.topAnchor),
+                sidebar.bottomAnchor.constraint(equalTo: body.bottomAnchor),
                 scratchpadWidth
             ],
             .below: [
@@ -1022,13 +1032,139 @@ private final class DropArea: NSView {
                 divider.leadingAnchor.constraint(equalTo: body.leadingAnchor),
                 divider.trailingAnchor.constraint(equalTo: body.trailingAnchor),
                 divider.heightAnchor.constraint(equalToConstant: 8),
-                scratchpad.topAnchor.constraint(equalTo: divider.bottomAnchor),
-                scratchpad.leadingAnchor.constraint(equalTo: body.leadingAnchor),
-                scratchpad.trailingAnchor.constraint(equalTo: body.trailingAnchor),
-                scratchpad.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+                sidebar.topAnchor.constraint(equalTo: divider.bottomAnchor),
+                sidebar.leadingAnchor.constraint(equalTo: body.leadingAnchor),
+                sidebar.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+                sidebar.bottomAnchor.constraint(equalTo: body.bottomAnchor),
                 scratchpadHeight
+            ],
+            .cardsBelow: [
+                dropArea.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+                divider.topAnchor.constraint(equalTo: dropArea.bottomAnchor),
+                divider.leadingAnchor.constraint(equalTo: body.leadingAnchor),
+                divider.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+                divider.heightAnchor.constraint(equalToConstant: 8),
+                sidebar.topAnchor.constraint(equalTo: divider.bottomAnchor),
+                sidebar.centerXAnchor.constraint(equalTo: body.centerXAnchor),
+                sidebar.bottomAnchor.constraint(equalTo: body.bottomAnchor),
+                scratchpadWidth, scratchpadHeight
             ]
         ]
+    }
+
+    private func configureSidebar() {
+        sidebar.translatesAutoresizingMaskIntoConstraints = false
+        sidebarMode.segmentDistribution = .fillEqually
+        sidebarMode.controlSize = .small
+        sidebarMode.target = self
+        sidebarMode.action = #selector(chooseSidebarMode)
+        sidebarMode.setAccessibilityLabel("Module sidebar")
+        cardsView.sizingOptions = []
+        for view in [sidebarMode, scratchpad, cardsView] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            sidebar.addSubview(view)
+            view.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor).isActive = true
+            view.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor).isActive = true
+        }
+        NSLayoutConstraint.activate([
+            sidebarMode.topAnchor.constraint(equalTo: sidebar.topAnchor),
+            sidebarMode.heightAnchor.constraint(equalToConstant: 23),
+            scratchpad.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: 3),
+            scratchpad.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
+            cardsView.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: 3),
+            cardsView.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor)
+        ])
+
+        cardDropHighlight.isHidden = true
+        surface.addSubview(cardDropHighlight, positioned: .above, relativeTo: nil)
+        surface.registerForDraggedTypes([ModuleCard.pasteboardType])
+        surface.cardDropAllowed = { [weak self] location in
+            guard let self else { return false }
+            return cardDropRect.contains(surface.convert(location, from: nil))
+        }
+        surface.cardDropHighlight = { [weak self] show in
+            guard let self else { return }
+            if show {
+                cardDropHighlight.frame = cardDropRect
+                cardDropHighlight.needsDisplay = true
+            }
+            cardDropHighlight.isHidden = !show
+        }
+        surface.cardDropped = { [weak self] card in
+            self?.updateCardSidebar(open: true) { $0.insert(card) }
+        }
+    }
+
+    private var cardDropRect: CGRect {
+        guard !moduleBody.isHidden else { return .null }
+        if !sidebar.isHidden { return surface.convert(sidebar.bounds, from: sidebar) }
+        let body = surface.convert(moduleBody.bounds, from: moduleBody)
+        let width = ModuleCardSidebar.displayWidth(in: body.width)
+        if panel.frame.width < 445 {
+            return CGRect(x: body.midX - width / 2, y: body.minY, width: width, height: min(64, body.height / 2))
+        }
+        return CGRect(x: body.maxX - width, y: body.minY, width: width, height: body.height)
+    }
+
+    private func updateCardSidebar(open: Bool = false, _ update: (inout ModuleCardSidebar) -> Void) {
+        var shelf = module.cardSidebar ?? ModuleCardSidebar()
+        update(&shelf)
+        module.cardSidebar = shelf
+        if open {
+            var notes = module.scratchpad ?? ModuleScratchpad()
+            notes.isOpen = true
+            module.scratchpad = notes
+        }
+        updateScratchpadLayout()
+        onChange?(module)
+    }
+
+    @objc private func chooseSidebarMode() {
+        let showCards = sidebarMode.selectedSegment == 1
+        updateCardSidebar { $0.showsCards = showCards }
+        if !showCards { scratchpad.focus() }
+    }
+
+    @objc private func showCardsSidebar() {
+        updateCardSidebar(open: true) { $0.showsCards = true }
+    }
+
+    @objc private func addSidebarCard(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String, let card = ModuleCard(rawValue: name) else { return }
+        updateCardSidebar(open: true) { $0.insert(card) }
+    }
+
+    private func updateCardContents(open: Bool, visible: Bool? = nil) {
+        let showCards = open && showingCards && module.collapsed != true && (visible ?? panel.isVisible)
+        let next = showCards ? module.cardSidebar?.cards ?? [] : nil
+        cardsView.isHidden = !showCards
+        sidebarMode.selectedSegment = showingCards ? 1 : 0
+        scratchpad.isHidden = !open || showingCards
+        if scratchpad.isHidden { scratchpad.endColorEditing() }
+        if next?.contains(.sahur) != true { cardVideo.close() }
+        if renderedCards != next {
+            renderedCards = next
+            cardsView.rootView = ModuleCardsView(cards: next ?? [], move: { [weak self] card, offset in
+                self?.updateCardSidebar { $0.move(card, by: offset) }
+            }, remove: { [weak self] card in
+                self?.updateCardSidebar { $0.cards.removeAll { $0 == card } }
+            }, playVideo: { [weak self] video in
+                guard let self, let screen = panel.screen else { return }
+                cardVideo.show(video, below: panel.frame, screen: screen)
+            })
+        }
+    }
+
+    // AppKit can order a hosting window out without removing its SwiftUI
+    // hierarchy. Remove live cards explicitly so hidden tabs stop polling,
+    // playing audio and using the camera.
+    func refreshCardVisibility() {
+        updateCardContents(open: module.scratchpad?.isOpen == true)
+    }
+
+    func suspendCards() {
+        updateCardContents(open: module.scratchpad?.isOpen == true, visible: false)
+        cardDropHighlight.isHidden = true
     }
 
     private func updateScratchpad(_ update: (inout ModuleScratchpad) -> Void) {
@@ -1100,7 +1236,9 @@ private final class DropArea: NSView {
     @objc private func showCurrentNote() {
         floatingNote?.close()
         previewNote?.close()
-        if module.scratchpad?.isOpen != true { toggleScratchpad() }
+        if module.scratchpad?.isOpen != true || showingCards {
+            updateCardSidebar(open: true) { $0.showsCards = false }
+        }
         scratchpad.focus()
     }
 
@@ -1108,6 +1246,7 @@ private final class DropArea: NSView {
         stopMarkdown()
         floatingNote?.close()
         previewNote?.close()
+        module.cardSidebar?.showsCards = false
         updateScratchpad { state in
             state.otherNotes = others.isEmpty ? nil : others
             state.note = note
@@ -1235,6 +1374,7 @@ private final class DropArea: NSView {
     }
 
     func closeNotes() {
+        suspendCards()
         stopMarkdown()
         floatingNote?.close()
         previewNote?.close()
@@ -1244,7 +1384,7 @@ private final class DropArea: NSView {
         floatingNote?.close()
         updateScratchpad { $0.isOpen.toggle() }
         updateScratchpadLayout()
-        if module.scratchpad?.isOpen == true {
+        if module.scratchpad?.isOpen == true && !showingCards {
             scratchpad.focus()
         } else {
             let files: NSView = usesListView ? table : grid
@@ -1255,20 +1395,22 @@ private final class DropArea: NSView {
     private func updateScratchpadLayout(for size: CGSize? = nil) {
         let state = module.scratchpad ?? ModuleScratchpad()
         let size = size ?? panel.frame.size
-        let layout: ScratchpadLayout = !state.isOpen ? .closed : (size.width >= 445 ? .beside : .below)
-        scratchpadWidth.constant = clampedScratchpadWidth(state.width, frameWidth: size.width)
+        let layout: ScratchpadLayout = !state.isOpen ? .closed : (size.width >= 445 ? .beside : (showingCards ? .cardsBelow : .below))
+        scratchpadWidth.constant = showingCards ? ModuleCardSidebar.displayWidth(in: size.width - 20)
+            : clampedScratchpadWidth(state.width, frameWidth: size.width)
+        divider.allowsResize = !showingCards || layout != .beside
         scratchpadHeight.constant = clampedScratchpadHeight(state.height, frameHeight: size.height)
+        updateCardContents(open: state.isOpen)
         guard layout != activeScratchpadLayout, let constraints = scratchpadLayouts[layout] else { return }
         if let activeScratchpadLayout {
             NSLayoutConstraint.deactivate(scratchpadLayouts[activeScratchpadLayout] ?? [])
         }
         NSLayoutConstraint.activate(constraints)
         activeScratchpadLayout = layout
-        scratchpad.isHidden = !state.isOpen
-        if !state.isOpen { scratchpad.endColorEditing() }
+        sidebar.isHidden = !state.isOpen
         divider.isHidden = !state.isOpen
         divider.sideBySide = layout == .beside
-        let label = state.isOpen ? "Hide Scratchpad" : "Show Scratchpad"
+        let label = state.isOpen ? "Hide Sidebar" : "Show Sidebar"
         scratchpadButton.contentTintColor = state.isOpen ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
         scratchpadButton.toolTip = label
         scratchpadButton.setAccessibilityLabel(label)
@@ -1287,9 +1429,10 @@ private final class DropArea: NSView {
     private func resizeScratchpad(by delta: CGFloat) {
         switch activeScratchpadLayout {
         case .beside:
+            guard !showingCards else { return }
             let width = clampedScratchpadWidth(scratchpadWidth.constant + delta, frameWidth: panel.frame.width)
             updateScratchpad { $0.width = width }
-        case .below:
+        case .below, .cardsBelow:
             let height = clampedScratchpadHeight(scratchpadHeight.constant + delta, frameHeight: panel.frame.height)
             updateScratchpad { $0.height = height }
         default: return
@@ -1345,7 +1488,9 @@ private final class DropArea: NSView {
         // Draw and order the incoming panel before retiring the old one, at the same z-order.
         panel.display()
         panel.order(.above, relativeTo: previous.panel.windowNumber)
+        refreshCardVisibility()
         panel.makeKey()
+        previous.suspendCards()
         previous.panel.orderOut(nil)
     }
 
@@ -1371,6 +1516,7 @@ private final class DropArea: NSView {
         // Keep the hidden folder and scratchpad from setting the window's minimum height.
         bodyBottom.priority = closed ? .defaultLow : .init(999)
         moduleBody.isHidden = closed
+        updateCardContents(open: module.scratchpad?.isOpen == true)
         updatePositionLock()
         count.isHidden = closed || module.linkedFolder != nil
         for view in [linkedLabel, linkedCount, folderPath] as [NSView] { view.isHidden = closed || module.linkedFolder == nil }
@@ -1452,6 +1598,7 @@ private final class DropArea: NSView {
         }
         selectItem(item, scrollToItem: true)
         panel.orderFrontRegardless()
+        refreshCardVisibility()
         panel.makeKey()
         panel.makeFirstResponder(usesListView ? table : grid)
     }
@@ -2429,8 +2576,19 @@ private final class DropArea: NSView {
             menu.addItem(makeMenuItem(module.usesFreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails",
                                       action: #selector(toggleIconPlacement)))
         }
-        let scratchpadAction = module.scratchpad?.isOpen == true ? "Hide Scratchpad" : "Show Scratchpad"
-        menu.addItem(makeMenuItem(scratchpadAction, action: #selector(toggleScratchpad)))
+        let sidebarAction = module.scratchpad?.isOpen == true ? "Hide Sidebar" : "Show Sidebar"
+        menu.addItem(makeMenuItem(sidebarAction, action: #selector(toggleScratchpad)))
+        menu.addItem(makeMenuItem("Show Cards", action: #selector(showCardsSidebar)))
+        let availableCards = ModuleCard.available.filter { module.cardSidebar?.cards.contains($0) != true }
+        if !availableCards.isEmpty {
+            let add = NSMenuItem(title: "Add Sidebar Card", action: nil, keyEquivalent: "")
+            let choices = NSMenu()
+            for card in availableCards {
+                choices.addItem(makeMenuItem(card.rawValue, action: #selector(addSidebarCard(_:)), value: card.rawValue))
+            }
+            add.submenu = choices
+            menu.addItem(add)
+        }
         openNotesMenu(menu)
         menu.addItem(.separator())
         addCreationOptions(to: menu)

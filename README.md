@@ -22,6 +22,8 @@ Choose **New Module…** from the Mac menu bar or Windows notification area to g
 
 Choose **Use Shortcuts** to collect files from several locations. For example, keep a design brief, exported artwork and a shared folder in one tab. Open **Scratchpad** in the header to add a launch checklist.
 
+On Mac, the sidebar switches between **Scratchpad** and **Cards**. Drag a card by its grip from the expanded Island to the module's sidebar to copy it without removing it from the Island. You can also use **••• → Add Sidebar Card**. Use a card's chevron to reorder or remove it. Each module saves its own selection, and narrow panels place cards below the files. Some cards share live data and settings with the Island.
+
 ![The same project in Honey with the app icon selected in thumbnail view and the checklist beside it](docs/screenshots/macos-studio-tiles.png)
 
 *In Honey, the thumbnail outline, view switch, active tab and completed tasks use the same amber accent. All screenshots show macOS with sample data.*

@@ -11,6 +11,32 @@ final class ModuleSurface: NSView {
     private let headerTexture = CALayer()
     private let veneerMask = CAShapeLayer()
     weak var tabStrip: DividerTabs?
+    var cardDropAllowed: ((NSPoint) -> Bool)?
+    var cardDropHighlight: ((Bool) -> Void)?
+    var cardDropped: ((ModuleCard) -> Void)?
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let accepted = sender.draggingSourceOperationMask.contains(.copy) &&
+            ModuleCard.dragged(in: sender) != nil && cardDropAllowed?(sender.draggingLocation) == true
+        cardDropHighlight?(accepted)
+        return accepted ? .copy : []
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) { cardDropHighlight?(false) }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) { cardDropHighlight?(false) }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        cardDropHighlight?(false)
+        guard sender.draggingSourceOperationMask.contains(.copy),
+              let card = ModuleCard.dragged(in: sender), cardDropAllowed?(sender.draggingLocation) == true,
+              let cardDropped else { return false }
+        cardDropped(card)
+        return true
+    }
+
     var onResize: ((CGSize) -> Void)?
     override func layout() {
         super.layout()

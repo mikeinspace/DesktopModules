@@ -366,6 +366,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             guard let controller = panels[module.id], controller.panel.isVisible else { continue }
             controller.closeAppearanceEditor()
             controller.panel.dismissQuickLook()
+            controller.suspendCards()
             controller.panel.orderOut(nil)
         }
         for module in modules {
@@ -376,6 +377,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             controller.configureStack(stack, tabs: tabs, soloFrame: adjustedFrame(module.frame))
             if modulesVisible, stack?.selected != false, !controller.panel.isVisible {
                 controller.panel.orderFrontRegardless()
+                controller.refreshCardVisibility()
             }
         }
     }

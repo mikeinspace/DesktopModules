@@ -46,6 +46,7 @@ struct DesktopModule: Codable, Identifiable {
     var background: ModuleBackground? = nil
     var iconSizePercent: Int? = nil
     var scratchpad: ModuleScratchpad? = nil
+    var cardSidebar: ModuleCardSidebar? = nil
     var freePlacement: Bool? = true
     var usesFreePlacement: Bool { freePlacement ?? true }
     var usesFreePlacementLayout: Bool { usesFreePlacement && sortColumn == nil }

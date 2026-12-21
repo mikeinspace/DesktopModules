@@ -282,7 +282,7 @@ enum IslandPage: String, CaseIterable, Identifiable {
     }
 }
 
-enum IslandDashboardModule: String, CaseIterable, Identifiable {
+enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case playback = "Playback"
     case battery = "Battery"
     case weather = "Weather"
@@ -773,7 +773,7 @@ private struct IslandModuleView: View {
     private var cassetteAtRest: Bool {
         let hovered = state.page == .playback ? playbackPageHovered : hovering == .playback
         return cassetteMode && !hovered && !playbackInteraction && chooser != .playback &&
-            cardDrag?.module != .playback && !voiceOver && !NSApp.isFullKeyboardAccessEnabled
+            !nativeCardDragging && !voiceOver && !NSApp.isFullKeyboardAccessEnabled
     }
     @AppStorage("IslandOpacity") private var opacity = 1.0
     @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
@@ -792,7 +792,8 @@ private struct IslandModuleView: View {
     let jump: (Int) -> Void
     @State private var chooser: IslandDashboardModule?
     @Namespace private var artworkMotion
-    @GestureState private var cardDrag: CardDrag?
+    @State private var cardDrag: CardDrag?
+    @State private var nativeCardDragging = false
 
     private struct CardDrag {
         let module: IslandDashboardModule
@@ -1103,7 +1104,6 @@ private struct IslandModuleView: View {
                 let cardTheme = custom ?? theme
                 let cardScheme = cardTheme.scheme(system: systemScheme)
                 let cardAccent = native ? cardTheme.accent : nil
-                let offset = dragging ? cardDrag?.translation ?? .zero : .zero
                 let radius = min(IslandDashboardModule.cardRadius,corner)
                 let hidePlaybackHeader = module == .playback && cassetteAtRest
                 let headerHeight = module == .photos || hidePlaybackHeader ? 0 : IslandDashboardModule.headerHeight
@@ -1139,11 +1139,10 @@ private struct IslandModuleView: View {
                     }
                     // Keep the header, grip and border together as a card moves between rows.
                     .compositingGroup()
-                    .scaleEffect(dragging && !reduceMotion ? 1.025 : 1)
-                    .shadow(color: .black.opacity(dragging ? 0.48 : 0), radius: 9, x: 0, y: 5)
-                    .offset(x: CGFloat(slot % columns) * (width + spacing) + offset.width,
-                            y: CGFloat(slot / columns) * (height + spacing) + offset.height)
-                    .zIndex(dragging ? 1 : 0)
+                    .opacity(dragging ? 0.35 : 1)
+                    .offset(x: CGFloat(slot % columns) * (width + spacing),
+                            y: CGFloat(slot / columns) * (height + spacing))
+                    .zIndex(dragging ? -1 : 0)
                     .animation(reduceMotion || dragging ? nil : .easeOut(duration: 0.15), value: previewIndex)
             }
         }
@@ -1152,15 +1151,13 @@ private struct IslandModuleView: View {
                alignment: .topLeading)
         .padding(.horizontal, state.dashboardHorizontalInset)
         .padding(.vertical, IslandDashboardModule.dashboardInset)
-        .onChange(of: cardDrag != nil) { _, dragging in
-            interactionChanged(dragging || chooser != nil)
-            (dragging ? NSCursor.closedHand : NSCursor.arrow).set()
-        }
         .onChange(of: chooser != nil) { _, showing in
-            interactionChanged(showing || cardDrag != nil)
+            interactionChanged(showing || nativeCardDragging)
         }
         .onDisappear {
-            if cardDrag != nil || chooser != nil { interactionChanged(false) }
+            if nativeCardDragging || chooser != nil { interactionChanged(false) }
+            cardDrag = nil
+            nativeCardDragging = false
             chooser = nil
             hovering = nil
             NSCursor.arrow.set()
@@ -1295,28 +1292,33 @@ private struct IslandModuleView: View {
     }
 
     private func cardGrip(_ module: IslandDashboardModule, index: Int) -> some View {
-        let ink = headerInk(module)
-        return IslandGripDots()
-            .fill(ink.opacity(module == .photos ? 0.9 : (module == .notepad ? 0.52 : 0.48)))
+        IslandGripDots()
+            .fill(headerInk(module).opacity(module == .photos ? 0.9 : (module == .notepad ? 0.52 : 0.48)))
             .frame(width: IslandDashboardModule.gripSize, height: IslandDashboardModule.gripSize)
             .padding(IslandDashboardModule.gripInset)
-            .contentShape(Rectangle())
-            .help("Drag to reorder \(module.rawValue)")
-            .onHover { inside in
-                guard cardDrag == nil else { return }
-                (inside ? NSCursor.openHand : NSCursor.arrow).set()
+            .overlay {
+                let width = state.expandedWidth.card
+                IslandCardDragGrip(card: module,
+                    cardSize: CGSize(width: state.wide.contains(module) ? width * 2 + IslandDashboardModule.cardSpacing : width,
+                                     height: IslandDashboardModule.cardHeight),
+                    radius: min(IslandDashboardModule.cardRadius, corner),
+                    began: { nativeCardDragging = true; interactionChanged(true) },
+                    moved: { delta in
+                        cardDrag = delta.map { CardDrag(module: module, translation: $0) }
+                    },
+                    ended: { delta in
+                        cardDrag = nil
+                        nativeCardDragging = false
+                        if let delta {
+                            let destination = CardLayout.destination(state.dashboardModules, from: index, delta: delta,
+                                                                      wide: state.wide, cardWidth: state.expandedWidth.card)
+                            moveModule(from: index, to: destination)
+                        }
+                        interactionChanged(chooser != nil)
+                    })
             }
-            .gesture(
-                DragGesture(minimumDistance: 4, coordinateSpace: .global)
-                    .updating($cardDrag) { value, drag, _ in
-                        drag = CardDrag(module: module, translation: value.translation)
-                    }
-                    .onEnded { value in
-                        let destination = CardLayout.destination(state.dashboardModules,from:index,delta:value.translation,wide:state.wide,cardWidth:state.expandedWidth.card)
-                        moveModule(from: index, to: destination)
-                    }
-            )
-            .accessibilityLabel("Reorder \(module.rawValue)")
+            .help("Drag to reorder or copy to a module’s sidebar")
+            .accessibilityLabel("Drag \(module.rawValue)")
             .accessibilityAction(named: "Move Left") { moveModule(from: index, to: index - 1) }
             .accessibilityAction(named: "Move Right") { moveModule(from: index, to: index + 1) }
             .accessibilityAction(named: "Move Up") { moveModule(from: index, to: index - IslandDashboardModule.columns) }
@@ -1684,6 +1686,7 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
     override func draggingEnded(_ sender: NSDraggingInfo) { onDropTarget?(false) }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        if ModuleCard.dragged(in: sender) != nil { return .move }
         let mask = sender.draggingSourceOperationMask
         let operation: NSDragOperation = mask.contains(.link) ? .link : mask.intersection(.copy)
         let accepted = !operation.isEmpty && !fileURLs(from: sender).isEmpty
@@ -1697,6 +1700,7 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         onDropTarget?(false)
+        if ModuleCard.dragged(in: sender) != nil { return true }
         let urls = fileURLs(from: sender)
         guard !urls.isEmpty else { return false }
         onFilesDropped?(urls)
@@ -1742,10 +1746,10 @@ final class IslandModuleController: NSObject {
     }
 
     private let state = IslandModuleState()
-    private let playback = IslandPlayback()
-    private let weather = IslandWeather()
-    private let bitcoin = IslandBitcoin()
-    private let news = IslandNews()
+    private let playback = DesktopCardReadings.shared.playback
+    private let weather = DesktopCardReadings.shared.weather
+    private let bitcoin = DesktopCardReadings.shared.bitcoin
+    private let news = DesktopCardReadings.shared.news
     private let selfie = IslandSelfieCamera()
     private let videoPlayer = SahurPlayer()
     private var lastWheel: TimeInterval = 0
@@ -1756,7 +1760,7 @@ final class IslandModuleController: NSObject {
               Date().timeIntervalSince(lastBatteryRead) >= (idle ? 30 : 10) else { return }
         lastBatteryRead = Date()
         Task { [weak self] in
-            let readings = await Task.detached(priority: .utility) { IslandBattery.read() }.value
+            let readings = await DesktopCardReadings.shared.refreshBatteries(maxAge: idle ? 30 : 10)
             guard let self else { return }
             state.applyBatterySnapshot(readings)
             if state.presented && !panel.isVisible { presentPanel() }
@@ -1816,7 +1820,7 @@ final class IslandModuleController: NSObject {
             removeFile: { [weak self] in self?.removeFile($0) }))
         NotificationCenter.default.addObserver(self,selector:#selector(capturing(_:)),name:.studioCapturing,object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(receiveCapture(_:)),name:.studioCapture,object:nil)
-        hostingView.registerForDraggedTypes([.fileURL])
+        hostingView.registerForDraggedTypes([.fileURL, ModuleCard.pasteboardType])
         hostingView.onFilesDropped = { [weak self] in self?.addFiles($0) }
         hostingView.onHorizontalSwipe = { [weak self] positiveDelta, overFooter in
             self?.swipe(positiveDelta: positiveDelta, overFooter: overFooter) ?? false

@@ -4,6 +4,12 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.28
+
+- Switch each desktop module's sidebar between Scratchpad and Cards. Drag cards from the Island to copy them to a module, or add them through the module menu. Reorder or remove cards independently of the Island.
+- Cards share live weather, playback, Bitcoin, news and battery readings. Hidden or collapsed modules suspend their sidebar cards, and narrow panels keep the cards within the content area.
+- Saved sidebars ignore duplicate, unavailable and unrecognized cards so older or future layouts remain loadable.
+
 ## macOS 0.20.26
 
 - The cassette label puts the song title above a smaller handwritten artist credit in both states. Tracks without an artist credit use a single centered title.
