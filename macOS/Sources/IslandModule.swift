@@ -858,7 +858,7 @@ private struct IslandModuleView: View {
     let changeModules: ([IslandDashboardModule]) -> Void
     let removeFile: (FileLink) -> Void
 
-    var body: some View {
+    private var islandContents: some View {
         Group {
             if state.expanded {
                 GeometryReader { geometry in
@@ -890,24 +890,34 @@ private struct IslandModuleView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.top, state.notchContentInset)
         .padding(.horizontal, state.notch && state.expanded ? IslandPlacement.expandedNotchGutter : 0)
-        .background {
-            if detachedCameraRest {
-                Color.black
-            } else {
-                IslandSurface(theme: theme, notch: state.notch, expanded: state.expanded, corner: corner)
-                    .overlay {
-                        // A subdued Vaporwave surface distinguishes the
-                        // floating dashboard from the top-attached notch.
-                        if state.cameraHousingWidth > 0 && !state.notch && state.expanded && theme == .vaporwave {
-                            Color.black.opacity(0.28)
-                        }
+    }
+
+    @ViewBuilder private var islandBackground: some View {
+        if detachedCameraRest {
+            Color.black
+        } else {
+            IslandSurface(theme: theme, notch: state.notch, expanded: state.expanded, corner: corner)
+                .overlay {
+                    // A subdued Vaporwave surface distinguishes the
+                    // floating dashboard from the top-attached notch.
+                    if state.cameraHousingWidth > 0 && !state.notch && state.expanded && theme == .vaporwave {
+                        Color.black.opacity(0.28)
                     }
-            }
+                }
         }
+    }
+
+    // Keep the modifier chains independently type-checked across Swift and
+    // SwiftUI SDK versions; these are not extra view identity boundaries.
+    private var islandWithSurface: some View {
+        islandContents
+        .background { islandBackground }
         .overlay {
             if !state.notch && !detachedCameraRest && theme.usesPanelStyle {
-                outline.stroke(LinearGradient(colors: [.white.opacity(theme.scheme(system: systemScheme) == .dark ? 0.44 : 0.95),
-                    .white.opacity(0.10), .white.opacity(0.48)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2).allowsHitTesting(false)
+                let normal = theme.scheme(system: systemScheme) == .dark ? 0.44 : 0.95
+                let bevel = LinearGradient(colors: [.white.opacity(normal), .white.opacity(0.10), .white.opacity(0.48)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                outline.stroke(bevel, lineWidth: 2).allowsHitTesting(false)
             }
         }
         .overlay {
@@ -920,6 +930,10 @@ private struct IslandModuleView: View {
         .onChange(of: state.compactWidth(track: playback.track, notice: live.notice, gardenData:gardenData)) {
             if !state.expanded { compactWidthChanged() }
         }
+    }
+
+    private var islandWithIndicators: some View {
+        islandWithSurface
         .overlay {
             if state.dropTargeted {
                 outline.stroke(highlight.opacity(0.9), lineWidth: 3)
@@ -942,6 +956,10 @@ private struct IslandModuleView: View {
         }
         .clipShape(outline)
         .opacity(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : opacity)
+    }
+
+    var body: some View {
+        islandWithIndicators
         .tint(highlight)
         .padding([.horizontal, .bottom], IslandPlacement.edgeInset)
         .padding(.top, state.notch ? 0 : IslandPlacement.edgeInset)
