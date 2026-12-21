@@ -27,6 +27,12 @@ internal sealed class ModuleWindow : Window
     private byte[]? _lastBackgroundImage;
     private BitmapSource? _backgroundImage;
     private readonly Scratchpad _notes;
+    private readonly CardShelf _cards;
+    private readonly Grid _sidebar = new();
+    private readonly RowDefinition _sidebarTabsRow = new() { Height = new GridLength(30) };
+    private readonly StackPanel _sidebarTabs = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly Button _scratchpadTab = new() { Content = "Scratchpad", Padding = new Thickness(7, 3, 7, 3), Margin = new Thickness(1), FontSize = 11 };
+    private readonly Button _cardsTab = new() { Content = "Cards", Padding = new Thickness(7, 3, 7, 3), Margin = new Thickness(1), FontSize = 11 };
     private readonly Border _frame = new() { CornerRadius = new CornerRadius(17), BorderThickness = new Thickness(1) };
     private readonly Grid _body = new();
     private readonly DockPanel _folderBrowser = new();
@@ -93,7 +99,7 @@ internal sealed class ModuleWindow : Window
         TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 4, 6, 4), FontSize = 13 };
     private readonly Button _listView = Visuals.IconButton("\uE8FD", "List view");
     private readonly Button _gridView = Visuals.IconButton("\uE80A", "Thumbnail view");
-    private readonly Button _noteButton = Visuals.IconButton("", "Show scratchpad");
+    private readonly Button _noteButton = Visuals.IconButton("", "Show sidebar");
     private const double StackTabHeight = ModuleStacks.TabHeight;
     private const double StackTabWidth = 110;
     private readonly RowDefinition _tabRow = new() { Height = new GridLength(0) };
@@ -129,6 +135,7 @@ internal sealed class ModuleWindow : Window
         _app = app;
         _module = module;
         _notes = new Scratchpad(module, app.QueueSave);
+        _cards = new CardShelf(module, app.QueueSave);
         Title = module.Name;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -158,7 +165,7 @@ internal sealed class ModuleWindow : Window
         var content = new Grid { Margin = new Thickness(10, 3, 10, 0) };
         content.RowDefinitions.Add(_headerRow);
         content.RowDefinitions.Add(new RowDefinition());
-        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(33) });
+        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(module.CardOnly ? 0 : 33) });
         _frame.Child = content;
         BuildStackBar();
         content.Children.Add(BuildHeader());
@@ -211,11 +218,22 @@ internal sealed class ModuleWindow : Window
         BuildFileArea();
         _body.Children.Add(_folderBrowser);
         _body.Children.Add(_divider);
-        _body.Children.Add(_notes);
+        _body.Children.Add(_sidebar);
+        _sidebar.RowDefinitions.Add(_sidebarTabsRow);
+        _sidebar.RowDefinitions.Add(new RowDefinition());
+        _sidebarTabs.Children.Add(_scratchpadTab);
+        _sidebarTabs.Children.Add(_cardsTab);
+        _sidebar.Children.Add(_sidebarTabs);
+        Grid.SetRow(_notes, 1);
+        Grid.SetRow(_cards, 1);
+        _sidebar.Children.Add(_notes);
+        _sidebar.Children.Add(_cards);
+        _scratchpadTab.Click += (_, _) => SelectSidebar(false);
+        _cardsTab.Click += (_, _) => SelectSidebar(true);
         _divider.DragCompleted += (_, _) =>
         {
-            if (_sideBySide) _module.NoteWidth = _notes.ActualWidth;
-            else _module.NoteHeight = _notes.ActualHeight;
+            if (_sideBySide) _module.NoteWidth = _sidebar.ActualWidth;
+            else _module.NoteHeight = _sidebar.ActualHeight;
             _app.QueueSave();
         };
         SourceInitialized += (_, _) => WindowsShell.SendBehindApps(this, restore: false);
@@ -237,6 +255,24 @@ internal sealed class ModuleWindow : Window
                 if (e.Key == Key.Space) { e.Handled = true; _app.Preview(path); }
                 else if (e.Key == Key.Enter) { e.Handled = true; App.TryAction(() => OpenItem(path), "Couldn’t open", this); }
             }
+        };
+        AllowDrop = true;
+        PreviewDragOver += (_, e) =>
+        {
+            if (CardDrag.Read(e.Data) is not string card) return;
+            e.Effects = !_module.Cards.Contains(card) && e.AllowedEffects.HasFlag(DragDropEffects.Copy)
+                ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        };
+        PreviewDrop += (_, e) =>
+        {
+            if (CardDrag.Read(e.Data) is not string card) return;
+            e.Handled = true;
+            if (!e.AllowedEffects.HasFlag(DragDropEffects.Copy) || !ModuleCards.Add(_module, card)) return;
+            e.Effects = DragDropEffects.Copy;
+            _cards.Rebuild();
+            if (!_module.CardOnly) SelectSidebar(true);
+            _app.QueueSave();
         };
         ApplyAppearance();
         UpdatePositionLock();
@@ -434,6 +470,10 @@ internal sealed class ModuleWindow : Window
         _more.Click += (_, _) => ShowOptions();
         _noteButton.Content = _noteGlyph;
         _noteButton.Click += (_, _) => ToggleNotes();
+        if (_module.CardOnly)
+        {
+            _listView.Visibility = _gridView.Visibility = _noteButton.Visibility = Visibility.Collapsed;
+        }
         void SwitchView(bool list)
         {
             if (_module.ListView == list) return;
@@ -451,8 +491,17 @@ internal sealed class ModuleWindow : Window
             header.Children.Add(button);
         }
         var icon = new Grid { Margin = new Thickness(0, 0, 8, 0) };
-        icon.Children.Add(_folder);
-        icon.Children.Add(_linkedFolderIcon);
+        if (_module.CardOnly)
+        {
+            var cardIcon = new TextBlock { Text = "▦", FontSize = 18, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = Visuals.Palette(Visuals.ReadColor(_module.Color), ModuleTheme.Find(_module.Theme)).ink };
+            icon.Children.Add(cardIcon);
+        }
+        else
+        {
+            icon.Children.Add(_folder);
+            icon.Children.Add(_linkedFolderIcon);
+        }
         DockPanel.SetDock(icon, Dock.Left);
         header.Children.Add(icon);
         header.Children.Add(_title);
@@ -728,6 +777,13 @@ internal sealed class ModuleWindow : Window
 
     private void Reflow(bool force = false)
     {
+        if (_module.CardOnly)
+        {
+            _folderBrowser.Visibility = _divider.Visibility = _notes.Visibility = _sidebarTabs.Visibility = Visibility.Collapsed;
+            _sidebarTabsRow.Height = new GridLength(0);
+            _sidebar.Visibility = _cards.Visibility = Visibility.Visible;
+            return;
+        }
         bool side = Width >= 445;
         if (!force && _layoutApplied && side == _sideBySide)
         {
@@ -742,11 +798,14 @@ internal sealed class ModuleWindow : Window
         _layoutApplied = true;
         _body.RowDefinitions.Clear();
         _body.ColumnDefinitions.Clear();
-        Grid.SetColumn(_notes, 0);
-        Grid.SetRow(_notes, 0);
+        Grid.SetColumn(_sidebar, 0);
+        Grid.SetRow(_sidebar, 0);
         Grid.SetColumn(_divider, 0);
         Grid.SetRow(_divider, 0);
-        _notes.Visibility = _divider.Visibility = _module.NotesOpen ? Visibility.Visible : Visibility.Collapsed;
+        _sidebar.Visibility = _divider.Visibility = _module.NotesOpen ? Visibility.Visible : Visibility.Collapsed;
+        _notes.Visibility = _module.ShowsCards ? Visibility.Collapsed : Visibility.Visible;
+        _cards.Visibility = _module.ShowsCards ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSidebarTabs();
         if (!_module.NotesOpen) return;
         if (side)
         {
@@ -754,7 +813,7 @@ internal sealed class ModuleWindow : Window
             _body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
             _body.ColumnDefinitions.Add(new ColumnDefinition { Width = NoteColumnWidth(), MinWidth = 142 });
             Grid.SetColumn(_divider, 1);
-            Grid.SetColumn(_notes, 2);
+            Grid.SetColumn(_sidebar, 2);
             _divider.Width = 4;
             _divider.Height = double.NaN;
             _divider.HorizontalAlignment = HorizontalAlignment.Center;
@@ -767,7 +826,7 @@ internal sealed class ModuleWindow : Window
             _body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(10) });
             _body.RowDefinitions.Add(new RowDefinition { Height = NoteRowHeight(), MinHeight = 52 });
             Grid.SetRow(_divider, 1);
-            Grid.SetRow(_notes, 2);
+            Grid.SetRow(_sidebar, 2);
             _divider.Width = double.NaN;
             _divider.Height = 4;
             _divider.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -779,13 +838,49 @@ internal sealed class ModuleWindow : Window
     private GridLength NoteColumnWidth() => new(Math.Clamp(_module.NoteWidth, 155, Math.Max(155, Width - 175)));
     private GridLength NoteRowHeight() => new(Math.Clamp(_module.NoteHeight, 52, Math.Max(52, Height - 118)));
 
+    private void SelectSidebar(bool cards)
+    {
+        if (_module.CardOnly) return;
+        _module.ShowsCards = cards;
+        _module.NotesOpen = true;
+        _noteGlyph.Stroke = Accent;
+        _noteButton.ToolTip = "Hide sidebar";
+        Reflow(true);
+        if (!cards) _notes.FocusEditor();
+        _app.QueueSave();
+    }
+
+    private void UpdateSidebarTabs()
+    {
+        var palette = Visuals.Palette(Visuals.ReadColor(_module.Color), ModuleTheme.Find(_module.Theme));
+        foreach (var button in new[] { _scratchpadTab, _cardsTab })
+        {
+            bool selected = (button == _cardsTab) == _module.ShowsCards;
+            button.Background = selected ? Accent : palette.line;
+            button.Foreground = selected ? (Visuals.IsDark(Accent.Color) ? Brushes.White : Brushes.Black) : palette.ink;
+        }
+    }
+
+    internal void CheckCardLayout()
+    {
+        Reflow(true);
+        if (_module.CardOnly && (_folderBrowser.Visibility != Visibility.Collapsed || _cards.Visibility != Visibility.Visible ||
+            _notes.Visibility != Visibility.Collapsed || _listView.Visibility != Visibility.Collapsed || _sidebarTabs.Visibility != Visibility.Collapsed))
+            throw new InvalidOperationException("Standalone card module showed file or scratchpad controls");
+        if (!_module.CardOnly && _module.ShowsCards && _module.NotesOpen &&
+            (_cards.Visibility != Visibility.Visible || _notes.Visibility != Visibility.Collapsed))
+            throw new InvalidOperationException("Card sidebar was not selected");
+        if (_cards.CardCount != _module.Cards.Count) throw new InvalidOperationException("Missing cards");
+    }
+
     private void ToggleNotes()
     {
+        if (_module.CardOnly) return;
         _module.NotesOpen = !_module.NotesOpen;
         _noteGlyph.Stroke = _module.NotesOpen ? Accent : _noteButton.Foreground;
-        _noteButton.ToolTip = _module.NotesOpen ? "Hide scratchpad" : "Show scratchpad";
+        _noteButton.ToolTip = _module.NotesOpen ? "Hide sidebar" : "Show sidebar";
         Reflow(true);
-        if (_module.NotesOpen) _notes.FocusEditor();
+        if (_module.NotesOpen && !_module.ShowsCards) _notes.FocusEditor();
         _app.QueueSave();
     }
 
@@ -891,11 +986,13 @@ internal sealed class ModuleWindow : Window
         _linkedFolderIcon.Stroke = palette.ink;
         UpdateViewButtons();
         _notes.ApplyAppearance();
+        _cards.ApplyAppearance(palette.ink);
+        UpdateSidebarTabs();
         _footer.Foreground = _empty.Foreground = _emptyNote.Foreground = palette.quiet;
         _emptyIcon.Foreground = palette.ink;
         foreach (var button in new[] { _noteButton, _addTab, _more }) button.Foreground = palette.ink;
         _noteGlyph.Stroke = _module.NotesOpen ? Accent : _noteButton.Foreground;
-        _noteButton.ToolTip = _module.NotesOpen ? "Hide scratchpad" : "Show scratchpad";
+        _noteButton.ToolTip = _module.NotesOpen ? "Hide sidebar" : "Show sidebar";
     }
 
     private string? ResolveBrowsedFolder()
@@ -1004,6 +1101,12 @@ internal sealed class ModuleWindow : Window
 
     internal void RefreshFiles(bool force = false)
     {
+        _cards.Tick();
+        if (_module.CardOnly)
+        {
+            _title.Text = Title = _module.Name;
+            return;
+        }
         if (!string.Equals(_browsedRoot, _module.Folder, StringComparison.OrdinalIgnoreCase))
         {
             _browsedRoot = _module.Folder;
@@ -1348,22 +1451,39 @@ internal sealed class ModuleWindow : Window
             UpdatePositionLock();
             _app.QueueSave();
         });
-        Add(menu, _module.FreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails", () =>
+        var addCard = new MenuItem { Header = _module.CardOnly ? "Add Card" : "Add Sidebar Card" };
+        foreach (string card in ModuleCards.Available.Where(card => !_module.Cards.Contains(card)))
         {
-            _module.FreePlacement = !_module.FreePlacement;
-            _module.ListView = false;
-            RefreshFiles(true);
-            _app.QueueSave();
-        });
-        Add(menu, _module.NotesOpen ? "Hide Scratchpad" : "Show Scratchpad", ToggleNotes);
-        menu.Items.Add(new Separator());
-        AddCreationOptions(menu);
-        menu.Items.Add(new Separator());
-        if (_module.Folder is not null) Add(menu, "Open Linked Folder", () => WindowsShell.Open(_module.Folder));
-        Add(menu, _module.Folder is null ? "Link to Folder…" : "Change Linked Folder…", ChooseFolder);
-        if (_module.Folder is not null) Add(menu, "Unlink Folder", () => SetFolder(null));
-        else if (_module.LinkOnFirstDrop) Add(menu, "Use Shortcuts", () => SetFolder(null));
-        else if (_module.Shortcuts.Count == 0) Add(menu, "Use a Linked Folder", EnableLinkOnDrop);
+            var item = new MenuItem { Header = card };
+            item.Click += (_, _) =>
+            {
+                if (!ModuleCards.Add(_module, card)) return;
+                _cards.Rebuild();
+                if (!_module.CardOnly) SelectSidebar(true);
+                _app.QueueSave();
+            };
+            addCard.Items.Add(item);
+        }
+        if (addCard.Items.Count > 0) menu.Items.Add(addCard);
+        if (!_module.CardOnly)
+        {
+            Add(menu, _module.FreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails", () =>
+            {
+                _module.FreePlacement = !_module.FreePlacement;
+                _module.ListView = false;
+                RefreshFiles(true);
+                _app.QueueSave();
+            });
+            Add(menu, _module.NotesOpen ? "Hide Sidebar" : "Show Sidebar", ToggleNotes);
+            menu.Items.Add(new Separator());
+            AddCreationOptions(menu);
+            menu.Items.Add(new Separator());
+            if (_module.Folder is not null) Add(menu, "Open Linked Folder", () => WindowsShell.Open(_module.Folder));
+            Add(menu, _module.Folder is null ? "Link to Folder…" : "Change Linked Folder…", ChooseFolder);
+            if (_module.Folder is not null) Add(menu, "Unlink Folder", () => SetFolder(null));
+            else if (_module.LinkOnFirstDrop) Add(menu, "Use Shortcuts", () => SetFolder(null));
+            else if (_module.Shortcuts.Count == 0) Add(menu, "Use a Linked Folder", EnableLinkOnDrop);
+        }
         menu.Items.Add(new Separator());
         Add(menu, "Remove Module…", () => _app.RemoveModule(_module));
         menu.IsOpen = true;

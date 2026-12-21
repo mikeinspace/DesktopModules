@@ -23,6 +23,7 @@ internal sealed class App : Application
     private static string Desktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
     private static string IslandFile => Path.Combine(Settings, "island.json");
     private static string ThemeFile => Path.Combine(Settings, "themes.json");
+    private readonly PreviewUpdateChecker _updates = new(Path.Combine(Settings, "updates.json"));
     private readonly LayoutStore _store = new(Path.Combine(Settings, "layout.json"));
     private readonly FileMoves _moves = new(WindowsShell.Identity);
     private readonly Dictionary<Guid, ModuleWindow> _windows = [];
@@ -62,6 +63,22 @@ internal sealed class App : Application
                     panel.AllowClose = true;
                     panel.Close();
                     model.ListView = !model.ListView;
+                }
+                foreach (bool standalone in new[] { true, false })
+                {
+                    var cardModule = new Module { Name = "Cards", CardOnly = standalone, ShowsCards = true,
+                        NotesOpen = true, Width = 550, Height = 490, Cards = [.. ModuleCards.Available] };
+                    ModuleTheme.Find("Pine")!.ApplyTo(cardModule);
+                    var panel = new ModuleWindow(testApp, cardModule);
+                    foreach (double width in new[] { 270.0, 550.0 })
+                    {
+                        panel.Width = width;
+                        panel.Measure(new Size(width, 490));
+                        panel.Arrange(new Rect(0, 0, width, 490));
+                        panel.CheckCardLayout();
+                    }
+                    panel.AllowClose = true;
+                    panel.Close();
                 }
                 testApp.Shutdown();
             }
@@ -111,7 +128,12 @@ internal sealed class App : Application
         _refresh.Tick += (_, _) => RefreshDesktop();
         CreateTray();
         ModuleStacks.Normalize(_modules);
-        foreach (Module module in _modules) AddWindow(module);
+        foreach (Module module in _modules)
+        {
+            module.Cards = ModuleCards.Normalize(module.Cards);
+            module.CardNote ??= "";
+            AddWindow(module);
+        }
         SyncStackWindows();
         TryAction(() =>
         {
@@ -127,12 +149,28 @@ internal sealed class App : Application
             if (_islandSettings.Enabled) ShowIsland();
         }, "Couldn’t restore the Island");
         _refresh.Start();
+        _updates.Start();
     }
 
     private void CreateTray()
     {
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("New Module…", null, (_, _) => CreateModule());
+        var newCards = new Forms.ToolStripMenuItem("New Card Module");
+        newCards.DropDownItems.Add("Empty Card Module…", null, (_, _) => CreateCardModule(null));
+        newCards.DropDownItems.Add(new Forms.ToolStripSeparator());
+        foreach (string card in ModuleCards.Available)
+            newCards.DropDownItems.Add(card, null, (_, _) => CreateCardModule(card));
+        menu.Items.Add(newCards);
+        menu.Items.Add("Check for Updates…", null, async (_, _) => await _updates.Check(true));
+        var autoUpdates = new Forms.ToolStripMenuItem("Automatically Check for Updates") { Checked = _updates.Automatic };
+        autoUpdates.Click += async (_, _) =>
+        {
+            _updates.Automatic = !_updates.Automatic;
+            autoUpdates.Checked = _updates.Automatic;
+            if (_updates.Automatic) await _updates.Check(false);
+        };
+        menu.Items.Add(autoUpdates);
         menu.Items.Add("Find a File…", null, (_, _) => FindFile());
         var searchKey = new Forms.ToolStripMenuItem("Global Search Shortcut · Ctrl+Alt+F");
         searchKey.Click += (_,_) =>
@@ -272,6 +310,22 @@ internal sealed class App : Application
         QueueSave();
     }
 
+    private void CreateCardModule(string? card)
+    {
+        string? name = card ?? Prompt.Text("New Card Module", "Module name", "");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        int offset = 28 * (_modules.Count % 6);
+        var module = new Module { Name = name.Trim(), Left = 38 + offset, Top = 50 + offset,
+            CardOnly = true, ShowsCards = true, Width = 300, Height = 280 };
+        ModuleTheme.Find("Pine")!.ApplyTo(module);
+        if (card is not null) ModuleCards.Add(module, card);
+        _modules.Add(module);
+        if (!_visible) RestoreModules();
+        AddWindow(module);
+        SyncStackWindows();
+        QueueSave();
+    }
+
     internal void RemoveModule(Module module)
     {
         var window = _windows[module.Id];
@@ -381,7 +435,7 @@ internal sealed class App : Application
 
     internal async Task Receive(Module module, string[] paths, string? currentFolder)
     {
-        if (_busy) return;
+        if (_busy || module.CardOnly) return;
         if (module.Folder is null)
         {
             if (module.LinkOnFirstDrop)
@@ -409,7 +463,7 @@ internal sealed class App : Application
 
     internal async Task DropIntoFolder(Module module, string folder, string[] paths)
     {
-        if (_busy || !Directory.Exists(folder)) return;
+        if (_busy || module.CardOnly || !Directory.Exists(folder)) return;
         await MoveIntoFolder(module, folder, paths, module.Folder is null ? module : null);
     }
 
@@ -533,7 +587,7 @@ internal sealed class App : Application
 
     private void SearchModules()
     {
-        var sources = _modules.Select(module => (module.Id, module.Name, module.Folder, Shortcuts: module.Shortcuts.ToArray())).ToArray();
+        var sources = _modules.Where(module => !module.CardOnly).Select(module => (module.Id, module.Name, module.Folder, Shortcuts: module.Shortcuts.ToArray())).ToArray();
         IEnumerable<Prompt.FileResult> Search(string query, CancellationToken cancellation)
         {
             foreach (var source in sources)
@@ -649,6 +703,7 @@ internal sealed class App : Application
     {
         SetSearchShortcut(false);
         _refresh.Stop();
+        _updates.Stop();
         SaveNow();
         if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }
         base.OnExit(e);

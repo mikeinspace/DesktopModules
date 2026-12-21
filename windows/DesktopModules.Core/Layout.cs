@@ -24,6 +24,10 @@ public sealed class Module
     public List<string> FolderOrder { get; set; } = [];
     public Dictionary<string, List<string>>? SubfolderOrders { get; set; }
     public bool NotesOpen { get; set; }
+    public bool CardOnly { get; set; }
+    public bool ShowsCards { get; set; }
+    public List<string> Cards { get; set; } = [];
+    public string CardNote { get; set; } = "";
     public string? NoteColor { get; set; }
     public double NoteWidth { get; set; } = 218;
     public double NoteHeight { get; set; } = 121;
@@ -58,6 +62,7 @@ public sealed class Module
 
     public string[] Items(string? currentFolder = null)
     {
+        if (CardOnly) return [];
         if (Folder is null) return Shortcuts.ToArray();
         var actual = Directory.EnumerateFileSystemEntries(currentFolder ?? Folder)
             .Where(path => (File.GetAttributes(path) & FileAttributes.Hidden) == 0)
@@ -204,6 +209,8 @@ public sealed record LayoutBackup(int Version, string Platform, string Home, str
         var restored = Modules.Select(module => module.Copy()).ToList();
         foreach (Module module in restored)
         {
+            module.Cards = ModuleCards.Normalize(module.Cards);
+            module.CardNote ??= "";
             if (module.Folder is not null) module.Folder = Rebase(module.Folder);
             module.Shortcuts = module.Shortcuts.Select(Rebase).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             module.FolderOrder = [..module.FolderOrder];

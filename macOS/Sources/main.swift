@@ -33,7 +33,25 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
     #if canImport(Sparkle)
     private lazy var updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    #else
+    private let previewUpdates = PreviewUpdateChecker()
     #endif
+
+    @objc private func checkForUpdates() {
+        #if canImport(Sparkle)
+        updater.checkForUpdates(nil)
+        #else
+        previewUpdates.check(manual: true)
+        #endif
+    }
+
+    @objc private func toggleAutomaticPreviewUpdates(_ sender: NSMenuItem) {
+        #if !canImport(Sparkle)
+        previewUpdates.automatic.toggle()
+        sender.state = previewUpdates.automatic ? .on : .off
+        if previewUpdates.automatic { previewUpdates.check(manual: false) }
+        #endif
+    }
 
     @objc private func showSettings() {
         if settingsWindow == nil {
@@ -85,6 +103,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         IslandOptions.register()
         appMenu.addDesktopModulesVersion()
         appMenu.addItem(menuItem("Settings…", #selector(showSettings), ","))
+        appMenu.addItem(menuItem("Check for Updates…", #selector(checkForUpdates), ""))
         appMenu.addItem(menuItem("Quit Desktop Modules", #selector(quit), "q"))
         appItem.submenu = appMenu
         mainMenu.addItem(appItem)
@@ -167,6 +186,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         folderRefreshTimer = Timer.scheduledTimer(timeInterval: 2, target: self,
                                                   selector: #selector(refreshLinkedFolders), userInfo: nil, repeats: true)
         folderRefreshTimer?.tolerance = 0.35
+        #if !canImport(Sparkle)
+        previewUpdates.start()
+        #endif
     }
 
     @objc private func refreshLinkedFolders() {
@@ -177,6 +199,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     func applicationWillTerminate(_ notification: Notification) {
         if pendingSave != nil { save() }
         folderRefreshTimer?.invalidate()
+        #if !canImport(Sparkle)
+        previewUpdates.stop()
+        #endif
         clipboard.setEnabled(false)
         island?.close()
     }
@@ -191,6 +216,12 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         menu.addItem(header)
         menu.addDesktopModulesVersion()
         menu.addItem(menuItem("Settings…", #selector(showSettings), ","))
+        menu.addItem(menuItem("Check for Updates…", #selector(checkForUpdates), ""))
+        #if !canImport(Sparkle)
+        let autoUpdates = menuItem("Automatically Check for Updates", #selector(toggleAutomaticPreviewUpdates(_:)), "")
+        autoUpdates.state = previewUpdates.automatic ? .on : .off
+        menu.addItem(autoUpdates)
+        #endif
         menu.addItem(.separator())
         let work = NSMenuItem(title:"Workspaces",action:nil,keyEquivalent:"")
         work.submenu = workspacesMenu

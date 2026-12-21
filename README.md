@@ -14,7 +14,7 @@
 | [Download for Windows 11 · most PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.30-win-0.11.0/Desktop-Modules-win-x64-Setup.exe) | Run the installer, then open Desktop Modules from Start. |
 | [Download for Windows 11 · Arm PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.30-win-0.11.0/Desktop-Modules-win-arm64-Setup.exe) | Choose this installer if Settings → System → About lists an Arm-based processor. |
 
-Choose **New Module…** from the Mac menu bar or Windows notification area to get started. These preview builds may show a publisher warning. The Mac build is ad hoc signed. Portable ZIPs are also available on the [releases page](https://github.com/mikeinspace/DesktopModules/releases).
+Choose **New Module…** from the Mac menu bar or Windows notification area to get started. In macOS 0.20.31 and Windows 0.12.0 or later, previews check for updates daily and offer a link to the official release when a newer compatible build is available. Use **Check for Updates…** or turn off **Automatically Check for Updates** in the menu bar or notification area. Preview installation remains manual; signed Mac builds use Sparkle. These preview builds may show a publisher warning. The Mac build is ad hoc signed. Portable ZIPs are also available on the [releases page](https://github.com/mikeinspace/DesktopModules/releases).
 
 [Desktop panels](#desktop-panels) · [Mac dashboard](#mac-dashboard) · [Windows preview](#windows-preview) · [Build from source](#build) · [Release notes](docs/CHANGELOG.md)
 
@@ -127,6 +127,9 @@ Choose from 25 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 - **Tung Tung Tung Sahur** — Tap the village scene to count taps and hear a wooden knock. The top-left play button opens a floating player with a random clip from a saved selection by [@creativestorydiy](https://www.tiktok.com/@creativestorydiy). Skip, shuffle, pause, mute or unpin the player. If the embed fails, the same pop-up opens the clip on TikTok. Use the page’s own playback controls there. The app retains TikTok cookies and site data between sessions. The arrow opens the clip in your browser. Right-click Play for browser playback or the full TikTok profile. Click the music note to toggle the built-in night loop. Right-click the note to choose a local audio file. The loop stops when you leave the card. The speaker mutes card audio.
 
 ## Windows preview
+
+In Windows 0.12.0 or later, choose **New Card Module** from the notification area to create a standalone panel, or use **Module options → Add Sidebar Card** in a file module. Switch the sidebar between Scratchpad and Cards. The first six cards are World Clock, Calculator, Notepad, Battery, System Monitor and Game of Life. Resize a standalone panel to place cards side by side, and reorder or remove them via each card’s menu. Drag a gripped World Clock, Notepad, System or Game of Life heading from the Island, or a card from another module, to copy it into a module. Cards save their selection and card notes independently; their interactive state is not shared with the Island.
+
 
 The Windows Island has three pages. Choose **Show Island** from the notification-area menu, then click the compact display to expand it. Press **Esc** to collapse it.
 
