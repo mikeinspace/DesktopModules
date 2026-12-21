@@ -4,6 +4,16 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.31
+
+- Public previews check GitHub for a newer Mac version at most once a day. Choose **Check for Updates…** or disable automatic checks from the menu bar. The app opens the official release page for manual installation; signed Sparkle builds retain their existing updater.
+
+## Windows preview 0.12.0
+
+- New standalone card modules support World Clock, Calculator, Notepad, Battery, System Monitor and Game of Life. Add, reorder and remove cards in a responsive panel or switch a file module's sidebar between Scratchpad and Cards.
+- Drag supported card headings from the Island or another module to copy a card; the source stays intact. Card selections and card notes are saved with layouts. Card-only modules do not accept file drops or appear in file search.
+- Automatically check the public GitHub release list for a newer compatible Windows preview once a day, or check manually from the notification area. The app opens a release page rather than installing an unsigned executable.
+
 ## macOS 0.20.30
 
 - Walnut, Verde Alpi and Leather keep their material grain at a fixed scale when desktop modules are resized. Larger panels expose more of the texture instead of stretching it, and the Island uses the same fixed material scale.

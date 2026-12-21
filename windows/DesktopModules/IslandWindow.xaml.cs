@@ -55,6 +55,10 @@ internal partial class IslandWindow : Window
         _settings = settings;
         _save = save;
         InitializeComponent();
+        CardDrag.Attach(WorldClockGrip, "World Clock");
+        CardDrag.Attach(NotepadGrip, "Notepad");
+        CardDrag.Attach(SystemGrip, "System Monitor");
+        CardDrag.Attach(LifeGrip, "Game of Life");
         InitializeTools();
         Note.Text = settings.Note;
         _saveNote.Stop();

@@ -19,6 +19,17 @@ func runSelfTest() throws {
                                                      options: .regularExpression) != nil)
     precondition(secondSelfie.lastPathComponent == firstSelfie.deletingPathExtension().lastPathComponent + "-2.jpg")
     precondition(try! Data(contentsOf: firstSelfie) == Data([1]) && Data(contentsOf: secondSelfie) == Data([2]))
+    let updateFixture = Data("""
+    [{"tag_name":"preview-0.20.32-win-0.12.0","draft":true,"prerelease":true,"assets":[{"name":"Desktop-Modules-macOS.dmg","state":"uploaded","size":100}]},
+     {"tag_name":"preview-0.20.31-win-0.12.0","draft":false,"prerelease":true,"assets":[{"name":"Desktop-Modules-macOS.dmg","state":"uploaded","size":100}]},
+     {"tag_name":"preview-0.21.0-win-0.12.0","draft":false,"prerelease":true,"assets":[]},
+     {"tag_name":"preview-0.20.30-win-0.12.0","draft":false,"prerelease":true,"assets":[{"name":"Desktop-Modules-macOS.dmg","state":"uploaded","size":100}]}]
+    """.utf8)
+    let foundUpdate = try PreviewUpdate.newest(in: updateFixture, installed: PreviewVersion("0.20.30")!)
+    precondition(foundUpdate?.version.description == "0.20.31")
+    precondition(foundUpdate?.page.absoluteString == "https://github.com/mikeinspace/DesktopModules/releases/tag/preview-0.20.31-win-0.12.0")
+    precondition(try! PreviewUpdate.newest(in: updateFixture, installed: PreviewVersion("0.20.31")!) == nil)
+    precondition(PreviewVersion("0.01.0") == nil && PreviewVersion("0.9.99")! < PreviewVersion("0.10.0")!)
     testIslandVisualizations()
     try testStudioFeatures(in:folder,file:file)
     let storage = ModuleStorage(file: fixture.appendingPathComponent("config/layout.json"))

@@ -3,6 +3,27 @@ using DesktopModules.Core;
 string fixture = Directory.CreateTempSubdirectory("desktop-modules-").FullName;
 try
 {
+    const string updates = """
+        [{"tag_name":"preview-0.99.0-win-0.12.0","draft":false,"prerelease":true,"assets":[]},
+         {"tag_name":"preview-0.20.31-win-0.12.0","draft":false,"prerelease":true,"assets":[{"name":"Desktop-Modules-win-x64-Setup.exe","state":"uploaded","size":100}]},
+         {"tag_name":"preview-0.20.32-win-0.13.0","draft":true,"prerelease":true,"assets":[{"name":"Desktop-Modules-win-x64-Setup.exe","state":"uploaded","size":100}]},
+         {"tag_name":"preview-0.21.0-win-0.11.0","draft":false,"prerelease":true,"assets":[{"name":"Desktop-Modules-win-x64-Setup.exe","state":"uploaded","size":100}]}]
+        """;
+    var preview = PreviewUpdate.Newest(updates, new Version(0, 11, 0), "x64");
+    Check(preview?.Version == new Version(0, 12, 0));
+    Check(preview?.ReleasePage.AbsoluteUri == "https://github.com/mikeinspace/DesktopModules/releases/tag/preview-0.20.31-win-0.12.0");
+    Check(PreviewUpdate.Newest(updates, new Version(0, 11, 0), "arm64") is null);
+    Check(PreviewUpdate.Newest(updates, new Version(0, 12, 0), "x64") is null);
+    var cardModule = new Module { CardOnly = true, Cards = ["World Clock", "Retired", "World Clock"], CardNote = "sample" };
+    Check(ModuleCards.Normalize(cardModule.Cards).SequenceEqual(["World Clock"]));
+    Check(ModuleCards.Add(cardModule, "Calculator"));
+    Check(!ModuleCards.Add(cardModule, "Calculator") && !ModuleCards.Add(cardModule, "Unknown"));
+    Check(ModuleCards.Move(cardModule, "Calculator", -1) && cardModule.Cards[0] == "Calculator");
+    Check(!ModuleCards.Move(cardModule, "Calculator", -1));
+    Check(cardModule.Items().Length == 0);
+    var cardRoundTrip = System.Text.Json.JsonSerializer.Deserialize<Module>(System.Text.Json.JsonSerializer.Serialize(cardModule))!;
+    Check(cardRoundTrip.CardOnly && cardRoundTrip.ShowsCards && cardRoundTrip.CardNote == "sample" &&
+        cardRoundTrip.Cards.SequenceEqual(["Calculator", "World Clock"]));
     bool[] line = [false,false,false,true,true,true,false,false,false];
     Check(Life.Step(line,3).SequenceEqual(new[] {false,true,false,false,true,false,false,true,false}));
     Check(Life.Step(Life.Step(line,3),3).SequenceEqual(line));
