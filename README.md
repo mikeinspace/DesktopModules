@@ -10,9 +10,9 @@
 
 | Download | How to install |
 | --- | --- |
-| [Download for Mac · Apple silicon and Intel](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.29-win-0.11.0/Desktop-Modules-macOS.dmg) | Open the disk image and drag Desktop Modules to Applications. Requires macOS 14 or later. |
-| [Download for Windows 11 · most PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.29-win-0.11.0/Desktop-Modules-win-x64-Setup.exe) | Run the installer, then open Desktop Modules from Start. |
-| [Download for Windows 11 · Arm PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.29-win-0.11.0/Desktop-Modules-win-arm64-Setup.exe) | Choose this installer if Settings → System → About lists an Arm-based processor. |
+| [Download for Mac · Apple silicon and Intel](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.30-win-0.11.0/Desktop-Modules-macOS.dmg) | Open the disk image and drag Desktop Modules to Applications. Requires macOS 14 or later. |
+| [Download for Windows 11 · most PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.30-win-0.11.0/Desktop-Modules-win-x64-Setup.exe) | Run the installer, then open Desktop Modules from Start. |
+| [Download for Windows 11 · Arm PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.30-win-0.11.0/Desktop-Modules-win-arm64-Setup.exe) | Choose this installer if Settings → System → About lists an Arm-based processor. |
 
 Choose **New Module…** from the Mac menu bar or Windows notification area to get started. These preview builds may show a publisher warning. The Mac build is ad hoc signed. Portable ZIPs are also available on the [releases page](https://github.com/mikeinspace/DesktopModules/releases).
 
