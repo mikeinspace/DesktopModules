@@ -1,14 +1,18 @@
 # Desktop Modules
 
-Keep a project’s files and checklist side by side on your desktop. Give each project a tab, switch between a file list and thumbnails, and open the Island at the top of the screen for quick tools and a file tray.
+**Make your desktop yours.** Keep project files, checklists and live cards in modular panels. Switch between lists and thumbnails, group projects in tabs, and open the Island for quick tools and a file tray.
+
+![Desktop Modules on macOS: drag cards from the Island into a file panel or arrange them in a standalone card module](docs/screenshots/macos-cards-showcase.jpg)
+
+*Product showcase composed from macOS screenshots with sample data. [High-resolution social image](docs/media/desktop-modules-cards-X.jpg).*
 
 ## Download Desktop Modules
 
 | Download | How to install |
 | --- | --- |
-| [Download for Mac · Apple silicon and Intel](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.26-win-0.11.0/Desktop-Modules-macOS.dmg) | Open the disk image and drag Desktop Modules to Applications. Requires macOS 14 or later. |
-| [Download for Windows 11 · most PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.26-win-0.11.0/Desktop-Modules-win-x64-Setup.exe) | Run the installer, then open Desktop Modules from Start. |
-| [Download for Windows 11 · Arm PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.26-win-0.11.0/Desktop-Modules-win-arm64-Setup.exe) | Choose this installer if Settings → System → About lists an Arm-based processor. |
+| [Download for Mac · Apple silicon and Intel](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.29-win-0.11.0/Desktop-Modules-macOS.dmg) | Open the disk image and drag Desktop Modules to Applications. Requires macOS 14 or later. |
+| [Download for Windows 11 · most PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.29-win-0.11.0/Desktop-Modules-win-x64-Setup.exe) | Run the installer, then open Desktop Modules from Start. |
+| [Download for Windows 11 · Arm PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.29-win-0.11.0/Desktop-Modules-win-arm64-Setup.exe) | Choose this installer if Settings → System → About lists an Arm-based processor. |
 
 Choose **New Module…** from the Mac menu bar or Windows notification area to get started. These preview builds may show a publisher warning. The Mac build is ad hoc signed. Portable ZIPs are also available on the [releases page](https://github.com/mikeinspace/DesktopModules/releases).
 
@@ -24,13 +28,17 @@ Choose **Use Shortcuts** to collect files from several locations. For example, k
 
 On Mac, the sidebar switches between **Scratchpad** and **Cards**. Drag a card by its grip from the expanded Island to the module's sidebar to copy it without removing it from the Island. You can also use **••• → Add Sidebar Card**. Use a card's chevron to reorder or remove it. Each module saves its own selection, and narrow panels place cards below the files. Some cards share live data and settings with the Island.
 
-### Standalone card modules on Mac
-
-Choose **New Card Module** from the menu bar and select a card, or choose **Empty Card Module…** to start with a named blank panel. These modules have no file browser or Scratchpad. Click **+** or drag a card from the Island to add more cards; use each card's menu to reorder or remove it. Resize the panel to arrange cards side by side or in a single column, and scroll to reach additional cards. Use the module menu to change its theme, rename, lock or stack it with another module. Standalone cards work even without an Island on the desktop and are saved with your layout.
+![Design Studio file panel with Calculator and World Clock cards in the sidebar](docs/screenshots/macos-card-sidebar.jpg)
 
 ![The same project in Honey with the app icon selected in thumbnail view and the checklist beside it](docs/screenshots/macos-studio-tiles.png)
 
 *In Honey, the thumbnail outline, view switch, active tab and completed tasks use the same amber accent. All screenshots show macOS with sample data.*
+
+### Standalone card modules on Mac
+
+Choose **New Card Module** from the menu bar and select a card, or choose **Empty Card Module…** to start with a named blank panel. These modules have no file browser or Scratchpad. Click **+** or drag a card from the Island to add more cards; use each card's menu to reorder or remove it. Resize the panel to arrange cards side by side or in a single column, and scroll to reach additional cards. Use the module menu to change its theme, rename, lock or stack it with another module. Standalone cards work even without an Island on the desktop and are saved with your layout.
+
+![Standalone Daily Tools panel with World Clock, Calculator, Game of Life and Blockfall cards](docs/screenshots/macos-card-module.jpg)
 
 | Task | How to do it |
 | --- | --- |
