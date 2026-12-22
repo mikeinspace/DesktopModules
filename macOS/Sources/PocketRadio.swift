@@ -16,11 +16,11 @@ struct RadioStation: Codable, Equatable {
 
     /// Stations on the dial until the owner changes them. Each uses the stream address its broadcaster publishes for players.
     static let starters: [RadioStation] = [
-        ("KEXP Seattle", "https://kexp.streamguys1.com/kexp160.aac"),
-        ("WFMU Freeform", "https://stream0.wfmu.org/freeform-128k"),
-        ("Radio Swiss Jazz", "https://stream.srg-ssr.ch/srgssr/rsj/mp3/128"),
-        ("Radio Swiss Classic", "https://stream.srg-ssr.ch/srgssr/rsc_de/mp3/128"),
-        ("Radio Swiss Pop", "https://stream.srg-ssr.ch/srgssr/rsp/mp3/128")
+        ("KEXP", "https://kexp.streamguys1.com/kexp160.aac"),
+        ("WFMU", "https://stream0.wfmu.org/freeform-128k"),
+        ("Swiss Jazz", "https://stream.srg-ssr.ch/srgssr/rsj/mp3/128"),
+        ("Swiss Classic", "https://stream.srg-ssr.ch/srgssr/rsc_de/mp3/128"),
+        ("Swiss Pop", "https://stream.srg-ssr.ch/srgssr/rsp/mp3/128")
     ].compactMap { RadioStation(name: $0.0, address: $0.1) }
 
     /// A .pls or .m3u file lists streams. Other addresses, including HLS, play as they are.
@@ -131,15 +131,16 @@ final class RadioTuner: ObservableObject {
         }
     }
 
-    /// Reads no more than a playlist's worth, in case the address turns out to be an endless stream.
+    /// Limits the size and time, in case the address turns out to be an endless stream.
     private nonisolated static func playlist(at url: URL) async throws -> String {
         var request = URLRequest(url: url)
         request.timeoutInterval = 12
         let (bytes, _) = try await URLSession.shared.bytes(for: request)
+        let deadline = Date().addingTimeInterval(12)
         var data = Data()
         for try await byte in bytes {
             data.append(byte)
-            if data.count == 65_536 { throw CocoaError(.fileReadTooLarge) }
+            if data.count == 65_536 || Date() > deadline { throw CocoaError(.fileReadTooLarge) }
         }
         return String(decoding: data, as: UTF8.self)
     }
@@ -248,7 +249,7 @@ struct PocketRadioCard: View {
             guard let near = RadioDial.station(at: radio.needle, of: radio.stations.count) else { return ("Between stations", "Let go to tune in") }
             return (radio.stations[near].name, "Let go to tune in")
         }
-        guard let current = radio.current, radio.stations.indices.contains(current) else { return ("Off", "Press a key or slide the needle") }
+        guard let current = radio.current, radio.stations.indices.contains(current) else { return ("Off", "Press a key to tune in") }
         let name = radio.stations[current].name
         switch radio.signal {
         case .off, .tuning: return (name, "Tuning…")
