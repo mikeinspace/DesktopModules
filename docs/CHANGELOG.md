@@ -4,7 +4,7 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
-## Unreleased (macOS)
+## macOS 0.20.33
 
 - New **Riso** theme for the Island and desktop modules: two-ink print shapes, halftone screens, a misregistered calendar date and overprinted weather art. Text sits on plain paper cards.
 - New **Departures** theme: split-flap clocks, temperature and next event with a countdown. Flaps turn only when a character changes, and stay still with Reduce Motion or Island animations off.
