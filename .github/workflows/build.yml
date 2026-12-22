@@ -47,6 +47,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Show compiler version
+        run: xcodebuild -version && xcrun swiftc --version
       - name: Build and check the Mac app
         run: ./macOS/build.sh
       - name: Package Mac disk image
