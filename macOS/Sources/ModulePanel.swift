@@ -672,7 +672,9 @@ private final class DropArea: NSView {
     private let scratchpad = ScratchpadView()
     private let sidebar = NSView()
     private let sidebarMode = ViewPicker(labels: ["Scratchpad", "Cards"], trackingMode: .selectOne, target: nil, action: nil)
-    private let cardsView = NSHostingView(rootView: ModuleCardsView(cards: [], move: { _, _ in }, remove: { _ in }))
+    private let cardSession = ModuleCardSession()
+    private lazy var cardsView = NSHostingView(rootView: ModuleCardsView(cards: [], session: cardSession,
+                                                                         move: { _, _ in }, remove: { _ in }))
     private let cardDropHighlight = CardDropHighlight()
     private let cardVideo = SahurPlayer()
     private var renderedCards: [ModuleCard]?
@@ -1089,6 +1091,7 @@ private final class DropArea: NSView {
         sidebarMode.action = #selector(chooseSidebarMode)
         sidebarMode.setAccessibilityLabel("Module sidebar")
         cardsView.sizingOptions = []
+        panel.onCardEvent = { [weak self] in self?.handleCardEvent($0) == true }
         let contents: [NSView] = module.isCardOnly ? [cardsView] : [sidebarMode, scratchpad, cardsView]
         for view in contents {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -1196,18 +1199,38 @@ private final class DropArea: NSView {
         scratchpad.isHidden = !open || showingCards
         if scratchpad.isHidden { scratchpad.endColorEditing() }
         if next?.contains(.sahur) != true { cardVideo.close() }
+        if !showCards { cardSession.pause() }
         if renderedCards != next || renderedCraft != theme?.craft {
             renderedCards = next
             renderedCraft = theme?.craft
-            cardsView.rootView = ModuleCardsView(cards: next ?? [], move: { [weak self] card, offset in
+            cardsView.rootView = ModuleCardsView(cards: next ?? [], session: cardSession, move: { [weak self] card, offset in
                 self?.updateCardSidebar { $0.move(card, by: offset) }
             }, remove: { [weak self] card in
                 self?.updateCardSidebar { $0.cards.removeAll { $0 == card } }
             }, playVideo: { [weak self] video in
                 guard let self, let screen = panel.screen else { return }
                 cardVideo.show(video, below: panel.frame, screen: screen)
+            }, focusGame: { [weak self] in
+                self?.panel.makeKey()
+                self?.panel.makeFirstResponder(nil)
             }, standalone: module.isCardOnly, craft: theme?.craft)
         }
+    }
+
+    /// A running game takes its keys unless the file list or a text field has focus.
+    private func handleCardEvent(_ event: NSEvent) -> Bool {
+        guard renderedCards?.contains(.blockfall) == true, cardSession.blocks.running else { return false }
+        let filesFocused = panel.firstResponder === table || panel.firstResponder === grid
+        if event.type == .leftMouseDown {
+            // Clicking back on the cards returns the keys to the game.
+            if filesFocused, cardsView.bounds.contains(cardsView.convert(event.locationInWindow, from: nil)) {
+                panel.makeFirstResponder(nil)
+            }
+            return false
+        }
+        guard event.type == .keyDown, !filesFocused, !(panel.firstResponder is NSTextView),
+              event.modifierFlags.isDisjoint(with: [.control, .command, .option]) else { return false }
+        return cardSession.blocks.handle(event.keyCode, repeating: event.isARepeat)
     }
 
     // AppKit can order a hosting window out without removing its SwiftUI
@@ -1251,8 +1274,39 @@ private final class DropArea: NSView {
         precondition(!receiveDrop([URL(fileURLWithPath: "/tmp/card-panel-test")], folderTarget: nil))
         updateCardContents(open: true, visible: true)
         precondition(renderedCards == module.cardSidebar?.cards)
+        checkCardSession()
         suspendCards()
         precondition(cardsView.isHidden && renderedCards == nil)
+    }
+
+    /// Plays Blockfall through the panel's own key handling, then hides and reopens the cards.
+    private func checkCardSession() {
+        func press(_ code: UInt16, _ flags: NSEvent.ModifierFlags = []) -> Bool {
+            handleCardEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                                             windowNumber: panel.windowNumber, context: nil, characters: "",
+                                             charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!)
+        }
+        let blocks = cardSession.blocks
+        blocks.play(wide: false)
+        precondition(!press(124)) // No Blockfall card in this panel yet.
+        blocks.pause()
+        surface.cardDropped?(.blockfall)
+        updateCardContents(open: true, visible: true)
+        precondition(!press(124))
+        blocks.play(wide: false)
+        panel.makeFirstResponder(nil)
+        let x = blocks.board.x
+        precondition(press(124) && blocks.board.x == x + 1 && !press(124, .command))
+        cardSession.calculator.press("7")
+        cardSession.life.step()
+        cardSession.life.playing = true
+        let life = cardSession.life.board
+        suspendCards()
+        precondition(!blocks.running && !cardSession.life.playing && !press(124))
+        updateCardContents(open: true, visible: true)
+        precondition(blocks.started && blocks.board.x == x + 1)
+        precondition(cardSession.life.board == life && cardSession.life.generation == 1)
+        precondition(cardSession.calculator.display == "7")
     }
 
     /// Drags the real divider handler on an unshown panel.

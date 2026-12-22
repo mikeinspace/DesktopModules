@@ -10,6 +10,7 @@ func isQuickLookKey(_ event: NSEvent) -> Bool {
 final class DesktopPanel: NSPanel, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
     private var previewURL: URL?
     var onCycleStack: ((Int) -> Bool)?
+    var onCardEvent: ((NSEvent) -> Bool)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -18,6 +19,7 @@ final class DesktopPanel: NSPanel, QLPreviewPanelDataSource, QLPreviewPanelDeleg
         let flags = event.modifierFlags.intersection([.control, .shift, .command, .option])
         if event.type == .keyDown, event.keyCode == 48, flags == .control || flags == [.control, .shift],
            onCycleStack?(flags.contains(.shift) ? -1 : 1) == true { return }
+        if event.type == .keyDown || event.type == .leftMouseDown, onCardEvent?(event) == true { return }
         super.sendEvent(event)
     }
 

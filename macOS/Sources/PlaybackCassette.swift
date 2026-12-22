@@ -154,6 +154,24 @@ private struct CassetteFoot: Shape {
     }
 }
 
+struct CassetteToggle: View {
+    let ink: Color
+    @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
+
+    var body: some View {
+        Button { cassetteMode.toggle() } label: {
+            CassetteGlyph()
+                .foregroundStyle(cassetteMode ? Color.black : ink)
+                .frame(width: 24, height: 19)
+                .background(cassetteMode ? PlaybackCassette.amber : .clear, in: Capsule())
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .help(cassetteMode ? "Use standard playback appearance" : "Use cassette appearance")
+            .accessibilityLabel("Cassette appearance")
+            .accessibilityValue(cassetteMode ? "On" : "Off")
+    }
+}
+
 struct CassetteGlyph: View {
     var body: some View {
         Canvas { context, size in

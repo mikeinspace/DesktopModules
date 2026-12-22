@@ -72,14 +72,40 @@ final class DesktopCardReadings: ObservableObject {
     }
 }
 
+/// Games and sums that outlive the card views, which are removed whenever a panel is hidden.
+@MainActor
+final class ModuleCardSession: ObservableObject {
+    let blocks = BlockSession()
+    let life = LifeSession()
+    @Published var calculator = IslandCalculator()
+
+    func pause() {
+        blocks.pause()
+        if life.playing { life.playing = false }
+    }
+}
+
 struct ModuleCardsView: View {
     var cards: [ModuleCard]
+    let session: ModuleCardSession
     let move: (ModuleCard, Int) -> Void
     let remove: (ModuleCard) -> Void
     var playVideo: (String) -> Void = { _ in }
+    var focusGame: () -> Void = {}
     var standalone = false
     var craft: ThemeCraft?
     @ObservedObject private var readings = DesktopCardReadings.shared
+    @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
+    @AppStorage("IslandMotion") private var motion = true
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @State private var playbackHovered = false
+    @State private var playbackInteraction = false
+
+    /// As on the Island, the cassette fills the card until the pointer reaches it.
+    private var cassetteAtRest: Bool {
+        cassetteMode && !playbackHovered && !playbackInteraction && !voiceOver && !NSApp.isFullKeyboardAccessEnabled
+    }
 
     var body: some View {
         ScrollView {
@@ -134,20 +160,53 @@ struct ModuleCardsView: View {
     }
 
     private func cardBody(_ card: ModuleCard, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let resting: Bool = card == .playback && cassetteAtRest
+        return VStack(alignment: .leading, spacing: 4) {
             cardHeader(card, index: index)
-            TimelineView(.periodic(from: .now, by: 1)) { tick in
-                SidebarCardContent(card: card, now: tick.date, playVideo: playVideo)
-            }
-            .frame(height: IslandDashboardModule.cardHeight - IslandDashboardModule.headerHeight)
+                .opacity(resting ? 0 : 1)
+                .allowsHitTesting(!resting)
+                .accessibilityHidden(resting)
+            cardContent(card, resting: resting)
+                .frame(height: IslandDashboardModule.cardHeight - IslandDashboardModule.headerHeight)
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .craftInk(craft(for: card), otherwise: headerInk(card))
         .background { background(card) }
+        .overlay { if resting { playbackView(atRest: true) } }
+        .background { if card == .playback { playbackHoverArea } }
         .clipShape(RoundedRectangle(cornerRadius: radius(card)))
         // The same lit edge as a card on the Island.
         .overlay { CardEdge(craft: craft(for: card), radius: radius(card), top: 0.18, bottom: 0.04) }
+    }
+
+    @ViewBuilder private func cardContent(_ card: ModuleCard, resting: Bool) -> some View {
+        if resting {
+            Color.clear
+        } else if card == .playback {
+            playbackView(atRest: false)
+        } else {
+            TimelineView(.periodic(from: .now, by: 1)) { tick in
+                SidebarCardContent(card: card, now: tick.date, session: session, playVideo: playVideo, focusGame: focusGame)
+            }
+        }
+    }
+
+    private func playbackView(atRest: Bool) -> some View {
+        IslandPlaybackView(playback: readings.playback, interactionChanged: { _ in }, sourceOpened: {},
+                           cassetteRadius: radius(.playback), cassetteAtRest: atRest,
+                           playbackInteraction: $playbackInteraction) {
+            IslandCover(playback: readings.playback).frame(width: 44, height: 44)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var playbackHoverArea: some View {
+        let hovered = Binding<Bool>(get: { playbackHovered }, set: { inside in
+            guard playbackHovered != inside else { return }
+            withAnimation(motion && !reducedMotion ? .easeInOut(duration: 0.16) : nil) { playbackHovered = inside }
+        })
+        return PhotoHoverArea(inside: hovered).onDisappear { playbackHovered = false }
     }
 
     private func cardHeader(_ card: ModuleCard, index: Int) -> some View {
@@ -159,6 +218,7 @@ struct ModuleCardsView: View {
                 .foregroundStyle(ink).layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
             CraftHeaderRule(craft: craft)
+            if card == .playback { CassetteToggle(ink: ink) }
             Menu {
                 Button(standalone ? "Move Earlier" : "Move Up") { move(card, -1) }.disabled(index == 0)
                 Button(standalone ? "Move Later" : "Move Down") { move(card, 1) }.disabled(index == cards.count - 1)
@@ -216,12 +276,12 @@ struct ModuleCardsView: View {
 private struct SidebarCardContent: View {
     let card: ModuleCard
     let now: Date
+    let session: ModuleCardSession
     let playVideo: (String) -> Void
+    let focusGame: () -> Void
     @ObservedObject private var readings = DesktopCardReadings.shared
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @AppStorage("IslandMotion") private var motion = true
-    @State private var calculator = IslandCalculator()
-    @State private var playbackInteraction = false
     @State private var photoHovered = false
 
     private func activate() { NSApp.activate() }
@@ -235,12 +295,8 @@ private struct SidebarCardContent: View {
                 if readings.batteries.isEmpty {
                     Text("No battery data").font(.caption).foregroundStyle(.secondary)
                 } else { MacBatteryGauges(batteries: readings.batteries) }
-            case .playback:
-                IslandPlaybackView(playback: readings.playback, interactionChanged: { _ in }, sourceOpened: {},
-                                   cassetteAtRest: false, playbackInteraction: $playbackInteraction) {
-                    IslandCover(playback: readings.playback).frame(width: 44, height: 44)
-                }
-            case .calculator: IslandCalculatorCard(calculator: $calculator)
+            case .playback: EmptyView() // Drawn by ModuleCardsView, where the cassette can fill the card.
+            case .calculator: SidebarCalculatorCard(session: session)
             case .notepad: IslandNotepadCard(keepOpen: activate)
             case .worldClock: IslandWorldClockCard(now: now)
             case .mempool: MempoolCard(now: now)
@@ -255,12 +311,16 @@ private struct SidebarCardContent: View {
                 UtilityCard(module: card, now: now, keepOpen: activate, interaction: { _ in })
             case .rarePepe: RarePepeCard(date: now)
             case .sahur: SahurCard(presented: true, interaction: { _ in }, playVideo: playVideo)
-            case .blockfall: SidebarBlockfallCard(activate: activate)
+            case .blockfall:
+                BlockfallCard(session: session.blocks, wide: false, keepOpen: {
+                    activate()
+                    focusGame()
+                })
             case .garden:
                 PixelGardenCard(now: now, code: readings.weather.unavailable ? 0 : (readings.weather.forecast?.current.code ?? 0),
                                southern: (readings.weather.place?.latitude ?? 0) < 0,
                                animate: motion && !reducedMotion, interaction: { _ in })
-            case .life: SidebarLifeCard()
+            case .life: LifeCard(session: session.life, wide: false)
             case .wordClues: IslandWordCluesCard(day: IslandWordPuzzle.day(for: now), activateEditor: activate)
             }
         }
@@ -268,15 +328,9 @@ private struct SidebarCardContent: View {
     }
 }
 
-private struct SidebarBlockfallCard: View {
-    let activate: () -> Void
-    @StateObject private var session = BlockSession()
-    var body: some View { BlockfallCard(session: session, wide: false, keepOpen: activate) }
-}
-
-private struct SidebarLifeCard: View {
-    @StateObject private var session = LifeSession()
-    var body: some View { LifeCard(session: session, wide: false) }
+private struct SidebarCalculatorCard: View {
+    @ObservedObject var session: ModuleCardSession
+    var body: some View { IslandCalculatorCard(calculator: $session.calculator) }
 }
 
 private struct SidebarCameraCard: View {

@@ -1100,6 +1100,9 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(blockGame.handle(124,repeating:false) && blockGame.board.x == initialX+1)
     precondition(blockGame.handle(49,repeating:false) && blockGame.best > 0)
     precondition(BlockSession(defaults:preferences).best == blockGame.best)
+    preferences.set(blockGame.best + 10_000, forKey: "BlockfallBest")
+    precondition(blockGame.handle(49,repeating:false))
+    precondition(preferences.integer(forKey: "BlockfallBest") == blockGame.best)
     precondition(blockGame.handle(35,repeating:false) && !blockGame.running && !blockGame.handle(123,repeating:false))
     let cards=IslandDashboardModule.available
     preferences.set(cards.map(\.rawValue), forKey: IslandDashboardModule.preference)

@@ -150,6 +150,7 @@ struct BlockBoard {
   }
   func play(wide: Bool) {
     if !started || board.over { board = BlockBoard(wide: wide) }
+    best = max(best, defaults.integer(forKey: key))
     started = true
     running = true
   }
@@ -167,7 +168,8 @@ struct BlockBoard {
     case .drop: board.advance(drop: true)
     }
     if board.score > best {
-      best = board.score
+      // The Island and each desktop module play separate rounds with one saved best.
+      best = max(board.score, defaults.integer(forKey: key))
       defaults.set(best, forKey: key)
     }
     if board.over { pause() }

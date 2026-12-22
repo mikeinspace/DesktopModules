@@ -1350,18 +1350,7 @@ private struct IslandModuleView: View {
                 .layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
             CraftHeaderRule(craft: headerCraft(module))
-            if module == .playback {
-                Button { cassetteMode.toggle() } label: {
-                    CassetteGlyph()
-                        .foregroundStyle(cassetteMode ? Color.black : ink)
-                        .frame(width: 24, height: 19)
-                        .background(cassetteMode ? PlaybackCassette.amber : .clear, in: Capsule())
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                    .help(cassetteMode ? "Use standard playback appearance" : "Use cassette appearance")
-                    .accessibilityLabel("Cassette appearance")
-                    .accessibilityValue(cassetteMode ? "On" : "Off")
-            }
+            if module == .playback { CassetteToggle(ink: ink) }
             Button {
                 chooser = chooser == module ? nil : module
             } label: {
