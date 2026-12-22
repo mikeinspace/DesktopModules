@@ -98,8 +98,8 @@ struct IslandCalculatorCard: View {
                     } label: { Image(systemName: "clock.arrow.circlepath") }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("Calculation history")
                     Text(calculator.expression)
-                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                    Text(calculator.display).font(.system(size: 18, weight: .semibold, design: .monospaced)).lineLimit(1)
+                        .cardFont(.caption2, size: 10).foregroundStyle(.secondary).lineLimit(1)
+                    Text(calculator.display).cardFont(size: 18, weight: .semibold, design: .monospaced).lineLimit(1)
                         .minimumScaleFactor(0.45)
                         .accessibilityLabel("Result \(calculator.display)")
                 }
@@ -133,7 +133,7 @@ struct IslandCalculatorCard: View {
         let fill = CardArtwork.color(bright ? 0xff884c : operation ? 0x58595a : 0x2e3032)
         return Button { calculator.press(key) } label: {
             Text(key)
-                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .cardFont(size: 13, weight: .medium, design: .rounded)
                 .frame(maxWidth: .infinity)
                 .frame(height: 16)
                 .foregroundStyle(bright ? Color.black : .primary)
@@ -214,7 +214,7 @@ struct IslandNotepadCard: View {
         VStack(alignment: .leading, spacing: 6) {
             if editing {
                 TextEditor(text: Binding(get: { note }, set: { note = $0 })).id(index)
-                    .font(.system(size: 13, weight: bold ? .bold : .regular))
+                    .cardFont(size: 13, weight: bold ? .bold : .regular)
                     .scrollContentBackground(.hidden)
                     .foregroundStyle(ink)
                     .tint(ink)
@@ -228,7 +228,7 @@ struct IslandNotepadCard: View {
                     editing = true
                 } label: {
                     Text(note.isEmpty ? "Write a note…" : note)
-                        .font(.system(size: 13, weight: bold ? .bold : .regular))
+                        .cardFont(size: 13, weight: bold ? .bold : .regular)
                         .foregroundStyle(ink.opacity(note.isEmpty ? 0.70 : 1))
                         .multilineTextAlignment(.leading)
                         .lineLimit(5)
@@ -275,7 +275,7 @@ struct IslandNotepadCard: View {
                 }
             }
             .buttonStyle(.plain).foregroundStyle(ink)
-            .font(.caption2)
+            .cardFont(.caption2, size: 10)
             .padding(.horizontal, 5)
         }
         .padding(.horizontal, 9)
@@ -286,7 +286,7 @@ struct IslandNotepadCard: View {
             if confirmingDeletion {
                 VStack(spacing: 10) {
                     Text(count == 1 ? "Clear this note?" : "Delete note \(index + 1) of \(count)?")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .cardFont(size: 13, weight: .semibold, design: .rounded)
                     HStack(spacing: 10) {
                         Button("Cancel") {
                             confirmingDeletion = false
@@ -362,16 +362,16 @@ struct IslandWorldClockCard: View {
                         .frame(width: 54, height: 54)
                         .accessibilityHidden(true)
                     Text(readout)
-                        .font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
+                        .cardFont(size: 13, weight: .medium, design: .rounded).monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Label {
                         Text(city.name).lineLimit(1).minimumScaleFactor(0.7)
                     } icon: {
                         Image(systemName: daytime ? "sun.max" : "moon")
-                            .foregroundStyle(daytime ? .yellow : Color(red: 0.73, green: 0.80, blue: 1))
+                            .foregroundStyle(craft?.isRetro == true ? craft!.secondaryInk : daytime ? .yellow : Color(red: 0.73, green: 0.80, blue: 1))
                     }
-                    .font(.system(size: 10, weight: .medium))
+                    .cardFont(size: 10, weight: .medium)
                     .foregroundStyle(.primary.opacity(0.86))
                 }
                 .frame(maxWidth: .infinity)
@@ -385,9 +385,16 @@ struct IslandWorldClockCard: View {
     }
 
     private func dial(hour: Int, minute: Int, second: Int, daytime: Bool) -> some View {
-        let dialFill = CardArtwork.color(daytime ? 0xffedc7 : 0x141832)
-        let hands = daytime ? CardArtwork.color(0x422d26) : .white
-        let accent = CardArtwork.color(daytime ? 0xd64825 : 0xaeccff)
+        // The four-color and black-and-white themes keep to their own inks.
+        let palette: (paper: UInt32, hands: UInt32, accent: UInt32) = switch craft {
+        case .classic: daytime ? (0xffffff, 0x000000, 0x000000) : (0x000000, 0xffffff, 0xffffff)
+        case .workbench: daytime ? (0xffffff, 0x000000, 0xb35900) : (0x000000, 0xffffff, 0xffb04a)
+        case .pocket: daytime ? (0xc4dc4a, ThemeCraft.lcdDark, ThemeCraft.lcdMid) : (ThemeCraft.lcdDark, 0xc4dc4a, ThemeCraft.lcdLight)
+        default: daytime ? (0xffedc7, 0x422d26, 0xd64825) : (0x141832, 0xffffff, 0xaeccff)
+        }
+        let dialFill = CardArtwork.color(palette.paper)
+        let hands = CardArtwork.color(palette.hands)
+        let accent = CardArtwork.color(palette.accent)
         return Canvas { context, size in
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             let radius = min(size.width, size.height) / 2

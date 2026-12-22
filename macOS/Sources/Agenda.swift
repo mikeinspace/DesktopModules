@@ -136,22 +136,26 @@ struct AgendaCard: View {
     var body: some View {
         HStack(spacing: 9) {
             if !tasks, departure == nil {
-                VStack(spacing: 0) {
+                if let craft, craft.isRetro {
+                    CraftDay(craft: craft, date: now).frame(width: 50)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(now.formatted(date: .complete, time: .omitted))
+                } else { VStack(spacing: 0) {
                     Text(now, format: .dateTime.weekday(.abbreviated))
-                        .font(.system(size: 11, weight: .bold)).textCase(.uppercase)
+                        .cardFont(size: 11, weight: .bold).textCase(.uppercase)
                     if craft == .riso {
                         RisoDay(day: now.formatted(.dateTime.day()))
                     } else {
                         Text(now, format: .dateTime.day())
-                            .font(.system(size: 34, weight: .bold, design: .serif))
+                            .cardFont(size: 34, weight: .bold, design: .serif)
                     }
                     Text(now, format: .dateTime.month(.abbreviated))
-                        .font(.system(size: 11, weight: .semibold)).textCase(.uppercase)
+                        .cardFont(size: 11, weight: .semibold).textCase(.uppercase)
                 }
                 .foregroundStyle(macAccent ?? (CardArtwork.stationery(.calendar) ? CardArtwork.color(0xb42a2e) : .white))
                 .frame(width: craft == .riso ? 58 : 50)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(now.formatted(date: .complete, time: .omitted))
+                .accessibilityLabel(now.formatted(date: .complete, time: .omitted)) }
                 Rectangle().fill(.primary.opacity(0.16)).frame(width: 1, height: 72)
             }
             entries.frame(maxWidth: .infinity, alignment: tasks ? .leading : .center)
@@ -186,10 +190,10 @@ struct AgendaCard: View {
                         Image(systemName: tasks ? "checklist" : "calendar.badge.plus")
                             .font(.system(size: 22, weight: .medium))
                         Text(tasks ? "Connect Reminders" : "Connect Calendar")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .cardFont(size: 12, weight: .semibold, design: .rounded)
                     }.frame(maxWidth: .infinity).contentShape(Rectangle())
                 }.foregroundStyle(.tint)
-                if !agenda.issue.isEmpty { Text(agenda.issue).font(.caption2).padding(.horizontal, 5) }
+                if !agenda.issue.isEmpty { Text(agenda.issue).cardFont(.caption2, size: 10).padding(.horizontal, 5) }
             } else if tasks {
                 Button {
                     keepOpen()
@@ -263,10 +267,10 @@ struct AgendaCard: View {
                                                 countdown.fixedSize()
                                             }
                                             countdown.lineLimit(1)
-                                        }.font(.caption2)
+                                        }.cardFont(.caption2, size: 10)
                                     } else {
                                         Text(Self.startLabel(event.startDate, now: now))
-                                            .foregroundStyle(.secondary).font(.caption2).lineLimit(1)
+                                            .foregroundStyle(.secondary).cardFont(.caption2, size: 10).lineLimit(1)
                                     }
                                 }
                                 Spacer(minLength: 0)

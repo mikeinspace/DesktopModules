@@ -76,7 +76,7 @@ struct ScratchpadNote: Codable {
 
 struct ModuleScratchpad: Codable {
     var isOpen = false
-    var width: CGFloat = 226
+    var width: CGFloat = IslandWidth.medium.card
     var height: CGFloat = 128
     var note = ScratchpadNote()
     var otherNotes: [ScratchpadNote]?
@@ -774,7 +774,13 @@ final class ScratchpadDivider: NSView {
         didSet { if oldValue != allowsResize { window?.invalidateCursorRects(for: self); needsDisplay = true } }
     }
     var onResize: ((CGFloat) -> Void)?
+    var onBegin: (() -> Void)?
     private var lastPoint = CGPoint.zero
+
+    static let snapDistance: CGFloat = 8
+    static func snapped(_ width: CGFloat, to target: CGFloat) -> CGFloat {
+        abs(width - target) <= snapDistance ? target : width
+    }
 
     override func resetCursorRects() {
         guard allowsResize else { return }
@@ -782,7 +788,10 @@ final class ScratchpadDivider: NSView {
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) { lastPoint = NSEvent.mouseLocation }
+    override func mouseDown(with event: NSEvent) {
+        lastPoint = NSEvent.mouseLocation
+        onBegin?()
+    }
 
     override func mouseDragged(with event: NSEvent) {
         guard allowsResize else { return }

@@ -975,7 +975,11 @@ try MainActor.assumeIsolated {
         let controller = ModulePanelController(module: module)
         controller.checkStandaloneCardLayout()
         controller.panel.close()
-        print("Passed standalone card panel layout and visibility checks.")
+        let files = ModulePanelController(module: DesktopModule(name: "Test Files", frame: CGRect(x: 100, y: 100, width: 720, height: 360),
+                                                                color: 0, files: []))
+        files.checkScratchpadSnap()
+        files.panel.close()
+        print("Passed standalone card panel layout, visibility and sidebar width checks.")
     } else {
         let application = NSApplication.shared
         let delegate = DesktopModulesApp()

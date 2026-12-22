@@ -19,6 +19,10 @@ enum IslandTheme: String, CaseIterable {
     case honey = "Honey"
     case riso = "Riso"
     case departures = "Departures"
+    case aqua = "Aqua"
+    case classic = "Classic"
+    case workbench = "Workbench"
+    case pocket = "Pocket"
     case macOS = "macOS"
     case macOSDark = "macOS Dark"
 
@@ -26,13 +30,14 @@ enum IslandTheme: String, CaseIterable {
 
     var isMac: Bool { self == .macOS || self == .macOSDark }
     var usesPanelStyle: Bool {
-        isMac || self == .pine || self == .wisteria || self == .merlot || self == .honey || [.walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures].contains(self)
+        isMac || self == .pine || self == .wisteria || self == .merlot || self == .honey || [.walnut, .verdeAlpi, .leather, .abalone, .petriDish].contains(self) || craft != nil
     }
 
     func scheme(system: ColorScheme) -> ColorScheme {
-        switch self {
+        if let craft { return craft.isLight ? .light : .dark }
+        return switch self {
         case .macOS: system
-        case .wisteria, .honey, .petriDish, .riso: .light
+        case .wisteria, .honey, .petriDish: .light
         default: .dark
         }
     }
@@ -42,7 +47,7 @@ enum IslandTheme: String, CaseIterable {
     var accent: Color? {
         switch self {
         case .standard: nil
-        case .vaporwave, .deepOcean, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures, .macOS, .macOSDark:
+        case .vaporwave, .deepOcean, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures, .aqua, .classic, .workbench, .pocket, .macOS, .macOSDark:
             ModuleTheme(rawValue: rawValue).map { Color(nsColor: $0.accent) }
         case .custom: StudioColor.read("StudioAccent",fallback:0x65ffe1)
         }
@@ -88,7 +93,7 @@ struct IslandSurface: View {
             } else {
                 LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
                     .overlay {
-                        if preset.craft == .riso && !expanded {
+                        if preset.craft?.plainAtRest == true && !expanded {
                             // Plain stock keeps the small resting display readable.
                         } else if preset.usesSlabTexture, let veneer = preset.headerTexture {
                             Canvas { context, size in
@@ -928,7 +933,11 @@ private struct IslandModuleView: View {
         .foregroundStyle(detachedCameraRest ? .white : theme.craft?.ink ?? .primary)
         .background { islandBackground }
         .overlay {
-            if !state.notch && !detachedCameraRest && theme.usesPanelStyle {
+            if !state.notch && !detachedCameraRest, let craft = theme.craft, craft.isPixel {
+                // The outline is clipped to its inner half.
+                outline.stroke(craft == .workbench ? Color.white : craft.ink, lineWidth: craft == .classic ? 3 : 4)
+                    .allowsHitTesting(false)
+            } else if !state.notch && !detachedCameraRest && theme.usesPanelStyle {
                 let normal = theme.scheme(system: systemScheme) == .dark ? 0.44 : 0.95
                 let bevel = LinearGradient(colors: [.white.opacity(normal), .white.opacity(0.10), .white.opacity(0.48)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -1155,7 +1164,10 @@ private struct IslandModuleView: View {
             cardStyle(.playback, playbackControls
                 .frame(width: state.expandedWidth.card, height: 160)
                 .background { cardSurface(.playback) }
-                .clipShape(RoundedRectangle(cornerRadius: IslandDashboardModule.cardRadius)))
+                .clipShape(RoundedRectangle(cornerRadius: playbackRadius))
+                .overlay {
+                    if let craft = headerCraft(.playback) { CraftCardEdge(craft: craft, radius: playbackRadius) }
+                })
                 .contentShape(Rectangle())
                 .onHover { inside in
                     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) { playbackPageHovered = inside }
@@ -1165,13 +1177,18 @@ private struct IslandModuleView: View {
         }
     }
 
+    private var playbackRadius: CGFloat { headerCraft(.playback)?.cardRadius ?? IslandDashboardModule.cardRadius }
+
     /// Lines up with the cards on Home, or sits just inside the sheet when there is one.
     private var pageInset: CGFloat { state.dashboardHorizontalInset + (theme.craft == nil ? 0 : 8) }
 
     /// Riso and Departures have a busy material, so pages without cards get a card of their own.
     @ViewBuilder private var pageSheet: some View {
         if let craft = theme.craft {
-            RoundedRectangle(cornerRadius: min(IslandDashboardModule.cardRadius, corner)).fill(craft.card)
+            // Rounder than a card, because its corners sit closer to the Island's edge.
+            let radius = craft.isPixel ? 12 : craft.cardRadius ?? min(IslandDashboardModule.cardRadius, corner)
+            RoundedRectangle(cornerRadius: radius).fill(craft.card)
+                .overlay { CraftCardEdge(craft: craft, radius: radius) }
                 .padding(.horizontal, state.dashboardHorizontalInset)
                 .padding(.vertical, IslandDashboardModule.dashboardInset / 2)
         }
@@ -1190,7 +1207,8 @@ private struct IslandModuleView: View {
             .environment(\.macAccent, native ? cardTheme.accent : nil)
             .environment(\.islandAccent, accent)
             .environment(\.themeCraft, craft)
-            .foregroundStyle(craft?.ink ?? .primary)
+            .craftInk(craft)
+            .font(craft?.isPixel == true ? PixelFont.font(13, bold: false) : nil)
     }
 
     private func cardSurface(_ module: IslandDashboardModule) -> some View {
@@ -1238,7 +1256,8 @@ private struct IslandModuleView: View {
                 let span = state.wide.contains(module) ? width + spacing : 0
                 let native = usesThemedSurface(module)
                 let cardScheme = (CardLayout.override(module) ?? theme).scheme(system: systemScheme)
-                let radius = min(IslandDashboardModule.cardRadius,corner)
+                let cardCraft = (CardLayout.override(module) ?? theme).craft
+                let radius = cardCraft?.cardRadius ?? min(IslandDashboardModule.cardRadius,corner)
                 let hidePlaybackHeader = module == .playback && cassetteAtRest
                 let headerHeight = module == .photos || hidePlaybackHeader ? 0 : IslandDashboardModule.headerHeight
                 let lift = hovering == module && !dragging ? 0.14 : 0
@@ -1259,8 +1278,11 @@ private struct IslandModuleView: View {
                     })
                     .clipShape(RoundedRectangle(cornerRadius: radius))
                     .overlay {
+                        if let cardCraft, cardCraft.isRetro { CraftCardEdge(craft: cardCraft, radius: radius) }
+                    }
+                    .overlay {
                         RoundedRectangle(cornerRadius: radius)
-                            .strokeBorder(LinearGradient(colors: [.white.opacity(edge + lift), .white.opacity(0.04 + lift / 2)], startPoint: .top, endPoint: .bottom))
+                            .strokeBorder(LinearGradient(colors: cardCraft?.isRetro == true ? [.clear] : [.white.opacity(edge + lift), .white.opacity(0.04 + lift / 2)], startPoint: .top, endPoint: .bottom))
                             .allowsHitTesting(false)
                     }
                     .onHover { inside in
@@ -1307,7 +1329,7 @@ private struct IslandModuleView: View {
     }
 
     private func headerInk(_ module: IslandDashboardModule) -> Color {
-        if usesThemedSurface(module) { return (CardLayout.override(module) ?? theme).craft?.ink ?? .primary }
+        if usesThemedSurface(module) { return (CardLayout.override(module) ?? theme).craft?.headerInk ?? .primary }
         if module == .photos { return .white }
         if let custom=CardLayout.override(module), !custom.usesPanelStyle { return custom.accent ?? .white }
         return switch module {
@@ -1327,8 +1349,9 @@ private struct IslandModuleView: View {
                 .font(headerCraft(module)?.headerFont ?? .system(size: 13, weight: .semibold, design: usesThemedSurface(module) ? .default : CardArtwork.headerDesign(module)))
                 .lineLimit(1).minimumScaleFactor(0.82)
                 .foregroundStyle(ink)
+                .layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
-            Spacer()
+            CraftHeaderRule(craft: headerCraft(module))
             if module == .playback {
                 Button { cassetteMode.toggle() } label: {
                     CassetteGlyph()
@@ -1417,10 +1440,13 @@ private struct IslandModuleView: View {
             }
         }
         .frame(height: IslandDashboardModule.headerHeight)
-        .background {
+        .offset(y: ((headerCraft(module)?.headerBand ?? 30) - 30) / 2)
+        .background(alignment: .top) {
             if module == .photos {
                 LinearGradient(colors: [.black.opacity(0.68), .clear], startPoint: .top, endPoint: .bottom)
                     .allowsHitTesting(false)
+            } else if let craft = headerCraft(module) {
+                CraftHeaderBand(craft: craft).frame(height: craft.headerBand).allowsHitTesting(false)
             }
         }
     }
@@ -1647,7 +1673,7 @@ private struct IslandModuleView: View {
             }
             if state.pomodoro && !state.finished { Text(state.resting ? "Break" : "Pomodoro").foregroundStyle(.secondary) }
             Text(state.finished ? "Focus complete" : state.end != nil ? state.remaining : "Focus")
-                .font(.system(size: 24, weight: .semibold)).monospacedDigit()
+                .cardFont(size: 24, weight: .semibold).monospacedDigit()
             if state.end != nil || state.finished {
                 Button(state.finished ? "Dismiss" : "Stop Focus", action: state.reset)
             } else {
@@ -1662,6 +1688,20 @@ private struct IslandModuleView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func tabInk(selected: Bool) -> Color {
+        guard selected else { return (theme.craft?.ink ?? .primary).opacity(theme.usesPanelStyle ? 0.85 : 0.48) }
+        if let craft = theme.craft, craft.isRetro { return CraftButtonFace.ink(craft, active: true) }
+        return highlight
+    }
+
+    @ViewBuilder private var tabFace: some View {
+        if let craft = theme.craft, craft.isRetro {
+            CraftButtonFace(craft: craft, active: true)
+        } else if theme.usesPanelStyle {
+            Capsule().fill(highlight.opacity(0.14))
+        }
+    }
+
     private var navigation: some View {
         let edgeButtonWidth: CGFloat = theme.usesPanelStyle ? 36 : 28
         let focusButtonWidth: CGFloat = 24
@@ -1670,11 +1710,11 @@ private struct IslandModuleView: View {
         return HStack(spacing: 10) {
             ForEach(IslandPage.tabs) { page in
                 Button { select(page) } label: {
-                    Image(systemName: page.icon)
+                    CraftIcon(name: page.icon)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(state.page == page ? highlight : (theme.craft?.ink ?? .primary).opacity(theme.usesPanelStyle ? 0.85 : 0.48))
+                        .foregroundStyle(tabInk(selected: state.page == page))
                         .frame(width: edgeButtonWidth, height: theme.usesPanelStyle ? 26 : 31)
-                        .background(highlight.opacity(theme.usesPanelStyle && state.page == page ? 0.14 : 0), in: Capsule())
+                        .background { if state.page == page { tabFace } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

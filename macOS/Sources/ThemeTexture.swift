@@ -35,9 +35,14 @@ extension ModuleTheme {
 
     var headerTexture: NSImage? { Self.textures[self] }
 
-    /// Panel headers hold a title and controls, so Riso prints a quieter strip there.
-    var panelTexture: NSImage? { craft == .riso ? Self.risoStrip : headerTexture }
-    private static let risoStrip = CraftTexture.image(.riso, strip: true)
+    /// Panel headers hold a title and controls, so some themes draw a separate strip there.
+    var panelTexture: NSImage? { Self.strips[self] ?? headerTexture }
+    private static let strips: [ModuleTheme: NSImage] = {
+        let crafts: [ThemeCraft] = [.riso, .aqua, .classic, .workbench, .pocket]
+        return Dictionary(uniqueKeysWithValues: crafts.compactMap { craft in
+            CraftTexture.image(craft, strip: true).map { (craft.theme, $0) }
+        })
+    }()
 
     private static let textures: [ModuleTheme: NSImage] = {
         let size = CGSize(width: 180, height: 38)
@@ -68,8 +73,9 @@ extension ModuleTheme {
                 textures[theme] = NSImage(contentsOf: url)
             }
         }
-        textures[.riso] = CraftTexture.image(.riso)
-        textures[.departures] = CraftTexture.image(.departures)
+        for craft in [ThemeCraft.riso, .departures, .aqua, .classic, .workbench, .pocket] {
+            textures[craft.theme] = CraftTexture.image(craft)
+        }
         return textures
     }()
 }

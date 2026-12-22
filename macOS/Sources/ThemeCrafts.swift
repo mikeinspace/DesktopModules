@@ -2,10 +2,10 @@ import AppKit
 import EventKit
 import SwiftUI
 
-/// Riso and Departures redraw a few cards as well as recoloring them. Views read
+/// These themes redraw a few cards as well as recoloring them. Views read
 /// the craft from the environment; every other theme leaves it nil.
 enum ThemeCraft {
-    case riso, departures
+    case riso, departures, aqua, classic, workbench, pocket
 
     static let pink: UInt32 = 0xff5c80
     static let teal: UInt32 = 0x0c8d97
@@ -14,13 +14,45 @@ enum ThemeCraft {
     static let signal: UInt32 = 0xffcb2e
 
     /// Opaque card stock keeps text clear of the material behind it.
-    var card: Color { CardArtwork.color(self == .riso ? 0xfbf8ef : 0x0f1012) }
-    var ink: Color { CardArtwork.color(self == .riso ? Self.navy : Self.cream) }
+    var card: Color {
+        let hex: UInt32 = switch self {
+        case .riso: 0xfbf8ef
+        case .departures: 0x0f1012
+        case .aqua, .classic: 0xffffff
+        case .workbench: Self.amigaBlue
+        case .pocket: Self.lcd
+        }
+        return CardArtwork.color(hex)
+    }
+    var ink: Color {
+        let hex: UInt32 = switch self {
+        case .riso: Self.navy
+        case .departures: Self.cream
+        case .aqua: 0x1b1f24
+        case .classic: 0x000000
+        case .workbench: 0xffffff
+        case .pocket: Self.lcdDark
+        }
+        return CardArtwork.color(hex)
+    }
     var footer: Color {
-        self == .riso ? CardArtwork.color(0xf6f1e5).opacity(0.95) : CardArtwork.color(0x17181b).opacity(0.80)
+        switch self {
+        case .riso: CardArtwork.color(0xf6f1e5).opacity(0.95)
+        case .departures: CardArtwork.color(0x17181b).opacity(0.80)
+        case .classic: CardArtwork.color(0xdedede)
+        case .aqua, .workbench, .pocket: .clear
+        }
     }
     var headerFont: Font {
-        self == .riso ? .custom("Futura-Bold", fixedSize: 13) : .system(size: 13, weight: .semibold)
+        if isPixel { return PixelFont.font(13, bold: true) }
+        return self == .riso ? .custom("Futura-Bold", fixedSize: 13) : .system(size: 13, weight: .semibold)
+    }
+}
+
+extension View {
+    /// Ink for a themed surface, with a matching supporting color.
+    @ViewBuilder func craftInk(_ craft: ThemeCraft?, otherwise: Color? = nil) -> some View {
+        if let craft, craft.isRetro { foregroundStyle(craft.ink, craft.secondaryInk) } else { foregroundStyle(otherwise ?? craft?.ink ?? .primary) }
     }
 }
 
@@ -29,6 +61,10 @@ extension ModuleTheme {
         switch self {
         case .riso: .riso
         case .departures: .departures
+        case .aqua: .aqua
+        case .classic: .classic
+        case .workbench: .workbench
+        case .pocket: .pocket
         default: nil
         }
     }
@@ -76,12 +112,73 @@ enum CraftTexture {
         switch craft {
         case .riso: strip ? drawStrip(in: context) : drawPrint(in: context)
         case .departures: drawBoard(in: context)
+        case .aqua: strip ? drawGloss(in: context) : drawPinstripes(in: context)
+        case .classic: strip ? drawTitleBar(in: context) : drawDither(in: context)
+        case .workbench: if strip { drawDragBar(in: context) }
+        case .pocket: drawDotMatrix(in: context, rule: strip)
         }
         return context.makeImage().map { NSImage(cgImage: $0, size: CGSize(width: width, height: height)) }
     }
 
     private static func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
         ModuleBackground.Color(hex: hex).appKitColor.withAlphaComponent(alpha).cgColor
+    }
+
+    private static func fill(_ hex: UInt32, _ alpha: CGFloat = 1, _ rect: CGRect, in context: CGContext) {
+        context.setFillColor(color(hex, alpha))
+        context.fill(rect)
+    }
+
+    private static func row(_ y: CGFloat, _ height: CGFloat) -> CGRect { CGRect(x: 0, y: y, width: points.width, height: height) }
+
+    /// The visible part of a panel's title strip.
+    static let stripHeight = DividerTabs.height - 2
+
+    private static func drawPinstripes(in context: CGContext) {
+        for y in stride(from: CGFloat(0), to: points.height, by: 4) { fill(0x7d8ea3, 0.13, row(y, 2), in: context) }
+    }
+
+    private static func drawGloss(in context: CGContext) {
+        let half = stripHeight / 2
+        for (y, start, end) in [(CGFloat(0), UInt32(0xffffff), UInt32(0xdfe3e8)), (half, 0xd0d5dc, 0xf1f3f5)] {
+            guard let gradient = CGGradient(colorsSpace: nil, colors: [color(start), color(end)] as CFArray, locations: nil) else { continue }
+            context.saveGState()
+            context.clip(to: row(y, y == 0 ? half : points.height))
+            context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: y), end: CGPoint(x: 0, y: y + half), options: .drawsAfterEndLocation)
+            context.restoreGState()
+        }
+        fill(0xa3abb6, 1, row(stripHeight - 1, 1), in: context)
+    }
+
+    private static func drawTitleBar(in context: CGContext) {
+        fill(0xffffff, 1, CGRect(origin: .zero, size: points), in: context)
+        for y in stride(from: CGFloat(2), to: 8, by: 2) { fill(0x000000, 1, row(y, 1), in: context) }
+        fill(0x000000, 1, row(stripHeight - 1.5, 1.5), in: context)
+    }
+
+    private static func drawDither(in context: CGContext) {
+        context.setFillColor(color(0x000000, 0.42))
+        for y in stride(from: CGFloat(0), to: points.height, by: 2) {
+            for x in stride(from: y.truncatingRemainder(dividingBy: 4) == 0 ? CGFloat(0) : 2, to: points.width, by: 4) {
+                context.addRect(CGRect(x: x, y: y, width: 1, height: 1))
+            }
+        }
+        context.fillPath()
+    }
+
+    private static func drawDragBar(in context: CGContext) {
+        fill(0xffffff, 1, row(0, 2), in: context)
+        fill(0xffffff, 1, row(4, 2), in: context)
+        fill(0xffffff, 1, row(stripHeight - 2, 2), in: context)
+    }
+
+    /// The gaps between the cells of an unlit screen.
+    private static func drawDotMatrix(in context: CGContext, rule: Bool) {
+        for y in stride(from: CGFloat(0), to: points.height, by: 2) { fill(ThemeCraft.lcdDark, 0.055, row(y, 0.5), in: context) }
+        for x in stride(from: CGFloat(0), to: points.width, by: 2) {
+            fill(ThemeCraft.lcdDark, 0.055, CGRect(x: x, y: 0, width: 0.5, height: points.height), in: context)
+        }
+        if rule { fill(ThemeCraft.lcdDark, 1, row(stripHeight - 2, 2), in: context) }
     }
 
     private static func drawPrint(in context: CGContext) {

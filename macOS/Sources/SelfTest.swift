@@ -139,7 +139,7 @@ func runSelfTest() throws {
             precondition(island.accent == Color(nsColor: palette.accent))
         }
     }
-    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures] {
+    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures, .aqua] {
         var background = ModuleBackground()
         background.applyTheme(palette)
         let restored = try JSONDecoder().decode(ModuleBackground.self, from: JSONEncoder().encode(background))
@@ -149,7 +149,7 @@ func runSelfTest() throws {
         precondition(island.usesPanelStyle && island.accent != nil)
         precondition(island.scheme(system: .dark) == (palette.color.prefersLightText ? .dark : .light))
     }
-    // Riso and Departures: readable stock, fixed-scale materials and board rules.
+    // Themes with their own card artwork: readable stock, fixed-scale materials and board rules.
     func contrast(_ first: NSColor, _ second: NSColor) -> CGFloat {
         func luminance(_ color: NSColor) -> CGFloat {
             let rgb = color.usingColorSpace(.sRGB)!
@@ -159,8 +159,13 @@ func runSelfTest() throws {
         let pair = [luminance(first), luminance(second)].sorted()
         return (pair[1] + 0.05) / (pair[0] + 0.05)
     }
-    for palette in [ModuleTheme.riso, .departures] {
+    let crafted: [ModuleTheme] = [.riso, .departures, .aqua, .classic, .workbench, .pocket]
+    precondition(ModuleTheme.allCases.filter { $0.craft != nil } == crafted)
+    for palette in crafted {
         let craft = palette.craft!
+        precondition(craft.theme == palette && ModuleTheme(rawValue: palette.rawValue) == palette)
+        precondition(IslandTheme(rawValue: palette.rawValue)?.scheme(system: .dark) == (craft.isLight ? .light : .dark))
+        if craft.isRetro { precondition(craft.cardRadius != nil && contrast(palette.accent, palette.color.appKitColor) >= 4.5) }
         precondition(IslandTheme(rawValue: palette.rawValue)?.craft == craft && palette.usesSlabTexture)
         precondition(contrast(NSColor(craft.ink), NSColor(craft.card)) >= 7)
         precondition(contrast(palette.accent, NSColor(craft.card)) >= 4.5)
@@ -169,6 +174,22 @@ func runSelfTest() throws {
         }
     }
     precondition(ModuleTheme.riso.panelTexture !== ModuleTheme.riso.headerTexture)
+    // Saved layouts hold these names.
+    precondition(crafted.map(\.rawValue) == ["Riso", "Departures", "Aqua", "Classic", "Workbench", "Pocket"])
+    // The pixel typeface ships in the app and only appears at sizes that keep its pixels square.
+    for bold in [false, true] {
+        let font = PixelFont.appKit(13, bold: bold)
+        precondition(font.fontName == (bold ? "DesktopPixel-Bold" : "DesktopPixel-Regular") && font.pointSize == 15)
+        for scalar in "ABCXYZabcxyz0189°%$:–…\u{202f}".unicodeScalars { precondition(font.coveredCharacterSet.contains(scalar)) }
+    }
+    precondition(stride(from: CGFloat(8), through: 60, by: 1).allSatisfy {
+        (PixelFont.size(for: $0) * 2 / 10).truncatingRemainder(dividingBy: 1) == 0
+    })
+    precondition(PixelArt.icons.values.allSatisfy { Set($0.map(\.count)).count == 1 })
+    for name in ["sun.max", "moon.stars", "cloud.sun", "cloud.moon", "cloud", "cloud.fog", "cloud.rain", "cloud.snow", "cloud.bolt.rain"] {
+        let art = PixelArt.weather(name)
+        precondition(art.count == 12 && art.allSatisfy { $0.count == 14 } && art.joined().contains { $0 != "." })
+    }
     precondition(ModuleTheme.walnut.craft == nil && ModuleTheme.walnut.panelTexture === ModuleTheme.walnut.headerTexture)
     precondition(CraftTexture.points.height.truncatingRemainder(dividingBy: 14) == 0)
     precondition(IslandDashboardModule.photos.keepsOwnArtwork && !IslandDashboardModule.weather.keepsOwnArtwork)
@@ -608,6 +629,10 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(ModuleCardSidebar.displayWidth(in: 204) == 204)
     precondition(ModuleCardSidebar.displayWidth(in: 425) == IslandWidth.medium.card)
     precondition(ModuleCardSidebar.displayWidth(in: 0) == 0)
+    precondition(ModuleScratchpad().width == IslandWidth.medium.card)
+    for (width, expected) in [(CGFloat(226), CGFloat(224)), (216, 224), (232, 224), (215, 215), (233, 233)] {
+        precondition(ScratchpadDivider.snapped(width, to: 224) == expected)
+    }
 
     // Card-only modules are ordinary desktop panels for layout and stack
     // purposes; file moves and searches must never treat them as destinations.

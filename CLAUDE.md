@@ -51,7 +51,9 @@ Paths below are relative to `macOS/Sources/`.
   - `StudioData.swift`: the Stock Watchlist, Unit Converter and System Monitor cards, plus the shared `StudioFeed` HTTP reader.
   - `PhotoCrop.swift`: resolution-independent crop positioning for Photo Frame.
   - `PhotoHoverArea.swift`: hover tracking for photo controls while the Island is not the key window.
-  - `ThemeCrafts.swift`: the Riso and Departures materials, card artwork and split flaps, plus the `themeCraft` environment value.
+  - `ThemeCrafts.swift`: the `ThemeCraft` themes and `themeCraft` environment value, their fixed-scale materials, and Riso and Departures card artwork and split flaps.
+  - `RetroThemes.swift`: Aqua, Classic, Workbench and Pocket title bars, buttons and progress, plus the pixel typeface and icons. Use `cardFont` for text in cards so pixel themes can substitute their typeface.
+  - `macOS/PixelFont.py`: draws the two `DesktopPixel` font files in `macOS/Resources/`; rerun it after changing a letter.
   - `SahurCard.swift`: the Tung Tung Tung Sahur card, its tap counter, sounds and video list.
   - `SahurPlayer.swift`: the floating TikTok player panel and its web embed.
   - `SelfTest.swift`: the `--self-test` suite, which uses temporary files and isolated preferences.

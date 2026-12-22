@@ -98,8 +98,9 @@ struct ModuleCardsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(card.rawValue).font(craft(for: card)?.headerFont ?? .system(size: 13, weight: .semibold, design: CardArtwork.headerDesign(card))).lineLimit(1)
+                                .foregroundStyle(craft(for: card)?.headerInk ?? headerInk(card)).layoutPriority(1)
                                 .accessibilityAddTraits(.isHeader)
-                            Spacer()
+                            CraftHeaderRule(craft: craft(for: card))
                             Menu {
                                 Button(standalone ? "Move Earlier" : "Move Up") { move(card, -1) }.disabled(index == 0)
                                 Button(standalone ? "Move Later" : "Move Down") { move(card, 1) }.disabled(index == cards.count - 1)
@@ -112,7 +113,7 @@ struct ModuleCardsView: View {
                             .menuStyle(.borderlessButton)
                             .menuIndicator(.hidden)
                             .fixedSize()
-                            .tint(headerInk(card).opacity(0.60))
+                            .tint((craft(for: card)?.headerInk ?? headerInk(card)).opacity(0.60))
                             .accessibilityLabel("\(card.rawValue) card options")
                         }
                         .padding(.horizontal, 4)
@@ -123,21 +124,23 @@ struct ModuleCardsView: View {
                     }
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .foregroundStyle(headerInk(card))
+                    .craftInk(craft(for: card), otherwise: headerInk(card))
                     .background { background(card) }
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .clipShape(RoundedRectangle(cornerRadius: radius(card)))
                     // The same lit edge as a card on the Island.
                     .overlay {
-                        RoundedRectangle(cornerRadius: 12)
-                            .strokeBorder(LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0.04)],
+                        if let craft = craft(for: card), craft.isRetro { CraftCardEdge(craft: craft, radius: radius(card)) }
+                        RoundedRectangle(cornerRadius: radius(card))
+                            .strokeBorder(LinearGradient(colors: craft(for: card)?.isRetro == true ? [.clear] : [.white.opacity(0.18), .white.opacity(0.04)],
                                                          startPoint: .top, endPoint: .bottom))
                             .allowsHitTesting(false)
                     }
                     .environment(\.themeCraft, craft(for: card))
-                    .environment(\.macAccent, craft(for: card).map(accent))
-                    .environment(\.islandAccent, craft(for: card).map(accent) ?? IslandColors.accent)
-                    .tint(craft(for: card).map(accent) ?? IslandColors.accent)
-                    .environment(\.colorScheme, craft(for: card) == .riso ? .light : .dark)
+                    .environment(\.macAccent, craft(for: card)?.accent)
+                    .environment(\.islandAccent, craft(for: card)?.accent ?? IslandColors.accent)
+                    .tint(craft(for: card)?.accent ?? IslandColors.accent)
+                    .environment(\.colorScheme, craft(for: card)?.isLight == true ? .light : .dark)
+                    .font(craft(for: card)?.isPixel == true ? PixelFont.font(13, bold: false) : nil)
                   }
                 }
             }
@@ -166,9 +169,7 @@ struct ModuleCardsView: View {
         return craft
     }
 
-    private func accent(_ craft: ThemeCraft) -> Color {
-        Color(nsColor: (craft == .riso ? ModuleTheme.riso : .departures).accent)
-    }
+    private func radius(_ card: ModuleCard) -> CGFloat { craft(for: card)?.cardRadius ?? 12 }
 
     private func headerInk(_ card: ModuleCard) -> Color {
         if let craft = craft(for: card) { return craft.ink }
@@ -182,7 +183,7 @@ struct ModuleCardsView: View {
 
     @ViewBuilder private func background(_ card: ModuleCard) -> some View {
         if let craft = craft(for: card) {
-            craft.card
+            craft.card.overlay(alignment: .top) { CraftHeaderBand(craft: craft).frame(height: craft.headerBand + 1) }
         } else if let theme = CardLayout.override(card), !theme.usesPanelStyle {
             ZStack {
                 IslandSurface(theme: theme, notch: false)

@@ -16,6 +16,7 @@ private func symbolImage(_ name: String, description: String? = nil) -> NSImage 
 // Keep its keyboard, tracking and accessibility behavior, drawing only the two faces.
 private final class ViewPicker: NSSegmentedControl {
     var accent = NSColor.controlAccentColor { didSet { needsDisplay = true } }
+    var labelFont = NSFont.systemFont(ofSize: 11, weight: .medium) { didSet { needsDisplay = true } }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -31,6 +32,12 @@ private final class ViewPicker: NSSegmentedControl {
                 accent.setFill()
                 NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6).fill()
                 ink = ModuleBackground.Color(accent)?.prefersLightText == true ? .white : .black
+            }
+            if let label = label(forSegment: index), !label.isEmpty {
+                let text = NSAttributedString(string: label, attributes: [.font: labelFont, .foregroundColor: ink])
+                let size = text.size()
+                text.draw(at: NSPoint(x: (rect.midX - size.width / 2).rounded(), y: (rect.midY - size.height / 2).rounded()))
+                continue
             }
             guard let image = image(forSegment: index)?.withSymbolConfiguration(.init(paletteColors: [ink])) else { continue }
             let origin = NSPoint(x: rect.midX - image.size.width / 2, y: rect.midY - image.size.height / 2)
@@ -664,8 +671,7 @@ private final class DropArea: NSView {
 
     private let scratchpad = ScratchpadView()
     private let sidebar = NSView()
-    private let sidebarMode = NSSegmentedControl(labels: ["Scratchpad", "Cards"], trackingMode: .selectOne,
-                                                  target: nil, action: nil)
+    private let sidebarMode = ViewPicker(labels: ["Scratchpad", "Cards"], trackingMode: .selectOne, target: nil, action: nil)
     private let cardsView = NSHostingView(rootView: ModuleCardsView(cards: [], move: { _, _ in }, remove: { _ in }))
     private let cardDropHighlight = CardDropHighlight()
     private let cardVideo = SahurPlayer()
@@ -675,6 +681,8 @@ private final class DropArea: NSView {
     private var sidebarOpen: Bool { module.isCardOnly || module.scratchpad?.isOpen == true }
     private let scratchpadButton = PanelButton()
     private let divider = ScratchpadDivider()
+    /// Where the pointer has dragged the sidebar, before snapping.
+    private var draggedWidth: CGFloat?
     private lazy var scratchpadWidth = sidebar.widthAnchor.constraint(equalToConstant: 226)
     private lazy var scratchpadHeight = sidebar.heightAnchor.constraint(equalToConstant: 128)
     private var scratchpadLayouts: [ScratchpadLayout: [NSLayoutConstraint]] = [:]
@@ -788,6 +796,7 @@ private final class DropArea: NSView {
             guard let self else { return }
             self.updateScratchpad { $0.note = note }
         }
+        divider.onBegin = { [weak self] in self?.draggedWidth = nil }
         divider.onResize = { [weak self] delta in self?.resizeScratchpad(by: delta) }
         count.font = .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
         count.textColor = .secondaryLabelColor
@@ -1246,6 +1255,28 @@ private final class DropArea: NSView {
         precondition(cardsView.isHidden && renderedCards == nil)
     }
 
+    /// Drags the real divider handler on an unshown panel.
+    func checkScratchpadSnap() {
+        precondition(!module.isCardOnly)
+        var frame = panel.frame
+        frame.size = CGSize(width: 720, height: 360)
+        panel.setFrame(frame, display: false)
+        updateScratchpad { $0.isOpen = true; $0.width = 300 }
+        updateCardSidebar { $0.showsCards = false }
+        updateScratchpadLayout(for: frame.size)
+        let cards = cardsWidth(in: frame.width)
+        precondition(activeScratchpadLayout == .beside && scratchpadWidth.constant == 300)
+        divider.onBegin?()
+        // Approach in small steps, hold at the Cards width, then pull free on the far side.
+        while scratchpadWidth.constant > cards { divider.onResize?(-2) }
+        precondition(scratchpadWidth.constant == cards && module.scratchpad?.width == cards)
+        for _ in 0..<5 { divider.onResize?(-2) }
+        precondition(scratchpadWidth.constant == cards)
+        for _ in 0..<10 { divider.onResize?(-2) }
+        precondition(scratchpadWidth.constant < cards - ScratchpadDivider.snapDistance)
+        precondition(sidebarMode.accent == viewPicker.accent)
+    }
+
     private func updateScratchpad(_ update: (inout ModuleScratchpad) -> Void) {
         var state = module.scratchpad ?? ModuleScratchpad()
         update(&state)
@@ -1477,8 +1508,8 @@ private final class DropArea: NSView {
         let size = size ?? panel.frame.size
         let layout: ScratchpadLayout = module.isCardOnly ? .cardsOnly :
             (!state.isOpen ? .closed : (size.width >= 445 ? .beside : (showingCards ? .cardsBelow : .below)))
-        scratchpadWidth.constant = showingCards ? ModuleCardSidebar.displayWidth(in: size.width - 20)
-            : clampedScratchpadWidth(state.width, frameWidth: size.width)
+        scratchpadWidth.constant = showingCards ? cardsWidth(in: size.width)
+            : ScratchpadDivider.snapped(clampedScratchpadWidth(state.width, frameWidth: size.width), to: cardsWidth(in: size.width))
         divider.allowsResize = !showingCards || layout != .beside
         scratchpadHeight.constant = clampedScratchpadHeight(state.height, frameHeight: size.height)
         updateCardContents(open: sidebarOpen)
@@ -1499,6 +1530,8 @@ private final class DropArea: NSView {
         scratchpadButton.setAccessibilityLabel(label)
     }
 
+    private func cardsWidth(in frameWidth: CGFloat) -> CGFloat { ModuleCardSidebar.displayWidth(in: frameWidth - 20) }
+
     private func clampedScratchpadWidth(_ width: CGFloat, frameWidth: CGFloat) -> CGFloat {
         min(max(width, 155), max(155, frameWidth - 198))
     }
@@ -1513,7 +1546,12 @@ private final class DropArea: NSView {
         switch activeScratchpadLayout {
         case .beside:
             guard !showingCards else { return }
-            let width = clampedScratchpadWidth(scratchpadWidth.constant + delta, frameWidth: panel.frame.width)
+            let dragged = (draggedWidth ?? scratchpadWidth.constant) + delta
+            draggedWidth = dragged
+            let cards = cardsWidth(in: panel.frame.width)
+            let width = ScratchpadDivider.snapped(clampedScratchpadWidth(dragged, frameWidth: panel.frame.width), to: cards)
+            guard width != scratchpadWidth.constant else { return }
+            if width == cards { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
             updateScratchpad { $0.width = width }
         case .below, .cardsBelow:
             let height = clampedScratchpadHeight(scratchpadHeight.constant + delta, frameHeight: panel.frame.height)
@@ -1708,6 +1746,7 @@ private final class DropArea: NSView {
         gridScroll.scrollerKnobStyle = style
         let secondary = theme?.textColor ?? .secondaryLabelColor
         title.textColor = ink
+        title.font = theme?.craft?.isPixel == true ? PixelFont.appKit(16, bold: true) : .systemFont(ofSize: 16, weight: .semibold)
         folderBar.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.09).cgColor
         folderBarLabels = []
         updateFolderBar()
@@ -1722,6 +1761,8 @@ private final class DropArea: NSView {
         dropArea.accent = theme?.accent ?? moduleColors[module.color % moduleColors.count]
         dropIcon.contentTintColor = dropArea.accent
         viewPicker.accent = module.background?.selectionAccent ?? .controlAccentColor
+        sidebarMode.accent = viewPicker.accent
+        sidebarMode.labelFont = theme?.craft?.isPixel == true ? PixelFont.appKit(11, bold: false) : .systemFont(ofSize: 11, weight: .medium)
         viewPicker.selectedSegment = usesListView ? 0 : 1
         headerIcon.contentTintColor = theme?.accent ?? ink
         more.contentTintColor = theme?.textColor

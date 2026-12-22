@@ -163,7 +163,7 @@ struct InternetCard: View {
         }
         .buttonStyle(.plain).fixedSize().disabled(testing || offline)
         .help("Measure an HTTPS request to Apple. Click again to retest.")
-      }.font(.system(size: 11, weight: .semibold, design: .rounded)).frame(height: 20)
+      }.cardFont(size: 11, weight: .semibold, design: .rounded).frame(height: 20)
       HStack(spacing: 6) {
         lane(true)
         lane(false)
@@ -194,11 +194,11 @@ struct InternetCard: View {
         Image(systemName: down ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
         Text(age > 0 ? "\(age)s ago" : label)
       }
-      .font(.system(size: 10, weight: .semibold, design: .rounded))
+      .cardFont(size: 10, weight: .semibold, design: .rounded)
       .foregroundStyle(tint).padding(.horizontal, 6)
       HStack(alignment: .firstTextBaseline, spacing: 3) {
-        Text(speed?.amount ?? "—").font(.system(size: 18, weight: .bold, design: .rounded))
-        Text(speed?.unit ?? "B/s").font(.system(size: 10, weight: .medium))
+        Text(speed?.amount ?? "—").cardFont(size: 18, weight: .bold, design: .rounded)
+        Text(speed?.unit ?? "B/s").cardFont(size: 10, weight: .medium)
           .foregroundStyle(.primary.opacity(0.8))
       }.lineLimit(1).minimumScaleFactor(0.75).monospacedDigit().padding(.horizontal, 6)
       GeometryReader { proxy in

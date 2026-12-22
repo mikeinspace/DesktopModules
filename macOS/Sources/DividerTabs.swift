@@ -7,7 +7,7 @@ private final class DividerTabButton: NSButton {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    init(title: String, ink: NSColor, selected: Bool, target: AnyObject, action: Selector) {
+    init(title: String, ink: NSColor, selected: Bool, pixel: Bool, target: AnyObject, action: Selector) {
         self.selected = selected
         super.init(frame: .zero)
         addTrackingArea(NSTrackingArea(rect:.zero,options:[.activeAlways,.mouseEnteredAndExited,.inVisibleRect],owner:self,userInfo:nil))
@@ -17,7 +17,7 @@ private final class DividerTabButton: NSButton {
         focusRingType = .exterior
         toolTip = title
         attributedTitle = NSAttributedString(string: title.replacingOccurrences(of: "\n", with: " "), attributes: [
-            .font: NSFont.systemFont(ofSize: 13, weight: selected ? .bold : .medium),
+            .font: pixel ? PixelFont.appKit(13, bold: selected) : NSFont.systemFont(ofSize: 13, weight: selected ? .bold : .medium),
             .foregroundColor: ink
         ])
         setAccessibilityLabel(selected ? "\(title), selected tab" : "\(title), tab")
@@ -258,7 +258,7 @@ final class DividerTabs: NSView {
         }
         buttons = tabs.enumerated().map { index, entry in
             let ink = entry.selected ? active : inactive
-            let button = DividerTabButton(title: entry.name, ink: ink, selected: entry.selected,
+            let button = DividerTabButton(title: entry.name, ink: ink, selected: entry.selected, pixel: theme?.craft?.isPixel == true,
                                           target: self, action: #selector(selectModule(_:)))
             if let icon = entry.image.flatMap({ NSImage(data:$0) }) ?? entry.symbol.flatMap({ NSImage(systemSymbolName:$0,accessibilityDescription:nil) }) {
                 if entry.image != nil {

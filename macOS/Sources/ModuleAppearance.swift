@@ -90,6 +90,10 @@ enum ModuleTheme: String, CaseIterable, Codable {
     case honey = "Honey"
     case riso = "Riso"
     case departures = "Departures"
+    case aqua = "Aqua"
+    case classic = "Classic"
+    case workbench = "Workbench"
+    case pocket = "Pocket"
     case macOS = "macOS"
     case macOSDark = "macOS Dark"
 
@@ -106,7 +110,20 @@ enum ModuleTheme: String, CaseIterable, Codable {
 
     var isMac: Bool { self == .macOS || self == .macOSDark }
 
-    var textColor: NSColor? { craft == .riso ? ModuleBackground.Color(hex: ThemeCraft.navy).appKitColor : craft == .departures ? ModuleBackground.Color(hex: ThemeCraft.cream).appKitColor : self == .walnut ? ModuleBackground.Color(hex: 0xffefd5).appKitColor : self == .vaporwave ? ModuleBackground.Color(hex: 0xc0ff60).appKitColor : nil }
+    var textColor: NSColor? {
+        let hex: UInt32? = switch self {
+        case .riso: ThemeCraft.navy
+        case .departures: ThemeCraft.cream
+        case .aqua: 0x1b1f24
+        case .classic: 0x000000
+        case .workbench: 0xffffff
+        case .pocket: ThemeCraft.lcdDark
+        case .walnut: 0xffefd5
+        case .vaporwave: 0xc0ff60
+        default: nil
+        }
+        return hex.map { ModuleBackground.Color(hex: $0).appKitColor }
+    }
 
     var accent: NSColor {
         if self == .macOS {
@@ -131,6 +148,10 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .honey: 0x895006
         case .riso: 0xc2214a
         case .departures: ThemeCraft.signal
+        case .aqua: 0x1f6ad0
+        case .classic: 0x000000
+        case .workbench: 0xffb04a
+        case .pocket: 0x204820
         case .macOS, .macOSDark: 0xD0D4D9
         }
         return ModuleBackground.Color(hex: hex).appKitColor
@@ -153,6 +174,10 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .honey: (0xfff7da, 0xfce9b0, 0x493719)
         case .riso: (0xfbf8ef, 0xefe7d5, ThemeCraft.navy)
         case .departures: (0x0f1012, 0x25272b, ThemeCraft.cream)
+        case .aqua: (0xffffff, 0xe6eaef, 0x1b1f24)
+        case .classic: (0xffffff, 0xffffff, 0x000000)
+        case .workbench: (0xffffff, 0xdbe6f2, ThemeCraft.amigaBlue)
+        case .pocket: (0xa9c832, 0x8bac0f, ThemeCraft.lcdDark)
         case .macOS: (0xf5f5f6, 0xf5f5f6, 0x17202b)
         case .macOSDark: (0x393647, 0x393647, 0xffffff)
         }
@@ -160,9 +185,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
 
     var style: ModuleBackground.Style {
         switch self {
-        case .vaporwave, .deepOcean, .terracotta, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures: .diagonalGradient
+        case .vaporwave, .deepOcean, .terracotta, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures, .aqua: .diagonalGradient
         case .matcha: .pinstripes
-        case .macOS, .macOSDark: .solid
+        case .macOS, .macOSDark, .classic, .workbench, .pocket: .solid
         }
     }
 
@@ -183,6 +208,10 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .honey: .init(hex: 0xffedbc)
         case .riso: .init(hex: 0xf6f1e5)
         case .departures: .init(hex: 0x2a2c30)
+        case .aqua: .init(hex: 0xf4f6f8)
+        case .classic: .init(hex: 0xe6e6e6)
+        case .workbench: .init(hex: ThemeCraft.amigaBlue)
+        case .pocket: .init(hex: ThemeCraft.lcd)
         case .macOSDark: .init(hex: 0x23213c)
         case .macOS: .init(hex: 0xeff0f1)
         }
@@ -204,7 +233,8 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .honey: [.init(hex: 0xeac373)]
         case .riso: [.init(hex: 0xe9e1cf)]
         case .departures: [.init(hex: 0x1b1c1f)]
-        case .matcha, .macOS, .macOSDark: []
+        case .aqua: [.init(hex: 0xdfe5ec)]
+        case .matcha, .macOS, .macOSDark, .classic, .workbench, .pocket: []
         }
     }
 
@@ -241,6 +271,26 @@ enum ModuleTheme: String, CaseIterable, Codable {
                     CGRect(x: 14, y: 3, width: 6, height: 9).fill()
                     base.setFill()
                     CGRect(x: 0, y: 7, width: bounds.width, height: 1).fill()
+                }
+                if craft == .aqua {
+                    NSGradient(colors: [.white, accent, .white])?.draw(in: NSBezierPath(ovalIn: CGRect(x: 7, y: 2, width: 11, height: 11)), angle: -90)
+                }
+            } else if let craft {
+                base.setFill()
+                bounds.fill()
+                if craft == .classic {
+                    NSColor.black.setFill()
+                    for y in stride(from: CGFloat(3), to: 13, by: 2) { CGRect(x: 3, y: y, width: 19, height: 1).fill() }
+                } else if craft == .workbench {
+                    NSColor.white.setFill()
+                    CGRect(x: 4, y: 3, width: 11, height: 9).fill()
+                    accent.setFill()
+                    CGRect(x: 11, y: 5, width: 10, height: 7).fill()
+                } else {
+                    for (x, ink) in [(CGFloat(4), ThemeCraft.lcdDark), (10, ThemeCraft.lcdMid), (16, ThemeCraft.lcdLight)] {
+                        ModuleBackground.Color(hex: ink).appKitColor.setFill()
+                        CGRect(x: x, y: 5, width: 5, height: 5).fill()
+                    }
                 }
             } else {
                 base.setFill()

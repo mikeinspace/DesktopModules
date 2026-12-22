@@ -8,10 +8,13 @@ These notes describe each version at the time it shipped. Settings and available
 
 - New **Riso** theme for the Island and desktop modules: two-ink print shapes, halftone screens, a misregistered calendar date and overprinted weather art. Text sits on plain paper cards.
 - New **Departures** theme: split-flap clocks, temperature and next event with a countdown. Flaps turn only when a character changes, and stay still with Reduce Motion or Island animations off.
-- Cards in desktop modules follow Riso and Departures. A card's own surface setting still takes priority. A layout that uses either theme can't be opened by earlier versions.
+- New **Aqua** theme: pinstripes, glossy title bars and gel buttons.
+- New **Classic**, **Workbench** and **Pocket** themes after early black-and-white, blue-and-orange and four-green screens. They share a pixel typeface and icons drawn for this app. Files keep their own icons, and file names stay in the system typeface.
+- Cards in desktop modules follow these six themes. A card's own surface setting still takes priority. A layout that uses any of them can't be opened by earlier versions.
 - Light themes: the Playback page, the date beside a camera notch, the Selfie Camera heading, weather clouds, and the green and red price colours are now readable.
 - The chosen accent is used throughout the Island, including playback progress and Bitcoin range controls.
 - Calendar events show a time for today, "Tomorrow", or the weekday instead of a full numeric date. Long lists fade at the edge.
+- The Scratchpad/Cards switch uses the module's theme colour. The Scratchpad stays resizable and snaps to the width of the Cards panel.
 - Forecast days, battery labels, Tray rows and Clipboard buttons line up. The Size column clears the scrollbar. Card menus in desktop modules match the Island, and small text on Walnut, Verde Alpi and Leather cards is easier to read.
 
 ## macOS 0.20.32
