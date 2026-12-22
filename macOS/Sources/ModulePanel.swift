@@ -2932,12 +2932,10 @@ private final class DropArea: NSView {
     private func updateAppearance(background: ModuleBackground, size: ModuleIconSize) {
         let savedBackground = background == ModuleBackground() ? nil : background
         let themeChanged = theme != background.theme
+        let colorChanged = module.background?.color != background.color
         if module.background != savedBackground {
             module.background = savedBackground
             surface.applyBackground(background)
-            if !themeChanged, theme == nil {
-                updateColumnColor()
-            }
         }
         if module.isCardOnly {
             applyTheme()
@@ -2951,6 +2949,17 @@ private final class DropArea: NSView {
             table.reloadData()
             if usesListView { selectItems(selection) }
             for case let thumbnail as ModuleThumbnail in grid.visibleItems() { thumbnail.applyTheme(theme, accent: module.background?.selectionAccent) }
+        }
+        if colorChanged && !themeChanged {
+            applyTheme()
+            let accent = module.background?.selectionAccent ?? .controlAccentColor
+            table.enumerateAvailableRowViews { row, _ in
+                (row as? FileRow)?.accent = accent
+                row.needsDisplay = true
+            }
+            for case let thumbnail as ModuleThumbnail in grid.visibleItems() {
+                thumbnail.applyTheme(theme, accent: module.background?.selectionAccent)
+            }
         }
         if size != module.iconSize {
             let selection = selectedItems

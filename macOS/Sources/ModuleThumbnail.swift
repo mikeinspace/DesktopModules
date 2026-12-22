@@ -56,8 +56,9 @@ final class ModuleSurface: NSView {
     }
 
     func applyBackground(_ settings: ModuleBackground) {
-        if background.imageData != settings.imageData {
-            photo.contents = settings.imageData.flatMap { NSBitmapImageRep(data: $0)?.cgImage }
+        if background.imageData != settings.imageData || background.sample != settings.sample {
+            if let sample = settings.sample { photo.contents = sample.image }
+            else { photo.contents = settings.imageData.flatMap { NSBitmapImageRep(data: $0)?.cgImage } }
         }
         background = settings
         let native = settings.theme?.isMac == true

@@ -4,6 +4,13 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Unreleased (macOS)
+
+- Eight background images now come with the app: Ridgeline, Dunes, Paper Cut, Marbled, Contours, Silk, Night Sky and Rainy Window. Choose **••• → Appearance… → Background style → Image** and click one. Each sets a matching background color, which you can change. Your earlier color and theme return when you choose another style or your own picture.
+- **Choose Image…** still uses a picture of your own. It stays beside the samples as **Your Image** until you remove it.
+- Changing a module's background color now updates its buttons, selection and scroll bars straight away.
+- Earlier versions show a plain background where a layout uses one of these images.
+
 ## macOS 0.20.36
 
 - In card-only modules with a textured theme, the space above the first card now matches the space beside it.
