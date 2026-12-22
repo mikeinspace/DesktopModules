@@ -14,6 +14,7 @@ These notes describe each version at the time it shipped. Settings and available
 - **Rubber Stamps** copies four pieces of text you use often. They are saved as plain text on this Mac.
 - **Kitchen Timer** winds up to 59 minutes and rings when no card is in view. It doesn't continue after the app quits.
 - The mixer and radio keep playing when the Island closes. Starting one stops the other. **Stop Sound Mixer and Radio** appears in the menu bar while either is on.
+- In modules with a textured theme, such as Walnut, the space below the title band now matches the space beside the content.
 
 ## macOS 0.20.34
 
