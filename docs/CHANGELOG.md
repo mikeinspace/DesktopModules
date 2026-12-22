@@ -4,6 +4,12 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Next macOS version
+
+- In card-only modules with a textured theme, the space above the first card now matches the space beside it.
+- The Scratchpad in a module's sidebar now sits as far below the **Scratchpad** and **Cards** switch as the cards do.
+- In textured themes, the first and last tabs keep their whole edge instead of losing the outer side.
+
 ## macOS 0.20.35
 
 - Six new cards for the Island and desktop modules. Existing layouts keep their cards, and earlier versions skip the new ones.

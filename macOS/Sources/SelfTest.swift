@@ -194,6 +194,7 @@ func runSelfTest() throws {
     precondition(CraftTexture.points.height.truncatingRemainder(dividingBy: 14) == 0)
     precondition(IslandDashboardModule.photos.keepsOwnArtwork && !IslandDashboardModule.weather.keepsOwnArtwork)
     testCardSurfaces()
+    testTabEdges()
     var boardCalendar = Calendar(identifier: .gregorian)
     boardCalendar.timeZone = TimeZone(identifier: "America/Toronto")!
     func boardDate(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
@@ -585,6 +586,22 @@ func runSelfTest() throws {
     precondition(days[6].id == "2026-12-16" && days[6].high == 2 && days[6].low == nil && days[6].code == nil)
 
     print("Passed layout, appearance, file actions, scratchpad storage, move undo, and Dynamic Island checks.")
+}
+
+/// The selected tab keeps its whole edge at both ends of the strip.
+private func testTabEdges() {
+    let strip = DividerTabs(frame: CGRect(x: 0, y: 0, width: 278, height: DividerTabs.height))
+    let ids = [UUID(), UUID()]
+    for (selected, edges) in [(0, [CGFloat(25), 137]), (1, [CGFloat(141), 253])] {
+        strip.show(ids.enumerated().map { index, id in
+            ModuleStackTab(id: id, name: "Tab", selected: index == selected, color: nil, theme: .walnut)
+        })
+        strip.needsLayout = true
+        strip.layoutSubtreeIfNeeded()
+        guard let opening = ModuleSurface.bandOpening(for: strip) else { preconditionFailure("No selected tab") }
+        for x in edges { precondition(opening.contains(CGPoint(x: x, y: 12))) }
+        precondition(!opening.contains(CGPoint(x: edges[0] - 2, y: 12)) && !opening.contains(CGPoint(x: edges[1] + 2, y: 12)))
+    }
 }
 
 /// Desktop cards follow the panel's theme by the Island's rules.

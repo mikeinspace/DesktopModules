@@ -101,6 +101,8 @@ final class ModuleCardSession: ObservableObject {
 }
 
 struct ModuleCardsView: View {
+    /// Space above and below the list, inside its scroll view.
+    static let listInset: CGFloat = 5
     var cards: [ModuleCard]
     let session: ModuleCardSession
     let move: (ModuleCard, Int) -> Void
@@ -143,7 +145,7 @@ struct ModuleCardsView: View {
                   }
                 }
             }
-            .padding(.vertical, 5)
+            .padding(.vertical, Self.listInset)
             .frame(maxWidth: .infinity)
         }
         .task(id: cards) {

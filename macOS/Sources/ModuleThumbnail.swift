@@ -77,6 +77,16 @@ final class ModuleSurface: NSView {
         needsDisplay = true
     }
 
+    /// Exposes the same tinted backing around the selected tab as along the bottom of the veneer.
+    /// The tab face itself still opens directly onto the toolbar.
+    static func bandOpening(for strip: DividerTabs) -> CGPath? {
+        guard let tab = strip.selectedOutline else { return nil }
+        let edge = tab.copy(strokingWithWidth: 2 * bandEdge, lineCap: .round, lineJoin: .round, miterLimit: 1)
+        // The first and last tabs touch the ends of the strip, so leave room for their edges.
+        let viewport = strip.tabViewport.boundingBox.insetBy(dx: -bandEdge, dy: 0)
+        return tab.union(edge).intersection(CGPath(rect: viewport, transform: nil))
+    }
+
     override var wantsUpdateLayer: Bool { true }
     override var isOpaque: Bool { false }
 
@@ -130,17 +140,13 @@ final class ModuleSurface: NSView {
             headerTexture.contents = nil
             headerTexture.backgroundColor = background.theme?.headerTexture.map { NSColor(patternImage: $0).cgColor }
         }
-        if background.theme?.usesSlabTexture == true, let tabStrip, let opening = tabStrip.selectedOutline {
+        if background.theme?.usesSlabTexture == true, let tabStrip, let opening = Self.bandOpening(for: tabStrip) {
             let origin = tabStrip.convert(.zero as CGPoint, to: self)
             let shift = CGAffineTransform(translationX: origin.x - headerTexture.frame.minX,
                                           y: origin.y - headerTexture.frame.minY)
             let mask = CGMutablePath()
             mask.addRect(headerTexture.bounds)
-            // Expose the same tinted backing around the tab as along the bottom
-            // of the veneer. The tab face itself still opens directly onto the toolbar.
-            let edge = opening.copy(strokingWithWidth: 2 * Self.bandEdge, lineCap: .round,
-                                    lineJoin: .round, miterLimit: 1)
-            mask.addPath(opening.union(edge).intersection(tabStrip.tabViewport), transform: shift)
+            mask.addPath(opening, transform: shift)
             veneerMask.frame = headerTexture.bounds
             veneerMask.fillRule = .evenOdd
             veneerMask.path = mask

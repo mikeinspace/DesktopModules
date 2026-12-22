@@ -1107,12 +1107,14 @@ private final class DropArea: NSView {
                 cardsView.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor)
             ])
         } else {
+            // The note starts level with the first card, which has the card list's own space above it.
+            let gap: CGFloat = 3
             NSLayoutConstraint.activate([
                 sidebarMode.topAnchor.constraint(equalTo: sidebar.topAnchor),
                 sidebarMode.heightAnchor.constraint(equalToConstant: 23),
-                scratchpad.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: 3),
+                scratchpad.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: gap + ModuleCardsView.listInset),
                 scratchpad.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
-                cardsView.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: 3),
+                cardsView.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: gap),
                 cardsView.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor)
             ])
         }
@@ -1304,7 +1306,8 @@ private final class DropArea: NSView {
             updateAppearance(background: background, size: module.iconSize)
             surface.layoutSubtreeIfNeeded()
             let gap = surface.bounds.maxY - ModuleSurface.bandHeight - moduleBody.frame.maxY
-            precondition(abs(gap - (next.panelTexture == nil ? 3 : moduleBody.frame.minX)) < 0.5)
+            let expected = next.panelTexture == nil ? 3 : moduleBody.frame.minX - ModuleCardsView.listInset
+            precondition(abs(gap - expected) < 0.5)
         }
         updateAppearance(background: original ?? ModuleBackground(), size: module.iconSize)
     }
@@ -1359,6 +1362,8 @@ private final class DropArea: NSView {
         updateScratchpadLayout(for: frame.size)
         let cards = cardsWidth(in: frame.width)
         precondition(activeScratchpadLayout == .beside && scratchpadWidth.constant == 300)
+        surface.layoutSubtreeIfNeeded()
+        precondition(abs(cardsView.frame.maxY - ModuleCardsView.listInset - scratchpad.frame.maxY) < 0.5)
         divider.onBegin?()
         // Approach in small steps, hold at the Cards width, then pull free on the far side.
         while scratchpadWidth.constant > cards { divider.onResize?(-2) }
@@ -1836,10 +1841,12 @@ private final class DropArea: NSView {
 
     /// Leaves the same space below a textured title band as beside the content.
     /// In a stack the band holds the tabs, and the toolbar already separates it from the content.
+    /// A card-only module counts the space its card list already has.
     private func updateBodyTop() {
         let belowBand = module.stack == nil && theme?.panelTexture != nil
+        let inset = Self.bodyInset - (module.isCardOnly ? ModuleCardsView.listInset : 0)
         bodyTop.constant = belowBand
-            ? ModuleSurface.bandHeight + Self.bodyInset - headerTop.constant - headerHeight.constant : 0
+            ? ModuleSurface.bandHeight + inset - headerTop.constant - headerHeight.constant : 0
     }
 
     private func applyTheme() {
