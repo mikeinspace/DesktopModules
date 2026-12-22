@@ -1177,6 +1177,11 @@ private struct IslandModuleView: View {
         }
     }
 
+    private func cardRadius(_ craft: ThemeCraft?) -> CGFloat {
+        if let radius = craft?.cardRadius { return radius }
+        return min(IslandDashboardModule.cardRadius, CGFloat(corner))
+    }
+
     private var playbackRadius: CGFloat { headerCraft(.playback)?.cardRadius ?? IslandDashboardModule.cardRadius }
 
     /// Lines up with the cards on Home, or sits just inside the sheet when there is one.
@@ -1186,7 +1191,7 @@ private struct IslandModuleView: View {
     @ViewBuilder private var pageSheet: some View {
         if let craft = theme.craft {
             // Rounder than a card, because its corners sit closer to the Island's edge.
-            let radius = craft.isPixel ? 12 : craft.cardRadius ?? min(IslandDashboardModule.cardRadius, corner)
+            let radius: CGFloat = craft.isPixel ? 12 : cardRadius(craft)
             RoundedRectangle(cornerRadius: radius).fill(craft.card)
                 .overlay { CraftCardEdge(craft: craft, radius: radius) }
                 .padding(.horizontal, state.dashboardHorizontalInset)
@@ -1253,15 +1258,15 @@ private struct IslandModuleView: View {
                 let dragging = cardDrag?.module == module
                 let previewIndex = preview.firstIndex(of: module) ?? index
                 let slot = dragging ? slots[index] : next[previewIndex]
-                let span = state.wide.contains(module) ? width + spacing : 0
+                let span: CGFloat = state.wide.contains(module) ? width + spacing : 0
                 let native = usesThemedSurface(module)
                 let cardScheme = (CardLayout.override(module) ?? theme).scheme(system: systemScheme)
                 let cardCraft = (CardLayout.override(module) ?? theme).craft
-                let radius = cardCraft?.cardRadius ?? min(IslandDashboardModule.cardRadius,corner)
+                let radius: CGFloat = cardRadius(cardCraft)
                 let hidePlaybackHeader = module == .playback && cassetteAtRest
-                let headerHeight = module == .photos || hidePlaybackHeader ? 0 : IslandDashboardModule.headerHeight
-                let lift = hovering == module && !dragging ? 0.14 : 0
-                let edge = native ? (cardScheme == .dark ? 0.20 : 0.68) : dragging ? 0.26 : 0.12
+                let headerHeight: CGFloat = module == .photos || hidePlaybackHeader ? 0 : IslandDashboardModule.headerHeight
+                let lift: Double = hovering == module && !dragging ? 0.14 : 0
+                let edge: Double = native ? (cardScheme == .dark ? 0.20 : 0.68) : dragging ? 0.26 : 0.12
                 cardStyle(module, dashboardCard(module)
                     .frame(height: height - headerHeight)
                     .padding(.top, headerHeight)
@@ -1277,14 +1282,7 @@ private struct IslandModuleView: View {
                             .accessibilityHidden(!visible)
                     })
                     .clipShape(RoundedRectangle(cornerRadius: radius))
-                    .overlay {
-                        if let cardCraft, cardCraft.isRetro { CraftCardEdge(craft: cardCraft, radius: radius) }
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: radius)
-                            .strokeBorder(LinearGradient(colors: cardCraft?.isRetro == true ? [.clear] : [.white.opacity(edge + lift), .white.opacity(0.04 + lift / 2)], startPoint: .top, endPoint: .bottom))
-                            .allowsHitTesting(false)
-                    }
+                    .overlay { CardEdge(craft: cardCraft, radius: radius, top: edge + lift, bottom: 0.04 + lift / 2) }
                     .onHover { inside in
                         if module == .playback && cassetteMode {
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {

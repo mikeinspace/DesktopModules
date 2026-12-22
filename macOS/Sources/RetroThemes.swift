@@ -250,6 +250,23 @@ struct CraftHeaderBand: View {
     }
 }
 
+/// The theme's own card border, or the lit edge other cards share.
+struct CardEdge: View {
+    let craft: ThemeCraft?
+    let radius: CGFloat
+    let top: Double
+    let bottom: Double
+
+    var body: some View {
+        if let craft, craft.isRetro {
+            CraftCardEdge(craft: craft, radius: radius)
+        } else {
+            let light = LinearGradient(colors: [.white.opacity(top), .white.opacity(bottom)], startPoint: .top, endPoint: .bottom)
+            RoundedRectangle(cornerRadius: radius).strokeBorder(light).allowsHitTesting(false)
+        }
+    }
+}
+
 struct CraftCardEdge: View {
     let craft: ThemeCraft
     let radius: CGFloat

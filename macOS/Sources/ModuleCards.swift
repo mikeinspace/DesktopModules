@@ -95,52 +95,7 @@ struct ModuleCardsView: View {
                     : [GridItem(.flexible(minimum: 0), spacing: 6, alignment: .top)],
                           alignment: .leading, spacing: standalone ? 8 : 6) {
                   ForEach(Array(cards.enumerated()), id: \.element) { index, card in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(card.rawValue).font(craft(for: card)?.headerFont ?? .system(size: 13, weight: .semibold, design: CardArtwork.headerDesign(card))).lineLimit(1)
-                                .foregroundStyle(craft(for: card)?.headerInk ?? headerInk(card)).layoutPriority(1)
-                                .accessibilityAddTraits(.isHeader)
-                            CraftHeaderRule(craft: craft(for: card))
-                            Menu {
-                                Button(standalone ? "Move Earlier" : "Move Up") { move(card, -1) }.disabled(index == 0)
-                                Button(standalone ? "Move Later" : "Move Down") { move(card, 1) }.disabled(index == cards.count - 1)
-                                Divider()
-                                Button("Remove Card") { remove(card) }
-                            } label: {
-                                Image(systemName: "chevron.down")
-                                    .font(.system(size: IslandDashboardModule.gripSize, weight: .semibold))
-                            }
-                            .menuStyle(.borderlessButton)
-                            .menuIndicator(.hidden)
-                            .fixedSize()
-                            .tint((craft(for: card)?.headerInk ?? headerInk(card)).opacity(0.60))
-                            .accessibilityLabel("\(card.rawValue) card options")
-                        }
-                        .padding(.horizontal, 4)
-                        TimelineView(.periodic(from: .now, by: 1)) { tick in
-                            SidebarCardContent(card: card, now: tick.date, playVideo: playVideo)
-                        }
-                        .frame(height: IslandDashboardModule.cardHeight - IslandDashboardModule.headerHeight)
-                    }
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .craftInk(craft(for: card), otherwise: headerInk(card))
-                    .background { background(card) }
-                    .clipShape(RoundedRectangle(cornerRadius: radius(card)))
-                    // The same lit edge as a card on the Island.
-                    .overlay {
-                        if let craft = craft(for: card), craft.isRetro { CraftCardEdge(craft: craft, radius: radius(card)) }
-                        RoundedRectangle(cornerRadius: radius(card))
-                            .strokeBorder(LinearGradient(colors: craft(for: card)?.isRetro == true ? [.clear] : [.white.opacity(0.18), .white.opacity(0.04)],
-                                                         startPoint: .top, endPoint: .bottom))
-                            .allowsHitTesting(false)
-                    }
-                    .environment(\.themeCraft, craft(for: card))
-                    .environment(\.macAccent, craft(for: card)?.accent)
-                    .environment(\.islandAccent, craft(for: card)?.accent ?? IslandColors.accent)
-                    .tint(craft(for: card)?.accent ?? IslandColors.accent)
-                    .environment(\.colorScheme, craft(for: card)?.isLight == true ? .light : .dark)
-                    .font(craft(for: card)?.isPixel == true ? PixelFont.font(13, bold: false) : nil)
+                    cardView(card, index: index)
                   }
                 }
             }
@@ -162,6 +117,66 @@ struct ModuleCardsView: View {
             }
         }
     }
+
+    // Split up so older compilers can type-check it.
+    private func cardView(_ card: ModuleCard, index: Int) -> some View {
+        let craft = craft(for: card)
+        let accent: Color = craft?.accent ?? IslandColors.accent
+        let scheme: ColorScheme = craft?.isLight == true ? .light : .dark
+        let font: Font? = craft?.isPixel == true ? PixelFont.font(13, bold: false) : nil
+        return cardBody(card, index: index)
+            .environment(\.themeCraft, craft)
+            .environment(\.macAccent, craft?.accent)
+            .environment(\.islandAccent, accent)
+            .tint(accent)
+            .environment(\.colorScheme, scheme)
+            .font(font)
+    }
+
+    private func cardBody(_ card: ModuleCard, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            cardHeader(card, index: index)
+            TimelineView(.periodic(from: .now, by: 1)) { tick in
+                SidebarCardContent(card: card, now: tick.date, playVideo: playVideo)
+            }
+            .frame(height: IslandDashboardModule.cardHeight - IslandDashboardModule.headerHeight)
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .craftInk(craft(for: card), otherwise: headerInk(card))
+        .background { background(card) }
+        .clipShape(RoundedRectangle(cornerRadius: radius(card)))
+        // The same lit edge as a card on the Island.
+        .overlay { CardEdge(craft: craft(for: card), radius: radius(card), top: 0.18, bottom: 0.04) }
+    }
+
+    private func cardHeader(_ card: ModuleCard, index: Int) -> some View {
+        let craft = craft(for: card)
+        let ink: Color = craft?.headerInk ?? headerInk(card)
+        let font: Font = craft?.headerFont ?? .system(size: 13, weight: .semibold, design: CardArtwork.headerDesign(card))
+        return HStack {
+            Text(card.rawValue).font(font).lineLimit(1)
+                .foregroundStyle(ink).layoutPriority(1)
+                .accessibilityAddTraits(.isHeader)
+            CraftHeaderRule(craft: craft)
+            Menu {
+                Button(standalone ? "Move Earlier" : "Move Up") { move(card, -1) }.disabled(index == 0)
+                Button(standalone ? "Move Later" : "Move Down") { move(card, 1) }.disabled(index == cards.count - 1)
+                Divider()
+                Button("Remove Card") { remove(card) }
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: IslandDashboardModule.gripSize, weight: .semibold))
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .tint(ink.opacity(0.60))
+            .accessibilityLabel("\(card.rawValue) card options")
+        }
+        .padding(.horizontal, 4)
+    }
+
     /// A card's own surface setting still wins over the panel's theme.
     private func craft(for card: ModuleCard) -> ThemeCraft? {
         if card.keepsOwnArtwork { return nil }
