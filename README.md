@@ -75,7 +75,7 @@ Choose **Add Dynamic Island** from the menu bar. Hover to expand it, click to pi
 ![Pine Island showing a song in progress, a seven-day Toronto forecast and charge levels for a MacBook, keyboard and mouse](docs/screenshots/macos-island.png)
 
 - **Arrange cards.** Drag a card by its grip. Use the chevron to swap it or choose **Hide this card**. Open **Settings → Cards** to restore cards, give a card two columns or change its theme. At least one card stays visible.
-- **Choose the size.** Under **Settings → Island**, set **Collapsed width** and **Expanded width** independently to Small, Medium or Large. Choose one to three rows. Swipe across Home or click the page dots to see more cards.
+- **Choose the size.** Under **Settings → Island**, set **Collapsed width** to Small, Medium or Large. The expanded Island always uses Medium width. Choose one to three rows. Swipe across Home or click the page dots to see more cards.
 - **Position the Island.** Under **Dynamic Island Settings → Display Mode**, choose **Automatic** to adapt to your display. Choose **Island** to float the dashboard or **Notch** to attach it to the top edge. On a MacBook with a fixed camera housing (macOS 0.20.32 or later), Notch mode wraps the chosen theme around the camera, while Island mode rests as a separate black pill beneath it and expands into your chosen theme.
 - **Set the theme.** Open **Settings → Appearance → Island theme**. Choose **macOS** to follow light and dark mode, **macOS Dark** to stay dark, or a palette such as Pine, shown above. You can give the Island and each desktop panel different themes.
 

@@ -36,6 +36,24 @@ Paths below are relative to `macOS/Sources/`.
 - **Card reuse:** `ModuleCard` aliases `IslandDashboardModule`; `ModuleCardSidebar` persists ordered distinct card IDs and sidebar choice. `DesktopCardReadings.shared` provides shared battery, playback, weather, Bitcoin and news readings. Separate local card interaction state from shared provider state. `IslandCardDragGrip` / `IslandCardDragView` own native card drag initiation and validate app-internal drag payloads.
 - **Visual system:** `ModuleAppearance.swift` (`ModuleTheme`, `ModuleBackground`); `ThemeTexture.swift` (`PremiumTextureGrid`), `MacTheme.swift`, `ThemeGallery.swift`, `CardArtwork.swift`, `StudioSettings.swift`. Keep theme data/rendering centralized. Resources live in `macOS/Resources/`; packaging must include them, notably `RarePepe/`, premium textures, IslandWeatherCloud, cassette and Sahur assets.
 - **Updates:** `PreviewUpdates.swift` parses public GitHub preview tags and eligible assets and handles safe manual-download offers. `main.swift` conditionally uses Sparkle for signed builds.
+- **Other source files:**
+  - `Model.swift`: file links, desktop modules, layout backups and `ModuleStorage`, which loads and saves layouts.
+  - `ModuleCards.swift`: the desktop card sidebar model, shared readings, card views and native card dragging.
+  - `IslandModule.swift`: the Island's theme and card enums, state, geometry, SwiftUI view, panel and controller.
+  - `IslandRest.swift`: the At Rest display styles, their compact content and the settings picker.
+  - `IslandPagination.swift`: the clickable page dots for Home card pages.
+  - `IslandLive.swift`: transient live notices (such as volume, downloads and sports scores), transfer progress and the system-audio meter.
+  - `IslandTray.swift`: the Tray page, dragging files out as copies, and safe file export with optional image conversion.
+  - `IslandClipboard.swift`: opt-in, in-memory clipboard history, app exclusions and the Clipboard page.
+  - `IslandSelfieCamera.swift`: camera capture, preview, countdown and saving photos to Downloads.
+  - `IslandWordClues.swift`: daily puzzles, saved progress and the view for the paused Word Clues card.
+  - `DeliveryUpdates.swift`: the EasyPost client for the paused Package Tracker card; its API key stays in memory.
+  - `StudioData.swift`: the Stock Watchlist, Unit Converter and System Monitor cards, plus the shared `StudioFeed` HTTP reader.
+  - `PhotoCrop.swift`: resolution-independent crop positioning for Photo Frame.
+  - `PhotoHoverArea.swift`: hover tracking for photo controls while the Island is not the key window.
+  - `SahurCard.swift`: the Tung Tung Tung Sahur card, its tap counter, sounds and video list.
+  - `SahurPlayer.swift`: the floating TikTok player panel and its web embed.
+  - `SelfTest.swift`: the `--self-test` suite, which uses temporary files and isolated preferences.
 
 ### Windows source map
 
@@ -44,6 +62,9 @@ Paths below are relative to `macOS/Sources/`.
 - `CardShelf.cs` and `CardDrag.cs` implement reusable panel cards and native drag/drop. `DesktopModules.Core/ModuleCards.cs` defines the six supported card IDs and normalization/add/reorder rules. The core library also holds `FileMoves.cs`, `FolderSearch.cs`, `ModuleItems.cs`, `ModuleStacks.cs`, `Layout.cs`, `Life.cs`, `PreviewUpdates.cs` (testable, UI-independent logic).
 - `PreviewUpdateChecker.cs` coordinates periodic/manual checks and the browser release offer. The core parser validates the architecture-specific installer.
 - Version in `windows/DesktopModules/DesktopModules.csproj`. Installer definition: `windows/Installer.iss` (Inno Setup, per-user installation in LocalAppData, no admin elevation required).
+- `windows/DesktopModules/Prompt.cs` provides the file search, text entry, module appearance and color picker dialogs.
+- `windows/DesktopModules/ModuleScroll.xaml` defines the shared scroll bar styles and the view-switch button template.
+- `windows/DesktopModules.Tests/Program.cs` runs the core library checks against a temporary folder.
 
 ### Persistence and safety invariants
 
