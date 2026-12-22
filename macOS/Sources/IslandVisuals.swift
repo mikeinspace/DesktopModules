@@ -193,55 +193,6 @@ struct TrafficStrip: View {
   var wrappedValue: Bool { reduced || !enabled }
 }
 
-struct GardenStrip: View {
-  let sample: Bool
-  @AppStorage(GardenProgress.key) private var data = Data()
-  @MotionPaused private var paused: Bool
-  var body: some View {
-    let garden = GardenProgress(data: data)
-    let growth = sample || garden.started == nil ? 3 : garden.growth
-    TimelineView(.animation(minimumInterval: 1 / 10, paused: paused)) { frame in
-      let t = paused ? 0 : frame.date.timeIntervalSinceReferenceDate
-      Canvas { c, s in
-        let palette: [Color] = [.pink, .yellow, .pink, .purple, .white, .orange, .cyan]
-        func pixel(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ color: Color) {
-          c.fill(
-            Path(CGRect(x: x.rounded(), y: y.rounded(), width: w, height: h)), with: .color(color))
-        }
-        let count = max(3, Int(s.width / 11))
-        for i in 0..<count {
-          let x = (Double(i) + 0.5) * s.width / Double(count)
-          let y = 23 - Double(growth * (3 + i * 7 % 4))
-          let sway = round(sin(t * 2 + Double(i)))
-          pixel(x, y, 2, 26 - y, .green)
-          pixel(x - 2, y + 2, 3, 2, .mint)
-          pixel(x + 1, y + 4, 3, 2, .green)
-          if growth >= 2 && i % 3 != 0 {
-            let flower = palette[
-              garden.seed > 0 && garden.seed < palette.count ? garden.seed : i % palette.count]
-            pixel(x + sway - 2, y - 1, 6, 2, flower)
-            pixel(x + sway, y - 3, 2, 6, flower)
-            pixel(x + sway, y - 1, 2, 2, .yellow)
-          }
-        }
-        for i in 0..<Int(s.width / 2) {
-          pixel(Double(i * 2), Double(25 - i % 2), 2, 2, i % 3 == 0 ? .green : .mint.opacity(0.5))
-        }
-        if sample || garden.decoration > 0 {
-          pixel(4, 21, 3, 5, .white)
-          pixel(2, 19, 7, 3, garden.decoration == 2 ? .yellow : .red)
-        }
-        let x = s.width * (0.5 + 0.37 * cos(t * 0.8))
-        let y = 4 + 2 * sin(t * 2)
-        pixel(x, y, 2, 3, .orange)
-        let d = 2 + round(sin(9 * t))
-        pixel(x - d, y - 1, 2, 2, .yellow)
-        pixel(x + d, y - 1, 2, 2, .yellow)
-      }
-    }
-  }
-}
-
 struct LifeStrip: View {
   @MotionPaused private var paused: Bool
   @State private var board = LifeBoard.make(.garden, columns: 44)

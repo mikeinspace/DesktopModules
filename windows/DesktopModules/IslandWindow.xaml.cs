@@ -21,8 +21,6 @@ internal sealed class IslandSettings
     public string City { get; set; } = "";
     public DateTimeOffset? Reminder { get; set; }
     public string ReminderText { get; set; } = "";
-    public int Growth { get; set; }
-    public DateOnly? Watered { get; set; }
     public bool SearchShortcut { get; set; }
     public bool Enabled { get; set; }
     public string Note { get; set; } = "";

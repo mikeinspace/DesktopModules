@@ -87,7 +87,7 @@ Under **Settings → Island → Live activity**, enable download notices to watc
 
 ### What goes on Home?
 
-Choose from 31 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
+Choose from 30 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
 
 | Group | Available cards |
 | --- | --- |
@@ -96,7 +96,7 @@ Choose from 31 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 | Mac and network | Battery, System Monitor, Internet Monitor |
 | Desk tools | Kitchen Timer, Rubber Stamps, Paint Chips |
 | Numbers | Calculator, Unit Converter, BTC Price, mempool.space, Stock Watchlist |
-| Games and simulations | Pixel Garden, Boiled Sweets, Blockfall, Game of Life, Tung Tung Tung Sahur, Rare Pepe of the Day |
+| Games and simulations | Boiled Sweets, Blockfall, Game of Life, Tung Tung Tung Sahur, Rare Pepe of the Day |
 
 **Battery** shows up to four devices when macOS reports their charge. **Internet Monitor** charts traffic across Wi-Fi and Ethernet, including local transfers. Hover over a graph to compare upload and download rates. The optional Wi-Fi name may require Location Services. Click **Latency** to time an HTTPS request to Apple.
 
@@ -109,7 +109,7 @@ Choose from 31 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 - **Navigation** — With the Island focused, use the arrow keys for pages and ⌘1 through ⌘4 for Home, Tray, Clipboard and Selfie Camera. Enable the optional ⌥⌘I shortcut in Settings.
 - **At Rest** — Choose a clock, calendar, local weather, BTC ticker or battery display. Playback, Focus and file drops can temporarily take its place.
 - **mempool.space** — The card shows projected block medians, the latest mined block and recommended Bitcoin fees in sat/vB. Click a block to open it. The At Rest display shows the next projected median and briefly shows the height when it detects a new block. Both views share a one-minute refresh while visible.
-- **Visualizations** — Choose Daylight, Network Traffic, Pixel Garden, Moon Phase, Audio Spectrum, Oscilloscope, Game of Life or Retro LED Ticker under **At Rest**. With rotation enabled, check the displays to include. Daylight estimates sunrise and sunset for your Weather city. Moon Phase shows approximate illumination. Network Traffic shows downloads in mint and uploads in violet. The ticker scrolls the time, available temperature and BTC price in CAD.
+- **Visualizations** — Choose Daylight, Network Traffic, Moon Phase, Audio Spectrum, Oscilloscope, Game of Life or Retro LED Ticker under **At Rest**. With rotation enabled, check the displays to include. Daylight estimates sunrise and sunset for your Weather city. Moon Phase shows approximate illumination. Network Traffic shows downloads in mint and uploads in violet. The ticker scrolls the time, available temperature and BTC price in CAD.
 - **Audio displays** — Spectrum and Oscilloscope also appear alongside playing tracks. They use the system audio recording permission and process sound locally. Enable motion for live animation.
 - **Playback** — Allow Automation access to control Music, Spotify or VLC. Click the cassette icon in the card header to switch between artwork and a tape label with moving reels. In cassette mode, hover to reveal the controls. Drag the progress knob to seek. Swipe on the compact Island to skip tracks.
 - **Sound Mixer** — Choose Dusk, Strut or Drift, press Play and mix its four stems with the faders. It keeps playing when the Island closes. Stop it from the card or the menu bar.
@@ -126,9 +126,8 @@ Choose from 31 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 
 ### Games and simulations
 
-![Pixel Garden in bloom, a running Blockfall game and the Game of Life grid](docs/screenshots/macos-games.png)
+![A round of Boiled Sweets, a running Blockfall game and the Game of Life grid](docs/screenshots/macos-games.png)
 
-- **Pixel Garden** — Water once a day and harvest after three watering days. Missed days keep your progress. Click the landscape to choose seeds and decorations.
 - **Boiled Sweets** — Drag a sweet, or click it and then a neighbor, to line up three or more. Each round has 20 moves, and chain reactions score more.
 - **Blockfall** — Drag to aim or use the arrow keys. Press Space to drop and P to pause. Fill a ten-cell strip to clear it.
 - **Game of Life** — Draw or erase cells, then press Play or advance a single generation. Reset returns to the starting pattern.
@@ -146,7 +145,7 @@ The Windows Island has three pages. Choose **Show Island** from the notification
 | --- | --- | --- |
 | Home | **Ctrl+1** | Check world clocks, write a note, start a focus timer or check memory usage, uptime and power status. |
 | Tray | **Ctrl+2** | Drop files and folders here, then drag them into Explorer to copy them. The originals stay in place. |
-| Tools | **Ctrl+3** | Control media, check the weather, set a reminder, manage clipboard history or play Game of Life and Pixel Garden. |
+| Tools | **Ctrl+3** | Control media, check the weather, set a reminder, manage clipboard history or play Game of Life. |
 
 Tools sends a city to Open-Meteo only when you click **Check weather**. Reminders run while the Island is open. The calendar sets the date for one local reminder. It does not connect to an online calendar.
 

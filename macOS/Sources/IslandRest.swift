@@ -10,7 +10,6 @@ enum IslandRestStyle: String, CaseIterable {
 
     case daylight = "Daylight"
     case network = "Network Traffic"
-    case garden = "Pixel Garden"
     case moon = "Moon Phase"
     case spectrum = "Audio Spectrum"
     case scope = "Oscilloscope"
@@ -75,7 +74,6 @@ struct IslandRestContent: View {
 
     var place: IslandWeather.Place?
     var sample = false
-    var hasLeadingReminder = false
     @ObservedObject var mempool = MempoolFeed.shared
     @Environment(\.themeCraft) private var craft
 
@@ -122,7 +120,7 @@ struct IslandRestContent: View {
         case .moon: return MoonReading(date).summary
         case .daylight: return time + ", " + (place?.name ?? "Choose a city on the Weather card")
         case .led: return ticker
-        case .garden, .life, .network, .scope, .spectrum: return time + ", " + style.rawValue
+        case .life, .network, .scope, .spectrum: return time + ", " + style.rawValue
         case .clock: return time
         case .calendar: return date.formatted(date: .complete, time: .shortened)
         case .weather:
@@ -155,7 +153,7 @@ struct IslandRestContent: View {
                 TrafficStrip(sample: sample, clock: time)
             case .moon:
                 MoonStrip(moon: MoonReading(date))
-            case .daylight, .garden, .life, .spectrum, .scope:
+            case .daylight, .life, .spectrum, .scope:
                 HStack(spacing: 8) {
                     Text(time).cardFont(size: 14, weight: .semibold).monospacedDigit().layoutPriority(1)
                     switch style {
@@ -163,7 +161,6 @@ struct IslandRestContent: View {
                         if let place {
                             DaylightStrip(sun: SolarArc(date: date, latitude: place.latitude, longitude: place.longitude))
                         } else { Text("Set city").cardFont(.caption, size: 10).foregroundStyle(.secondary) }
-                    case .garden: GardenStrip(sample: sample)
                     case .life: LifeStrip()
                     default: SoundStrip(style: style, sample: sample, playing: true, atRest: true)
                     }
@@ -239,7 +236,7 @@ struct IslandRestContent: View {
         .lineLimit(1).minimumScaleFactor(0.75)
         .foregroundStyle(.primary)
         .frame(maxWidth: style.visualization ? 208 : 172)
-        .padding(.horizontal, hasLeadingReminder ? 0 : (style == .mempool ? 18 : (style == .led ? 14 : (style.visualization ? 24 : 0)))).frame(height: 40)
+        .padding(.horizontal, style == .mempool ? 18 : (style == .led ? 14 : (style.visualization ? 24 : 0))).frame(height: 40)
         .accessibilityElement(children: .ignore).accessibilityLabel(summary)
     }
 

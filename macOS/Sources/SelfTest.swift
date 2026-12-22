@@ -606,7 +606,6 @@ private func testTabEdges() {
 
 /// Desktop cards follow the panel's theme by the Island's rules.
 private func testCardSurfaces() {
-    let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
     func desktop(_ card: IslandDashboardModule, _ panel: ModuleTheme?, _ custom: IslandTheme? = nil) -> CardSurface {
         CardSurface(card, panel: panel, custom: custom)
     }
@@ -624,15 +623,15 @@ private func testCardSurfaces() {
                 // Dynamic colors only compare once they are resolved.
                 var values = EnvironmentValues()
                 values.colorScheme = surface.scheme(system: system)
-                precondition(surface.headerInk(system: system, now: noon).resolve(in: values)
-                             == island.headerInk(system: system, now: noon).resolve(in: values))
+                precondition(surface.headerInk(system: system).resolve(in: values)
+                             == island.headerInk(system: system).resolve(in: values))
             }
         }
     }
     // Panel-style themes show through; the others keep the sky and colored battery readings.
     precondition([ModuleTheme.walnut, .pine, .honey, .macOS, .macOSDark].allSatisfy { desktop(.weather, $0).themed })
     precondition([ModuleTheme.vaporwave, .deepOcean].allSatisfy { !desktop(.weather, $0).themed && !desktop(.battery, $0).themed })
-    precondition(desktop(.battery, .vaporwave).headerInk(system: .light, now: noon) == IslandTheme.vaporwave.accent)
+    precondition(desktop(.battery, .vaporwave).headerInk(system: .light) == IslandTheme.vaporwave.accent)
     precondition(desktop(.weather, .macOS).scheme(system: .light) == .light && desktop(.weather, .macOS).scheme(system: .dark) == .dark)
     precondition(desktop(.weather, .macOSDark).scheme(system: .light) == .dark)
     precondition(desktop(.weather, .honey).edge(system: .dark) == 0.68 && desktop(.weather, .walnut).edge(system: .light) == 0.20)
@@ -640,8 +639,8 @@ private func testCardSurfaces() {
     for panel in [ModuleTheme.matcha, .terracotta, nil] {
         let surface = desktop(.weather, panel)
         precondition(surface.theme == .standard && !surface.themed && surface.macAccent == nil)
-        precondition(surface.scheme(system: .light) == .dark && surface.headerInk(system: .light, now: noon) == .white)
-        precondition(surface.background(weather: nil, now: noon) == IslandWeatherView.sky(nil))
+        precondition(surface.scheme(system: .light) == .dark && surface.headerInk(system: .light) == .white)
+        precondition(surface.background(weather: nil) == IslandWeatherView.sky(nil))
     }
     // A card's own surface wins in either direction, but never repaints full-bleed artwork.
     precondition(!desktop(.weather, .walnut, .vaporwave).themed && desktop(.weather, .vaporwave, .walnut).themed)
@@ -695,7 +694,7 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(decodedCards.cards == IslandDashboardModule.available)
     cards.insert(.wordClues)
     precondition(cards.cards == [.weather, .battery])
-    let staleCards = Data(#"{"cards":["Weather","Unknown Future Card","Weather","Word Clues","Battery"],"showsCards":true}"#.utf8)
+    let staleCards = Data(#"{"cards":["Weather","Unknown Future Card","Weather","Word Clues","Pixel Garden","Battery"],"showsCards":true}"#.utf8)
     let recoveredCards = try JSONDecoder().decode(ModuleCardSidebar.self, from: staleCards)
     precondition(recoveredCards.cards == [.weather, .battery] && recoveredCards.showsCards)
     let legacySidebar = try JSONDecoder().decode(ModuleCardSidebar.self, from: Data("{}".utf8))
@@ -1058,6 +1057,9 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(snapshot.block.id == blockID && snapshot.fees.fastestFee == 4)
     precondition((try? MempoolSnapshot(projected: projected, blocks: Data("[]".utf8), recommended: fees)) == nil)
     precondition(IslandDashboardModule.restored(from: ["mempool.space"]) == [.mempool])
+    // Pixel Garden was removed. Saved orders that name it keep their other cards.
+    precondition(IslandDashboardModule.restored(from: ["News", "Pixel Garden", "Battery"]) == [.news, .battery])
+    precondition(IslandRestStyle(rawValue: "Pixel Garden") == nil)
 
     precondition(IslandWidth.medium.compact == 210 && IslandWidth.medium.grid == 692)
     for width in IslandWidth.allCases {
@@ -1082,28 +1084,6 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     oscillator.advance()
     precondition(oscillator.live == [33, 0, 1])
     precondition(oscillator.resized(74).resized(34) == oscillator)
-    var garden = GardenProgress()
-    let noon = Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 7, hour: 12))!
-    func gardenDate(_ days: Int) -> Date { Calendar.current.date(byAdding: .day, value: days, to: noon)! }
-    precondition(garden.canWater(noon) && garden.day(noon) == 1)
-    garden.water(noon)
-    garden.water(noon.addingTimeInterval(3600))
-    garden.harvest()
-    precondition(garden.growth == 1 && garden.harvests == 0 && !garden.canWater(noon))
-    garden.water(gardenDate(1))
-    precondition(garden.day(gardenDate(9)) == 10 && garden.growth == 2)
-    garden.water(gardenDate(9))
-    precondition(garden.growth == 3 && !garden.canWater(gardenDate(10)))
-    garden.harvest()
-    precondition(garden.harvests == 1 && garden.seed == 1 && garden.decoration == 1)
-    precondition(garden.growth == 0 && !garden.canWater(gardenDate(9)))
-    let storedGarden = try JSONEncoder().encode(garden)
-    precondition(GardenProgress(data: storedGarden) == garden)
-    for cycle in 0..<6 {
-        for i in 0..<3 { garden.water(gardenDate(10 + cycle*3 + i)) }
-        garden.harvest()
-    }
-    precondition(garden.unlocked.count == 7 && garden.decoration == 2 && garden.harvests == 7)
     let life = LifeSession()
     life.load(.glider)
     let seed = life.board
@@ -1306,7 +1286,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==31 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==30 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -1398,7 +1378,7 @@ private func testIslandVisualizations() {
     precondition(checks == 3)
 
     let styles = IslandRestStyle.allCases.filter(\.visualization)
-    precondition(styles.count == 8)
+    precondition(styles.count == 7)
     precondition(styles.filter(\.usesAudio) == [.spectrum, .scope])
     for style in styles {
         precondition(!IslandRestContent.example(style).summary.isEmpty)

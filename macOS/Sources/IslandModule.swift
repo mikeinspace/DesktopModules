@@ -327,7 +327,6 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case photos = "Photo Frame"
     case internet = "Internet Monitor"
     case life = "Game of Life"
-    case garden = "Pixel Garden"
     case blockfall = "Blockfall"
     case sahur = "Tung Tung Tung Sahur"
     case rarePepe = "Rare Pepe of the Day"
@@ -443,13 +442,7 @@ final class IslandModuleState: ObservableObject {
             && !playing && !compactRetainsPlayback
     }
 
-    func gardenReminder(_ data:Data) -> Bool {
-        guard dashboardSelection.contains(.garden), !data.isEmpty else { return false }
-        let garden = GardenProgress(data:data)
-        return garden.started != nil && garden.reminders && garden.canWater(now)
-    }
-
-    func compactWidth(track: IslandPlayback.Track?, notice: LiveNotice?, gardenData:Data = Data()) -> CGFloat {
+    func compactWidth(track: IslandPlayback.Track?, notice: LiveNotice?) -> CGFloat {
         let base = collapsedWidth.compact
         let text: String
         let padding: CGFloat
@@ -468,8 +461,7 @@ final class IslandModuleState: ObservableObject {
             text = track.compactTitle
             padding = 104
         } else {
-            // Keep at least 156 points for the centred content between the two gutters.
-            return gardenReminder(gardenData) ? max(base, 232) : base
+            return base
         }
         let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
         let measured = (String(text.prefix(80)) as NSString).size(withAttributes: [.font: font]).width
@@ -857,7 +849,6 @@ private struct IslandModuleView: View {
     private var surfaceScheme: ColorScheme {
         detachedCameraRest ? .dark : theme.scheme(system: systemScheme)
     }
-    @AppStorage(GardenProgress.key) private var gardenData = Data()
     @State private var compactHovered=false
     private var highlight: Color { theme.accent ?? IslandOptions.color(accentName) }
     let paste: (IslandClipboard.Clip) -> Bool
@@ -958,7 +949,7 @@ private struct IslandModuleView: View {
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: compactHovered)
-        .onChange(of: state.compactWidth(track: playback.track, notice: live.notice, gardenData:gardenData)) {
+        .onChange(of: state.compactWidth(track: playback.track, notice: live.notice)) {
             if !state.expanded { compactWidthChanged() }
         }
     }
@@ -1016,7 +1007,6 @@ private struct IslandModuleView: View {
         let drop = state.dropTargeted || state.dropConfirmation != nil
         let focus = state.finished || state.end != nil
         let showingTrack = showsCompactTrack && !drop && !focus
-        let sprout = state.gardenReminder(gardenData)
         let style = StudioSettings.rotated(restStyle, at: state.now)
         // White reads beside the camera only while the surface around it is dark.
         let besideCamera = state.cameraHousingWidth > 0 && surfaceScheme == .dark
@@ -1024,7 +1014,7 @@ private struct IslandModuleView: View {
         let idle = IslandRestContent(style: style, date: state.now, weather: weather.forecast?.current,
                                      city: weather.place?.name, weatherStale: weather.unavailable,
                                      quote: bitcoin.tickerQuote, quoteStale: bitcoin.tickerStale,
-                                     batteries: state.batteries, accent: idleAccent, place: weather.place, hasLeadingReminder:sprout)
+                                     batteries: state.batteries, accent: idleAccent, place: weather.place)
         return Button(action: openCompact) {
             Group {
                 if let notice=live.notice, !drop {
@@ -1045,18 +1035,8 @@ private struct IslandModuleView: View {
                     .padding(.horizontal, 19)
                 } else if !drop && !focus {
                     idle
-                        .padding(.horizontal, sprout ? 38 : (state.collapsedWidth == .small && !style.visualization && style != .mempool ? 12 : 0))
+                        .padding(.horizontal, state.collapsedWidth == .small && !style.visualization && style != .mempool ? 12 : 0)
                         .frame(maxWidth:.infinity)
-                        .overlay(alignment:.leading) {
-                            if sprout {
-                                Image(systemName:"leaf.fill")
-                                    .font(.system(size:13,weight:.medium))
-                                    .foregroundStyle(.mint)
-                                    .frame(width:18,height:40)
-                                    .padding(.leading,17)
-                                    .allowsHitTesting(false)
-                            }
-                        }
                 } else {
                     Text(headline).lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()
                         .padding(.horizontal, drop || focus ? 49 : 16)
@@ -1086,7 +1066,7 @@ private struct IslandModuleView: View {
         .font(.system(size: 13, weight: .semibold))
         .accessibilityLabel(drop ? "Open Tray" : focus ? "Open Focus controls" :
                             "Expand Dynamic Island")
-        .accessibilityValue(live.notice?.text ?? (drop || focus || showingTrack ? headline : idle.summary + (sprout ? ", Pixel Garden ready to water" : "")))
+        .accessibilityValue(live.notice?.text ?? (drop || focus || showingTrack ? headline : idle.summary))
         .overlay(alignment: .leading) {
             if !drop, let url = live.notice?.meeting {
                 HStack {
@@ -1209,7 +1189,7 @@ private struct IslandModuleView: View {
     private func cardStyle<Content: View>(_ module: IslandDashboardModule, _ content: Content) -> some View {
         let surface = cardRules(module)
         let craft: ThemeCraft? = surface.craft
-        let accent: Color = surface.accent(system: systemScheme, now: state.now, highlight: highlight)
+        let accent: Color = surface.accent(system: systemScheme, highlight: highlight)
         return content
             .tint(accent)
             .environment(\.colorScheme, surface.scheme(system: systemScheme))
@@ -1222,7 +1202,7 @@ private struct IslandModuleView: View {
 
     private func cardSurface(_ module: IslandDashboardModule) -> some View {
         let surface = cardRules(module)
-        let background: Color = surface.background(weather: weather.forecast?.current, now: state.now)
+        let background: Color = surface.background(weather: weather.forecast?.current)
         return CardSurfaceFill(surface: surface, system: systemScheme, background: background, playback: playback)
             .opacity(CardArtwork.stationery(module) ? 0.85 + glass * 0.15 : glass)
     }
@@ -1308,7 +1288,7 @@ private struct IslandModuleView: View {
     private func headerCraft(_ module: IslandDashboardModule) -> ThemeCraft? { cardRules(module).craft }
 
     private func headerInk(_ module: IslandDashboardModule) -> Color {
-        cardRules(module).headerInk(system: systemScheme, now: state.now)
+        cardRules(module).headerInk(system: systemScheme)
     }
 
     private func cardHeader(_ module: IslandDashboardModule, index: Int) -> some View {
@@ -1506,10 +1486,6 @@ private struct IslandModuleView: View {
         case .paintChips: PaintChipsCard(wide: state.wide.contains(.paintChips), interaction: interactionChanged)
         case .rubberStamps: RubberStampsCard(interaction: interactionChanged)
         case .kitchenTimer: KitchenTimerCard(now: state.now, interaction: interactionChanged)
-        case .garden:
-            PixelGardenCard(now: state.now, code: weather.unavailable ? 0 : (weather.forecast?.current.code ?? 0),
-                southern: (weather.place?.latitude ?? 0) < 0, animate: !reduceMotion && state.presented,
-                interaction: interactionChanged)
         case .life:
             LifeCard(session: state.life, wide: state.wide.contains(.life))
         case .wordClues:
@@ -2332,8 +2308,7 @@ final class IslandModuleController: NSObject {
         let cardsWidth = state.dashboardContentWidth
         let cardsHeight = state.dashboardContentHeight + IslandDashboardModule.footerHeight
         let notchGutters = state.notch ? 2 * IslandPlacement.expandedNotchGutter : 0
-        let compactWidth = state.compactWidth(track: playback.track, notice: IslandLive.shared.notice,
-            gardenData:UserDefaults.standard.data(forKey:GardenProgress.key) ?? Data())
+        let compactWidth = state.compactWidth(track: playback.track, notice: IslandLive.shared.notice)
         let width = state.expanded ? max(465, cardsWidth) + notchGutters :
             IslandPlacement.compactWidth(preferred: state.collapsedWidth, content: compactWidth,
                 cameraWidth: display.cameraHousingWidth, notch: notch)
@@ -2410,10 +2385,10 @@ final class IslandModuleController: NSObject {
                 case .bitcoin: bitcoin.refreshTicker()
                 case .battery: updateBattery(idle: true)
                 case .led: weather.refresh(); bitcoin.refreshTicker()
-                case .clock, .calendar, .garden, .network, .life, .moon, .scope, .spectrum, .daylight, .mempool: break
+                case .clock, .calendar, .network, .life, .moon, .scope, .spectrum, .daylight, .mempool: break
                 }
             } else if state.expanded && state.page == .status {
-                if state.dashboardModules.contains(.weather) || state.dashboardModules.contains(.garden) { weather.refresh() }
+                if state.dashboardModules.contains(.weather) { weather.refresh() }
                 if state.dashboardModules.contains(.bitcoin) { bitcoin.refresh() }
                 if state.dashboardModules.contains(.news) { news.refresh() }
                 updateBattery()

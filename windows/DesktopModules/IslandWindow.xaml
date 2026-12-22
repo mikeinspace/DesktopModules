@@ -148,8 +148,6 @@
                                     <Button Content="Clear" Click="ClearHistory"/>
                                 </WrapPanel>
                                 <ListBox x:Name="Clips" MaxHeight="95" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Recent clipboard text"/>
-                                <TextBlock Text="Pixel Garden" Margin="0,10,0,4" FontWeight="Bold" Foreground="{DynamicResource Heading}"/>
-                                <WrapPanel><Button x:Name="Water" Click="WaterPlant"/><TextBlock x:Name="Garden" VerticalAlignment="Center"/></WrapPanel>
                                 <TextBlock x:Name="LifeGrip" Text="⠿  Game of Life" Margin="0,10,0,4" FontWeight="Bold" Foreground="{DynamicResource Heading}"/>
                                 <UniformGrid x:Name="LifeBoard" Rows="8" Columns="16" Width="320" Height="160"/>
                                 <WrapPanel Margin="0,5,0,2">

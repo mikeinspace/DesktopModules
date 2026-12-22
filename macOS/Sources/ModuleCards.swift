@@ -206,8 +206,6 @@ struct ModuleCardsView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var playbackHovered = false
     @State private var playbackInteraction = false
-    /// Moves only with the garden's time of day, which colors its card.
-    @State private var gardenTime = Date()
 
     /// As on the Island, the cassette fills the card until the pointer reaches it.
     private var cassetteAtRest: Bool {
@@ -264,10 +262,7 @@ struct ModuleCardsView: View {
     private func refreshReadings() async {
         guard !cards.isEmpty else { return }
         while !Task.isCancelled {
-            if cards.contains(.weather) || cards.contains(.garden) { readings.weather.refresh() }
-            if cards.contains(.garden), GardenProgress.phase(Date()) != GardenProgress.phase(gardenTime) {
-                gardenTime = Date()
-            }
+            if cards.contains(.weather) { readings.weather.refresh() }
             if cards.contains(.bitcoin) { readings.bitcoin.refresh() }
             if cards.contains(.news) { readings.news.refresh() }
             if cards.contains(.playback) {
@@ -285,7 +280,7 @@ struct ModuleCardsView: View {
         let craft: ThemeCraft? = surface.craft
         let highlight: Color = surface.theme.accent ?? IslandColors.accent
         let accent: Color = keepsCraftArtwork(card) ? highlight
-            : surface.accent(system: readings.systemScheme, now: gardenTime, highlight: highlight)
+            : surface.accent(system: readings.systemScheme, highlight: highlight)
         let scheme: ColorScheme = surface.scheme(system: readings.systemScheme)
         let font: Font? = craft?.isPixel == true ? PixelFont.font(13, bold: false) : nil
         return cardBody(card, index: index)
@@ -404,7 +399,7 @@ struct ModuleCardsView: View {
 
     private func headerInk(_ card: ModuleCard) -> Color {
         if keepsCraftArtwork(card) { return CardArtwork.ink(card) ?? .white }
-        return surface(card).headerInk(system: readings.systemScheme, now: gardenTime)
+        return surface(card).headerInk(system: readings.systemScheme)
     }
 
     @ViewBuilder private func background(_ card: ModuleCard) -> some View {
@@ -414,7 +409,7 @@ struct ModuleCardsView: View {
         } else if keepsCraftArtwork(card) {
             CardArtwork.surface(card, fallback: Color(white: 0.16))
         } else {
-            let color: Color = surface.background(weather: weather.forecast?.current, now: gardenTime)
+            let color: Color = surface.background(weather: weather.forecast?.current)
             CardSurfaceFill(surface: surface, system: readings.systemScheme, background: color, playback: readings.playback)
                 .background {
                     // The panel behind may not suit a macOS surface chosen for one card.
@@ -434,8 +429,6 @@ private struct SidebarCardContent: View {
     let playVideo: (String) -> Void
     let focusGame: () -> Void
     @ObservedObject private var readings = DesktopCardReadings.shared
-    @Environment(\.accessibilityReduceMotion) private var reducedMotion
-    @AppStorage("IslandMotion") private var motion = true
     @State private var photoHovered = false
 
     private func activate() { NSApp.activate() }
@@ -474,10 +467,6 @@ private struct SidebarCardContent: View {
                     activate()
                     focusGame()
                 })
-            case .garden:
-                PixelGardenCard(now: now, code: readings.weather.unavailable ? 0 : (readings.weather.forecast?.current.code ?? 0),
-                               southern: (readings.weather.place?.latitude ?? 0) < 0,
-                               animate: motion && !reducedMotion, interaction: { _ in })
             case .life: LifeCard(session: session.life, wide: false)
             case .sweets: BoiledSweetsCard(session: session.sweets, wide: false)
             case .mixer: SoundMixerCard()

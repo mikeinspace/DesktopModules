@@ -51,9 +51,7 @@ internal partial class IslandWindow
             }
         }
         window.StepLife(window,new RoutedEventArgs());
-        window.WaterPlant(window,new RoutedEventArgs());
-        window.WaterPlant(window,new RoutedEventArgs());
-        if (settings.Growth != 1 || window._capture) throw new InvalidOperationException("Wrong garden or clipboard state");
+        if (window._capture) throw new InvalidOperationException("Wrong clipboard state");
         window.Close();
     }
 
@@ -65,7 +63,6 @@ internal partial class IslandWindow
         ReminderTime.Text = next.ToString("HH:mm",CultureInfo.InvariantCulture);
         ReminderText.Text = _settings.ReminderText;
         ReminderStatus.Text = _settings.Reminder is null ? "Use 24-hour time. Keep the Island running." : $"Due {next:g}";
-        UpdateGarden();
         for (int i = 0; i < _cells.Length; i++)
         {
             int index = i;
@@ -135,11 +132,7 @@ internal partial class IslandWindow
             ClearReminder(this,new RoutedEventArgs());
             MessageBox.Show(this,string.IsNullOrEmpty(text) ? "Reminder due" : text,"Desktop Modules reminder");
         }
-        if (_tools && _expanded)
-        {
-            if (_playing) StepLife(this,new RoutedEventArgs());
-            UpdateGarden();
-        }
+        if (_tools && _expanded && _playing) StepLife(this,new RoutedEventArgs());
         if (!_capture || _clipSequence == GetClipboardSequenceNumber()) return;
         try
         {
@@ -176,28 +169,6 @@ internal partial class IslandWindow
         if (Clips.SelectedItem is not string value) return;
         try { Clipboard.SetText(value); _clipSequence = GetClipboardSequenceNumber(); }
         catch (ExternalException) { MessageBox.Show(this,"The clipboard is busy."); }
-    }
-
-    private void UpdateGarden()
-    {
-        int stage = Math.Clamp(_settings.Growth,0,3);
-        Garden.Text = new[] { "●  Seed", "🌱  Sprout", "🌿  Growing", "🌻  In bloom" }[stage];
-        Water.Content = stage == 3 ? "Harvest" : "Water";
-        Water.IsEnabled = stage == 3 || _settings.Watered != DateOnly.FromDateTime(DateTime.Today);
-    }
-
-    private void WaterPlant(object sender,RoutedEventArgs e)
-    {
-        if (_settings.Growth >= 3) _settings.Growth = 0;
-        else
-        {
-            var today = DateOnly.FromDateTime(DateTime.Today);
-            if (_settings.Watered == today) return;
-            _settings.Watered = today;
-            _settings.Growth++;
-        }
-        UpdateGarden();
-        _save();
     }
 
     private void DrawLife()

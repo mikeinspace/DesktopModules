@@ -37,12 +37,11 @@ struct CardSurface {
         return scheme(system: system) == .dark ? 0.20 : 0.68
     }
 
-    func headerInk(system: ColorScheme, now: Date) -> Color {
+    func headerInk(system: ColorScheme) -> Color {
         if themed { return cardTheme.craft?.headerInk ?? .primary }
         if card == .photos { return .white }
         if let custom, !custom.usesPanelStyle { return custom.accent ?? .white }
         switch card {
-        case .garden: return CardArtwork.color(GardenProgress.phase(now) == 2 ? 0xffedbb : 0x273354)
         case .notepad: return IslandNotepadCard.ink
         case .news: return IslandNewsCard.ink
         default:
@@ -53,18 +52,17 @@ struct CardSurface {
         }
     }
 
-    func accent(system: ColorScheme, now: Date, highlight: Color) -> Color {
+    func accent(system: ColorScheme, highlight: Color) -> Color {
         // These two draw their controls in the accent on their own dark artwork.
-        if card == .life || card == .selfieCamera { return headerInk(system: system, now: now) }
+        if card == .life || card == .selfieCamera { return headerInk(system: system) }
         return custom?.accent ?? highlight
     }
 
     /// The color behind a card without artwork of its own.
-    func background(weather: IslandWeather.Forecast.Current?, now: Date) -> Color {
+    func background(weather: IslandWeather.Forecast.Current?) -> Color {
         switch card {
         case .weather: IslandWeatherView.sky(weather)
         case .sahur: CardArtwork.color(0x171c32)
-        case .garden: GardenProgress.sky(now)
         case .notepad: IslandNotepadCard.paper
         case .news: IslandNewsCard.paper
         default: theme.usesPanelStyle ? IslandColors.footer : theme.panel

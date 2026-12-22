@@ -14,6 +14,11 @@ These notes describe each version at the time it shipped. Settings and available
 - **Choose Image…** still uses a picture of your own. It stays beside the samples as **Your Image** until you remove it.
 - Changing a module's background color now updates its buttons, selection and scroll bars straight away.
 - Earlier versions show a plain background where a layout uses one of these images.
+- Pixel Garden is gone: the card, its **At Rest** display and the watering reminder. Saved layouts keep their other cards. If Pixel Garden was your At Rest display, the calendar takes its place.
+
+## Unreleased (Windows)
+
+- Pixel Garden is gone from the Island's **Tools** page.
 
 ## macOS 0.20.36
 
