@@ -758,6 +758,19 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(sorted.usesFreePlacement && !sorted.usesFreePlacementLayout)
     sorted.sortColumn = nil
     precondition(sorted.usesFreePlacementLayout)
+    // One menu item turns free placement on from a list or a sort, and off again to the grid.
+    var placed = studio
+    placed.usesListView = true
+    precondition(!placed.placesIconsFreely)
+    placed.toggleFreePlacement()
+    precondition(placed.placesIconsFreely && placed.usesListView == false)
+    placed.sortColumn = "Kind"
+    placed.descending = true
+    precondition(!placed.placesIconsFreely)
+    placed.toggleFreePlacement()
+    precondition(placed.placesIconsFreely && placed.sortColumn == nil && placed.descending == nil)
+    placed.toggleFreePlacement()
+    precondition(!placed.placesIconsFreely && placed.freePlacement == false && placed.usesListView == false)
 
     var modules = [studio, reference, archive]
     precondition(ModuleStacks.attach(reference.id, to: studio.id, in: &modules))

@@ -55,6 +55,8 @@ struct DesktopModule: Codable, Identifiable {
     var freePlacement: Bool? = true
     var usesFreePlacement: Bool { freePlacement ?? true }
     var usesFreePlacementLayout: Bool { usesFreePlacement && sortColumn == nil }
+    /// Whether icons can go anywhere right now. Lists and sorted files have a fixed order.
+    var placesIconsFreely: Bool { usesFreePlacementLayout && usesListView != true }
     var iconPositions: [String: CGPoint]? = nil
     var positionLocked: Bool? = nil
     var stack: ModuleStackMembership? = nil
@@ -94,6 +96,16 @@ struct DesktopModule: Codable, Identifiable {
 
     func itemOrder(in subfolder: String) -> [String]? {
         subfolder.isEmpty ? folderItemOrder : subfolderItemOrder?[subfolder]
+    }
+
+    mutating func toggleFreePlacement() {
+        let on = !placesIconsFreely
+        freePlacement = on
+        usesListView = false
+        if on {
+            sortColumn = nil
+            descending = nil
+        }
     }
 
     mutating func setItemOrder(_ order: [String]?, in subfolder: String) {

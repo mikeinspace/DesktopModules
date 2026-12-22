@@ -9,6 +9,8 @@ These notes describe each version at the time it shipped. Settings and available
 - Any desktop module can fill the screen. Click the new button at the end of its header, choose **Enter Full Screen** in its menu, or press **Control-Command-F** while the module has focus. Press **Esc** to go back.
 - File modules show larger icons, with the Scratchpad and cards together in a wider sidebar. Card modules enlarge their cards to use the space.
 - Full screen doesn't change a module's saved size, position, collapsed state or icon placement. In a stack, the tabs still switch modules. The menu bar and Dock return when the pointer reaches the edge of the screen.
+- In full screen, click the Scratchpad's banner to collapse the note and give its space to the cards. Click it again to bring the note back.
+- **Freely Place Icons** is now one item in the module menu, with a checkmark while it's on. It replaces the item that switched between **Freely Place Thumbnails** and **Use Thumbnail Grid**, and stays in the menu while files are sorted or in list view. Choosing it there switches to thumbnails and ends the sort.
 - On displays with a camera housing, the module stays below the menu bar.
 - Eight background images now come with the app: Ridgeline, Dunes, Paper Cut, Marbled, Contours, Silk, Night Sky and Rainy Window. Choose **••• → Appearance… → Background style → Image** and click one. Each sets a matching background color, which you can change. Your earlier color and theme return when you choose another style or your own picture.
 - **Choose Image…** still uses a picture of your own. It stays beside the samples as **Your Image** until you remove it.

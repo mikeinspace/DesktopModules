@@ -296,6 +296,27 @@ private final class ScratchpadColorButton: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+/// The band above the note. While it has an action, a click anywhere outside its buttons runs it.
+private final class ScratchpadHeader: NSView {
+    var onClick: (() -> Void)?
+    override var mouseDownCanMoveWindow: Bool { onClick == nil && super.mouseDownCanMoveWindow }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { onClick != nil }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return onClick == nil || hit == nil || hit is NSButton ? hit : self
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if onClick == nil { super.mouseDown(with: event) }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard let onClick else { return super.mouseUp(with: event) }
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { onClick() }
+    }
+}
+
 private let stickyColors: [(name: String, hex: UInt32)] = [
     ("Butter Yellow", 0xfff0a8), ("Baby Blue", 0xcbe7ff), ("Mint", 0xd3f4e4),
     ("Pistachio", 0xe2edc1), ("Lavender", 0xe7ddfa), ("Ballet Pink", 0xf9d7e9),
@@ -305,6 +326,15 @@ private let stickyColors: [(name: String, hex: UInt32)] = [
 final class ScratchpadView: NSView, NSTextViewDelegate {
     var onChange: ((ScratchpadNote) -> Void)?
     var onColorChange: ((ModuleBackground.Color?) -> Void)?
+    /// Shows or hides the note below the header. Only full screen sets it.
+    var onToggleCollapsed: (() -> Void)? {
+        didSet {
+            header.onClick = onToggleCollapsed
+            updateCollapse()
+        }
+    }
+    var isCollapsed = false { didSet { if isCollapsed != oldValue { updateCollapse() } } }
+    static let headerHeight: CGFloat = 34
     private let editor: ScratchpadTextView
     private let scroll = NSScrollView()
     private let status = NSTextField(labelWithString: "")
@@ -312,7 +342,8 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     private let checklist = NSButton()
     private let colorButton = ScratchpadColorButton(frame: .zero)
     private let palette = NSPopover()
-    private let header = NSView()
+    private let header = ScratchpadHeader()
+    private let chevron = ScratchpadColorButton(frame: .zero)
     private static let yellow = NSColor(srgbRed: 1, green: 0.94, blue: 0.69, alpha: 1)
     private static let checkboxFont = NSFont(name: "AppleSymbols", size: 21) ?? .systemFont(ofSize: 21)
     private static let bodyFont = NSFont.systemFont(ofSize: 13)
@@ -383,22 +414,33 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         colorButton.action = #selector(showColorPalette)
         colorButton.toolTip = "Scratchpad colors"
         colorButton.setAccessibilityLabel("Scratchpad colors")
+        chevron.imagePosition = .imageOnly
+        chevron.isBordered = false
+        chevron.target = self
+        chevron.action = #selector(toggleCollapsed)
         palette.behavior = .transient
         for view in [header, scroll, status] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        for view in [title, checklist, colorButton] as [NSView] {
+        for view in [title, chevron, checklist, colorButton] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(view)
         }
+        // A collapsed note is only as tall as its header.
+        let scrollBottom = scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -24)
+        scrollBottom.priority = .defaultHigh
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: topAnchor),
             header.leadingAnchor.constraint(equalTo: leadingAnchor),
             header.trailingAnchor.constraint(equalTo: trailingAnchor),
-            header.heightAnchor.constraint(equalToConstant: 34),
+            header.heightAnchor.constraint(equalToConstant: Self.headerHeight),
             title.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 10),
             title.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            chevron.leadingAnchor.constraint(equalTo: title.trailingAnchor, constant: 2),
+            chevron.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            chevron.widthAnchor.constraint(equalToConstant: 20),
+            chevron.heightAnchor.constraint(equalToConstant: 22),
             checklist.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             checklist.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -6),
             checklist.widthAnchor.constraint(equalToConstant: 25),
@@ -411,11 +453,12 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
             scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 6),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-            scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -24),
+            scrollBottom,
             status.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
             status.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
         ])
         applyAppearance(theme: nil, color: nil)
+        updateCollapse()
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
@@ -482,6 +525,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
             title.attributedStringValue = label
         }
         checklist.contentTintColor = ink
+        chevron.contentTintColor = ink
         editor.insertionPointColor = editor.accent
         editor.linkTextAttributes = [.foregroundColor: ink, .underlineStyle: NSUnderlineStyle.single.rawValue]
         editor.typingAttributes = plainAttributes
@@ -612,7 +656,22 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         }
     }
 
+    @objc private func toggleCollapsed() { onToggleCollapsed?() }
+
+    private func updateCollapse() {
+        if isCollapsed { endColorEditing() }
+        for view in [scroll, status, checklist, colorButton] as [NSView] { view.isHidden = isCollapsed }
+        chevron.isHidden = onToggleCollapsed == nil
+        let label = isCollapsed ? "Expand Scratchpad" : "Collapse Scratchpad"
+        chevron.image = NSImage(systemSymbolName: isCollapsed ? "chevron.right" : "chevron.down", accessibilityDescription: label)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        chevron.toolTip = label
+        chevron.setAccessibilityLabel(label)
+    }
+
     func focus() {
+        // Typing or dropping a file needs the note in view.
+        if isCollapsed { onToggleCollapsed?() }
         window?.makeKey()
         window?.makeFirstResponder(editor)
     }

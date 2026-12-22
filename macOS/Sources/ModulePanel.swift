@@ -701,7 +701,9 @@ private final class DropArea: NSView {
     }
     /// Full screen has room for the note and the cards together.
     private var showingNote: Bool { !module.isCardOnly && (isFullScreen || module.cardSidebar?.showsCards != true) }
-    private enum SidebarStack { case picker, note, noteAndCards }
+    /// Collapsed from its header in full screen. This lasts until the app quits and never reaches the layout.
+    private var noteCollapsed = false
+    private enum SidebarStack { case picker, note, noteAndCards, header, headerAndCards }
     private var sidebarStacks: [SidebarStack: [NSLayoutConstraint]] = [:]
     private var activeSidebarStack: SidebarStack?
     private var sidebarOpen: Bool { module.isCardOnly || module.scratchpad?.isOpen == true }
@@ -1173,6 +1175,17 @@ private final class DropArea: NSView {
                     scratchpad.heightAnchor.constraint(equalTo: sidebar.heightAnchor, multiplier: 0.34),
                     cardsView.topAnchor.constraint(equalTo: scratchpad.bottomAnchor,
                                                    constant: Self.bodyInset - ModuleCardsView.listInset)
+                ],
+                .header: [
+                    scratchpad.topAnchor.constraint(equalTo: sidebar.topAnchor),
+                    scratchpad.heightAnchor.constraint(equalToConstant: ScratchpadView.headerHeight),
+                    cardsView.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: gap)
+                ],
+                .headerAndCards: [
+                    scratchpad.topAnchor.constraint(equalTo: sidebar.topAnchor),
+                    scratchpad.heightAnchor.constraint(equalToConstant: ScratchpadView.headerHeight),
+                    cardsView.topAnchor.constraint(equalTo: scratchpad.bottomAnchor,
+                                                   constant: Self.bodyInset - ModuleCardsView.listInset)
                 ]
             ]
         }
@@ -1461,6 +1474,22 @@ private final class DropArea: NSView {
         // The note and the cards share the sidebar, with the note on top.
         precondition(!scratchpad.isHidden && !cardsView.isHidden && scratchpad.frame.minY > cardsView.frame.maxY - ModuleCardsView.listInset)
         precondition(abs(sidebar.frame.width - Self.fullScreenSidebar(in: panel.frame.width)) < 1)
+        // Clicking the note's header leaves only the header, and the cards take the space.
+        let noteHeight = scratchpad.frame.height, cardsHeight = cardsView.frame.height, beforeCollapse = saved()
+        scratchpad.onToggleCollapsed?()
+        updateCardContents(open: true, visible: true)
+        surface.layoutSubtreeIfNeeded()
+        precondition(scratchpad.isCollapsed && abs(scratchpad.frame.height - ScratchpadView.headerHeight) < 1)
+        precondition(abs(cardsView.frame.height - cardsHeight - (noteHeight - scratchpad.frame.height)) < 1)
+        leaveFullScreen()
+        surface.layoutSubtreeIfNeeded()
+        precondition(!scratchpad.isCollapsed && scratchpad.onToggleCollapsed == nil)
+        enterFullScreen(on: screen)
+        precondition(scratchpad.isCollapsed)
+        // Going to the note opens it again.
+        scratchpad.focus()
+        surface.layoutSubtreeIfNeeded()
+        precondition(!scratchpad.isCollapsed && abs(scratchpad.frame.height - noteHeight) < 1 && saved() == beforeCollapse)
         leaveFullScreen()
         updateCardContents(open: true, visible: true)
         precondition(!scratchpad.isHidden && cardsView.isHidden && !sidebarMode.isHidden)
@@ -1710,11 +1739,10 @@ private final class DropArea: NSView {
         floatingNote?.close()
         updateScratchpad { $0.isOpen.toggle() }
         updateScratchpadLayout()
-        if module.scratchpad?.isOpen == true && showingNote {
+        if module.scratchpad?.isOpen == true && showingNote && !scratchpad.isCollapsed {
             scratchpad.focus()
         } else {
-            let files: NSView = usesListView ? table : grid
-            panel.makeFirstResponder(displayedURLs.isEmpty ? nil : files)
+            focusFiles()
         }
     }
 
@@ -1915,10 +1943,34 @@ private final class DropArea: NSView {
         fullScreenButton.setAccessibilityLabel(label)
     }
 
+    private func toggleNoteCollapsed() {
+        noteCollapsed.toggle()
+        let editing = (panel.firstResponder as? NSView)?.isDescendant(of: scratchpad) == true
+        updateScratchpadLayout()
+        if noteCollapsed, editing { focusFiles() }
+    }
+
+    private func focusFiles() {
+        let files: NSView = usesListView ? table : grid
+        panel.makeFirstResponder(displayedURLs.isEmpty ? nil : files)
+    }
+
     private func updateSidebarStack() {
         guard !module.isCardOnly else { return }
-        let stack: SidebarStack = !isFullScreen ? .picker : hasSidebarCards ? .noteAndCards : .note
+        let collapsed = isFullScreen && noteCollapsed
+        let stack: SidebarStack
+        if !isFullScreen {
+            stack = .picker
+        } else if hasSidebarCards {
+            stack = collapsed ? .headerAndCards : .noteAndCards
+        } else {
+            stack = collapsed ? .header : .note
+        }
         sidebarMode.isHidden = isFullScreen
+        scratchpad.isCollapsed = collapsed
+        if isFullScreen != (scratchpad.onToggleCollapsed != nil) {
+            scratchpad.onToggleCollapsed = isFullScreen ? { [weak self] in self?.toggleNoteCollapsed() } : nil
+        }
         guard stack != activeSidebarStack else { return }
         if let activeSidebarStack { NSLayoutConstraint.deactivate(sidebarStacks[activeSidebarStack] ?? []) }
         NSLayoutConstraint.activate(sidebarStacks[stack] ?? [])
@@ -2395,11 +2447,10 @@ private final class DropArea: NSView {
     }
 
     @objc private func toggleIconPlacement() {
-        guard module.sortColumn == nil else { return }
         let selection = selectedItems
-        module.freePlacement = !module.usesFreePlacement
-        if usesListView { module.usesListView = false; updateViewMode() }
-        updateIconLayout()
+        module.toggleFreePlacement()
+        // Turning it on ends sorting, so the files may need their own order back.
+        update()
         selectItems(selection)
         onChange?(module)
     }
@@ -3074,10 +3125,11 @@ private final class DropArea: NSView {
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.minY), in: sender)
             return
         }
-        if module.sortColumn == nil, !isFullScreen {
-            menu.addItem(makeMenuItem(module.usesFreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails",
-                                      action: #selector(toggleIconPlacement)))
-        }
+        let placement = makeMenuItem("Freely Place Icons", action: #selector(toggleIconPlacement))
+        placement.state = module.placesIconsFreely ? .on : .off
+        // Full screen always uses the grid. An item without an action stays visible but dimmed.
+        if isFullScreen { placement.action = nil }
+        menu.addItem(placement)
         let sidebarAction = module.scratchpad?.isOpen == true ? "Hide Sidebar" : "Show Sidebar"
         menu.addItem(makeMenuItem(sidebarAction, action: #selector(toggleScratchpad)))
         menu.addItem(makeMenuItem("Show Cards", action: #selector(showCardsSidebar)))

@@ -56,7 +56,7 @@ Choose **New Card Module** from the menu bar and select a card, or choose **Empt
 ### Organize your Mac desktop
 
 - **Align panels.** Move a panel by its header or resize it from any corner. Hold Option to ignore alignment guides. Open **Settings → Modules** to change the corner radius or remember each display setup.
-- **Fill the screen.** Click the arrows at the end of a module's header, or choose **Enter Full Screen** in its menu. Press **Esc** to return it to its place. Narrow modules show only the menu item.
+- **Fill the screen.** Click the arrows at the end of a module's header, or choose **Enter Full Screen** in its menu. Press **Esc** to return it to its place. Click the Scratchpad's banner to collapse the note. Narrow modules show only the menu item.
 - **Group projects.** Choose **Tab Symbol…** or **Choose Tab Image…** to identify a tab. Use **Collapse All Tabs** to keep the group compact as you switch tabs.
 - **Switch workspaces.** Save a layout in **Workspaces**, then choose **Assign Workspace to App…**. Activating that app recalls the saved layout. The same menu lets you unlink it.
 - **Find recent files.** Choose **Quick Filter → Opened This Week** or **Sort By → Last Opened**. These use filesystem access dates in the current folder or collection. File previews and other apps can change those dates.
