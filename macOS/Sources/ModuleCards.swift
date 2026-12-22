@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 typealias ModuleCard = IslandDashboardModule
@@ -57,8 +58,21 @@ final class DesktopCardReadings: ObservableObject {
     let bitcoin = IslandBitcoin()
     let news = IslandNews()
     @Published private(set) var batteries: [IslandBattery] = []
+    /// The Mac's own light or dark setting. A panel forces its appearance to suit its theme.
+    @Published private(set) var systemScheme: ColorScheme = .dark
+    private var appearance: AnyCancellable?
     private var lastRead = Date.distantPast
     private var batteryTask: Task<[IslandBattery], Never>?
+
+    private init() {
+        appearance = NSApplication.shared.publisher(for: \.effectiveAppearance)
+            .map(Self.scheme(for:)).removeDuplicates()
+            .sink { [weak self] scheme in self?.systemScheme = scheme }
+    }
+
+    nonisolated static func scheme(for appearance: NSAppearance) -> ColorScheme {
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
+    }
 
     func refreshBatteries(maxAge: TimeInterval) async -> [IslandBattery] {
         if let batteryTask { return await batteryTask.value }
@@ -93,14 +107,17 @@ struct ModuleCardsView: View {
     var playVideo: (String) -> Void = { _ in }
     var focusGame: () -> Void = {}
     var standalone = false
-    var craft: ThemeCraft?
+    var theme: ModuleTheme?
     @ObservedObject private var readings = DesktopCardReadings.shared
+    @ObservedObject private var weather = DesktopCardReadings.shared.weather
     @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
     @AppStorage("IslandMotion") private var motion = true
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var playbackHovered = false
     @State private var playbackInteraction = false
+    /// Moves only with the garden's time of day, which colors its card.
+    @State private var gardenTime = Date()
 
     /// As on the Island, the cassette fills the card until the pointer reaches it.
     private var cassetteAtRest: Bool {
@@ -132,6 +149,9 @@ struct ModuleCardsView: View {
             guard !cards.isEmpty else { return }
             while !Task.isCancelled {
                 if cards.contains(.weather) || cards.contains(.garden) { readings.weather.refresh() }
+                if cards.contains(.garden), GardenProgress.phase(Date()) != GardenProgress.phase(gardenTime) {
+                    gardenTime = Date()
+                }
                 if cards.contains(.bitcoin) { readings.bitcoin.refresh() }
                 if cards.contains(.news) { readings.news.refresh() }
                 if cards.contains(.playback) {
@@ -146,13 +166,16 @@ struct ModuleCardsView: View {
 
     // Split up so older compilers can type-check it.
     private func cardView(_ card: ModuleCard, index: Int) -> some View {
-        let craft = craft(for: card)
-        let accent: Color = craft?.accent ?? IslandColors.accent
-        let scheme: ColorScheme = craft?.isLight == true ? .light : .dark
+        let surface = surface(card)
+        let craft: ThemeCraft? = surface.craft
+        let highlight: Color = surface.theme.accent ?? IslandColors.accent
+        let accent: Color = keepsCraftArtwork(card) ? highlight
+            : surface.accent(system: readings.systemScheme, now: gardenTime, highlight: highlight)
+        let scheme: ColorScheme = surface.scheme(system: readings.systemScheme)
         let font: Font? = craft?.isPixel == true ? PixelFont.font(13, bold: false) : nil
         return cardBody(card, index: index)
             .environment(\.themeCraft, craft)
-            .environment(\.macAccent, craft?.accent)
+            .environment(\.macAccent, surface.macAccent)
             .environment(\.islandAccent, accent)
             .tint(accent)
             .environment(\.colorScheme, scheme)
@@ -161,6 +184,8 @@ struct ModuleCardsView: View {
 
     private func cardBody(_ card: ModuleCard, index: Int) -> some View {
         let resting: Bool = card == .playback && cassetteAtRest
+        let surface = surface(card)
+        let ink: Color? = keepsCraftArtwork(card) ? headerInk(card) : nil
         return VStack(alignment: .leading, spacing: 4) {
             cardHeader(card, index: index)
                 .opacity(resting ? 0 : 1)
@@ -171,13 +196,13 @@ struct ModuleCardsView: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .craftInk(craft(for: card), otherwise: headerInk(card))
+        .craftInk(surface.craft, otherwise: ink)
         .background { background(card) }
         .overlay { if resting { playbackView(atRest: true) } }
         .background { if card == .playback { playbackHoverArea } }
         .clipShape(RoundedRectangle(cornerRadius: radius(card)))
         // The same lit edge as a card on the Island.
-        .overlay { CardEdge(craft: craft(for: card), radius: radius(card), top: 0.18, bottom: 0.04) }
+        .overlay { CardEdge(craft: surface.craft, radius: radius(card), top: edge(card), bottom: 0.04) }
     }
 
     @ViewBuilder private func cardContent(_ card: ModuleCard, resting: Bool) -> some View {
@@ -186,9 +211,13 @@ struct ModuleCardsView: View {
         } else if card == .playback {
             playbackView(atRest: false)
         } else {
+            let themed: Bool = surface(card).themed
             TimelineView(.periodic(from: .now, by: 1)) { tick in
-                SidebarCardContent(card: card, now: tick.date, session: session, playVideo: playVideo, focusGame: focusGame)
+                SidebarCardContent(card: card, now: tick.date, session: session, themed: themed,
+                                   playVideo: playVideo, focusGame: focusGame)
             }
+            // The clouds run to the edge of the card.
+            .padding(.horizontal, card == .weather && !themed ? -8 : 0)
         }
     }
 
@@ -210,9 +239,10 @@ struct ModuleCardsView: View {
     }
 
     private func cardHeader(_ card: ModuleCard, index: Int) -> some View {
-        let craft = craft(for: card)
-        let ink: Color = craft?.headerInk ?? headerInk(card)
-        let font: Font = craft?.headerFont ?? .system(size: 13, weight: .semibold, design: CardArtwork.headerDesign(card))
+        let surface = surface(card)
+        let craft: ThemeCraft? = surface.craft
+        let ink: Color = headerInk(card)
+        let font: Font = craft?.headerFont ?? .system(size: 13, weight: .semibold, design: surface.headerDesign)
         return HStack {
             Text(card.rawValue).font(font).lineLimit(1)
                 .foregroundStyle(ink).layoutPriority(1)
@@ -237,46 +267,53 @@ struct ModuleCardsView: View {
         .padding(.horizontal, 4)
     }
 
-    /// A card's own surface setting still wins over the panel's theme.
-    private func craft(for card: ModuleCard) -> ThemeCraft? {
-        if card.keepsOwnArtwork { return nil }
-        if let theme = CardLayout.override(card) { return theme.craft }
-        return craft
+    /// The Island's rules. A card's own surface setting still wins over the panel's theme.
+    private func surface(_ card: ModuleCard) -> CardSurface {
+        CardSurface(card, panel: theme, custom: CardLayout.override(card))
     }
 
-    private func radius(_ card: ModuleCard) -> CGFloat { craft(for: card)?.cardRadius ?? 12 }
+    /// Artwork a craft leaves alone sits on the same dark card in each of those themes.
+    private func keepsCraftArtwork(_ card: ModuleCard) -> Bool {
+        theme?.craft != nil && card.keepsOwnArtwork && CardLayout.override(card) == nil
+    }
+
+    private func radius(_ card: ModuleCard) -> CGFloat { surface(card).craft?.cardRadius ?? 12 }
+
+    private func edge(_ card: ModuleCard) -> Double {
+        let surface = surface(card)
+        if surface.craft != nil || keepsCraftArtwork(card) { return 0.18 }
+        return surface.edge(system: readings.systemScheme)
+    }
 
     private func headerInk(_ card: ModuleCard) -> Color {
-        if let craft = craft(for: card) { return craft.ink }
-        if let theme = CardLayout.override(card) { return theme.accent ?? .white }
-        switch card {
-        case .notepad: return IslandNotepadCard.ink
-        case .news: return IslandNewsCard.ink
-        default: return CardArtwork.ink(card) ?? .white
-        }
+        if keepsCraftArtwork(card) { return CardArtwork.ink(card) ?? .white }
+        return surface(card).headerInk(system: readings.systemScheme, now: gardenTime)
     }
 
     @ViewBuilder private func background(_ card: ModuleCard) -> some View {
-        if let craft = craft(for: card) {
+        let surface = surface(card)
+        if let craft = surface.craft {
             craft.card.overlay(alignment: .top) { CraftHeaderBand(craft: craft).frame(height: craft.headerBand + 1) }
-        } else if let theme = CardLayout.override(card), !theme.usesPanelStyle {
-            ZStack {
-                IslandSurface(theme: theme, notch: false)
-                Color.black.opacity(0.25)
-            }
+        } else if keepsCraftArtwork(card) {
+            CardArtwork.surface(card, fallback: Color(white: 0.16))
         } else {
-            let fill: Color = card == .notepad ? IslandNotepadCard.paper :
-                card == .news ? IslandNewsCard.paper : Color(white: 0.16)
-            CardArtwork.surface(card, fallback: fill)
+            let color: Color = surface.background(weather: weather.forecast?.current, now: gardenTime)
+            CardSurfaceFill(surface: surface, system: readings.systemScheme, background: color, playback: readings.playback)
+                .background {
+                    // The panel behind may not suit a macOS surface chosen for one card.
+                    if let custom = surface.custom, surface.themed, custom.isMac, custom != surface.theme {
+                        Color(nsColor: MacGlassView.columnFill)
+                    }
+                }
         }
     }
-
 }
 
 private struct SidebarCardContent: View {
     let card: ModuleCard
     let now: Date
     let session: ModuleCardSession
+    let themed: Bool
     let playVideo: (String) -> Void
     let focusGame: () -> Void
     @ObservedObject private var readings = DesktopCardReadings.shared
@@ -290,11 +327,15 @@ private struct SidebarCardContent: View {
         Group {
             switch card {
             case .weather:
-                IslandWeatherView(weather: readings.weather, native: true, activateEditor: activate)
+                IslandWeatherView(weather: readings.weather, native: themed, activateEditor: activate)
             case .battery:
                 if readings.batteries.isEmpty {
                     Text("No battery data").font(.caption).foregroundStyle(.secondary)
-                } else { MacBatteryGauges(batteries: readings.batteries) }
+                } else if themed {
+                    MacBatteryGauges(batteries: readings.batteries)
+                } else {
+                    IslandBatteryReadings(batteries: readings.batteries)
+                }
             case .playback: EmptyView() // Drawn by ModuleCardsView, where the cassette can fill the card.
             case .calculator: SidebarCalculatorCard(session: session)
             case .notepad: IslandNotepadCard(keepOpen: activate)

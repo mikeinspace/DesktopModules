@@ -1200,16 +1200,13 @@ private struct IslandModuleView: View {
     }
 
     private func cardStyle<Content: View>(_ module: IslandDashboardModule, _ content: Content) -> some View {
-        let native = usesThemedSurface(module)
-        let custom = CardLayout.override(module)
-        let cardTheme = custom ?? theme
-        let craft = native ? cardTheme.craft : nil
-        // These two draw their controls in the accent on their own dark artwork.
-        let accent = [.life, .selfieCamera].contains(module) ? headerInk(module) : custom?.accent ?? highlight
+        let surface = cardRules(module)
+        let craft: ThemeCraft? = surface.craft
+        let accent: Color = surface.accent(system: systemScheme, now: state.now, highlight: highlight)
         return content
             .tint(accent)
-            .environment(\.colorScheme, native ? cardTheme.scheme(system: systemScheme) : .dark)
-            .environment(\.macAccent, native ? cardTheme.accent : nil)
+            .environment(\.colorScheme, surface.scheme(system: systemScheme))
+            .environment(\.macAccent, surface.macAccent)
             .environment(\.islandAccent, accent)
             .environment(\.themeCraft, craft)
             .craftInk(craft)
@@ -1217,31 +1214,10 @@ private struct IslandModuleView: View {
     }
 
     private func cardSurface(_ module: IslandDashboardModule) -> some View {
-        let custom = CardLayout.override(module)
-        let native = usesThemedSurface(module)
-        let cardTheme = custom ?? theme
-        let cardScheme = cardTheme.scheme(system: systemScheme)
-        return ZStack {
-            if native, let craft = cardTheme.craft {
-                craft.card
-            } else if native {
-                if let custom, !custom.isMac, custom != theme {
-                    IslandSurface(theme: custom, notch: false)
-                }
-                // Quiet the grain of a dark material so small text stays readable.
-                if cardScheme == .dark, ModuleTheme(rawValue: cardTheme.rawValue)?.usesSlabTexture == true {
-                    Color.black.opacity(0.30)
-                }
-                Color.white.opacity(cardScheme == .dark ? 0.11 : 0.55)
-            } else if let custom, !custom.usesPanelStyle {
-                IslandSurface(theme:custom,notch:false)
-                Color.black.opacity(0.25)
-            } else { CardArtwork.surface(module, fallback: cardBackground(module)) }
-            if !native, module == .playback, playback.track != nil {
-                IslandCover(playback: playback).blur(radius: 32).opacity(0.16)
-            }
-            LinearGradient(colors: [.white.opacity(0.045), .clear], startPoint: .top, endPoint: .bottom)
-        }.opacity(CardArtwork.stationery(module) ? 0.85 + glass * 0.15 : glass)
+        let surface = cardRules(module)
+        let background: Color = surface.background(weather: weather.forecast?.current, now: state.now)
+        return CardSurfaceFill(surface: surface, system: systemScheme, background: background, playback: playback)
+            .opacity(CardArtwork.stationery(module) ? 0.85 + glass * 0.15 : glass)
     }
 
     private var dashboardCards: some View {
@@ -1259,14 +1235,13 @@ private struct IslandModuleView: View {
                 let previewIndex = preview.firstIndex(of: module) ?? index
                 let slot = dragging ? slots[index] : next[previewIndex]
                 let span: CGFloat = state.wide.contains(module) ? width + spacing : 0
-                let native = usesThemedSurface(module)
-                let cardScheme = (CardLayout.override(module) ?? theme).scheme(system: systemScheme)
-                let cardCraft = (CardLayout.override(module) ?? theme).craft
+                let surface = cardRules(module)
+                let cardCraft: ThemeCraft? = surface.cardTheme.craft
                 let radius: CGFloat = cardRadius(cardCraft)
                 let hidePlaybackHeader = module == .playback && cassetteAtRest
                 let headerHeight: CGFloat = module == .photos || hidePlaybackHeader ? 0 : IslandDashboardModule.headerHeight
                 let lift: Double = hovering == module && !dragging ? 0.14 : 0
-                let edge: Double = native ? (cardScheme == .dark ? 0.20 : 0.68) : dragging ? 0.26 : 0.12
+                let edge: Double = dragging && !surface.themed ? 0.26 : surface.edge(system: systemScheme)
                 cardStyle(module, dashboardCard(module)
                     .frame(height: height - headerHeight)
                     .padding(.top, headerHeight)
@@ -1317,26 +1292,16 @@ private struct IslandModuleView: View {
         }
     }
 
-    private func usesThemedSurface(_ module: IslandDashboardModule) -> Bool {
-        guard (CardLayout.override(module) ?? theme).usesPanelStyle else { return false }
-        return !module.keepsOwnArtwork
+    private func cardRules(_ module: IslandDashboardModule) -> CardSurface {
+        CardSurface(module, theme: theme, custom: CardLayout.override(module))
     }
 
-    private func headerCraft(_ module: IslandDashboardModule) -> ThemeCraft? {
-        usesThemedSurface(module) ? (CardLayout.override(module) ?? theme).craft : nil
-    }
+    private func usesThemedSurface(_ module: IslandDashboardModule) -> Bool { cardRules(module).themed }
+
+    private func headerCraft(_ module: IslandDashboardModule) -> ThemeCraft? { cardRules(module).craft }
 
     private func headerInk(_ module: IslandDashboardModule) -> Color {
-        if usesThemedSurface(module) { return (CardLayout.override(module) ?? theme).craft?.headerInk ?? .primary }
-        if module == .photos { return .white }
-        if let custom=CardLayout.override(module), !custom.usesPanelStyle { return custom.accent ?? .white }
-        return switch module {
-        case .garden: CardArtwork.color(GardenProgress.phase(state.now) == 2 ? 0xffedbb : 0x273354)
-        case .notepad: IslandNotepadCard.ink
-        case .news: IslandNewsCard.ink
-        // The remaining surfaces are dark, where a light theme's deep accent would disappear.
-        default: CardArtwork.ink(module) ?? (theme.scheme(system: systemScheme) == .dark ? theme.accent : nil) ?? .white
-        }
+        cardRules(module).headerInk(system: systemScheme, now: state.now)
     }
 
     private func cardHeader(_ module: IslandDashboardModule, index: Int) -> some View {
@@ -1344,7 +1309,7 @@ private struct IslandModuleView: View {
         return HStack(spacing: 0) {
             cardGrip(module, index: index)
             Text(module.rawValue)
-                .font(headerCraft(module)?.headerFont ?? .system(size: 13, weight: .semibold, design: usesThemedSurface(module) ? .default : CardArtwork.headerDesign(module)))
+                .font(headerCraft(module)?.headerFont ?? .system(size: 13, weight: .semibold, design: cardRules(module).headerDesign))
                 .lineLimit(1).minimumScaleFactor(0.82)
                 .foregroundStyle(ink)
                 .layoutPriority(1)
@@ -1479,17 +1444,6 @@ private struct IslandModuleView: View {
         return CardLayout.pages(moved,rows:state.dashboardRows,wide:state.wide).count == 1 ? moved : modules
     }
 
-    private func cardBackground(_ module: IslandDashboardModule) -> Color {
-        switch module {
-        case .weather: weather.forecast?.current.isDay == 0 ? Color(red: 0.08, green: 0.12, blue: 0.26) : IslandWeatherView.cardColor(for: weather.forecast?.current.code)
-        case .sahur: CardArtwork.color(0x171c32)
-        case .garden: GardenProgress.sky(state.now)
-        case .notepad: IslandNotepadCard.paper
-        case .news: IslandNewsCard.paper
-        default: theme.usesPanelStyle ? IslandColors.footer : theme.panel
-        }
-    }
-
     @ViewBuilder
     private func dashboardCard(_ module: IslandDashboardModule) -> some View {
         switch module {
@@ -1572,73 +1526,11 @@ private struct IslandModuleView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if usesThemedSurface(.battery) {
                 MacBatteryGauges(batteries: state.batteries)
-            } else if state.batteries.count == 1, let battery = state.batteries.first {
-                batteryReading(battery, prominent: true)
-                    .padding(.horizontal, 15)
-                    .padding(.bottom, 6)
             } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 2), spacing: 7) {
-                    ForEach(state.batteries.prefix(4)) { battery in
-                        batteryReading(battery, prominent: false)
-                            .padding(.horizontal, 6)
-                            .frame(height: 43)
-                            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
-                    }
-                }
-                .padding(.horizontal, 10)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .padding(.top, 7)
-                .padding(.bottom, 10)
+                IslandBatteryReadings(batteries: state.batteries)
             }
         }
         .accessibilityElement(children: .contain)
-    }
-
-    private func batteryReading(_ battery: IslandBattery, prominent: Bool) -> some View {
-        VStack(alignment: .leading, spacing: prominent ? 12 : 0) {
-            HStack(spacing: prominent ? 12 : 5) {
-                Image(systemName: battery.icon)
-                    .font(.system(size: prominent ? 30 : 17, weight: .medium))
-                    .foregroundStyle(battery.accent)
-                    .frame(width: prominent ? 39 : 20)
-                VStack(alignment: .leading, spacing: prominent ? 4 : 1) {
-                    Text(battery.cardName)
-                        .font(.system(size: prominent ? 14 : 10, weight: .medium))
-                        .lineLimit(prominent ? 2 : 1)
-                        .minimumScaleFactor(0.85)
-                    HStack(spacing: prominent ? 7 : 4) {
-                        Text("\(battery.percent)%")
-                            .font(.system(size: prominent ? 32 : 14, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                        if battery.charging {
-                            Image(systemName: "bolt.fill")
-                                .font(.system(size: prominent ? 18 : 11, weight: .semibold))
-                        } else if battery.percent <= 20 {
-                            Image(systemName: "exclamationmark.circle.fill").font(.caption2)
-                        }
-                    }
-                    .foregroundStyle(battery.accent)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if prominent {
-                GeometryReader { geometry in
-                    Capsule().fill(.white.opacity(0.12))
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(battery.accent)
-                                .frame(width: geometry.size.width * CGFloat(battery.percent) / 100)
-                        }
-                }
-                .frame(height: 6)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: battery.percent)
-        .help(battery.name + (battery.charging ? " • Charging" : "") + ((battery.minutes ?? 0) > 0 ? " • \(battery.minutes ?? 0) min " + (battery.charging ? "to full" : "remaining") : ""))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(battery.name), \(battery.percent) percent")
-        .accessibilityValue(battery.charging ? "Charging" : "")
     }
 
     private var playbackControls: some View {

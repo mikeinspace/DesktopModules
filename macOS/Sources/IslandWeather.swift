@@ -202,6 +202,11 @@ struct IslandWeatherView: View {
         }
     }
 
+    /// The sky behind a card that isn't drawn on a panel-style surface.
+    static func sky(_ current: IslandWeather.Forecast.Current?) -> Color {
+        current?.isDay == 0 ? Color(red: 0.08, green: 0.12, blue: 0.26) : cardColor(for: current?.code)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             if !native || editing || weather.forecast == nil {

@@ -38,6 +38,7 @@ Paths below are relative to `macOS/Sources/`.
 - **Updates:** `PreviewUpdates.swift` parses public GitHub preview tags and eligible assets and handles safe manual-download offers. `main.swift` conditionally uses Sparkle for signed builds.
 - **Other source files:**
   - `Model.swift`: file links, desktop modules, layout backups and `ModuleStorage`, which loads and saves layouts.
+  - `CardSurface.swift`: how a theme or a card's own surface reaches a card, shared by the Island and desktop modules, plus the colored battery readings.
   - `ModuleCards.swift`: the desktop card sidebar model, shared readings, card views and native card dragging.
   - `IslandModule.swift`: the Island's theme and card enums, state, geometry, SwiftUI view, panel and controller.
   - `IslandRest.swift`: the At Rest display styles, their compact content and the settings picker.

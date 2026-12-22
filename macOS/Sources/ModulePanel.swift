@@ -678,7 +678,7 @@ private final class DropArea: NSView {
     private let cardDropHighlight = CardDropHighlight()
     private let cardVideo = SahurPlayer()
     private var renderedCards: [ModuleCard]?
-    private var renderedCraft: ThemeCraft?
+    private var renderedTheme: ModuleTheme?
     private var showingCards: Bool { module.isCardOnly || module.cardSidebar?.showsCards == true }
     private var sidebarOpen: Bool { module.isCardOnly || module.scratchpad?.isOpen == true }
     private let scratchpadButton = PanelButton()
@@ -1200,9 +1200,9 @@ private final class DropArea: NSView {
         if scratchpad.isHidden { scratchpad.endColorEditing() }
         if next?.contains(.sahur) != true { cardVideo.close() }
         if !showCards { cardSession.pause() }
-        if renderedCards != next || renderedCraft != theme?.craft {
+        if renderedCards != next || renderedTheme != theme {
             renderedCards = next
-            renderedCraft = theme?.craft
+            renderedTheme = theme
             cardsView.rootView = ModuleCardsView(cards: next ?? [], session: cardSession, move: { [weak self] card, offset in
                 self?.updateCardSidebar { $0.move(card, by: offset) }
             }, remove: { [weak self] card in
@@ -1213,7 +1213,7 @@ private final class DropArea: NSView {
             }, focusGame: { [weak self] in
                 self?.panel.makeKey()
                 self?.panel.makeFirstResponder(nil)
-            }, standalone: module.isCardOnly, craft: theme?.craft)
+            }, standalone: module.isCardOnly, theme: theme)
         }
     }
 
@@ -1275,8 +1275,21 @@ private final class DropArea: NSView {
         updateCardContents(open: true, visible: true)
         precondition(renderedCards == module.cardSidebar?.cards)
         checkCardSession()
+        checkCardTheme()
         suspendCards()
         precondition(cardsView.isHidden && renderedCards == nil)
+    }
+
+    /// Changes the theme as the appearance editor does, and expects the cards to follow.
+    private func checkCardTheme() {
+        for next: ModuleTheme? in [.walnut, .pine, .vaporwave, .riso, .macOS, .macOSDark, .matcha, nil] {
+            var background = module.background ?? ModuleBackground()
+            if let next { background.applyTheme(next) } else { background.theme = nil }
+            updateAppearance(background: background, size: module.iconSize)
+            precondition(theme == next && renderedTheme == next && cardsView.rootView.theme == next)
+            updateCardContents(open: true, visible: true)
+            precondition(cardsView.rootView.theme == next && cardsView.rootView.cards == module.cardSidebar?.cards)
+        }
     }
 
     /// Plays Blockfall through the panel's own key handling, then hides and reopens the cards.
@@ -1811,7 +1824,7 @@ private final class DropArea: NSView {
         updateColumnColor()
         dropLabel.textColor = ink
         dropNote.textColor = secondary
-        if renderedCraft != theme?.craft { refreshCardVisibility() }
+        if renderedTheme != theme { refreshCardVisibility() }
         dropArea.accent = theme?.accent ?? moduleColors[module.color % moduleColors.count]
         dropIcon.contentTintColor = dropArea.accent
         viewPicker.accent = module.background?.selectionAccent ?? .controlAccentColor

@@ -193,6 +193,7 @@ func runSelfTest() throws {
     precondition(ModuleTheme.walnut.craft == nil && ModuleTheme.walnut.panelTexture === ModuleTheme.walnut.headerTexture)
     precondition(CraftTexture.points.height.truncatingRemainder(dividingBy: 14) == 0)
     precondition(IslandDashboardModule.photos.keepsOwnArtwork && !IslandDashboardModule.weather.keepsOwnArtwork)
+    testCardSurfaces()
     var boardCalendar = Calendar(identifier: .gregorian)
     boardCalendar.timeZone = TimeZone(identifier: "America/Toronto")!
     func boardDate(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
@@ -584,6 +585,58 @@ func runSelfTest() throws {
     precondition(days[6].id == "2026-12-16" && days[6].high == 2 && days[6].low == nil && days[6].code == nil)
 
     print("Passed layout, appearance, file actions, scratchpad storage, move undo, and Dynamic Island checks.")
+}
+
+/// Desktop cards follow the panel's theme by the Island's rules.
+private func testCardSurfaces() {
+    let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
+    func desktop(_ card: IslandDashboardModule, _ panel: ModuleTheme?, _ custom: IslandTheme? = nil) -> CardSurface {
+        CardSurface(card, panel: panel, custom: custom)
+    }
+    for palette in ModuleTheme.allCases {
+        let match = IslandTheme(rawValue: palette.rawValue)
+        for card in IslandDashboardModule.allCases {
+            let surface = desktop(card, palette)
+            precondition(surface.themed == (match?.usesPanelStyle == true && !card.keepsOwnArtwork))
+            precondition(surface.craft == (card.keepsOwnArtwork ? nil : palette.craft))
+            guard let match, palette.craft == nil else { continue }
+            let island = CardSurface(card, theme: match, custom: nil)
+            for system in [ColorScheme.light, .dark] {
+                precondition(surface.scheme(system: system) == island.scheme(system: system))
+                precondition(surface.edge(system: system) == island.edge(system: system))
+                // Dynamic colors only compare once they are resolved.
+                var values = EnvironmentValues()
+                values.colorScheme = surface.scheme(system: system)
+                precondition(surface.headerInk(system: system, now: noon).resolve(in: values)
+                             == island.headerInk(system: system, now: noon).resolve(in: values))
+            }
+        }
+    }
+    // Panel-style themes show through; the others keep the sky and colored battery readings.
+    precondition([ModuleTheme.walnut, .pine, .honey, .macOS, .macOSDark].allSatisfy { desktop(.weather, $0).themed })
+    precondition([ModuleTheme.vaporwave, .deepOcean].allSatisfy { !desktop(.weather, $0).themed && !desktop(.battery, $0).themed })
+    precondition(desktop(.battery, .vaporwave).headerInk(system: .light, now: noon) == IslandTheme.vaporwave.accent)
+    precondition(desktop(.weather, .macOS).scheme(system: .light) == .light && desktop(.weather, .macOS).scheme(system: .dark) == .dark)
+    precondition(desktop(.weather, .macOSDark).scheme(system: .light) == .dark)
+    precondition(desktop(.weather, .honey).edge(system: .dark) == 0.68 && desktop(.weather, .walnut).edge(system: .light) == 0.20)
+    // Matcha, Terracotta, custom colors and plain panels have no Island equivalent.
+    for panel in [ModuleTheme.matcha, .terracotta, nil] {
+        let surface = desktop(.weather, panel)
+        precondition(surface.theme == .standard && !surface.themed && surface.macAccent == nil)
+        precondition(surface.scheme(system: .light) == .dark && surface.headerInk(system: .light, now: noon) == .white)
+        precondition(surface.background(weather: nil, now: noon) == IslandWeatherView.sky(nil))
+    }
+    // A card's own surface wins in either direction, but never repaints full-bleed artwork.
+    precondition(!desktop(.weather, .walnut, .vaporwave).themed && desktop(.weather, .vaporwave, .walnut).themed)
+    precondition(desktop(.weather, .walnut, .riso).craft == .riso && desktop(.weather, .riso, .walnut).craft == nil)
+    precondition(desktop(.weather, .riso, .walnut).cardTheme == .walnut && desktop(.weather, nil, .honey).scheme(system: .dark) == .light)
+    precondition(!desktop(.photos, .walnut).themed && !desktop(.photos, .vaporwave, .walnut).themed)
+    precondition(desktop(.life, .riso, .riso).craft == nil && desktop(.life, .riso).theme == .standard)
+    // Night has its own sky.
+    let night = IslandWeather.Forecast.Current(isDay: 0, time: "", temperature: 0, code: 0)
+    precondition(IslandWeatherView.sky(night) != IslandWeatherView.sky(nil))
+    precondition(DesktopCardReadings.scheme(for: NSAppearance(named: .darkAqua)!) == .dark)
+    precondition(DesktopCardReadings.scheme(for: NSAppearance(named: .aqua)!) == .light)
 }
 
 private func testModuleStacks(in fixture: URL) throws {
