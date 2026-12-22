@@ -4,12 +4,12 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
-## Next macOS version
+## macOS 0.20.35
 
 - Six new cards for the Island and desktop modules. Existing layouts keep their cards, and earlier versions skip the new ones.
 - **Boiled Sweets** is a match-three game. Drag a sweet or click two neighbors to swap them. Each round has 20 moves, and chain reactions score more. Unfinished rounds last until the app quits.
 - **Sound Mixer** plays three original tunes, Dusk, Strut and Drift. Each has four musical stems on faders that stay in time as they loop.
-- **Pocket Radio** starts with KEXP, WFMU, Radio Swiss Jazz, Radio Swiss Classic and Radio Swiss Pop. Remove any of them or add your own HTTPS stations, up to eight, including HLS streams and `.pls` or `.m3u` playlists. It connects only when you tune in.
+- **Pocket Radio** starts with KEXP, WFMU, Radio Swiss Jazz, Classic and Pop. Remove any of them or add your own HTTPS stations, up to eight, including HLS streams and `.pls` or `.m3u` playlists. It connects only when you tune in.
 - **Paint Chips** picks a color from anywhere on the screen with the macOS eyedropper. Click a chip to copy its HEX, RGB or HSL value.
 - **Rubber Stamps** copies four pieces of text you use often. They are saved as plain text on this Mac.
 - **Kitchen Timer** winds up to 59 minutes and rings when no card is in view. It doesn't continue after the app quits.
