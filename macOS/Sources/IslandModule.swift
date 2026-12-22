@@ -1958,6 +1958,8 @@ final class IslandModuleController: NSObject {
         panel.orderFrontRegardless()
     }
 
+    var screen: NSScreen? { panel.screen ?? targetScreen }
+
     func setVisible(_ visible: Bool) {
         state.presented = visible
         if !visible { state.life.playing = false; state.blocks.pause() }

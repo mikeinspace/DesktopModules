@@ -708,6 +708,30 @@ private func testModuleStacks(in fixture: URL) throws {
         precondition(ScratchpadDivider.snapped(width, to: 224) == expected)
     }
 
+    // Full screen picks the arrangement with the largest cards, and scrolls rather than shrinking them.
+    let laptop = CGSize(width: 1420, height: 846)
+    precondition(CardFit.grid(4, in: laptop, inset: 5).columns == 2 && CardFit.grid(3, in: laptop, inset: 5).columns == 2)
+    precondition(CardFit.grid(1, in: laptop, inset: 5) == CardFit(columns: 1, scale: CardFit.largest))
+    for count in 1...31 {
+        for size in [laptop, CGSize(width: 2540, height: 1386), CGSize(width: 1060, height: 1866)] {
+            let fit = CardFit.grid(count, in: size, inset: 5)
+            precondition((1...CardFit.largest).contains(fit.scale))
+            let width = CGFloat(fit.columns) * (CardFit.card.width * fit.scale + CardFit.spacing) - CardFit.spacing
+            precondition(width <= size.width + 0.5)
+        }
+    }
+    precondition(CardFit.grid(200, in: laptop, inset: 5).scale == 1)
+    precondition(ModuleIconSize.standard.enlarged(for: 900).percentage == 140)
+    precondition(ModuleIconSize(160).enlarged(for: 1440).percentage == ModuleIconSize.largest)
+    precondition(CardFit.column(in: CGSize(width: 448, height: 500)) == CardFit(columns: 1, scale: 2))
+    let display = CGRect(x: -1512, y: 0, width: 1512, height: 982)
+    let belowMenu = CGRect(x: -1512, y: 60, width: 1512, height: 884)
+    MainActor.assumeIsolated {
+        precondition(ModulePanelController.fullScreenArea(screen: display, visible: belowMenu, cameraInset: 0) == display)
+        let belowCamera = ModulePanelController.fullScreenArea(screen: display, visible: belowMenu, cameraInset: 32)
+        precondition(belowCamera == CGRect(x: -1512, y: 0, width: 1512, height: 944))
+    }
+
     // Card-only modules are ordinary desktop panels for layout and stack
     // purposes; file moves and searches must never treat them as destinations.
     var cardPanel = DesktopModule.cardPanel(name: "Weather station", frame: frame, color: 1, initialCard: .weather)

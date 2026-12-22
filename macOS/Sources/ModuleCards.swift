@@ -100,6 +100,91 @@ final class ModuleCardSession: ObservableObject {
     }
 }
 
+/// How far cards can grow, and in how many columns, when their module fills a display.
+struct CardFit: Equatable {
+    /// A card with its header and padding at the size it is drawn for.
+    static let card = CGSize(width: IslandWidth.medium.card, height: 152)
+    static let spacing: CGFloat = 10
+    static let largest: CGFloat = 5
+    let columns: Int
+    let scale: CGFloat
+
+    /// The arrangement with the largest cards that all fit. Too many cards for that scroll at their usual size.
+    static func grid(_ count: Int, in size: CGSize, inset: CGFloat) -> CardFit {
+        var best = CardFit(columns: max(1, Int((size.width + spacing) / (card.width + spacing))), scale: 1)
+        for columns in 1...max(1, count) {
+            let rows = (count + columns - 1) / columns
+            let width = (size.width - CGFloat(columns - 1) * spacing) / CGFloat(columns) / card.width
+            let height = (size.height - 2 * inset - CGFloat(rows - 1) * spacing) / CGFloat(rows) / card.height
+            let scale = min(largest, width, height)
+            if scale > best.scale { best = CardFit(columns: columns, scale: scale) }
+        }
+        return best
+    }
+
+    static func column(in size: CGSize) -> CardFit {
+        CardFit(columns: 1, scale: max(1, size.width / card.width))
+    }
+}
+
+/// Gives a card its usual width to lay out in, and the magnified size to occupy.
+private struct ScaledCard: Layout {
+    let scale: CGFloat
+
+    private func content(_ proposal: ProposedViewSize) -> ProposedViewSize {
+        ProposedViewSize(width: proposal.width.map { $0 / scale }, height: nil)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(content(proposal)) ?? .zero
+        return CGSize(width: size.width * scale, height: size.height * scale)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: content(ProposedViewSize(width: bounds.width, height: nil)))
+    }
+}
+
+/// Keeps magnified cards sharp. SwiftUI draws text and symbols for the window's scale and then stretches them,
+/// so each layer that draws itself is given the pixels it covers on screen.
+final class ModuleCardsHost: NSHostingView<ModuleCardsView> {
+    private var sharpened = false
+
+    override func layout() {
+        super.layout()
+        let expanded: Bool = rootView.expanded
+        guard expanded || sharpened, let layer, let backing: CGFloat = window?.backingScaleFactor else { return }
+        // Back on the desktop, continue until every layer has returned to the window's own scale.
+        let magnified: Bool = sharpen(layer, in: layer, backing: backing)
+        sharpened = expanded || magnified
+    }
+
+    /// Returns whether any layer was drawn for more than the window's scale.
+    private func sharpen(_ layer: CALayer, in root: CALayer, backing: CGFloat) -> Bool {
+        var magnified = false
+        // AppKit's controls already follow the magnification.
+        if !(layer.delegate is NSView), Self.drawsItself(layer) {
+            magnified = layer.contentsScale != backing
+            let origin: CGPoint = layer.convert(CGPoint.zero, to: root)
+            let unit: CGPoint = layer.convert(CGPoint(x: 1, y: 0), to: root)
+            let scale: CGFloat = backing * max(1, hypot(unit.x - origin.x, unit.y - origin.y))
+            if abs(layer.contentsScale - scale) > 0.01 {
+                layer.contentsScale = scale
+                layer.setNeedsDisplay()
+            }
+        }
+        for sublayer in layer.sublayers ?? [] where sharpen(sublayer, in: root, backing: backing) { magnified = true }
+        return magnified
+    }
+
+    /// Redrawing a layer that was handed its contents would only erase them.
+    private static func drawsItself(_ layer: CALayer) -> Bool {
+        [#selector(CALayer.draw(in:)), #selector(CALayer.display)].contains { (selector: Selector) -> Bool in
+            layer.method(for: selector) != CALayer.instanceMethod(for: selector)
+        }
+    }
+}
+
 struct ModuleCardsView: View {
     /// Space above and below the list, inside its scroll view.
     static let listInset: CGFloat = 5
@@ -111,6 +196,8 @@ struct ModuleCardsView: View {
     var focusGame: () -> Void = {}
     var standalone = false
     var theme: ModuleTheme?
+    /// Full screen magnifies each card to use the room, keeping its own proportions.
+    var expanded = false
     @ObservedObject private var readings = DesktopCardReadings.shared
     @ObservedObject private var weather = DesktopCardReadings.shared.weather
     @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
@@ -128,7 +215,16 @@ struct ModuleCardsView: View {
     }
 
     var body: some View {
-        ScrollView {
+        GeometryReader { area in
+            cardList(in: area.size)
+        }
+        .task(id: cards) { await refreshReadings() }
+    }
+
+    private func cardList(in size: CGSize) -> some View {
+        let fit: CardFit? = !expanded || cards.isEmpty ? nil
+            : standalone ? .grid(cards.count, in: size, inset: Self.listInset) : .column(in: size)
+        return ScrollView {
             VStack(spacing: 6) {
                 if cards.isEmpty {
                     Text(standalone ? "Drag a card here from the Island or click + to add one." :
@@ -136,34 +232,50 @@ struct ModuleCardsView: View {
                         .font(.caption).multilineTextAlignment(.center)
                         .foregroundStyle(.secondary).padding(8)
                 }
-                LazyVGrid(columns: standalone && cards.count > 1
-                    ? [GridItem(.adaptive(minimum: IslandWidth.small.card), spacing: 8, alignment: .top)]
-                    : [GridItem(.flexible(minimum: 0), spacing: 6, alignment: .top)],
-                          alignment: .leading, spacing: standalone ? 8 : 6) {
+                LazyVGrid(columns: columns(fit), alignment: fit == nil ? .leading : .center, spacing: fit != nil ? CardFit.spacing : standalone ? 8 : 6) {
                   ForEach(Array(cards.enumerated()), id: \.element) { index, card in
-                    cardView(card, index: index)
+                    ScaledCard(scale: fit?.scale ?? 1) {
+                        magnified(cardView(card, index: index), by: fit?.scale)
+                    }
                   }
                 }
             }
             .padding(.vertical, Self.listInset)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: expanded && standalone ? size.height : nil)
         }
-        .task(id: cards) {
-            guard !cards.isEmpty else { return }
-            while !Task.isCancelled {
-                if cards.contains(.weather) || cards.contains(.garden) { readings.weather.refresh() }
-                if cards.contains(.garden), GardenProgress.phase(Date()) != GardenProgress.phase(gardenTime) {
-                    gardenTime = Date()
-                }
-                if cards.contains(.bitcoin) { readings.bitcoin.refresh() }
-                if cards.contains(.news) { readings.news.refresh() }
-                if cards.contains(.playback) {
-                    readings.playback.refresh()
-                    readings.playback.pollOutput(at: .now)
-                }
-                if cards.contains(.battery) { _ = await readings.refreshBatteries(maxAge: 10) }
-                try? await Task.sleep(for: .seconds(cards.contains(.playback) ? 2 : 10))
+    }
+
+    private func magnified<Card: View>(_ card: Card, by scale: CGFloat?) -> some View {
+        // Symbols that arrive as images are chosen for this scale. ModuleCardsHost sharpens the rest.
+        card.transformEnvironment(\.displayScale) { (display: inout CGFloat) in display *= scale ?? 1 }
+            .scaleEffect(scale ?? 1, anchor: .topLeading)
+    }
+
+    private func columns(_ fit: CardFit?) -> [GridItem] {
+        if let fit {
+            let item = GridItem(.fixed(CardFit.card.width * fit.scale), spacing: CardFit.spacing, alignment: .top)
+            return Array(repeating: item, count: fit.columns)
+        }
+        return standalone && cards.count > 1
+            ? [GridItem(.adaptive(minimum: IslandWidth.small.card), spacing: 8, alignment: .top)]
+            : [GridItem(.flexible(minimum: 0), spacing: 6, alignment: .top)]
+    }
+
+    private func refreshReadings() async {
+        guard !cards.isEmpty else { return }
+        while !Task.isCancelled {
+            if cards.contains(.weather) || cards.contains(.garden) { readings.weather.refresh() }
+            if cards.contains(.garden), GardenProgress.phase(Date()) != GardenProgress.phase(gardenTime) {
+                gardenTime = Date()
             }
+            if cards.contains(.bitcoin) { readings.bitcoin.refresh() }
+            if cards.contains(.news) { readings.news.refresh() }
+            if cards.contains(.playback) {
+                readings.playback.refresh()
+                readings.playback.pollOutput(at: .now)
+            }
+            if cards.contains(.battery) { _ = await readings.refreshBatteries(maxAge: 10) }
+            try? await Task.sleep(for: .seconds(cards.contains(.playback) ? 2 : 10))
         }
     }
 

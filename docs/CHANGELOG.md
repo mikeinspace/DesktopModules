@@ -4,6 +4,13 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Unreleased
+
+- Any desktop module can fill the screen. Click the new button at the end of its header, choose **Enter Full Screen** in its menu, or press **Control-Command-F** while the module has focus. Press **Esc** to go back.
+- File modules show larger icons, with the Scratchpad and cards together in a wider sidebar. Card modules enlarge their cards to use the space.
+- Full screen doesn't change a module's saved size, position, collapsed state or icon placement. In a stack, the tabs still switch modules. The menu bar and Dock return when the pointer reaches the edge of the screen.
+- On displays with a camera housing, the module stays below the menu bar.
+
 ## macOS 0.20.36
 
 - In card-only modules with a textured theme, the space above the first card now matches the space beside it.

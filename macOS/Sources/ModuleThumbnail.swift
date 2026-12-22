@@ -41,6 +41,8 @@ final class ModuleSurface: NSView {
         return true
     }
 
+    /// A panel that fills the display has square corners.
+    var fillsScreen = false { didSet { if oldValue != fillsScreen { needsDisplay = true } } }
     var onResize: ((CGSize) -> Void)?
     override func layout() {
         super.layout()
@@ -92,7 +94,7 @@ final class ModuleSurface: NSView {
 
     override func updateLayer() {
         guard let layer else { return }
-        layer.cornerRadius = CGFloat(min(32,max(0,UserDefaults.standard.object(forKey:"PanelRadius") as? Int ?? 22)))
+        layer.cornerRadius = fillsScreen ? 0 : CGFloat(min(32,max(0,UserDefaults.standard.object(forKey:"PanelRadius") as? Int ?? 22)))
         if backdrop.superlayer == nil {
             layer.insertSublayer(backdrop, at: 0)
             layer.cornerCurve = .continuous

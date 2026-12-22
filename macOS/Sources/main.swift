@@ -381,6 +381,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             syncStackWindows()
             save()
         }
+        controller.onFullScreenChange = { [weak self] in self?.updateIslandVisibility() }
         controller.onSelectTab = { [weak self] in self?.selectStackTab($0) }
         controller.onDetachTab = { [weak self] in self?.detachStackTab(id) }
         controller.panel.onCycleStack = { [weak self] offset in
@@ -414,12 +415,27 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         DispatchQueue.main.asyncAfter(deadline:.now()+0.2,execute:work)
     }
 
+    /// The Island gives way to a full-screen module as it does to a full-screen app.
+    private func updateIslandVisibility() {
+        guard let island else { return }
+        let full = ModulePanelController.fullScreenModule?.panel.screen
+        let covered = full != nil && full == island.screen && UserDefaults.standard.bool(forKey: "HideInFullscreen")
+        island.setVisible(modulesVisible && !covered)
+    }
+
+    /// Brings the desktop's modules into view before adding or finding one.
+    private func revealModules() {
+        ModulePanelController.fullScreenModule?.leaveFullScreen(animated: false)
+        if !modulesVisible { toggleModules() }
+    }
+
     private func syncStackWindows() {
-        island?.setVisible(modulesVisible)
+        updateIslandVisibility()
         for module in modules where !modulesVisible || module.stack?.selected == false {
             guard let controller = panels[module.id], controller.panel.isVisible else { continue }
             controller.closeAppearanceEditor()
             controller.panel.dismissQuickLook()
+            controller.leaveFullScreen(animated: false)
             controller.suspendCards()
             controller.panel.orderOut(nil)
         }
@@ -473,10 +489,12 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
            let incoming = panels[id] {
             // Reuse the on-screen frame, including placements at the edge of a display.
             var membership = modules[next].stack
-            if modules[current].collapsed != true { membership?.frame = outgoing.panel.frame }
+            if modules[current].collapsed != true, !outgoing.isFullScreen { membership?.frame = outgoing.panel.frame }
             let tabs = stackTabs(group)
             incoming.configureStack(membership, tabs: tabs, soloFrame: adjustedFrame(modules[next].frame))
+            if outgoing.isFullScreen { incoming.enterFullScreen(on: outgoing.panel.screen, replacing: outgoing) }
             incoming.presentTab(replacing: outgoing)
+            outgoing.leaveFullScreen(animated: false)
             outgoing.configureStack(modules[current].stack, tabs: tabs, soloFrame: adjustedFrame(modules[current].frame))
         } else {
             syncStackWindows()
@@ -687,7 +705,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     @objc private func createModule() {
         guard let name = askName() else { return }
-        if !modulesVisible { toggleModules() }
+        revealModules()
         let count = panels.count
         let defaults = UserDefaults.standard
         let module = DesktopModule(name: name, frame: newFrame(at: count), color: count % moduleColors.count,
@@ -700,7 +718,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     @objc private func createCardModule(_ sender: NSMenuItem) {
         let initial = (sender.representedObject as? String).flatMap(ModuleCard.init(rawValue:))
         guard let name = initial?.rawValue ?? askName(title: "New Card Module") else { return }
-        if !modulesVisible { toggleModules() }
+        revealModules()
         let defaults = UserDefaults.standard
         let count = panels.count
         var frame = newFrame(at: count)
@@ -889,7 +907,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                                 shortcuts: $0.linkedFolder == nil ? $0.files.map(\.url) : [])
         }
         guard let result = ModuleSearch(sources: sources).pick() else { return }
-        if !modulesVisible { toggleModules() }
+        revealModules()
         selectStackTab(result.moduleID)
         panels[result.moduleID]?.showSearchResult(result)
     }
@@ -985,12 +1003,14 @@ try MainActor.assumeIsolated {
                                              color: 0, initialCard: .calculator)
         let controller = ModulePanelController(module: module)
         controller.checkStandaloneCardLayout()
+        controller.checkFullScreen()
         controller.panel.close()
         let files = ModulePanelController(module: DesktopModule(name: "Test Files", frame: CGRect(x: 100, y: 100, width: 720, height: 360),
                                                                 color: 0, files: []))
         files.checkScratchpadSnap()
+        files.checkFullScreen()
         files.panel.close()
-        print("Passed standalone card panel layout, visibility and sidebar width checks.")
+        print("Passed standalone card panel layout, visibility, sidebar width and full-screen checks.")
     } else {
         let application = NSApplication.shared
         let delegate = DesktopModulesApp()

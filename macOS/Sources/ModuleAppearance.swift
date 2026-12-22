@@ -322,6 +322,13 @@ struct ModuleIconSize: Equatable {
     }
 
     private var scale: CGFloat { CGFloat(percentage) / 100 }
+    /// Icons grow with the height of the display a module fills, past the sizes offered for the desktop.
+    func enlarged(for height: CGFloat) -> ModuleIconSize {
+        let growth = min(max(1.4 * height / 900, 1.4), 2.4)
+        return ModuleIconSize(enlarged: min(Int((CGFloat(percentage) * growth).rounded()), Self.largest))
+    }
+    static let largest = 240
+    private init(enlarged percentage: Int) { self.percentage = percentage }
     var previewHeight: CGFloat { (70 * scale).rounded() }
     var thumbnailSize: CGSize { CGSize(width: max(62, previewHeight + 9), height: previewHeight + 31) }
     var listIconSize: CGFloat { (19 * scale).rounded() }

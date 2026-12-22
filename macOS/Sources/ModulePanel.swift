@@ -656,6 +656,8 @@ private final class DropArea: NSView {
     private let gridScroll = NSScrollView()
     private let viewPicker = ViewPicker()
     private let more = PanelButton()
+    private let fullScreenButton = PanelButton()
+    private lazy var fullScreenWidth = fullScreenButton.widthAnchor.constraint(equalToConstant: 28)
     private let addTab = PanelButton()
     private let header = PanelHandle()
     private let dividerTabs = DividerTabs(frame: .zero)
@@ -675,13 +677,33 @@ private final class DropArea: NSView {
     private let sidebar = NSView()
     private let sidebarMode = ViewPicker(labels: ["Scratchpad", "Cards"], trackingMode: .selectOne, target: nil, action: nil)
     private let cardSession = ModuleCardSession()
-    private lazy var cardsView = NSHostingView(rootView: ModuleCardsView(cards: [], session: cardSession,
-                                                                         move: { _, _ in }, remove: { _ in }))
+    private lazy var cardsView = ModuleCardsHost(rootView: ModuleCardsView(cards: [], session: cardSession,
+                                                                           move: { _, _ in }, remove: { _ in }))
     private let cardDropHighlight = CardDropHighlight()
     private let cardVideo = SahurPlayer()
     private var renderedCards: [ModuleCard]?
     private var renderedTheme: ModuleTheme?
-    private var showingCards: Bool { module.isCardOnly || module.cardSidebar?.showsCards == true }
+    private var renderedExpanded = false
+    /// Where the panel sits while it fills a display. This is never saved, so the module keeps its place on the desktop.
+    private var fullScreenFrame: CGRect?
+    var isFullScreen: Bool { fullScreenFrame != nil }
+    private(set) static weak var fullScreenModule: ModulePanelController?
+    var onFullScreenChange: (() -> Void)?
+    private var isCollapsed: Bool { module.collapsed == true && !isFullScreen }
+    private var iconSize: ModuleIconSize { fullScreenFrame.map { module.iconSize.enlarged(for: $0.height) } ?? module.iconSize }
+    /// Rows keep their text size, so their icons stop at the largest desktop size.
+    private var listIconSize: ModuleIconSize { ModuleIconSize(iconSize.percentage) }
+    /// Saved icon positions belong to the desktop size, so full screen uses the grid and leaves them alone.
+    private var usesFreePlacement: Bool { module.usesFreePlacementLayout && !isFullScreen }
+    private var hasSidebarCards: Bool { module.cardSidebar?.cards.isEmpty == false }
+    private var showingCards: Bool {
+        module.isCardOnly || (isFullScreen ? hasSidebarCards : module.cardSidebar?.showsCards == true)
+    }
+    /// Full screen has room for the note and the cards together.
+    private var showingNote: Bool { !module.isCardOnly && (isFullScreen || module.cardSidebar?.showsCards != true) }
+    private enum SidebarStack { case picker, note, noteAndCards }
+    private var sidebarStacks: [SidebarStack: [NSLayoutConstraint]] = [:]
+    private var activeSidebarStack: SidebarStack?
     private var sidebarOpen: Bool { module.isCardOnly || module.scratchpad?.isOpen == true }
     private let scratchpadButton = PanelButton()
     private let divider = ScratchpadDivider()
@@ -722,7 +744,7 @@ private final class DropArea: NSView {
         super.init()
         panel.title = module.name
         panel.delegate = self
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        panel.collectionBehavior = Self.desktopBehavior
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none
         panel.acceptsMouseMovedEvents = true
@@ -731,8 +753,16 @@ private final class DropArea: NSView {
         panel.hasShadow = true
         panel.isReleasedWhenClosed = false
         panel.minSize = NSSize(width: 224, height: 160)
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        panel.level = Self.desktopLevel
+        panel.onToggleFullScreen = { [weak self] in self?.toggleFullScreen() }
+        panel.onEscape = { [weak self] in
+            guard let self, isFullScreen else { return false }
+            leaveFullScreen()
+            return true
+        }
         buildContent()
+        NotificationCenter.default.addObserver(self, selector: #selector(fitFullScreen),
+                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(moveHistoryChanged),
                                                name: FileMoveHistory.changed, object: FileMoveHistory.shared)
         updateIconLayout()
@@ -766,7 +796,15 @@ private final class DropArea: NSView {
         addTab.action = #selector(showStackPicker(_:))
         addTab.toolTip = "Add Module to Stack"
         addTab.setAccessibilityLabel("Add Module to Stack")
-        header.doubleClick = { [weak self] in self?.toggleCollapsed() }
+        header.doubleClick = { [weak self] in
+            guard let self else { return }
+            if isFullScreen { leaveFullScreen() } else { toggleCollapsed() }
+        }
+        fullScreenButton.imagePosition = .imageOnly
+        fullScreenButton.isBordered = false
+        fullScreenButton.target = self
+        fullScreenButton.action = #selector(toggleFullScreen)
+        updateFullScreenButton()
         viewPicker.segmentCount = 2
         viewPicker.trackingMode = .selectOne
         viewPicker.segmentStyle = .rounded
@@ -937,7 +975,7 @@ private final class DropArea: NSView {
         folderBack.target = self
         folderBack.action = #selector(goToParentFolder)
         folderBar.isHidden = true
-        for view in [headerIcon, title, viewPicker, scratchpadButton, addTab, more] as [NSView] { header.addSubview(view) }
+        for view in [headerIcon, title, viewPicker, scratchpadButton, addTab, more, fullScreenButton] as [NSView] { header.addSubview(view) }
         dropArea.menu = fileMenu(at: -1)
         empty.menu = fileMenu(at: -1)
         dropLabel.menu = fileMenu(at: -1)
@@ -951,7 +989,7 @@ private final class DropArea: NSView {
         dropArea.installMessage()
         installMoveNotice()
         dropArea.layer?.masksToBounds = true
-        for view in [dividerTabs, header, headerIcon, title, viewPicker, scratchpadButton, addTab, more, body,
+        for view in [dividerTabs, header, headerIcon, title, viewPicker, scratchpadButton, addTab, more, fullScreenButton, body,
                      folderBar, dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, scroll, gridScroll, empty] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
@@ -983,7 +1021,11 @@ private final class DropArea: NSView {
             addTab.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             addTabWidth,
             addTab.heightAnchor.constraint(equalToConstant: 28),
-            more.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+            more.trailingAnchor.constraint(equalTo: fullScreenButton.leadingAnchor),
+            fullScreenButton.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+            fullScreenButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            fullScreenWidth,
+            fullScreenButton.heightAnchor.constraint(equalToConstant: 28),
             more.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             more.widthAnchor.constraint(equalToConstant: 28),
             more.heightAnchor.constraint(equalToConstant: 28),
@@ -1112,11 +1154,27 @@ private final class DropArea: NSView {
             NSLayoutConstraint.activate([
                 sidebarMode.topAnchor.constraint(equalTo: sidebar.topAnchor),
                 sidebarMode.heightAnchor.constraint(equalToConstant: 23),
-                scratchpad.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: gap + ModuleCardsView.listInset),
-                scratchpad.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
-                cardsView.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: gap),
                 cardsView.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor)
             ])
+            let cardsBelowPicker = cardsView.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: gap)
+            sidebarStacks = [
+                .picker: [
+                    scratchpad.topAnchor.constraint(equalTo: sidebarMode.bottomAnchor, constant: gap + ModuleCardsView.listInset),
+                    scratchpad.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
+                    cardsBelowPicker
+                ],
+                .note: [
+                    scratchpad.topAnchor.constraint(equalTo: sidebar.topAnchor),
+                    scratchpad.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
+                    cardsBelowPicker
+                ],
+                .noteAndCards: [
+                    scratchpad.topAnchor.constraint(equalTo: sidebar.topAnchor),
+                    scratchpad.heightAnchor.constraint(equalTo: sidebar.heightAnchor, multiplier: 0.34),
+                    cardsView.topAnchor.constraint(equalTo: scratchpad.bottomAnchor,
+                                                   constant: Self.bodyInset - ModuleCardsView.listInset)
+                ]
+            ]
         }
 
         cardDropHighlight.isHidden = true
@@ -1196,16 +1254,17 @@ private final class DropArea: NSView {
     }
 
     private func updateCardContents(open: Bool, visible: Bool? = nil) {
-        let showCards = open && showingCards && module.collapsed != true && (visible ?? panel.isVisible)
+        let showCards = open && showingCards && !isCollapsed && (visible ?? panel.isVisible)
         let next = showCards ? module.cardSidebar?.cards ?? [] : nil
         cardsView.isHidden = !showCards
-        sidebarMode.selectedSegment = showingCards ? 1 : 0
-        scratchpad.isHidden = !open || showingCards
+        sidebarMode.selectedSegment = module.cardSidebar?.showsCards == true ? 1 : 0
+        scratchpad.isHidden = !open || !showingNote
         if scratchpad.isHidden { scratchpad.endColorEditing() }
         if next?.contains(.sahur) != true { cardVideo.close() }
         if !showCards { cardSession.pause() }
-        if renderedCards != next || renderedTheme != theme {
+        if renderedCards != next || renderedTheme != theme || renderedExpanded != isFullScreen {
             renderedCards = next
+            renderedExpanded = isFullScreen
             renderedTheme = theme
             cardsView.rootView = ModuleCardsView(cards: next ?? [], session: cardSession, move: { [weak self] card, offset in
                 self?.updateCardSidebar { $0.move(card, by: offset) }
@@ -1217,7 +1276,7 @@ private final class DropArea: NSView {
             }, focusGame: { [weak self] in
                 self?.panel.makeKey()
                 self?.panel.makeFirstResponder(nil)
-            }, standalone: module.isCardOnly, theme: theme)
+            }, standalone: module.isCardOnly, theme: theme, expanded: isFullScreen)
         }
     }
 
@@ -1351,6 +1410,63 @@ private final class DropArea: NSView {
         precondition(!SoundMixer.shared.playing && RadioTuner.shared.current == nil && !KitchenTimer.shared.running)
     }
 
+    /// Fills a display and returns on an unshown panel. Nothing about the trip may reach the saved module.
+    func checkFullScreen() {
+        guard let screen = NSScreen.main else { return }
+        func saved() -> Data {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            return try! encoder.encode(module)
+        }
+        let original = module
+        let changed = onChange
+        defer {
+            onChange = changed
+            module = original
+            applyCollapse()
+            updateScratchpadLayout()
+        }
+        onChange = nil
+        for collapsed in [false, true] {
+            module.collapsed = collapsed
+            applyCollapse()
+            var changes = 0
+            onChange = { _ in changes += 1 }
+            let before = saved(), home = panel.frame, icons = thumbnailLayout.itemSize
+            enterFullScreen(on: screen)
+            surface.layoutSubtreeIfNeeded()
+            precondition(Self.fullScreenModule === self && panel.frame == Self.fullScreenArea(screen))
+            precondition(!moduleBody.isHidden && corners.allSatisfy(\.isHidden) && header.positionLocked)
+            // Renaming or recoloring a tab reapplies its saved frame.
+            configureStack(module.stack, tabs: [], soloFrame: module.frame)
+            precondition(panel.frame == Self.fullScreenArea(screen))
+            if !module.isCardOnly {
+                precondition(sidebarMode.isHidden && !divider.allowsResize && !usesFreePlacement)
+                precondition(thumbnailLayout.itemSize.width >= icons.width)
+            }
+            precondition(panel.onEscape?() == true && !isFullScreen && Self.fullScreenModule == nil)
+            precondition(panel.onEscape?() == false)
+            precondition(panel.frame == home && panel.level == Self.desktopLevel && thumbnailLayout.itemSize == icons)
+            precondition(saved() == before && changes == 0)
+            onChange = nil
+        }
+        guard !module.isCardOnly else { return }
+        module.collapsed = nil
+        applyCollapse()
+        updateScratchpad { $0.isOpen = true }
+        updateCardSidebar { $0.cards = [.calculator]; $0.showsCards = false }
+        enterFullScreen(on: screen)
+        updateCardContents(open: true, visible: true)
+        surface.layoutSubtreeIfNeeded()
+        // The note and the cards share the sidebar, with the note on top.
+        precondition(!scratchpad.isHidden && !cardsView.isHidden && scratchpad.frame.minY > cardsView.frame.maxY - ModuleCardsView.listInset)
+        precondition(abs(sidebar.frame.width - Self.fullScreenSidebar(in: panel.frame.width)) < 1)
+        leaveFullScreen()
+        updateCardContents(open: true, visible: true)
+        precondition(!scratchpad.isHidden && cardsView.isHidden && !sidebarMode.isHidden)
+        suspendCards()
+    }
+
     /// Drags the real divider handler on an unshown panel.
     func checkScratchpadSnap() {
         precondition(!module.isCardOnly)
@@ -1444,7 +1560,7 @@ private final class DropArea: NSView {
     @objc private func showCurrentNote() {
         floatingNote?.close()
         previewNote?.close()
-        if module.scratchpad?.isOpen != true || showingCards {
+        if module.scratchpad?.isOpen != true || !showingNote {
             updateCardSidebar(open: true) { $0.showsCards = false }
         }
         scratchpad.focus()
@@ -1582,6 +1698,7 @@ private final class DropArea: NSView {
     }
 
     func closeNotes() {
+        leaveFullScreen(animated: false)
         suspendCards()
         stopMarkdown()
         floatingNote?.close()
@@ -1593,7 +1710,7 @@ private final class DropArea: NSView {
         floatingNote?.close()
         updateScratchpad { $0.isOpen.toggle() }
         updateScratchpadLayout()
-        if module.scratchpad?.isOpen == true && !showingCards {
+        if module.scratchpad?.isOpen == true && showingNote {
             scratchpad.focus()
         } else {
             let files: NSView = usesListView ? table : grid
@@ -1606,9 +1723,12 @@ private final class DropArea: NSView {
         let size = size ?? panel.frame.size
         let layout: ScratchpadLayout = module.isCardOnly ? .cardsOnly :
             (!state.isOpen ? .closed : (size.width >= 445 ? .beside : (showingCards ? .cardsBelow : .below)))
-        scratchpadWidth.constant = showingCards ? cardsWidth(in: size.width)
+        updateSidebarStack()
+        fullScreenWidth.constant = size.width < Self.fullScreenButtonWidth ? 0 : 28
+        fullScreenButton.isHidden = fullScreenWidth.constant == 0
+        scratchpadWidth.constant = isFullScreen ? Self.fullScreenSidebar(in: size.width) : showingCards ? cardsWidth(in: size.width)
             : ScratchpadDivider.snapped(clampedScratchpadWidth(state.width, frameWidth: size.width), to: cardsWidth(in: size.width))
-        divider.allowsResize = !showingCards || layout != .beside
+        divider.allowsResize = !isFullScreen && (!showingCards || layout != .beside)
         scratchpadHeight.constant = clampedScratchpadHeight(state.height, frameHeight: size.height)
         updateCardContents(open: sidebarOpen)
         guard layout != activeScratchpadLayout, let constraints = scratchpadLayouts[layout] else { return }
@@ -1643,7 +1763,7 @@ private final class DropArea: NSView {
     private func resizeScratchpad(by delta: CGFloat) {
         switch activeScratchpadLayout {
         case .beside:
-            guard !showingCards else { return }
+            guard !showingCards, !isFullScreen else { return }
             let dragged = (draggedWidth ?? scratchpadWidth.constant) + delta
             draggedWidth = dragged
             let cards = cardsWidth(in: panel.frame.width)
@@ -1686,8 +1806,8 @@ private final class DropArea: NSView {
         updateBodyTop()
         updatingStackFrame = true
         panel.minSize.height = membership == nil ? 160 : 160 + DividerTabs.height
-        if membership != nil || wasStacked || module.collapsed == true {
-            var frame = membership?.frame ?? soloFrame
+        if membership != nil || wasStacked || module.collapsed == true || isFullScreen {
+            var frame = fullScreenFrame ?? membership?.frame ?? soloFrame
             if frame.height < panel.minSize.height {
                 frame.origin.y = frame.maxY - panel.minSize.height
                 frame.size.height = panel.minSize.height
@@ -1698,6 +1818,122 @@ private final class DropArea: NSView {
         updatingStackFrame = false
         updatePositionLock()
         updateScratchpadLayout()
+    }
+
+    // MARK: Full screen
+
+    private static let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+    private static let desktopBehavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+    /// Narrower panels need their header for the name. Full screen stays in the module menu.
+    private static let fullScreenButtonWidth: CGFloat = 300
+
+    static func fullScreenSidebar(in width: CGFloat) -> CGFloat { min(480, max(320, (width * 0.28).rounded())) }
+
+    /// The whole display, or the part below the menu bar when a camera housing splits that row.
+    static func fullScreenArea(screen: CGRect, visible: CGRect, cameraInset: CGFloat) -> CGRect {
+        guard cameraInset > 0 else { return screen }
+        let top = min(visible.maxY, screen.maxY - cameraInset)
+        return CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: top - screen.minY)
+    }
+
+    private static func fullScreenArea(_ screen: NSScreen) -> CGRect {
+        fullScreenArea(screen: screen.frame, visible: screen.visibleFrame, cameraInset: screen.safeAreaInsets.top)
+    }
+
+    @objc private func toggleFullScreen() {
+        if isFullScreen { leaveFullScreen() } else { enterFullScreen() }
+    }
+
+    /// Covers the display with this panel. `previous` is the outgoing tab when a full-screen stack changes tabs.
+    func enterFullScreen(on display: NSScreen? = nil, replacing previous: ModulePanelController? = nil) {
+        guard !isFullScreen, let screen = display ?? panel.screen ?? NSScreen.main else { return }
+        if let other = Self.fullScreenModule, other !== previous { other.leaveFullScreen(animated: false) }
+        closeAppearanceEditor()
+        panel.dismissQuickLook()
+        Self.fullScreenModule = self
+        panel.collectionBehavior = [.ignoresCycle, .fullScreenNone]
+        // An ordinary level keeps alerts, menus, notes and Quick Look in front, and lets other apps cover the module.
+        panel.level = .normal
+        if NSApp.isRunning {
+            NSApp.presentationOptions = screen.safeAreaInsets.top > 0 ? [.autoHideDock] : [.autoHideDock, .autoHideMenuBar]
+            NSApp.activate()
+        }
+        showFullScreen(Self.fullScreenArea(screen), animated: previous == nil)
+        if panel.isVisible { panel.makeKeyAndOrderFront(nil) }
+        onFullScreenChange?()
+    }
+
+    func leaveFullScreen(animated: Bool = true) {
+        guard isFullScreen else { return }
+        showFullScreen(nil, animated: animated)
+        panel.level = Self.desktopLevel
+        panel.collectionBehavior = Self.desktopBehavior
+        if Self.fullScreenModule === self {
+            Self.fullScreenModule = nil
+            if NSApp.isRunning { NSApp.presentationOptions = [] }
+        }
+        onFullScreenChange?()
+    }
+
+    private func showFullScreen(_ area: CGRect?, animated: Bool) {
+        let selection = selectedItems
+        // Resizing reports frames along the way. None of them is the module's own.
+        updatingStackFrame = true
+        fullScreenFrame = area
+        let full = area != nil
+        surface.fillsScreen = full
+        panel.hasShadow = !full
+        // Other windows shouldn't show through a translucent theme.
+        panel.backgroundColor = full && theme?.isMac != true ? .windowBackgroundColor : .clear
+        updateFullScreenButton()
+        if !module.isCardOnly {
+            applyIconSize()
+            updateIconLayout()
+            grid.reloadData()
+        }
+        let frame = area ?? module.stack?.frame ?? module.frame
+        let moves = animated && panel.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if moves, !(area == nil && module.collapsed == true) { panel.setFrame(frame, display: true, animate: true) }
+        applyCollapse()
+        updatingStackFrame = false
+        updateScratchpadLayout()
+        if !module.isCardOnly { selectItems(selection) }
+    }
+
+    @objc private func fitFullScreen() {
+        guard let current = fullScreenFrame else { return }
+        guard let screen = panel.screen else { leaveFullScreen(animated: false); return }
+        let area = Self.fullScreenArea(screen)
+        if area != current { showFullScreen(area, animated: false) }
+    }
+
+    private func updateFullScreenButton() {
+        let label = isFullScreen ? "Exit Full Screen" : "Enter Full Screen"
+        fullScreenButton.image = symbolImage(isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                                             description: label)
+        fullScreenButton.toolTip = isFullScreen ? label + " (Esc)" : label
+        fullScreenButton.setAccessibilityLabel(label)
+    }
+
+    private func updateSidebarStack() {
+        guard !module.isCardOnly else { return }
+        let stack: SidebarStack = !isFullScreen ? .picker : hasSidebarCards ? .noteAndCards : .note
+        sidebarMode.isHidden = isFullScreen
+        guard stack != activeSidebarStack else { return }
+        if let activeSidebarStack { NSLayoutConstraint.deactivate(sidebarStacks[activeSidebarStack] ?? []) }
+        NSLayoutConstraint.activate(sidebarStacks[stack] ?? [])
+        activeSidebarStack = stack
+    }
+
+    private func applyIconSize() {
+        let size = iconSize
+        thumbnailLayout.itemSize = size.thumbnailSize
+        freeIconLayout.itemSize = size.thumbnailSize
+        freeIconLayout.invalidateLayout()
+        for case let thumbnail as ModuleThumbnail in grid.visibleItems() { thumbnail.applySize(size) }
+        thumbnailLayout.invalidateLayout()
+        table.rowHeight = listIconSize.listRowHeight
+        table.reloadData()
     }
 
     func presentTab(replacing previous: ModulePanelController) {
@@ -1724,8 +1960,8 @@ private final class DropArea: NSView {
     }
 
     private func applyCollapse() {
-        let closed = module.collapsed == true
-        var frame = module.stack?.frame ?? module.frame
+        let closed = isCollapsed
+        var frame = fullScreenFrame ?? module.stack?.frame ?? module.frame
         let stacked = module.stack != nil
         panel.minSize.height = closed ? 46 : (stacked ? 200 : 160)
         if closed {
@@ -1763,11 +1999,11 @@ private final class DropArea: NSView {
     }
 
     private func updatePositionLock() {
-        let locked = positionLocked
+        let locked = positionLocked || isFullScreen
         header.positionLocked = locked
         dividerTabs.positionLocked = locked
         for handle in corners {
-            handle.isHidden = locked || module.collapsed == true
+            handle.isHidden = locked || isCollapsed
             panel.invalidateCursorRects(for: handle)
         }
     }
@@ -1816,6 +2052,7 @@ private final class DropArea: NSView {
                       hidden ? "Clear the module’s filter to show this item.\n" + result.url.path : result.url.path)
             return
         }
+        if let other = Self.fullScreenModule, other !== self { other.leaveFullScreen(animated: false) }
         selectItem(item, scrollToItem: true)
         panel.orderFrontRegardless()
         refreshCardVisibility()
@@ -1877,6 +2114,8 @@ private final class DropArea: NSView {
         headerIcon.contentTintColor = theme?.accent ?? ink
         more.contentTintColor = theme?.textColor
         addTab.contentTintColor = ink
+        fullScreenButton.contentTintColor = theme?.textColor
+        if isFullScreen { panel.backgroundColor = theme?.isMac == true ? .clear : .windowBackgroundColor }
         scratchpadButton.contentTintColor = module.isCardOnly || module.scratchpad?.isOpen == true ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
         scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)
         (floatingNote?.contentView as? ScratchpadView)?.applyAppearance(theme:theme,color:module.scratchpad?.color)
@@ -2105,7 +2344,7 @@ private final class DropArea: NSView {
             folderPath.setAccessibilityLabel("Open linked folder, \(path)")
             folderPath.isEnabled = dropArea.acceptsItems
         }
-        if module.collapsed == true {
+        if isCollapsed {
             for view in [linkedLabel, linkedCount, folderPath, count] as [NSView] { view.isHidden = true }
         }
         empty.isHidden = !urls.isEmpty
@@ -2166,14 +2405,14 @@ private final class DropArea: NSView {
     }
 
     private func updateIconLayout() {
-        let layout: NSCollectionViewLayout = module.usesFreePlacementLayout ? freeIconLayout : thumbnailLayout
-        freeIconLayout.itemSize = module.iconSize.thumbnailSize
+        let layout: NSCollectionViewLayout = usesFreePlacement ? freeIconLayout : thumbnailLayout
+        freeIconLayout.itemSize = iconSize.thumbnailSize
         refreshIconPositions()
         if grid.collectionViewLayout !== layout { grid.collectionViewLayout = layout }
     }
 
     private func freeDrop(_ info: NSDraggingInfo, apply: Bool) -> Bool {
-        guard module.usesFreePlacementLayout, let index = reorderIndex(info, in: grid) else { return false }
+        guard usesFreePlacement, let index = reorderIndex(info, in: grid) else { return false }
         if apply {
             let offset = grid.dragOffset ?? CGPoint(x: module.iconSize.thumbnailSize.width / 2,
                                                     y: module.iconSize.thumbnailSize.height / 2)
@@ -2402,7 +2641,7 @@ private final class DropArea: NSView {
     }
 
     private func recordFrame() {
-        guard !updatingStackFrame else { return }
+        guard !updatingStackFrame, !isFullScreen else { return }
         if module.collapsed == true {
             var frame = module.stack?.frame ?? module.frame
             frame.origin = CGPoint(x:panel.frame.minX,y:panel.frame.maxY - frame.height)
@@ -2430,7 +2669,7 @@ private final class DropArea: NSView {
         let icon = FilePreviewView()
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.show(url, scale: panel.backingScaleFactor)
-        let iconSize = module.iconSize.listIconSize
+        let iconSize = listIconSize.listIconSize
         let name = NSTextField(labelWithString: FileManager.default.displayName(atPath: url.path))
         name.lineBreakMode = .byTruncatingMiddle
         name.font = .systemFont(ofSize: 12)
@@ -2477,9 +2716,11 @@ private final class DropArea: NSView {
         -> NSCollectionViewItem {
         let item = collectionView.makeItem(withIdentifier: ModuleThumbnail.reuseIdentifier, for: indexPath)
         if let thumbnail = item as? ModuleThumbnail {
-            thumbnail.applySize(module.iconSize)
+            thumbnail.applySize(iconSize)
             thumbnail.applyTheme(theme, accent: module.background?.selectionAccent)
-            thumbnail.show(displayedURLs[indexPath.item], scale: panel.backingScaleFactor)
+            // Larger previews need more pixels than the ones kept for the desktop.
+            let detail: CGFloat = isFullScreen ? 1.5 : 1
+            thumbnail.show(displayedURLs[indexPath.item], scale: panel.backingScaleFactor * detail)
         }
         return item
     }
@@ -2796,10 +3037,11 @@ private final class DropArea: NSView {
     @objc private func showModuleMenu(_ sender: NSButton) {
         let menu = NSMenu()
         menu.appearance = surface.effectiveAppearance
-        menu.addItem(makeMenuItem(module.collapsed == true ? "Expand" : "Collapse",action:#selector(toggleCollapsed)))
-        if module.stack != nil {
-            menu.addItem(makeMenuItem(module.collapsed == true ? "Expand All Tabs" : "Collapse All Tabs",action:#selector(collapseGroup)))
-        }
+        let fullScreen = makeMenuItem(isFullScreen ? "Exit Full Screen" : "Enter Full Screen", action: #selector(toggleFullScreen))
+        fullScreen.keyEquivalent = "f"
+        fullScreen.keyEquivalentModifierMask = [.control, .command]
+        menu.addItem(fullScreen)
+        if !isFullScreen { addCollapseOptions(menu) }
         menu.addItem(makeMenuItem("Rename…", action: #selector(renameModule)))
         menu.addItem(makeMenuItem("Tab Symbol…",action:#selector(chooseSymbol)))
         menu.addItem(makeMenuItem("Choose Tab Image…",action:#selector(chooseTabImage)))
@@ -2832,7 +3074,7 @@ private final class DropArea: NSView {
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.minY), in: sender)
             return
         }
-        if module.sortColumn == nil {
+        if module.sortColumn == nil, !isFullScreen {
             menu.addItem(makeMenuItem(module.usesFreePlacement ? "Use Thumbnail Grid" : "Freely Place Thumbnails",
                                       action: #selector(toggleIconPlacement)))
         }
@@ -2867,6 +3109,13 @@ private final class DropArea: NSView {
         menu.addItem(.separator())
         menu.addItem(makeMenuItem("Remove Module…", action: #selector(deleteModule)))
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.minY), in: sender)
+    }
+
+    private func addCollapseOptions(_ menu: NSMenu) {
+        menu.addItem(makeMenuItem(module.collapsed == true ? "Expand" : "Collapse",action:#selector(toggleCollapsed)))
+        if module.stack != nil {
+            menu.addItem(makeMenuItem(module.collapsed == true ? "Expand All Tabs" : "Collapse All Tabs",action:#selector(collapseGroup)))
+        }
     }
 
     private func addCreationOptions(to menu: NSMenu) {
@@ -2955,15 +3204,7 @@ private final class DropArea: NSView {
         if size != module.iconSize {
             let selection = selectedItems
             module.iconSizePercent = size == .standard ? nil : size.percentage
-            thumbnailLayout.itemSize = size.thumbnailSize
-            freeIconLayout.itemSize = size.thumbnailSize
-            freeIconLayout.invalidateLayout()
-            for case let thumbnail as ModuleThumbnail in grid.visibleItems() {
-                thumbnail.applySize(size)
-            }
-            thumbnailLayout.invalidateLayout()
-            table.rowHeight = size.listRowHeight
-            table.reloadData()
+            applyIconSize()
             if usesListView { selectItems(selection) }
         }
         onChange?(module)
