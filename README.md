@@ -85,15 +85,16 @@ Under **Settings → Island → Live activity**, enable download notices to watc
 
 ### What goes on Home?
 
-Choose from 25 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
+Choose from 31 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
 
 | Group | Available cards |
 | --- | --- |
 | Your day | Calendar, Reminders, Notepad, World Clock, Weather, News |
-| Files and media | Quick Launch, Downloads, Quick Capture, Photo Frame, Playback, Selfie Camera |
+| Files and media | Quick Launch, Downloads, Quick Capture, Photo Frame, Playback, Sound Mixer, Pocket Radio, Selfie Camera |
 | Mac and network | Battery, System Monitor, Internet Monitor |
+| Desk tools | Kitchen Timer, Rubber Stamps, Paint Chips |
 | Numbers | Calculator, Unit Converter, BTC Price, mempool.space, Stock Watchlist |
-| Games and simulations | Pixel Garden, Blockfall, Game of Life, Tung Tung Tung Sahur, Rare Pepe of the Day |
+| Games and simulations | Pixel Garden, Boiled Sweets, Blockfall, Game of Life, Tung Tung Tung Sahur, Rare Pepe of the Day |
 
 **Battery** shows up to four devices when macOS reports their charge. **Internet Monitor** charts traffic across Wi-Fi and Ethernet, including local transfers. Hover over a graph to compare upload and download rates. The optional Wi-Fi name may require Location Services. Click **Latency** to time an HTTPS request to Apple.
 
@@ -109,6 +110,11 @@ Choose from 25 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 - **Visualizations** — Choose Daylight, Network Traffic, Pixel Garden, Moon Phase, Audio Spectrum, Oscilloscope, Game of Life or Retro LED Ticker under **At Rest**. With rotation enabled, check the displays to include. Daylight estimates sunrise and sunset for your Weather city. Moon Phase shows approximate illumination. Network Traffic shows downloads in mint and uploads in violet. The ticker scrolls the time, available temperature and BTC price in CAD.
 - **Audio displays** — Spectrum and Oscilloscope also appear alongside playing tracks. They use the system audio recording permission and process sound locally. Enable motion for live animation.
 - **Playback** — Allow Automation access to control Music, Spotify or VLC. Click the cassette icon in the card header to switch between artwork and a tape label with moving reels. In cassette mode, hover to reveal the controls. Drag the progress knob to seek. Swipe on the compact Island to skip tracks.
+- **Sound Mixer** — Choose Dusk, Strut or Drift, press Play and mix its four stems with the faders. It keeps playing when the Island closes. Stop it from the card or the menu bar.
+- **Pocket Radio** — Starts with KEXP, WFMU, Radio Swiss Jazz, Radio Swiss Classic and Radio Swiss Pop. Keys 1 to 3 tune the first three stations. Slide the needle or use the **•••** menu for the rest. The same menu removes stations or adds your own HTTPS stream address, up to eight in all. Nothing connects until you tune in. The station's host can see your IP address while you listen.
+- **Paint Chips** — Click **Pick**, then click a color on the screen. Click a chip to copy it. The format button switches between HEX, RGB and HSL. Right-click a chip to remove it.
+- **Rubber Stamps** — Click a blank stamp to add text, then press the stamp to copy it. Right-click to edit or clear it. Stamps are saved as plain text, so don't keep passwords there.
+- **Kitchen Timer** — Turn the dial clockwise and let go, or use the buttons. It rings even when the Island is closed, but not after the app quits.
 - **Photo Frame** — Right-click to add photos, pause or resume the slideshow, center a photo or remove it. Hover for navigation and drag a photo to adjust its crop.
 - **Weather and News** — Choose a city for the Open-Meteo forecast. Switch news feeds or enter a custom HTTPS RSS feed. Click a headline to open the story.
 - **Camera and capture** — Selfie Camera starts off and saves photos to Downloads. Quick Capture saves screenshots under `Pictures/Desktop Modules` and adds them to Tray.
@@ -121,6 +127,7 @@ Choose from 25 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 ![Pixel Garden in bloom, a running Blockfall game and the Game of Life grid](docs/screenshots/macos-games.png)
 
 - **Pixel Garden** — Water once a day and harvest after three watering days. Missed days keep your progress. Click the landscape to choose seeds and decorations.
+- **Boiled Sweets** — Drag a sweet, or click it and then a neighbor, to line up three or more. Each round has 20 moves, and chain reactions score more.
 - **Blockfall** — Drag to aim or use the arrow keys. Press Space to drop and P to pause. Fill a ten-cell strip to clear it.
 - **Game of Life** — Draw or erase cells, then press Play or advance a single generation. Reset returns to the starting pattern.
 - **Rare Pepe of the Day** — A new card appears at local midnight. All 1,774 cards in [Series 1–36](https://rarepepes.com/search/) appear once per shuffle. The catalog and 31 artworks are bundled. Other cards load their original artwork when online. Use **View card** to open the collection entry. Click the heart to save a favourite and right-click it to browse saved cards.

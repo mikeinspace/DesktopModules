@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 #if canImport(Sparkle)
 import Sparkle
@@ -89,6 +90,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private var island: IslandModuleController?
     private var islandItem: NSMenuItem?
     private var statusItem: NSStatusItem?
+    private var soundWatch: AnyCancellable?
     private var visibilityItem: NSMenuItem?
     private var modulesVisible = true
     private var writeErrorReported = false
@@ -268,6 +270,11 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         options.addItem(modeOption)
         presentation.submenu = options
         menu.addItem(presentation)
+        let quiet = menuItem("Stop Sound Mixer and Radio", #selector(stopCardSound), "")
+        menu.addItem(quiet)
+        // Card music carries on when its card is out of sight, so there is always a way to stop it.
+        soundWatch = SoundMixer.shared.$playing.combineLatest(RadioTuner.shared.$current)
+            .sink { [weak quiet] mixing, station in quiet?.isHidden = !mixing && station == nil }
         menu.addItem(menuItem("Clipboard History…", #selector(showClipboardHistory), ""))
         menu.addItem(menuItem("Find a File…", #selector(findFile), "f"))
         let visibility = menuItem("Hide Modules", #selector(toggleModules), "")
@@ -291,6 +298,11 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = self
         return item
+    }
+
+    @objc private func stopCardSound() {
+        SoundMixer.shared.stop()
+        RadioTuner.shared.turnOff()
     }
 
     @objc private func toggleShowInDock(_ sender: NSMenuItem) {

@@ -1311,6 +1311,13 @@ private final class DropArea: NSView {
         let x = blocks.board.x
         precondition(press(124) && blocks.board.x == x + 1 && !press(124, .command))
         cardSession.calculator.press("7")
+        for card in [ModuleCard.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer] {
+            surface.cardDropped?(card)
+        }
+        updateCardContents(open: true, visible: true)
+        surface.layoutSubtreeIfNeeded()
+        let sweets = cardSession.sweets.board
+        cardSession.sweets.tap(3)
         cardSession.life.step()
         cardSession.life.playing = true
         let life = cardSession.life.board
@@ -1320,6 +1327,8 @@ private final class DropArea: NSView {
         precondition(blocks.started && blocks.board.x == x + 1)
         precondition(cardSession.life.board == life && cardSession.life.generation == 1)
         precondition(cardSession.calculator.display == "7")
+        precondition(cardSession.sweets.board == sweets && cardSession.sweets.selected == 3)
+        precondition(!SoundMixer.shared.playing && RadioTuner.shared.current == nil && !KitchenTimer.shared.running)
     }
 
     /// Drags the real divider handler on an unshown panel.

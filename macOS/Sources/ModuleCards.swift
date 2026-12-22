@@ -91,6 +91,7 @@ final class DesktopCardReadings: ObservableObject {
 final class ModuleCardSession: ObservableObject {
     let blocks = BlockSession()
     let life = LifeSession()
+    let sweets = SweetSession()
     @Published var calculator = IslandCalculator()
 
     func pause() {
@@ -216,10 +217,12 @@ struct ModuleCardsView: View {
                 SidebarCardContent(card: card, now: tick.date, session: session, themed: themed,
                                    playVideo: playVideo, focusGame: focusGame)
             }
-            // The clouds run to the edge of the card.
-            .padding(.horizontal, card == .weather && !themed ? -8 : 0)
+            // The clouds run to the edge of the card, and full artwork needs the room in a narrow panel.
+            .padding(.horizontal, card == .weather && !themed ? -8 : Self.roomy.contains(card) ? -6 : 0)
         }
     }
+
+    private static let roomy: Set<ModuleCard> = [.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer]
 
     private func playbackView(atRest: Bool) -> some View {
         IslandPlaybackView(playback: readings.playback, interactionChanged: { _ in }, sourceOpened: {},
@@ -362,6 +365,12 @@ private struct SidebarCardContent: View {
                                southern: (readings.weather.place?.latitude ?? 0) < 0,
                                animate: motion && !reducedMotion, interaction: { _ in })
             case .life: LifeCard(session: session.life, wide: false)
+            case .sweets: BoiledSweetsCard(session: session.sweets, wide: false)
+            case .mixer: SoundMixerCard()
+            case .radio: PocketRadioCard()
+            case .paintChips: PaintChipsCard()
+            case .rubberStamps: RubberStampsCard()
+            case .kitchenTimer: KitchenTimerCard(now: now)
             case .wordClues: IslandWordCluesCard(day: IslandWordPuzzle.day(for: now), activateEditor: activate)
             }
         }

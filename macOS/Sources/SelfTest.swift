@@ -1157,6 +1157,9 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(blockGame.handle(49,repeating:false))
     precondition(preferences.integer(forKey: "BlockfallBest") == blockGame.best)
     precondition(blockGame.handle(35,repeating:false) && !blockGame.running && !blockGame.handle(123,repeating:false))
+    checkSweets(preferences)
+    checkSoundCards(preferences)
+    try checkDeskCards(preferences)
     let cards=IslandDashboardModule.available
     preferences.set(cards.map(\.rawValue), forKey: IslandDashboardModule.preference)
     preferences.set(["Habit Tracker"], forKey: "HiddenCards")
@@ -1228,7 +1231,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==25 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==31 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -1368,4 +1371,162 @@ private func testIslandVisualizations() {
         precondition(cycle.allSatisfy { (0...1).contains($0) })
         precondition(cycle.max()! - cycle.min()! > 0.5)
     }
+}
+
+/// Repeatable shuffles for the board checks.
+private struct SteadySource: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return state ^ (state >> 29)
+    }
+}
+
+@MainActor private func checkSweets(_ preferences: UserDefaults) {
+    // One swap away from a line of three limes, then a drop that keeps the untouched sweets.
+    let rows: [[Int]] = [[0, 1, 0, 1], [1, 0, 1, 0], [0, 1, 0, 1], [2, 2, 3, 2], [3, 4, 2, 4]]
+    var board = SweetBoard(columns: 4, sweets: rows.flatMap { $0 }.compactMap(SweetBoard.Sweet.init(rawValue:)))
+    precondition(board.matches().isEmpty && board.hasMove)
+    precondition(board.adjacent(14, 18) && !board.adjacent(3, 4) && !board.adjacent(0, 5) && !board.adjacent(16, 20))
+    precondition(board.matchesAfterSwapping(14, 18) && !board.matchesAfterSwapping(16, 17))
+    board.swap(14, 18)
+    precondition(board.matches() == [12, 13, 14, 15])
+    let before = board.tiles
+    var source = SteadySource(state: 7)
+    board.remove(board.matches(), using: &source)
+    precondition(board.tiles.count == 20 && Set(board.tiles.map(\.id)).count == 20)
+    for index in 0..<12 { precondition(board.tiles[index + 4] == before[index]) }
+    precondition(Array(board.tiles[16...]) == Array(before[16...]))
+    for columns in [8, 20] {
+        for seed in 1...20 {
+            var source = SteadySource(state: UInt64(seed))
+            let fresh = SweetBoard(columns: columns, using: &source)
+            precondition(fresh.tiles.count == columns * SweetBoard.rows && fresh.matches().isEmpty && fresh.hasMove)
+        }
+    }
+    let session = SweetSession(defaults: preferences)
+    session.animated = false
+    session.tap(0)
+    precondition(session.selected == 0)
+    session.tap(0)
+    precondition(session.selected == nil)
+    session.tap(0)
+    session.tap(10)
+    precondition(session.selected == 10 && session.moves == SweetSession.round && !session.busy)
+    session.resize(true)
+    precondition(session.board.columns == 20 && session.selected == nil && session.score == 0)
+}
+
+@MainActor private func checkSoundCards(_ preferences: UserDefaults) {
+    for tune in MixerTune.allCases {
+        precondition(tune.stems.count == 4 && Set(tune.stems).count == 4)
+        precondition(tune.frames * tune.beatsPerMinute == 32 * 60 * MixerTune.rate)
+        guard Bundle.main.bundleURL.pathExtension == "app" else { continue }
+        // Every stem must be the same exact length, or the mix would drift apart as it loops.
+        for stem in tune.stems {
+            guard let loop = try? tune.loop(stem), let samples = loop.floatChannelData?[0] else {
+                preconditionFailure("Missing stem \(tune.rawValue)-\(stem)")
+            }
+            precondition(Int(loop.frameLength) == tune.frames)
+            var peak: Float = 0
+            for index in 0..<Int(loop.frameLength) { peak = max(peak, abs(samples[index])) }
+            precondition(peak > 0.05 && peak < 1)
+        }
+    }
+    precondition(MixerMeter.position(0) == 0 && MixerMeter.position(1) == 1 && MixerMeter.position(0.1) > 0.4)
+    let mixer = SoundMixer(defaults: preferences)
+    mixer.set(1, to: 2)
+    mixer.set(2, to: -1)
+    mixer.set(9, to: 0.5)
+    mixer.saveLevels()
+    mixer.choose(.strut)
+    let reopened = SoundMixer(defaults: preferences)
+    precondition(reopened.levels == [0.75, 1, 0, 0.75] && reopened.tune == .strut && !reopened.playing)
+    preferences.set([0.5], forKey: "MixerLevels")
+    precondition(SoundMixer(defaults: preferences).levels.count == 4)
+
+    precondition(RadioStation(name: "A", address: "http://example.com/live.mp3") == nil)
+    precondition(RadioStation(name: "A", address: "file:///tmp/live.mp3") == nil)
+    let first = RadioStation(name: "", address: " https://radio.example.com/live.mp3 ")!
+    let list = RadioStation(name: "List", address: "https://radio.example.com/listen.PLS")!
+    precondition(first.name == "radio.example.com" && !first.isPlaylist && list.isPlaylist)
+    precondition(!RadioStation(name: "HLS", address: "https://radio.example.com/live.m3u8")!.isPlaylist)
+    let playlist = "[playlist]\r\nNumberOfEntries=2\r\nFile1=http://example.com/a\r\nFile2=https://example.com/b?x=1\r\n"
+    precondition(RadioStation.stream(inPlaylist: playlist)?.absoluteString == "https://example.com/b?x=1")
+    precondition(RadioStation.stream(inPlaylist: "#EXTM3U\nhttps://example.com/c") == URL(string: "https://example.com/c"))
+    precondition(RadioStation.stream(inPlaylist: "#EXTM3U\nhttp://example.com/c") == nil)
+    for count in 1...RadioStation.limit {
+        for station in 0..<count {
+            let place = RadioDial.position(station, of: count)
+            precondition(place > 0 && place < 1)
+            precondition(RadioDial.station(at: place, of: count) == station && RadioDial.nearest(to: place, of: count) == station)
+        }
+    }
+    precondition(RadioDial.station(at: 0.5, of: 2) == nil && RadioDial.nearest(to: 1, of: 3) == 2)
+    precondition(RadioDial.nearest(to: 0.5, of: 0) == nil)
+    let radio = RadioTuner(defaults: preferences)
+    precondition(radio.stations == RadioStation.starters && radio.stations.count == 5 && radio.current == nil)
+    while !radio.stations.isEmpty { radio.remove(0) }
+    precondition(RadioTuner(defaults: preferences).stations.isEmpty)
+    precondition(radio.add(first) && radio.add(list) && radio.current == nil && radio.signal == .off)
+    precondition(RadioTuner(defaults: preferences).stations == [first, list])
+    for _ in 2..<RadioStation.limit { precondition(radio.add(first)) }
+    precondition(!radio.add(first) && radio.stations.count == RadioStation.limit)
+    radio.remove(0)
+    precondition(radio.stations.first == list)
+}
+
+@MainActor private func checkDeskCards(_ preferences: UserDefaults) throws {
+    precondition(PaintFormat.hex.text(0x0a0bff) == "#0A0BFF" && PaintFormat.rgb.text(0x0a0bff) == "rgb(10, 11, 255)")
+    precondition(PaintFormat.hsl.text(0xff0000) == "hsl(0, 100%, 50%)" && PaintFormat.hsl.text(0x808080) == "hsl(0, 0%, 50%)")
+    precondition(PaintFormat.hsl.text(0x2e86ab) == "hsl(198, 58%, 43%)" && PaintFormat.hsl.text(0xffffff) == "hsl(0, 0%, 100%)")
+    precondition(PaintRack.value(NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 1)) == 0xff8000)
+    let rack = PaintRack(defaults: preferences)
+    precondition(rack.chips == PaintRack.starters)
+    rack.keep(0x112233)
+    rack.keep(PaintRack.starters[0])
+    precondition(rack.chips.prefix(2) == [PaintRack.starters[0], 0x112233] && rack.chips.count == 6)
+    for color in 0..<20 { rack.keep(UInt32(color)) }
+    precondition(rack.chips.count == PaintRack.limit && rack.chips.first == 19)
+    rack.remove(19)
+    precondition(PaintRack(defaults: preferences).chips == rack.chips && rack.chips.count == PaintRack.limit - 1)
+
+    precondition(RubberStamp.read(Data()).count == RubberStamp.slots && RubberStamp.read(Data()).allSatisfy(\.blank))
+    let stamp = RubberStamp.make(name: "", text: "Thanks for\nthis. I’ll look today.")
+    precondition(stamp.name == "Thanks for" && RubberStamp.make(name: "Hello", text: "Hi").name == "Hello")
+    let stamps = try JSONEncoder().encode(Array(repeating: stamp, count: 6))
+    precondition(RubberStamp.read(stamps).count == RubberStamp.slots && RubberStamp.read(stamps)[3] == stamp)
+
+    var rings = 0
+    var silenced = 0
+    let timer = KitchenTimer(defaults: preferences, ring: { rings += 1 }, silence: { silenced += 1 })
+    let start = Date()
+    precondition(!timer.running && timer.remaining(at: start) == 600)
+    timer.step(5)
+    precondition(timer.setting == 900)
+    timer.wind(to: 7 * 60)
+    timer.step(5)
+    precondition(timer.setting == 600)
+    timer.step(-5)
+    timer.step(-5)
+    precondition(timer.setting == 60)
+    timer.wind(to: 9_000)
+    precondition(timer.setting == KitchenTimer.longest)
+    timer.wind(to: 120)
+    timer.start(at: start)
+    precondition(timer.running && timer.remaining(at: start.addingTimeInterval(30)) == 90)
+    timer.stop(at: start.addingTimeInterval(30))
+    precondition(!timer.running && timer.setting == 90)
+    timer.start(at: start)
+    timer.tick(at: start.addingTimeInterval(89))
+    precondition(timer.running && rings == 0)
+    timer.tick(at: start.addingTimeInterval(90))
+    precondition(!timer.running && timer.finished && timer.setting == 0 && rings == 1)
+    timer.start(at: start)
+    precondition(!timer.running)
+    timer.reset()
+    precondition(timer.setting == 90 && !timer.finished && silenced == 1)
+    precondition(KitchenTimer(defaults: preferences).setting == 90)
+    precondition(KitchenTimer.clock(600) == "10:00" && KitchenTimer.clock(59.2) == "1:00" && KitchenTimer.clock(0) == "0:00")
+    if Bundle.main.bundleURL.pathExtension == "app" { precondition(KitchenTimer.bell != nil) }
 }

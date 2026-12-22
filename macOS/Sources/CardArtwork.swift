@@ -23,6 +23,12 @@ enum CardArtwork {
         case .habits: color(0xd5f5ac)
         case .convert: color(0xd5f0ff)
         case .internet: color(0x80eefb)
+        case .sweets: color(0xffd9e4)
+        case .mixer: color(0xe9e6df)
+        case .radio: color(0xffe9c9)
+        case .paintChips: color(0x26282c)
+        case .rubberStamps: color(0x43240f)
+        case .kitchenTimer: color(0xfff3e2)
         default: nil
         }
     }
@@ -142,6 +148,17 @@ enum CardArtwork {
             LinearGradient(colors: [color(0x243354), color(0x1d1736)], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .life:
             LinearGradient(colors: [color(0x22383a), color(0x101827)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .sweets:
+            LinearGradient(colors: [color(0x8c1f4c), color(0x55102f)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .mixer:
+            LinearGradient(colors: [color(0x45484c), color(0x26282b)], startPoint: .top, endPoint: .bottom)
+        case .radio: PocketRadioCard.surface
+        case .paintChips:
+            LinearGradient(colors: [color(0xf4f2ee), color(0xd9d6cf)], startPoint: .top, endPoint: .bottom)
+        case .rubberStamps:
+            LinearGradient(colors: [color(0xf2dfb4), color(0xdcbf85)], startPoint: .top, endPoint: .bottom)
+        case .kitchenTimer:
+            LinearGradient(colors: [color(0xd9432f), color(0xa3271a)], startPoint: .top, endPoint: .bottom)
         default: fallback
         }
     }

@@ -79,6 +79,7 @@ extension IslandDashboardModule {
     var keepsOwnArtwork: Bool {
         switch self {
         case .photos, .garden, .sahur, .life, .blockfall, .rarePepe, .mempool, .selfieCamera: true
+        case .sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer: true
         default: false
         }
     }

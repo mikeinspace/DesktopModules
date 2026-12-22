@@ -331,6 +331,12 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case blockfall = "Blockfall"
     case sahur = "Tung Tung Tung Sahur"
     case rarePepe = "Rare Pepe of the Day"
+    case sweets = "Boiled Sweets"
+    case mixer = "Sound Mixer"
+    case radio = "Pocket Radio"
+    case paintChips = "Paint Chips"
+    case rubberStamps = "Rubber Stamps"
+    case kitchenTimer = "Kitchen Timer"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -420,6 +426,7 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
 final class IslandModuleState: ObservableObject {
     let life = LifeSession()
     let blocks = BlockSession()
+    let sweets = SweetSession()
     @Published var expanded = false
     @Published fileprivate var expandedContentSize: CGSize = .zero
     @Published fileprivate var notch = false
@@ -1492,6 +1499,13 @@ private struct IslandModuleView: View {
         case .sahur: SahurCard(presented: state.presented, interaction: interactionChanged, playVideo: playSahur)
         case .blockfall:
             BlockfallCard(session: state.blocks, wide: state.wide.contains(.blockfall), keepOpen: keepOpen)
+        case .sweets:
+            BoiledSweetsCard(session: state.sweets, wide: state.wide.contains(.sweets), interaction: interactionChanged)
+        case .mixer: SoundMixerCard(interaction: interactionChanged)
+        case .radio: PocketRadioCard(interaction: interactionChanged)
+        case .paintChips: PaintChipsCard(wide: state.wide.contains(.paintChips), interaction: interactionChanged)
+        case .rubberStamps: RubberStampsCard(interaction: interactionChanged)
+        case .kitchenTimer: KitchenTimerCard(now: state.now, interaction: interactionChanged)
         case .garden:
             PixelGardenCard(now: state.now, code: weather.unavailable ? 0 : (weather.forecast?.current.code ?? 0),
                 southern: (weather.place?.latitude ?? 0) < 0, animate: !reduceMotion && state.presented,
