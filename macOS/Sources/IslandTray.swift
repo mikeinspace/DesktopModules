@@ -10,8 +10,10 @@ import UniformTypeIdentifiers
 import SwiftUI
 
 struct IslandTrayView: View {
-    @Environment(\.macAccent) private var macAccent
+    @Environment(\.islandAccent) private var islandAccent
     let files: [FileLink]
+    @Environment(\.themeCraft) private var craft
+    let horizontalInset: CGFloat
     let remove: (FileLink) -> Void
     let keepOpen: () -> Void
     @AppStorage("TrayGrid") private var grid = false
@@ -38,7 +40,7 @@ struct IslandTrayView: View {
             Picker("View", selection: $grid) {
                 Image(systemName: "list.bullet").tag(false).accessibilityLabel("List")
                 Image(systemName: "square.grid.2x2").tag(true).accessibilityLabel("Grid")
-            }.pickerStyle(.segmented).labelsHidden().frame(width: 78)
+            }.pickerStyle(.segmented).labelsHidden().fixedSize()
             Text(selected.isEmpty ? "Select files, then drag an icon" : "\(chosen.count) selected").font(.caption).foregroundStyle(.secondary)
             Spacer()
             if !selected.isEmpty {
@@ -47,7 +49,7 @@ struct IslandTrayView: View {
                 Button("AirDrop") { NSSharingService(named: .sendViaAirDrop)?.perform(withItems: chosen) }
             }
             Button { previewItem() } label: { Label("Quick Look", systemImage: "eye") }
-        }.controlSize(.small).padding(.horizontal, 14).padding(.top, 10)
+        }.controlSize(.small).padding(.horizontal, horizontalInset).padding(.top, 10)
     }
     @State private var exportError: String?
 
@@ -68,10 +70,10 @@ struct IslandTrayView: View {
                             ForEach(ordered) { file in
                                 row(for: file)
                                     .padding(6)
-                                    .background(selected.contains(file.id) ? (macAccent ?? IslandColors.accent).opacity(0.18) : .primary.opacity(0.04),
+                                    .background(selected.contains(file.id) ? islandAccent.opacity(0.18) : .primary.opacity(0.04),
                                                 in: RoundedRectangle(cornerRadius: 9))
                             }
-                        }.padding(.horizontal, 14).padding(.bottom, 10)
+                        }.padding(.horizontal, horizontalInset).padding(.bottom, 10)
                     }
                 }
                 .quickLookPreview($preview)
@@ -107,7 +109,7 @@ struct IslandTrayView: View {
             }.buttonStyle(.plain).help(url.path).accessibilityAddTraits(active ? .isSelected : [])
             HStack(spacing: 9) {
             Button { pin(file) } label: {
-                Image(systemName: pinned ? "pin.fill" : "pin").foregroundStyle(pinned ? (macAccent ?? IslandColors.accent) : Color.secondary)
+                Image(systemName: pinned ? "pin.fill" : "pin").foregroundStyle(pinned ? islandAccent : Color.secondary)
             }.accessibilityLabel(pinned ? "Unpin" : "Pin")
             Menu {
                 Button("Save Copy…") { export(url) }
@@ -119,6 +121,8 @@ struct IslandTrayView: View {
                 Image(systemName: "ellipsis.circle")
             }
             .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .tint(craft?.ink ?? .primary)
             .fixedSize()
             .accessibilityLabel("Export \(url.lastPathComponent)")
             Button {

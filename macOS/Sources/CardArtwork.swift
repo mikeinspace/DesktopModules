@@ -27,6 +27,14 @@ enum CardArtwork {
         }
     }
 
+    static func headerDesign(_ module: IslandDashboardModule) -> Font.Design {
+        switch module {
+        case .monitor: .monospaced
+        case .worldClock: .serif
+        default: .rounded
+        }
+    }
+
     static func stationery(_ module: IslandDashboardModule) -> Bool {
         [.calendar, .reminders, .packages, .downloads].contains(module) && CardLayout.override(module) == nil
     }

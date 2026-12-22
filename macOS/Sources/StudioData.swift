@@ -41,7 +41,7 @@ struct StockCard: View {
             Spacer(minLength: 0)
             if let quote = quotes[symbol] {
                 IslandBitcoinCard.sparkline(
-                    quote.series, color: (quote.change ?? 0) < 0 ? .red : IslandColors.green
+                    quote.series, color: (quote.change ?? 0) < 0 ? IslandColors.red : IslandColors.green
                 ).frame(minWidth: 28, idealWidth: 48, maxWidth: 68, maxHeight: 19)
                 HStack(spacing: 3) {
                     Text(quote.price, format: .number.precision(.fractionLength(2))).monospacedDigit()
@@ -153,8 +153,8 @@ struct ConverterCard: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 14, weight: .medium, design: .monospaced))
                     .padding(.horizontal, 6).frame(height: 22)
-                    .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 4))
-                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.primary.opacity(0.35)))
+                    .background(macAccent == nil ? .black.opacity(0.22) : .primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 4))
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.primary.opacity(macAccent == nil ? 0.35 : 0.20)))
                     .onTapGesture { keepOpen() }
                 units($source)
             }

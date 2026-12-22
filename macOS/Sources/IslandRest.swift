@@ -77,6 +77,7 @@ struct IslandRestContent: View {
     var sample = false
     var hasLeadingReminder = false
     @ObservedObject var mempool = MempoolFeed.shared
+    @Environment(\.themeCraft) private var craft
 
     private var mempoolRate: String {
         if sample { return "5" }
@@ -108,7 +109,10 @@ struct IslandRestContent: View {
     private var shortDate: String { date.formatted(.dateTime.weekday(.abbreviated).day()).uppercased() }
     private var stale: Bool { quoteStale || date.timeIntervalSince(quote?.timestamp ?? .distantPast) > 1800 }
     private var price: String { quote.map { IslandBitcoinCard.price($0.price) } ?? "—" }
-    private var clock: some View {
+    @ViewBuilder private var clock: some View {
+        if craft == .departures { FlapClock(date: date) } else { plainClock }
+    }
+    private var plainClock: some View {
         Text(time).font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
     }
     private var divider: some View { Rectangle().fill(.primary.opacity(0.24)).frame(width: 1, height: 14) }
@@ -181,8 +185,7 @@ struct IslandRestContent: View {
                         let symbol = night && weather.code <= 1 ? "moon.stars" :
                             night && weather.code == 2 ? "cloud.moon" : IslandWeatherView.condition(weather.code).icon
                         HStack(spacing: 5) {
-                            Image(systemName: symbol + ".fill")
-                                .symbolRenderingMode(.multicolor).font(.system(size: 17))
+                            WeatherSymbol(name: symbol).font(.system(size: 17))
                             Text(IslandWeatherView.degrees(weather.temperature)).font(.system(size: 15, weight: .semibold))
                             if weatherStale { staleIcon }
                         }
@@ -271,6 +274,8 @@ struct IslandThemePreview: View {
             .frame(width: width.compact, height: 40)
             .background { IslandSurface(theme: theme, notch: notch) }
             .clipShape(IslandOutline(notch: notch, expanded: false))
+            .foregroundStyle(theme.craft?.ink ?? .primary)
+            .environment(\.themeCraft, theme.craft)
             .environment(\.colorScheme, theme.scheme(system: scheme))
             .padding(.vertical, notch ? 0 : 8)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .top)

@@ -407,7 +407,7 @@ enum PlaybackBars {
 }
 
 struct IslandWaveform: View {
-    @Environment(\.macAccent) private var macAccent
+    @Environment(\.islandAccent) private var islandAccent
     @ObservedObject private var meter = LiveMeter.shared
     let playing: Bool
     @Environment(\.accessibilityReduceMotion) private var systemReduced
@@ -427,13 +427,15 @@ struct IslandWaveform: View {
                 }
             }
             .frame(height: 18, alignment: .bottom)
-            .foregroundStyle((macAccent ?? IslandColors.accent))
+            .foregroundStyle(islandAccent)
             .accessibilityHidden(true)
         }
     }
 }
 
 struct IslandCover: View {
+    @Environment(\.macAccent) private var macAccent
+    @Environment(\.themeCraft) private var craft
     @ObservedObject var playback: IslandPlayback
 
     var body: some View {
@@ -458,9 +460,26 @@ struct IslandCover: View {
         .accessibilityHidden(true)
     }
 
-    private var placeholder: some View {
+    @ViewBuilder private var placeholder: some View {
+        if craft == .riso {
+            RisoCover()
+        } else if craft == .departures {
+            ZStack {
+                CardArtwork.color(ThemeCraft.signal)
+                Image(systemName: "music.note").font(.system(size: 14, weight: .bold)).foregroundStyle(.black)
+            }
+        } else {
+            plainPlaceholder
+        }
+    }
+
+    private var plainPlaceholder: some View {
         ZStack {
-            Rectangle().fill(Color(red: 0.26, green: 0.18, blue: 0.15))
+            if macAccent == nil {
+                Rectangle().fill(Color(red: 0.26, green: 0.18, blue: 0.15))
+            } else {
+                Rectangle().fill(.primary.opacity(0.09))
+            }
             Image(systemName: "music.note").font(.system(size: 12)).foregroundStyle(.tint)
         }
     }
@@ -665,6 +684,7 @@ struct IslandPlaybackView<Artwork: View>: View {
 
 private struct IslandPlaybackProgress: View {
     @Environment(\.macAccent) private var macAccent
+    @Environment(\.islandAccent) private var islandAccent
     let elapsed: Double
     let duration: Double
     let seek: (Double) -> Void
@@ -684,8 +704,8 @@ private struct IslandPlaybackProgress: View {
                 let offset = travel * (displayedTime / duration)
                 ZStack(alignment: .leading) {
                     Capsule().fill(.primary.opacity(0.17)).frame(height: 4)
-                    Capsule().fill((accentOverride ?? macAccent ?? IslandColors.accent)).frame(width: offset + knob / 2, height: 4)
-                    Circle().fill((accentOverride ?? macAccent ?? IslandColors.accent)).frame(width: knob, height: knob)
+                    Capsule().fill(accentOverride ?? islandAccent).frame(width: offset + knob / 2, height: 4)
+                    Circle().fill(accentOverride ?? islandAccent).frame(width: knob, height: knob)
                         .scaleEffect(scrub == nil ? 1 : 1.35).offset(x: offset)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

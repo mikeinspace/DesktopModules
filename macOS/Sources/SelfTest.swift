@@ -139,7 +139,7 @@ func runSelfTest() throws {
             precondition(island.accent == Color(nsColor: palette.accent))
         }
     }
-    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish] {
+    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures] {
         var background = ModuleBackground()
         background.applyTheme(palette)
         let restored = try JSONDecoder().decode(ModuleBackground.self, from: JSONEncoder().encode(background))
@@ -148,6 +148,64 @@ func runSelfTest() throws {
         let island = IslandTheme(rawValue: palette.rawValue)!
         precondition(island.usesPanelStyle && island.accent != nil)
         precondition(island.scheme(system: .dark) == (palette.color.prefersLightText ? .dark : .light))
+    }
+    // Riso and Departures: readable stock, fixed-scale materials and board rules.
+    func contrast(_ first: NSColor, _ second: NSColor) -> CGFloat {
+        func luminance(_ color: NSColor) -> CGFloat {
+            let rgb = color.usingColorSpace(.sRGB)!
+            func linear(_ value: CGFloat) -> CGFloat { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent) + 0.0722 * linear(rgb.blueComponent)
+        }
+        let pair = [luminance(first), luminance(second)].sorted()
+        return (pair[1] + 0.05) / (pair[0] + 0.05)
+    }
+    for palette in [ModuleTheme.riso, .departures] {
+        let craft = palette.craft!
+        precondition(IslandTheme(rawValue: palette.rawValue)?.craft == craft && palette.usesSlabTexture)
+        precondition(contrast(NSColor(craft.ink), NSColor(craft.card)) >= 7)
+        precondition(contrast(palette.accent, NSColor(craft.card)) >= 4.5)
+        for texture in [palette.headerTexture, palette.panelTexture] {
+            precondition(texture?.size == CGSize(width: CraftTexture.points.width * 2, height: CraftTexture.points.height * 2))
+        }
+    }
+    precondition(ModuleTheme.riso.panelTexture !== ModuleTheme.riso.headerTexture)
+    precondition(ModuleTheme.walnut.craft == nil && ModuleTheme.walnut.panelTexture === ModuleTheme.walnut.headerTexture)
+    precondition(CraftTexture.points.height.truncatingRemainder(dividingBy: 14) == 0)
+    precondition(IslandDashboardModule.photos.keepsOwnArtwork && !IslandDashboardModule.weather.keepsOwnArtwork)
+    var boardCalendar = Calendar(identifier: .gregorian)
+    boardCalendar.timeZone = TimeZone(identifier: "America/Toronto")!
+    func boardDate(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        boardCalendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+    let boardNow = boardDate(21, 9, 5)
+    let boardHome = boardCalendar.timeZone
+    precondition(DepartureBoard.clock(boardNow, zone: boardHome, period: true) == .init(hour: " 9", minute: "05", period: "AM"))
+    precondition(DepartureBoard.clock(boardNow, zone: boardHome, period: false) == .init(hour: "09", minute: "05", period: ""))
+    precondition(DepartureBoard.clock(boardDate(21, 0, 30), zone: boardHome, period: true).hour == "12")
+    precondition(DepartureBoard.countdown(from: boardNow, to: boardDate(21, 9, 27), calendar: boardCalendar) == "in 22 min")
+    precondition(DepartureBoard.countdown(from: boardNow, to: boardDate(21, 11, 5), calendar: boardCalendar) == "in 2 h")
+    precondition(DepartureBoard.countdown(from: boardNow, to: boardDate(21, 10, 35), calendar: boardCalendar) == "in 1 h 30 min")
+    precondition(DepartureBoard.countdown(from: boardNow, to: boardDate(22, 0, 10), calendar: boardCalendar) == "Tomorrow")
+    let boardAway = TimeZone(identifier: "Asia/Tokyo")!
+    precondition(DepartureBoard.dayOffset(of: boardAway, at: boardDate(21, 20, 0), from: boardHome) == 1)
+    precondition(DepartureBoard.dayOffset(of: boardAway, at: boardDate(21, 5, 0), from: boardHome) == 0)
+    precondition(DepartureBoard.dayOffset(of: boardHome, at: boardDate(21, 20, 0), from: boardAway) == -1)
+    precondition(RisoWeatherArt.scene(61) == .rain && RisoWeatherArt.scene(95) == .thunder && RisoWeatherArt.scene(3) == .cloudy)
+    // Every weather symbol must be one macOS can draw, on light and dark cards.
+    for code in [0, 1, 2, 3, 45, 61, 71, 95] {
+        precondition(NSImage(systemSymbolName: IslandWeatherView.condition(code).icon + ".fill", accessibilityDescription: nil) != nil)
+    }
+    // Today's events show a time alone; later ones name the day.
+    let todayLabel = AgendaCard.startLabel(boardDate(21, 14, 30), now: boardNow, calendar: boardCalendar)
+    let tomorrowLabel = AgendaCard.startLabel(boardDate(22, 14, 30), now: boardNow, calendar: boardCalendar)
+    precondition(!todayLabel.contains(",") && tomorrowLabel == "Tomorrow, " + todayLabel)
+    // Gains and losses stay legible on light cards as well as dark ones.
+    for color in [IslandColors.green, IslandColors.red] {
+        for (name, card) in [(NSAppearance.Name.aqua, NSColor.white), (.darkAqua, NSColor(white: 0.16, alpha: 1))] {
+            NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
+                precondition(contrast(NSColor(cgColor: NSColor(color).cgColor)!, card) >= 4.5)
+            }
+        }
     }
     // Native texture pixels map to two pixels per point at all panel sizes.
     let materialImageSize = CGSize(width: 2172, height: 724)

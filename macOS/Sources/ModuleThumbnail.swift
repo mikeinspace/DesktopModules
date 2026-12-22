@@ -103,7 +103,7 @@ final class ModuleSurface: NSView {
         let headerHeight = min(DividerTabs.height - bandEdge, backdrop.bounds.height)
         headerTexture.frame = CGRect(x: 0, y: backdrop.bounds.height - headerHeight,
                                      width: backdrop.bounds.width, height: headerHeight)
-        if background.theme?.usesSlabTexture == true, let veneer = background.theme?.headerTexture {
+        if background.theme?.usesSlabTexture == true, let veneer = background.theme?.panelTexture {
             headerTexture.backgroundColor = nil
             headerTexture.contents = nil
             headerTexture.masksToBounds = true

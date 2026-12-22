@@ -106,7 +106,7 @@ struct MacBatteryGauges: View {
                     HStack(spacing: 1) {
                         if device.charging { Image(systemName: "bolt.fill").foregroundStyle(color) }
                         Text("\(device.percent)%").monospacedDigit()
-                    }.font(.system(size: 14, weight: .bold))
+                    }.font(.system(size: 14, weight: .bold)).frame(height: 17)
                     Text(device.cardName).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
                 }
                 .lineLimit(1).minimumScaleFactor(0.72)
@@ -121,11 +121,20 @@ struct MacBatteryGauges: View {
     }
 }
 
+/// The accent in force where a view is drawn, including a card's own surface.
+private struct IslandAccentKey: EnvironmentKey {
+    static var defaultValue: Color { IslandColors.accent }
+}
+
 private struct MacAccentKey: EnvironmentKey {
     static let defaultValue: Color? = nil
 }
 
 extension EnvironmentValues {
+    var islandAccent: Color {
+        get { self[IslandAccentKey.self] }
+        set { self[IslandAccentKey.self] = newValue }
+    }
     var macAccent: Color? {
         get { self[MacAccentKey.self] }
         set { self[MacAccentKey.self] = newValue }

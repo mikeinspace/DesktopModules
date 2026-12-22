@@ -341,7 +341,7 @@ private final class FileListHeader: NSTableHeaderView {
         let kindWidth = FileListCell.kindWidth(for: file.width)
         if kindWidth > 0 { title(label("Kind"), right: file.maxX - 8) }
         if file.width >= FileListCell.dateThreshold { title(label("Modified"), right: file.maxX - kindWidth - 8) }
-        title(label("Size"), right: size.maxX - 7)
+        title(label("Size"), right: size.maxX - FileListCell.sizeInset)
         ink.withAlphaComponent(0.14).setFill()
         NSRect(x: 4, y: bounds.height - 1, width: bounds.width - 8, height: 1).fill()
     }
@@ -349,6 +349,8 @@ private final class FileListHeader: NSTableHeaderView {
 
 private final class FileListCell: NSTableCellView {
     static let dateThreshold: CGFloat = 308
+    // Leaves room for the overlay scroller beside the last column.
+    static let sizeInset: CGFloat = 14
     static func kindWidth(for width: CGFloat) -> CGFloat { width >= dateThreshold ? 80 : 0 }
     private let kind = NSTextField(labelWithString: "")
     var isSize = false
@@ -392,7 +394,7 @@ private final class FileListCell: NSTableCellView {
         super.layout()
         let y = floor(bounds.midY - 8)
         if isSize {
-            bytes.frame = CGRect(x: 0, y: y, width: max(0, bounds.width - 7), height: 16)
+            bytes.frame = CGRect(x: 0, y: y, width: max(0, bounds.width - Self.sizeInset), height: 16)
             return
         }
         date.isHidden = bounds.width < Self.dateThreshold
@@ -668,6 +670,7 @@ private final class DropArea: NSView {
     private let cardDropHighlight = CardDropHighlight()
     private let cardVideo = SahurPlayer()
     private var renderedCards: [ModuleCard]?
+    private var renderedCraft: ThemeCraft?
     private var showingCards: Bool { module.isCardOnly || module.cardSidebar?.showsCards == true }
     private var sidebarOpen: Bool { module.isCardOnly || module.scratchpad?.isOpen == true }
     private let scratchpadButton = PanelButton()
@@ -1184,8 +1187,9 @@ private final class DropArea: NSView {
         scratchpad.isHidden = !open || showingCards
         if scratchpad.isHidden { scratchpad.endColorEditing() }
         if next?.contains(.sahur) != true { cardVideo.close() }
-        if renderedCards != next {
+        if renderedCards != next || renderedCraft != theme?.craft {
             renderedCards = next
+            renderedCraft = theme?.craft
             cardsView.rootView = ModuleCardsView(cards: next ?? [], move: { [weak self] card, offset in
                 self?.updateCardSidebar { $0.move(card, by: offset) }
             }, remove: { [weak self] card in
@@ -1193,7 +1197,7 @@ private final class DropArea: NSView {
             }, playVideo: { [weak self] video in
                 guard let self, let screen = panel.screen else { return }
                 cardVideo.show(video, below: panel.frame, screen: screen)
-            }, standalone: module.isCardOnly)
+            }, standalone: module.isCardOnly, craft: theme?.craft)
         }
     }
 
@@ -1714,6 +1718,7 @@ private final class DropArea: NSView {
         updateColumnColor()
         dropLabel.textColor = ink
         dropNote.textColor = secondary
+        if renderedCraft != theme?.craft { refreshCardVisibility() }
         dropArea.accent = theme?.accent ?? moduleColors[module.color % moduleColors.count]
         dropIcon.contentTintColor = dropArea.accent
         viewPicker.accent = module.background?.selectionAccent ?? .controlAccentColor

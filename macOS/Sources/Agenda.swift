@@ -124,23 +124,32 @@ final class Agenda: ObservableObject {
 
 struct AgendaCard: View {
     @Environment(\.macAccent) private var macAccent
+    @Environment(\.themeCraft) private var craft
     @ObservedObject private var agenda = Agenda.shared
     let tasks: Bool
     let now: Date
     let keepOpen: () -> Void
+    private var departure: EKEvent? {
+        guard craft == .departures, !tasks, agenda.allowed(false) else { return nil }
+        return DepartureBoard.next(in: agenda.events, after: now)
+    }
     var body: some View {
         HStack(spacing: 9) {
-            if !tasks {
+            if !tasks, departure == nil {
                 VStack(spacing: 0) {
                     Text(now, format: .dateTime.weekday(.abbreviated))
                         .font(.system(size: 11, weight: .bold)).textCase(.uppercase)
-                    Text(now, format: .dateTime.day())
-                        .font(.system(size: 34, weight: .bold, design: .serif))
+                    if craft == .riso {
+                        RisoDay(day: now.formatted(.dateTime.day()))
+                    } else {
+                        Text(now, format: .dateTime.day())
+                            .font(.system(size: 34, weight: .bold, design: .serif))
+                    }
                     Text(now, format: .dateTime.month(.abbreviated))
                         .font(.system(size: 11, weight: .semibold)).textCase(.uppercase)
                 }
                 .foregroundStyle(macAccent ?? (CardArtwork.stationery(.calendar) ? CardArtwork.color(0xb42a2e) : .white))
-                .frame(width: 50)
+                .frame(width: craft == .riso ? 58 : 50)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(now.formatted(date: .complete, time: .omitted))
                 Rectangle().fill(.primary.opacity(0.16)).frame(width: 1, height: 72)
@@ -226,8 +235,13 @@ struct AgendaCard: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
-                        ForEach(Array(agenda.events.prefix(20).enumerated()), id: \.offset) { _, event in
-                            HStack {
+                        let departure = departure
+                        if let departure {
+                            NextDeparture(title: departure.title ?? "Event", start: departure.startDate, now: now,
+                                          meeting: Agenda.meeting(departure))
+                        }
+                        ForEach(Array(agenda.events.filter { $0 !== departure }.prefix(20).enumerated()), id: \.offset) { _, event in
+                            HStack(spacing: 6) {
                                 RoundedRectangle(cornerRadius: 2)
                                     .fill((event.calendar?.cgColor).map { Color(cgColor: $0) } ?? .blue)
                                     .frame(width: 3, height: 26)
@@ -237,29 +251,51 @@ struct AgendaCard: View {
                                         Text(event.startDate, style: .date).foregroundStyle(.secondary).font(
                                             .caption2)
                                     } else if event.startDate.timeIntervalSince(now) < 3600 {
-                                        HStack {
-                                            Text(event.startDate, style: .time)
-                                            Text(
-                                                event.startDate > now
-                                                    ? "in \(Int(ceil(event.startDate.timeIntervalSince(now)/60)))m"
-                                                    : "Now"
-                                            ).foregroundStyle(.tint)
+                                        let countdown = Text(
+                                            event.startDate > now
+                                                ? "in \(Int(ceil(event.startDate.timeIntervalSince(now)/60)))m"
+                                                : "Now"
+                                        ).foregroundStyle(.tint)
+                                        // Narrow cards keep the countdown and Join, and drop the time.
+                                        ViewThatFits(in: .horizontal) {
+                                            HStack(spacing: 5) {
+                                                Text(event.startDate, style: .time).fixedSize()
+                                                countdown.fixedSize()
+                                            }
+                                            countdown.lineLimit(1)
                                         }.font(.caption2)
                                     } else {
-                                        Text(event.startDate.formatted(date: .numeric, time: .shortened))
-                                            .foregroundStyle(.secondary).font(.caption2)
+                                        Text(Self.startLabel(event.startDate, now: now))
+                                            .foregroundStyle(.secondary).font(.caption2).lineLimit(1)
                                     }
                                 }
-                                Spacer()
+                                Spacer(minLength: 0)
                                 if let url = Agenda.meeting(event) {
-                                    Button("Join") { NSWorkspace.shared.open(url) }.foregroundStyle(.tint).help(
+                                    Button("Join") { NSWorkspace.shared.open(url) }.foregroundStyle(.tint).fixedSize().layoutPriority(1).help(
                                         url.absoluteString)
                                 }
                             }
                         }
+                    }.padding(.bottom, 8)
+                }
+                // Fade the last row instead of slicing through its text.
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 12)
                     }
                 }
             }
         }
+    }
+
+    /// The day is only worth its space when the event isn't today.
+    static func startLabel(_ start: Date, now: Date, calendar: Calendar = .current) -> String {
+        let time = start.formatted(date: .omitted, time: .shortened)
+        if calendar.isDate(start, inSameDayAs: now) { return time }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(start, inSameDayAs: tomorrow) {
+            return "Tomorrow, " + time
+        }
+        return start.formatted(.dateTime.weekday(.abbreviated).day()) + ", " + time
     }
 }

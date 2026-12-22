@@ -78,6 +78,7 @@ struct ModuleCardsView: View {
     let remove: (ModuleCard) -> Void
     var playVideo: (String) -> Void = { _ in }
     var standalone = false
+    var craft: ThemeCraft?
     @ObservedObject private var readings = DesktopCardReadings.shared
 
     var body: some View {
@@ -96,7 +97,7 @@ struct ModuleCardsView: View {
                   ForEach(Array(cards.enumerated()), id: \.element) { index, card in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(card.rawValue).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                            Text(card.rawValue).font(craft(for: card)?.headerFont ?? .system(size: 13, weight: .semibold, design: CardArtwork.headerDesign(card))).lineLimit(1)
                                 .accessibilityAddTraits(.isHeader)
                             Spacer()
                             Menu {
@@ -104,12 +105,17 @@ struct ModuleCardsView: View {
                                 Button(standalone ? "Move Later" : "Move Down") { move(card, 1) }.disabled(index == cards.count - 1)
                                 Divider()
                                 Button("Remove Card") { remove(card) }
-                            } label: { Image(systemName: "chevron.down") }
+                            } label: {
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: IslandDashboardModule.gripSize, weight: .semibold))
+                            }
                             .menuStyle(.borderlessButton)
                             .menuIndicator(.hidden)
                             .fixedSize()
+                            .tint(headerInk(card).opacity(0.60))
                             .accessibilityLabel("\(card.rawValue) card options")
                         }
+                        .padding(.horizontal, 4)
                         TimelineView(.periodic(from: .now, by: 1)) { tick in
                             SidebarCardContent(card: card, now: tick.date, playVideo: playVideo)
                         }
@@ -119,8 +125,19 @@ struct ModuleCardsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .foregroundStyle(headerInk(card))
                     .background { background(card) }
-                    .clipShape(RoundedRectangle(cornerRadius: 9))
-                    .environment(\.colorScheme, .dark)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    // The same lit edge as a card on the Island.
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12)
+                            .strokeBorder(LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0.04)],
+                                                         startPoint: .top, endPoint: .bottom))
+                            .allowsHitTesting(false)
+                    }
+                    .environment(\.themeCraft, craft(for: card))
+                    .environment(\.macAccent, craft(for: card).map(accent))
+                    .environment(\.islandAccent, craft(for: card).map(accent) ?? IslandColors.accent)
+                    .tint(craft(for: card).map(accent) ?? IslandColors.accent)
+                    .environment(\.colorScheme, craft(for: card) == .riso ? .light : .dark)
                   }
                 }
             }
@@ -142,7 +159,19 @@ struct ModuleCardsView: View {
             }
         }
     }
+    /// A card's own surface setting still wins over the panel's theme.
+    private func craft(for card: ModuleCard) -> ThemeCraft? {
+        if card.keepsOwnArtwork { return nil }
+        if let theme = CardLayout.override(card) { return theme.craft }
+        return craft
+    }
+
+    private func accent(_ craft: ThemeCraft) -> Color {
+        Color(nsColor: (craft == .riso ? ModuleTheme.riso : .departures).accent)
+    }
+
     private func headerInk(_ card: ModuleCard) -> Color {
+        if let craft = craft(for: card) { return craft.ink }
         if let theme = CardLayout.override(card) { return theme.accent ?? .white }
         switch card {
         case .notepad: return IslandNotepadCard.ink
@@ -152,7 +181,9 @@ struct ModuleCardsView: View {
     }
 
     @ViewBuilder private func background(_ card: ModuleCard) -> some View {
-        if let theme = CardLayout.override(card), !theme.usesPanelStyle {
+        if let craft = craft(for: card) {
+            craft.card
+        } else if let theme = CardLayout.override(card), !theme.usesPanelStyle {
             ZStack {
                 IslandSurface(theme: theme, notch: false)
                 Color.black.opacity(0.25)

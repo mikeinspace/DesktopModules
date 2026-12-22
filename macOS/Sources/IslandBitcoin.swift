@@ -154,7 +154,7 @@ final class IslandBitcoin: ObservableObject {
 }
 
 struct IslandBitcoinCard: View {
-    @Environment(\.macAccent) private var macAccent
+    @Environment(\.islandAccent) private var islandAccent
     @ObservedObject var bitcoin: IslandBitcoin
     @State private var point: Int?
 
@@ -171,7 +171,7 @@ struct IslandBitcoinCard: View {
                 ForEach(IslandBitcoin.Span.allCases, id: \.self) { range in
                     Button(range.rawValue) { point = nil; bitcoin.select(range) }
                         .buttonStyle(.plain).frame(width: 24, height: 16)
-                        .foregroundStyle(range == bitcoin.span ? (macAccent ?? IslandColors.accent) : .secondary)
+                        .foregroundStyle(range == bitcoin.span ? islandAccent : .secondary)
                 }
             }.font(.system(size: 10, weight: .semibold))
             if let quote = bitcoin.quote {
@@ -215,7 +215,7 @@ struct IslandBitcoinCard: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 3) {
-                Text(stale ? "Last available price" : "Price may be delayed").foregroundStyle(stale ? (macAccent ?? IslandColors.accent) : Color.secondary)
+                Text(stale ? "Last available price" : "Price may be delayed").foregroundStyle(stale ? islandAccent : Color.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Link("Yahoo Finance", destination: URL(string: "https://finance.yahoo.com/quote/BTC-CAD/")!)
@@ -241,7 +241,7 @@ struct IslandBitcoinCard: View {
 
     static func changeColor(_ change: Double?) -> Color {
         guard let change, change != 0 else { return .secondary }
-        return change > 0 ? IslandColors.green : Color(red: 1, green: 0.35, blue: 0.35)
+        return change > 0 ? IslandColors.green : IslandColors.red
     }
 
     static func sparkline(_ values: [Double], color: Color) -> some View {

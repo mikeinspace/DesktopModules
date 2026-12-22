@@ -169,7 +169,8 @@ enum IslandNotes {
 struct IslandNotepadCard: View {
     static let paper = Color(red: 1, green: 0.88, blue: 0.49)
     @Environment(\.macAccent) private var macAccent
-    private var ink: Color { macAccent == nil ? Self.ink : .primary }
+    @Environment(\.themeCraft) private var craft
+    private var ink: Color { macAccent == nil ? Self.ink : craft?.ink ?? .primary }
     static var ink:Color { CardLayout.override(.notepad) == nil ? Color(red:0.22,green:0.16,blue:0.07) : .white }
 
     @AppStorage("IslandNoteIndex") private var index = 0
@@ -339,7 +340,17 @@ struct IslandWorldClockCard: View {
         return (time.hour ?? 0, time.minute ?? 0, time.second ?? 0)
     }
 
+    @Environment(\.themeCraft) private var craft
+
     var body: some View {
+        if craft == .departures {
+            FlapWorldClock(cities: cities.map { ($0.name, $0.zone) }, now: now)
+        } else {
+            dials
+        }
+    }
+
+    private var dials: some View {
         HStack(alignment: .center, spacing: 5) {
             ForEach(0..<3) { i in
                 let city = cities[i]

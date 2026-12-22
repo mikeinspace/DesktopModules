@@ -88,6 +88,8 @@ enum ModuleTheme: String, CaseIterable, Codable {
     case abalone = "Abalone"
     case petriDish = "Petri Dish"
     case honey = "Honey"
+    case riso = "Riso"
+    case departures = "Departures"
     case macOS = "macOS"
     case macOSDark = "macOS Dark"
 
@@ -104,7 +106,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
 
     var isMac: Bool { self == .macOS || self == .macOSDark }
 
-    var textColor: NSColor? { self == .walnut ? ModuleBackground.Color(hex: 0xffefd5).appKitColor : self == .vaporwave ? ModuleBackground.Color(hex: 0xc0ff60).appKitColor : nil }
+    var textColor: NSColor? { craft == .riso ? ModuleBackground.Color(hex: ThemeCraft.navy).appKitColor : craft == .departures ? ModuleBackground.Color(hex: ThemeCraft.cream).appKitColor : self == .walnut ? ModuleBackground.Color(hex: 0xffefd5).appKitColor : self == .vaporwave ? ModuleBackground.Color(hex: 0xc0ff60).appKitColor : nil }
 
     var accent: NSColor {
         if self == .macOS {
@@ -127,6 +129,8 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .abalone: 0xff8778
         case .petriDish: 0x972248
         case .honey: 0x895006
+        case .riso: 0xc2214a
+        case .departures: ThemeCraft.signal
         case .macOS, .macOSDark: 0xD0D4D9
         }
         return ModuleBackground.Color(hex: hex).appKitColor
@@ -147,6 +151,8 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .abalone: (0x193d42,0x275356,0xeefdfa)
         case .petriDish: (0xf8ebbd,0xe9d79a,0x332c15)
         case .honey: (0xfff7da, 0xfce9b0, 0x493719)
+        case .riso: (0xfbf8ef, 0xefe7d5, ThemeCraft.navy)
+        case .departures: (0x0f1012, 0x25272b, ThemeCraft.cream)
         case .macOS: (0xf5f5f6, 0xf5f5f6, 0x17202b)
         case .macOSDark: (0x393647, 0x393647, 0xffffff)
         }
@@ -154,7 +160,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
 
     var style: ModuleBackground.Style {
         switch self {
-        case .vaporwave, .deepOcean, .terracotta, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish: .diagonalGradient
+        case .vaporwave, .deepOcean, .terracotta, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures: .diagonalGradient
         case .matcha: .pinstripes
         case .macOS, .macOSDark: .solid
         }
@@ -175,6 +181,8 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .abalone: .init(hex: 0x103033)
         case .petriDish: .init(hex: 0xffedbb)
         case .honey: .init(hex: 0xffedbc)
+        case .riso: .init(hex: 0xf6f1e5)
+        case .departures: .init(hex: 0x2a2c30)
         case .macOSDark: .init(hex: 0x23213c)
         case .macOS: .init(hex: 0xeff0f1)
         }
@@ -194,6 +202,8 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .abalone: [.init(hex: 0x235456)]
         case .petriDish: [.init(hex: 0xe4ce95)]
         case .honey: [.init(hex: 0xeac373)]
+        case .riso: [.init(hex: 0xe9e1cf)]
+        case .departures: [.init(hex: 0x1b1c1f)]
         case .matcha, .macOS, .macOSDark: []
         }
     }
@@ -219,6 +229,19 @@ enum ModuleTheme: String, CaseIterable, Codable {
                 bounds.fill()
             } else if let gradient = NSGradient(colors: [base] + gradientStops.map(\.appKitColor)), style.isGradient {
                 gradient.draw(in: bounds, angle: -35)
+                if craft == .riso {
+                    NSGraphicsContext.current?.compositingOperation = .multiply
+                    for (x, ink) in [(CGFloat(4), ThemeCraft.pink), (10, ThemeCraft.teal)] {
+                        ModuleBackground.Color(hex: ink).appKitColor.setFill()
+                        NSBezierPath(ovalIn: CGRect(x: x, y: 2, width: 11, height: 11)).fill()
+                    }
+                } else if craft == .departures {
+                    accent.setFill()
+                    CGRect(x: 5, y: 3, width: 6, height: 9).fill()
+                    CGRect(x: 14, y: 3, width: 6, height: 9).fill()
+                    base.setFill()
+                    CGRect(x: 0, y: 7, width: bounds.width, height: 1).fill()
+                }
             } else {
                 base.setFill()
                 bounds.fill()

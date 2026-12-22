@@ -90,6 +90,7 @@ struct IslandWordProgress: Codable, Equatable {
 
 struct IslandWordCluesCard: View {
     @Environment(\.macAccent) private var macAccent
+    @Environment(\.islandAccent) private var islandAccent
     let day: Int
     let activateEditor: () -> Void
     @AppStorage("IslandWordCluesProgress") private var stored = Data()
@@ -111,9 +112,9 @@ struct IslandWordCluesCard: View {
                     if current.solved { Image(systemName: "checkmark") }
                 }
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(current.solved ? blue : (macAccent ?? IslandColors.accent))
+                .foregroundStyle(current.solved ? blue : islandAccent)
                 .padding(.horizontal, 6).padding(.vertical, 2)
-                .background((current.solved ? blue : (macAccent ?? IslandColors.accent)).opacity(0.15), in: Capsule())
+                .background((current.solved ? blue : islandAccent).opacity(0.15), in: Capsule())
                 Spacer()
                 Button("Reset") {
                     incorrect = false
@@ -150,12 +151,12 @@ struct IslandWordCluesCard: View {
                     .foregroundStyle(.secondary)
                     .disabled(current.clue == 2)
                     Spacer(minLength: 0)
-                    if incorrect { Text("Try again").foregroundStyle((macAccent ?? IslandColors.accent)) }
+                    if incorrect { Text("Try again").foregroundStyle(islandAccent) }
                     Button("Submit", action: submit)
                         .buttonStyle(.plain)
                         .fontWeight(.semibold)
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background((macAccent ?? IslandColors.accent).opacity(0.88), in: RoundedRectangle(cornerRadius: 5))
+                        .background(islandAccent.opacity(0.88), in: RoundedRectangle(cornerRadius: 5))
                         .foregroundStyle(macAccent == nil ? Color.black : .white)
                         .opacity(current.entry.count == 5 ? 1 : 0.45)
                         .disabled(current.entry.count != 5)
@@ -184,7 +185,7 @@ struct IslandWordCluesCard: View {
                                 in: RoundedRectangle(cornerRadius: 5))
                     .overlay {
                         if editing && index == min(letters.count, 4) && !current.solved {
-                            RoundedRectangle(cornerRadius: 5).strokeBorder((macAccent ?? IslandColors.accent), lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 5).strokeBorder(islandAccent, lineWidth: 1)
                         }
                     }
             }

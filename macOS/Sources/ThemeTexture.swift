@@ -31,9 +31,13 @@ enum PremiumTextureGrid {
 }
 
 extension ModuleTheme {
-    var usesSlabTexture: Bool { self == .walnut || self == .verdeAlpi || self == .leather }
+    var usesSlabTexture: Bool { self == .walnut || self == .verdeAlpi || self == .leather || craft != nil }
 
     var headerTexture: NSImage? { Self.textures[self] }
+
+    /// Panel headers hold a title and controls, so Riso prints a quieter strip there.
+    var panelTexture: NSImage? { craft == .riso ? Self.risoStrip : headerTexture }
+    private static let risoStrip = CraftTexture.image(.riso, strip: true)
 
     private static let textures: [ModuleTheme: NSImage] = {
         let size = CGSize(width: 180, height: 38)
@@ -64,6 +68,8 @@ extension ModuleTheme {
                 textures[theme] = NSImage(contentsOf: url)
             }
         }
+        textures[.riso] = CraftTexture.image(.riso)
+        textures[.departures] = CraftTexture.image(.departures)
         return textures
     }()
 }

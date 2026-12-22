@@ -141,10 +141,41 @@ final class IslandWeather: ObservableObject {
     }
 }
 
+/// Filled weather symbols. The system's multicolor clouds are white, so light
+/// cards draw the cloud in gray and keep the sun and rain in color.
+struct WeatherSymbol: View {
+    let name: String
+    @Environment(\.colorScheme) private var scheme
+
+    static func palette(_ name: String) -> (first: UInt32, second: UInt32, third: UInt32) {
+        let cloud: UInt32 = 0x8794a6, sun: UInt32 = 0xe59a00, rain: UInt32 = 0x2f7fd0
+        return switch name {
+        case "sun.max": (sun, sun, sun)
+        case "moon.stars": (0x5a6296, sun, sun)
+        case "cloud.sun": (cloud, sun, sun)
+        case "cloud.moon": (cloud, 0x5a6296, sun)
+        case "cloud.bolt.rain": (cloud, sun, rain)
+        case "cloud.fog": (cloud, cloud, cloud)
+        default: (cloud, rain, rain)
+        }
+    }
+
+    var body: some View {
+        if scheme == .light {
+            let colors = Self.palette(name)
+            Image(systemName: name + ".fill").symbolRenderingMode(.palette)
+                .foregroundStyle(CardArtwork.color(colors.first), CardArtwork.color(colors.second), CardArtwork.color(colors.third))
+        } else {
+            Image(systemName: name + ".fill").symbolRenderingMode(.multicolor)
+        }
+    }
+}
+
 struct IslandWeatherView: View {
     @ObservedObject var weather: IslandWeather
     var native = false
     let activateEditor: () -> Void
+    @Environment(\.themeCraft) private var craft
     @FocusState private var cityFieldFocused: Bool
     @State private var editing = false
     @State private var query = ""
@@ -246,7 +277,6 @@ struct IslandWeatherView: View {
                 Spacer(minLength: 0)
             }
         }
-        .symbolRenderingMode(native ? .multicolor : .monochrome)
         .padding(.horizontal, 11)
         .padding(.top, 3)
         .padding(.bottom, 9)
@@ -282,12 +312,15 @@ struct IslandWeatherView: View {
         let days = forecast.daily.days
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center, spacing: 6) {
-                if native {
-                    Image(systemName: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars.fill" : current.icon + ".fill")
+                if native, craft == .riso {
+                    RisoWeatherArt(code: forecast.current.code, night: forecast.current.isDay == 0)
+                        .frame(width: 58, height: 42).accessibilityElement().accessibilityLabel(current.name).help(current.name)
+                } else if native {
+                    WeatherSymbol(name: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars" : current.icon)
                         .font(.system(size: 30)).accessibilityLabel(current.name).help(current.name)
                 }
-                Text(Self.degrees(forecast.current.temperature))
-                    .font(.system(size: 28, weight: .semibold, design: .rounded))
+                temperature(forecast.current.temperature)
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(Self.degrees(forecast.current.temperature)) Celsius")
                 Spacer(minLength: 0)
                 if native {
@@ -313,6 +346,8 @@ struct IslandWeatherView: View {
                             Text("H: \(Self.degrees(high))  L: \(Self.degrees(low))").font(.caption2)
                         }
                     }
+                    // This text crosses the cloud photo.
+                    .shadow(color: .black.opacity(0.55), radius: 2)
                 }
             }
             HStack(spacing: 2) {
@@ -323,7 +358,12 @@ struct IslandWeatherView: View {
                     let low = day.low.map(Self.degrees)
                     VStack(spacing: 2) {
                         Text(title).lineLimit(1).minimumScaleFactor(0.7)
-                        Image(systemName: outlook.map { $0.icon + (native ? ".fill" : "") } ?? "minus")
+                        Group {
+                            if native, let outlook { WeatherSymbol(name: outlook.icon) }
+                            else { Image(systemName: outlook?.icon ?? "minus") }
+                        }
+                        // Symbols differ in height; a fixed row keeps the days level.
+                        .frame(height: 13)
                         Text(high ?? "—").lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .font(.system(size: 9, weight: .medium))
@@ -334,6 +374,18 @@ struct IslandWeatherView: View {
                     .help("\(title)  H: \(high ?? "—")  L: \(low ?? "—")")
                 }
             }
+        }
+    }
+
+    @ViewBuilder private func temperature(_ value: Double) -> some View {
+        if craft == .departures {
+            let digits = String(Self.degrees(value).dropLast())
+            HStack(alignment: .top, spacing: 1) {
+                FlapText(text: digits.count < 2 ? " " + digits : digits, size: .medium, color: CardArtwork.color(ThemeCraft.signal))
+                Text("°").font(.system(size: 18, weight: .bold)).foregroundStyle(CardArtwork.color(ThemeCraft.signal))
+            }.fixedSize()
+        } else {
+            Text(Self.degrees(value)).font(.system(size: 28, weight: .semibold, design: .rounded))
         }
     }
 

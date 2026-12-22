@@ -243,7 +243,8 @@ final class IslandNews: ObservableObject {
 struct IslandNewsCard: View {
     static let paper = Color(.sRGB, red: 246/255, green: 246/255, blue: 243/255)
     @Environment(\.macAccent) private var macAccent
-    private var ink: Color { macAccent == nil ? Self.ink : .primary }
+    @Environment(\.themeCraft) private var craft
+    private var ink: Color { macAccent == nil ? Self.ink : craft?.ink ?? .primary }
     static var ink:Color { CardLayout.override(.news) == nil ? Color(.sRGB, red: 32/255, green: 31/255, blue: 29/255) : .white }
     private static let rule = Color(.sRGB, red: 178/255, green: 29/255, blue: 37/255)
 
