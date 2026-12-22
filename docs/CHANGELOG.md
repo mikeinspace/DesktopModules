@@ -4,7 +4,7 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
-## Unreleased (macOS)
+## macOS 0.20.37
 
 - Any desktop module can fill the screen. Click the new button at the end of its header, choose **Enter Full Screen** in its menu, or press **Control-Command-F** while the module has focus. Press **Esc** to go back.
 - File modules show larger icons, with the Scratchpad and cards together in a wider sidebar. Card modules enlarge their cards to use the space.
@@ -19,7 +19,7 @@ These notes describe each version at the time it shipped. Settings and available
 - Earlier versions show a plain background where a layout uses one of these images.
 - Pixel Garden is gone: the card, its **At Rest** display and the watering reminder. Saved layouts keep their other cards. If Pixel Garden was your At Rest display, the calendar takes its place.
 
-## Unreleased (Windows)
+## Windows preview 0.12.1
 
 - Pixel Garden is gone from the Island's **Tools** page.
 
