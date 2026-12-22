@@ -4,6 +4,14 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.34
+
+- Cards in desktop modules follow the panel's theme as they do on the Island. Walnut, Honey, macOS and similar themes show through the cards. In Vaporwave and Deep Ocean, Weather has its sky and clouds and Battery has coloured readings. Matcha, Terracotta, custom colours and panels without a theme use the Island's Default look, with darker plain cards. A card's own surface setting still takes priority.
+- Blockfall in a desktop module accepts the arrow keys, Space and P while a game is running. Click the file list to return the keys to your files.
+- Blockfall, Game of Life and Calculator keep their state when you hide or collapse a module or switch tabs. They reset when the app quits.
+- The Playback card in desktop modules has the cassette button and the full-card cassette. Hover to reveal the controls. The cassette setting is shared with the Island.
+- Separate Blockfall games no longer replace a higher best score with a lower one.
+
 ## macOS 0.20.33
 
 - New **Riso** theme for the Island and desktop modules: two-ink print shapes, halftone screens, a misregistered calendar date and overprinted weather art. Text sits on plain paper cards.
