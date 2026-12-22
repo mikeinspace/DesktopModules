@@ -2,7 +2,7 @@
 
 This is the working guide for Claude and other coding agents maintaining Desktop Modules. Read it before changing code. The repository is [mikeinspace/DesktopModules](https://github.com/mikeinspace/DesktopModules), default branch `main`. The owner builds the product iteratively and cares about faithful visual implementation, preserving existing layouts, and distributing working downloads rather than just pushing source.
 
-**Baseline reviewed: 2026-12-21.** Published preview: macOS **0.20.32** / Windows **0.12.0**. Release tag: `preview-0.20.32-win-0.12.0`; release commit `c65ea1c62f7561dfbdf01a36c73af200adb56d3d`. [Successful release workflow](https://github.com/mikeinspace/DesktopModules/actions/runs/50802203108). Check current source, versions, and releases before relying on these numbers.
+**Baseline reviewed: 2026-12-21.** Published preview: macOS **0.20.33** / Windows **0.12.0**. Release tag: `preview-0.20.33-win-0.12.0`; release commit `1b049807b8fca71bfda340d9f9dbebb7602d3fc5`. [Successful release workflow](https://github.com/mikeinspace/DesktopModules/actions/runs/50942949942). Check current source, versions, and releases before relying on these numbers.
 
 - `README.md` is the user guide and public download landing page; `docs/CHANGELOG.md` records behavior by version. Source and tests are authoritative if older documentation disagrees.
 - Keep changes focused. Do not change user layouts, install an app, push, or publish a release unless the owner requests that action. Use generated sample fixtures for UI captures, not the owner's real files, clipboard, account data, or desktop. Do not publish private mockups without permission.
@@ -124,7 +124,7 @@ zsh macOS/package-dmg.sh
 ```
 
 - `SelfTest.swift` covers layout migration/storage/recovery, move/undo, notes, theme/texture, card layout/drag and Island geometry, provider logic and release parsing. Run it from an assembled app bundle so `Bundle.main` can find the packaged resources. A missing RarePepe catalog can fail the collection checks even when source logic is correct.
-- When editing SwiftUI, keep complex modifier chains broken into separate typed computed views (notably `islandContents`, `islandBackground`, `islandWithSurface`, `islandWithIndicators`). Avoid adding type-erasure or extra identity boundaries just to suppress compiler errors. The first 0.20.32 CI attempt failed to type-check a monolithic `body` despite compiling locally; splitting it fixed the build. CI is the final authority across SDKs.
+- When editing SwiftUI, keep complex modifier chains broken into separate typed computed views (notably `islandContents`, `islandBackground`, `islandWithSurface`, `islandWithIndicators`). Avoid adding type-erasure or extra identity boundaries just to suppress compiler errors. The first 0.20.32 CI attempt failed to type-check a monolithic `body` despite compiling locally; splitting it fixed the build. 0.20.33 hit the same limit in the card grid, along with an untyped `??` chain: give such values explicit types. CI is the final authority across SDKs.
 - For appearance work, render an isolated QA app using the real view, test collapsed+expanded and both Notch/Island modes, check all cards at 1–3 rows, verify clipping, hover/pin, keyboard/drag, gradient/texture during resize, default/alternate themes and small/narrow screens. Test physical fixed-notch MacBook at multiple scaled resolutions, external monitor/non-notch, menu bar hide/show, native system Island where available, fullscreen, display changes and desktop reveal. A simulated 190×37-point camera housing is a fixture, not a verified hardware measurement.
 
 ### Windows
@@ -178,10 +178,10 @@ The workflow is `.github/workflows/build.yml` (**Build desktop apps**). It build
 8. Report source commit, workflow outcome, release page, appropriate download(s) (portable ZIP when requested), and untested hardware/OS behavior. Never label a queued or failed workflow as released. Do not install on the user's machine unless asked; verify the installed app's executable version after any requested installation.
 
 Latest verified downloads at this baseline (check for newer releases first):
-- [Release page](https://github.com/mikeinspace/DesktopModules/releases/tag/preview-0.20.32-win-0.12.0)
-- [Mac DMG](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.32-win-0.12.0/Desktop-Modules-macOS.dmg)
-- [Windows x64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.32-win-0.12.0/Desktop-Modules-Windows-x64-0.12.0.zip)
-- [Windows ARM64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.32-win-0.12.0/Desktop-Modules-Windows-arm64-0.12.0.zip)
+- [Release page](https://github.com/mikeinspace/DesktopModules/releases/tag/preview-0.20.33-win-0.12.0)
+- [Mac DMG](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.33-win-0.12.0/Desktop-Modules-macOS.dmg)
+- [Windows x64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.33-win-0.12.0/Desktop-Modules-Windows-x64-0.12.0.zip)
+- [Windows ARM64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.33-win-0.12.0/Desktop-Modules-Windows-arm64-0.12.0.zip)
 
 ### Safe automatic updates and future signed distribution
 
