@@ -665,6 +665,8 @@ private final class DropArea: NSView {
     private lazy var headerHeight = header.heightAnchor.constraint(equalToConstant: 36)
     private let corners = ModuleCorner.allCases.map { CornerHandle($0) }
     private let surface = ModuleSurface()
+    private static let bodyInset: CGFloat = 10
+    private lazy var bodyTop = moduleBody.topAnchor.constraint(equalTo: header.bottomAnchor)
     private var bodyBottom: NSLayoutConstraint!
     private var appearanceEditor: ModuleAppearanceEditor?
     private enum ScratchpadLayout { case closed, beside, below, cardsBelow, cardsOnly }
@@ -985,9 +987,9 @@ private final class DropArea: NSView {
             more.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             more.widthAnchor.constraint(equalToConstant: 28),
             more.heightAnchor.constraint(equalToConstant: 28),
-            body.topAnchor.constraint(equalTo: header.bottomAnchor),
-            body.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 10),
-            body.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -10),
+            bodyTop,
+            body.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: Self.bodyInset),
+            body.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Self.bodyInset),
             bodyBottom,
             folderBar.leadingAnchor.constraint(equalTo: body.leadingAnchor),
             folderBar.trailingAnchor.constraint(equalTo: dropArea.trailingAnchor),
@@ -1276,6 +1278,7 @@ private final class DropArea: NSView {
         precondition(renderedCards == module.cardSidebar?.cards)
         checkCardSession()
         checkCardTheme()
+        checkBandSpacing()
         suspendCards()
         precondition(cardsView.isHidden && renderedCards == nil)
     }
@@ -1290,6 +1293,20 @@ private final class DropArea: NSView {
             updateCardContents(open: true, visible: true)
             precondition(cardsView.rootView.theme == next && cardsView.rootView.cards == module.cardSidebar?.cards)
         }
+    }
+
+    /// Expects equal space below a textured title band and beside the content, and no extra space elsewhere.
+    private func checkBandSpacing() {
+        let original = module.background
+        for next in ModuleTheme.allCases {
+            var background = module.background ?? ModuleBackground()
+            background.applyTheme(next)
+            updateAppearance(background: background, size: module.iconSize)
+            surface.layoutSubtreeIfNeeded()
+            let gap = surface.bounds.maxY - ModuleSurface.bandHeight - moduleBody.frame.maxY
+            precondition(abs(gap - (next.panelTexture == nil ? 3 : moduleBody.frame.minX)) < 0.5)
+        }
+        updateAppearance(background: original ?? ModuleBackground(), size: module.iconSize)
     }
 
     /// Plays Blockfall through the panel's own key handling, then hides and reopens the cards.
@@ -1652,6 +1669,7 @@ private final class DropArea: NSView {
         addTabWidth.constant = membership == nil ? 0 : 29
         headerHeight.constant = membership == nil ? 36 : 44
         headerTop.constant = membership == nil ? 5 : 0
+        updateBodyTop()
         updatingStackFrame = true
         panel.minSize.height = membership == nil ? 160 : 160 + DividerTabs.height
         if membership != nil || wasStacked || module.collapsed == true {
@@ -1807,7 +1825,16 @@ private final class DropArea: NSView {
         (table.headerView as? FileListHeader)?.bandColor = fill
     }
 
+    /// Leaves the same space below a textured title band as beside the content.
+    /// In a stack the band holds the tabs, and the toolbar already separates it from the content.
+    private func updateBodyTop() {
+        let belowBand = module.stack == nil && theme?.panelTexture != nil
+        bodyTop.constant = belowBand
+            ? ModuleSurface.bandHeight + Self.bodyInset - headerTop.constant - headerHeight.constant : 0
+    }
+
     private func applyTheme() {
+        updateBodyTop()
         let style:NSScroller.KnobStyle = surface.effectiveAppearance.bestMatch(from:[.aqua,.darkAqua]) == .darkAqua ? .light : .dark
         scroll.scrollerKnobStyle = style
         gridScroll.scrollerKnobStyle = style

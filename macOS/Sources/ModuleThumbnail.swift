@@ -10,6 +10,9 @@ final class ModuleSurface: NSView {
     private let photo = CALayer()
     private let headerTexture = CALayer()
     private var veneerTiles: [CALayer] = []
+    private static let bandEdge: CGFloat = 2
+    /// How far a textured theme's title band reaches down from the top of the panel.
+    static let bandHeight = DividerTabs.height - bandEdge
     private let veneerMask = CAShapeLayer()
     weak var tabStrip: DividerTabs?
     var cardDropAllowed: ((NSPoint) -> Bool)?
@@ -99,8 +102,7 @@ final class ModuleSurface: NSView {
         gradient.frame = backdrop.bounds
         pattern.frame = backdrop.bounds
         photo.frame = backdrop.bounds
-        let bandEdge: CGFloat = 2
-        let headerHeight = min(DividerTabs.height - bandEdge, backdrop.bounds.height)
+        let headerHeight = min(Self.bandHeight, backdrop.bounds.height)
         headerTexture.frame = CGRect(x: 0, y: backdrop.bounds.height - headerHeight,
                                      width: backdrop.bounds.width, height: headerHeight)
         if background.theme?.usesSlabTexture == true, let veneer = background.theme?.panelTexture {
@@ -136,7 +138,7 @@ final class ModuleSurface: NSView {
             mask.addRect(headerTexture.bounds)
             // Expose the same tinted backing around the tab as along the bottom
             // of the veneer. The tab face itself still opens directly onto the toolbar.
-            let edge = opening.copy(strokingWithWidth: 2 * bandEdge, lineCap: .round,
+            let edge = opening.copy(strokingWithWidth: 2 * Self.bandEdge, lineCap: .round,
                                     lineJoin: .round, miterLimit: 1)
             mask.addPath(opening.union(edge).intersection(tabStrip.tabViewport), transform: shift)
             veneerMask.frame = headerTexture.bounds
