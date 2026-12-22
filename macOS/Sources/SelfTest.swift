@@ -902,6 +902,40 @@ private func testItemControls(in fixture: URL, storage: ModuleStorage, module: D
     precondition(legacyBackground.resolvedStyle == .solid && legacyBackground.opacity == 0.63 && legacyBackground.strength == 24)
     linked.background = ModuleBackground(color: ModuleBackground.Color(.systemBlue), transparency: 37,
                                          style: .image, gradientStrength: 78, imageData: Data([1, 2, 3]))
+    for sample in BackgroundSample.allCases {
+        var sampled = ModuleBackground(transparency: 20, imageData: Data([1, 2, 3]), theme: .walnut)
+        sampled.useSample(sample)
+        precondition(sampled.resolvedStyle == .image && sampled.color == sample.color && sampled.theme == nil)
+        let reloaded = try JSONDecoder().decode(ModuleBackground.self, from: JSONEncoder().encode(sampled))
+        precondition(reloaded == sampled && reloaded.sample == sample && reloaded.percentage == 20)
+        sampled.removeOwnImage()
+        precondition(sampled.imageData == nil && sampled.resolvedStyle == .image && sampled.sample == sample)
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            precondition(sample.image?.width == 1440 && sample.thumbnail != nil)
+        }
+    }
+    let darkSamples: [BackgroundSample] = [.contours, .silk, .nightSky, .rainyWindow]
+    precondition(BackgroundSample.allCases.filter(\.color.prefersLightText) == darkSamples)
+    var ownImage = linked.background!
+    ownImage.useSample(.silk)
+    ownImage.useOwnImage(ownImage.imageData!)
+    precondition(ownImage.sample == nil && ownImage.imageData == linked.background?.imageData)
+    ownImage.removeOwnImage()
+    precondition(ownImage.resolvedStyle == .solid)
+    var styled = ModuleBackground(color: ModuleTheme.walnut.color, style: .dots, theme: .walnut)
+    let original = styled
+    styled.useStyle(.image)
+    precondition(styled.sample == BackgroundSample.allCases.first && styled.theme == nil)
+    styled.useSample(.dunes)
+    styled.useStyle(.dots)
+    precondition(styled.color == original.color && styled.theme == .walnut && styled.style == .dots)
+    styled.applyTheme(.deepOcean)
+    styled.useStyle(.image)
+    precondition(styled.sample == .dunes && styled.color == BackgroundSample.dunes.color && styled.theme == nil)
+    styled.useOwnImage(Data([1]))
+    precondition(styled.theme == .deepOcean && styled.color == ModuleTheme.deepOcean.color && styled.sample == nil)
+    let laterSample = try JSONDecoder().decode(ModuleBackground.self, from: Data(#"{"transparency":0,"style":"Image","sampleName":"Later"}"#.utf8))
+    precondition(laterSample.sample == nil && laterSample.resolvedStyle == .image)
     linked.scratchpad = ModuleScratchpad(color: ModuleBackground.Color(.systemPurple))
     linked.iconSizePercent = 145
     precondition(linked.reorderItems([renamed, second], from: 1, before: 0) == 0)

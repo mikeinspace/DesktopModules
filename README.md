@@ -60,6 +60,7 @@ Choose **New Card Module** from the menu bar and select a card, or choose **Empt
 - **Group projects.** Choose **Tab Symbol…** or **Choose Tab Image…** to identify a tab. Use **Collapse All Tabs** to keep the group compact as you switch tabs.
 - **Switch workspaces.** Save a layout in **Workspaces**, then choose **Assign Workspace to App…**. Activating that app recalls the saved layout. The same menu lets you unlink it.
 - **Find recent files.** Choose **Quick Filter → Opened This Week** or **Sort By → Last Opened**. These use filesystem access dates in the current folder or collection. File previews and other apps can change those dates.
+- **Use a background image.** Choose **Appearance… → Background style → Image** and click one of the eight images, or **Choose Image…** for your own (in the next macOS release).
 - **Preview a palette.** Choose **Appearance… → Theme → Browse Gallery…** and hover over a swatch. Click to apply it. In **Settings → Modules**, turn on sync to apply shared Island palettes to all panels. This replaces individual panel themes whenever the Island theme changes.
 - **Recover a layout.** Choose **Restore Daily Backup…** to select a local snapshot. The app keeps up to seven rotating snapshots. Back up the original files separately.
 

@@ -4,12 +4,16 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
-## Unreleased
+## Unreleased (macOS)
 
 - Any desktop module can fill the screen. Click the new button at the end of its header, choose **Enter Full Screen** in its menu, or press **Control-Command-F** while the module has focus. Press **Esc** to go back.
 - File modules show larger icons, with the Scratchpad and cards together in a wider sidebar. Card modules enlarge their cards to use the space.
 - Full screen doesn't change a module's saved size, position, collapsed state or icon placement. In a stack, the tabs still switch modules. The menu bar and Dock return when the pointer reaches the edge of the screen.
 - On displays with a camera housing, the module stays below the menu bar.
+- Eight background images now come with the app: Ridgeline, Dunes, Paper Cut, Marbled, Contours, Silk, Night Sky and Rainy Window. Choose **••• → Appearance… → Background style → Image** and click one. Each sets a matching background color, which you can change. Your earlier color and theme return when you choose another style or your own picture.
+- **Choose Image…** still uses a picture of your own. It stays beside the samples as **Your Image** until you remove it.
+- Changing a module's background color now updates its buttons, selection and scroll bars straight away.
+- Earlier versions show a plain background where a layout uses one of these images.
 
 ## macOS 0.20.36
 

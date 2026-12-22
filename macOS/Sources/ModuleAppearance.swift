@@ -50,6 +50,16 @@ struct ModuleBackground: Codable, Equatable {
     var gradientStrength: Int?
     var imageData: Data?
     var theme: ModuleTheme?
+    /// Kept as text so a layout still loads if it names a sample this version doesn't have.
+    var sampleName: String?
+    var sample: BackgroundSample? { sampleName.flatMap(BackgroundSample.init(rawValue:)) }
+    struct Look: Codable, Equatable {
+        var color: Color?
+        var theme: ModuleTheme?
+    }
+    /// The color and theme a sample replaced, to put back when the sample is no longer showing.
+    var lookBeforeSample: Look?
+    var showsSample: Bool { resolvedStyle == .image && sample != nil }
     var selectionAccent: NSColor {
         if let theme { return theme.accent }
         guard let color else { return .secondaryLabelColor }
@@ -62,9 +72,49 @@ struct ModuleBackground: Codable, Equatable {
 
     mutating func applyTheme(_ selected: ModuleTheme) {
         theme = selected
+        lookBeforeSample = nil
         color = selected.color
         style = selected.style
         if selected.style.isGradient { gradientStrength = 100 }
+    }
+
+    /// Keeps the owner's own image, so they can switch back to it.
+    mutating func useSample(_ selected: BackgroundSample) {
+        if !showsSample { lookBeforeSample = Look(color: color, theme: theme) }
+        sampleName = selected.rawValue
+        color = selected.color
+        theme = nil
+        style = .image
+    }
+
+    mutating func useOwnImage(_ data: Data) {
+        restoreLook()
+        imageData = data
+        sampleName = nil
+        style = .image
+    }
+
+    /// Returns to the last image when choosing the image style, or starts with the first sample.
+    mutating func useStyle(_ selected: Style) {
+        guard selected != resolvedStyle else { return }
+        if selected == .image, let sample = sample ?? (imageData == nil ? BackgroundSample.allCases.first : nil) {
+            useSample(sample)
+            return
+        }
+        restoreLook()
+        style = selected == .solid ? nil : selected
+    }
+
+    private mutating func restoreLook() {
+        guard showsSample, let look = lookBeforeSample else { return }
+        color = look.color
+        theme = look.theme
+        lookBeforeSample = nil
+    }
+
+    mutating func removeOwnImage() {
+        imageData = nil
+        if resolvedStyle == .image && sample == nil { style = nil }
     }
 
     func gradientColors(startingAt fill: NSColor, defaultEnd: NSColor) -> [NSColor] {
@@ -362,6 +412,11 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     private let stylePopover = NSPopover()
     private let gradientSlider = NSSlider(value: 24, minValue: 0, maxValue: 100, target: nil, action: nil)
     private let gradientValue = NSTextField(labelWithString: "")
+    private let sampleGrid = NSHostingView(rootView: BackgroundSampleGrid(choose: { _ in }))
+    private lazy var sampleGridHeight = sampleGrid.heightAnchor.constraint(equalToConstant: 0)
+    private var ownThumbnail: CGImage?
+    private var ownThumbnailData: Data?
+    private let imageLabel = NSTextField(labelWithString: "Background image")
     private let imageButton = NSButton(title: "Choose Image…", target: nil, action: nil)
     private let removeImageButton = NSButton(title: "Remove", target: nil, action: nil)
     private let transparencySlider = NSSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
@@ -394,7 +449,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         let colorLabel = NSTextField(labelWithString: "Background color")
         let styleLabel = NSTextField(labelWithString: "Background style")
         let gradientLabel = NSTextField(labelWithString: "Gradient strength")
-        let imageLabel = NSTextField(labelWithString: "Background image")
+        sampleGrid.sizingOptions = []
         backgroundRows = [colorLabel, colorOutline, styleLabel, stylePicker]
         gradientRow = [gradientLabel, gradientSlider, gradientValue]
         imageRow = [imageLabel, imageButton, removeImageButton]
@@ -402,7 +457,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         imageButton.action = #selector(chooseImage)
         removeImageButton.target = self
         removeImageButton.action = #selector(removeImage)
-        removeImageButton.setAccessibilityLabel("Remove background image")
+        removeImageButton.setAccessibilityLabel("Remove your background image")
         let transparencyLabel = NSTextField(labelWithString: "Transparency")
         let iconSizeLabel = NSTextField(labelWithString: "Icon size")
         for view in [iconSizeLabel, iconSizeSlider, iconSizeValue] as [NSView] { view.isHidden = !showIconSize }
@@ -449,7 +504,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         panel.defaultButtonCell = done.cell as? NSButtonCell
         for view in [themeLabel, themePicker, colorLabel, styleLabel, stylePicker, transparencyLabel, iconSizeLabel, colorOutline, transparencySlider,
                      iconSizeSlider, transparencyValue, iconSizeValue, gradientLabel, gradientSlider, gradientValue,
-                     imageLabel, imageButton, removeImageButton, reset, done] as [NSView] {
+                     imageLabel, sampleGrid, imageButton, removeImageButton, reset, done] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
@@ -483,9 +538,9 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
             gradientValue.trailingAnchor.constraint(equalTo: transparencyValue.trailingAnchor),
             gradientValue.widthAnchor.constraint(equalTo: transparencyValue.widthAnchor),
             imageLabel.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor),
-            imageLabel.centerYAnchor.constraint(equalTo: imageButton.centerYAnchor),
-
-            imageButton.leadingAnchor.constraint(equalTo: stylePicker.leadingAnchor),
+            sampleGrid.leadingAnchor.constraint(equalTo: colorLabel.leadingAnchor, constant: -BackgroundSampleGrid.outset),
+            sampleGrid.trailingAnchor.constraint(equalTo: colorOutline.trailingAnchor, constant: BackgroundSampleGrid.outset),
+            sampleGridHeight,
             removeImageButton.trailingAnchor.constraint(equalTo: stylePicker.trailingAnchor),
             removeImageButton.centerYAnchor.constraint(equalTo: imageButton.centerYAnchor),
             removeImageButton.leadingAnchor.constraint(greaterThanOrEqualTo: imageButton.trailingAnchor, constant: 4),
@@ -536,17 +591,32 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
 
     private func arrangeRows() {
         let gradient = backgroundEditable && settings.resolvedStyle.isGradient
-        let image = backgroundEditable && (settings.resolvedStyle == .image || settings.imageData != nil)
+        let samples = backgroundEditable && settings.resolvedStyle == .image
+        let image = samples || backgroundEditable && settings.imageData != nil
         backgroundRows.forEach { $0.isHidden = !backgroundEditable }
         gradientRow.forEach { $0.isHidden = !gradient }
         imageRow.forEach { $0.isHidden = !image }
+        removeImageButton.isHidden = !image || settings.imageData == nil
+        sampleGrid.isHidden = !samples
+        sampleGridHeight.constant = BackgroundSampleGrid.height(ownImage: settings.imageData != nil)
         NSLayoutConstraint.deactivate(rowSpacing)
         let afterStyle = gradient ? gradientSlider.bottomAnchor : stylePicker.bottomAnchor
         let last = backgroundEditable ? (image ? imageButton.bottomAnchor : afterStyle) : themePicker.bottomAnchor
-        rowSpacing = [
-            imageButton.topAnchor.constraint(equalTo: afterStyle, constant: 10),
-            transparencySlider.topAnchor.constraint(equalTo: last, constant: 12)
-        ]
+        rowSpacing = [transparencySlider.topAnchor.constraint(equalTo: last, constant: 12)]
+        if samples {
+            rowSpacing += [
+                imageLabel.topAnchor.constraint(equalTo: afterStyle, constant: 12),
+                sampleGrid.topAnchor.constraint(equalTo: imageLabel.bottomAnchor, constant: 8 - BackgroundSampleGrid.outset),
+                imageButton.topAnchor.constraint(equalTo: sampleGrid.bottomAnchor, constant: 10 - BackgroundSampleGrid.outset),
+                imageButton.leadingAnchor.constraint(equalTo: imageLabel.leadingAnchor)
+            ]
+        } else {
+            rowSpacing += [
+                imageLabel.centerYAnchor.constraint(equalTo: imageButton.centerYAnchor),
+                imageButton.topAnchor.constraint(equalTo: afterStyle, constant: 10),
+                imageButton.leadingAnchor.constraint(equalTo: stylePicker.leadingAnchor)
+            ]
+        }
         NSLayoutConstraint.activate(rowSpacing)
         guard let content = panel.contentView else { return }
         content.layoutSubtreeIfNeeded()
@@ -565,6 +635,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         for control in [colorWell, stylePicker, imageButton] as [NSControl] {
             control.isEnabled = editable
         }
+        updateSamples()
         arrangeRows()
         colorWell.color = settings.color?.appKitColor ?? .windowBackgroundColor
         themePicker.selectItem(withTitle: settings.theme?.rawValue ?? "Custom")
@@ -576,6 +647,24 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         transparencySlider.integerValue = settings.percentage
         iconSizeSlider.integerValue = iconSize.percentage
         updatePercentages()
+    }
+
+    private func updateSamples() {
+        if ownThumbnailData != settings.imageData {
+            ownThumbnailData = settings.imageData
+            ownThumbnail = settings.imageData.flatMap(BackgroundSample.thumbnail(of:))
+        }
+        sampleGrid.rootView = BackgroundSampleGrid(selected: settings.sample, ownImage: ownThumbnail) { [weak self] sample in
+            self?.chooseSample(sample)
+        }
+    }
+
+    private func chooseSample(_ sample: BackgroundSample?) {
+        guard backgroundEditable else { return }
+        if let sample { settings.useSample(sample) }
+        else if let own = settings.imageData { settings.useOwnImage(own) }
+        syncControls()
+        onChange(settings, iconSize)
     }
 
     private func updatePercentages() {
@@ -656,12 +745,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
     private func changeStyle(_ style: ModuleBackground.Style) {
         guard backgroundEditable else { return }
         guard style != settings.resolvedStyle else { return }
-        if style == .image && settings.imageData == nil {
-            syncControls()
-            chooseImage()
-            return
-        }
-        settings.style = style == .solid ? nil : style
+        settings.useStyle(style)
         syncControls()
         onChange(settings, iconSize)
     }
@@ -695,8 +779,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
                 alert.beginSheetModal(for: self.panel)
                 return
             }
-            self.settings.imageData = data
-            self.settings.style = .image
+            self.settings.useOwnImage(data)
             self.syncControls()
             self.onChange(self.settings, self.iconSize)
         }
@@ -704,8 +787,7 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
 
     @objc private func removeImage() {
         guard backgroundEditable else { return }
-        settings.imageData = nil
-        if settings.resolvedStyle == .image { settings.style = nil }
+        settings.removeOwnImage()
         syncControls()
         onChange(settings, iconSize)
     }
