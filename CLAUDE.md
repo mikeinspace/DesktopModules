@@ -110,7 +110,7 @@ Work in the existing project's source. Prefer isolated test output under ignored
 
 ### Mac
 
-Prerequisites: Apple command-line development tools (Swift, macOS 14+ SDK support) and Python 3. The GitHub runner is `macos-15`; a newer local compiler may accept code that CI rejects.
+Prerequisites: Apple command-line development tools (Swift, macOS 14+ SDK support) and Python 3. The GitHub runner is `macos-15-intel`, because the Apple silicon ones ran out on 2026-12-22; a newer local compiler may accept code that CI rejects.
 
 ```sh
 # Fast local type-check, from repo root; no output binary or user layout.
