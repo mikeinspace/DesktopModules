@@ -693,8 +693,6 @@ private final class DropArea: NSView {
     private var iconSize: ModuleIconSize { fullScreenFrame.map { module.iconSize.enlarged(for: $0.height) } ?? module.iconSize }
     /// Rows keep their text size, so their icons stop at the largest desktop size.
     private var listIconSize: ModuleIconSize { ModuleIconSize(iconSize.percentage) }
-    /// Saved icon positions belong to the desktop size, so full screen uses the grid and leaves them alone.
-    private var usesFreePlacement: Bool { module.usesFreePlacementLayout && !isFullScreen }
     private var hasSidebarCards: Bool { module.cardSidebar?.cards.isEmpty == false }
     private var showingCards: Bool {
         module.isCardOnly || (isFullScreen ? hasSidebarCards : module.cardSidebar?.showsCards == true)
@@ -1438,6 +1436,7 @@ private final class DropArea: NSView {
             module = original
             applyCollapse()
             updateScratchpadLayout()
+            if !module.isCardOnly { update() }
         }
         onChange = nil
         for collapsed in [false, true] {
@@ -1454,7 +1453,7 @@ private final class DropArea: NSView {
             configureStack(module.stack, tabs: [], soloFrame: module.frame)
             precondition(panel.frame == Self.fullScreenArea(screen))
             if !module.isCardOnly {
-                precondition(sidebarMode.isHidden && !divider.allowsResize && !usesFreePlacement)
+                precondition(sidebarMode.isHidden && !divider.allowsResize)
                 precondition(thumbnailLayout.itemSize.width >= icons.width)
             }
             precondition(panel.onEscape?() == true && !isFullScreen && Self.fullScreenModule == nil)
@@ -1493,7 +1492,48 @@ private final class DropArea: NSView {
         leaveFullScreen()
         updateCardContents(open: true, visible: true)
         precondition(!scratchpad.isHidden && cardsView.isHidden && !sidebarMode.isHidden)
+        checkFullScreenIcons(on: screen)
         suspendCards()
+    }
+
+    /// Icons keep one place at the module's own size and another in full screen.
+    private func checkFullScreenIcons(on screen: NSScreen) {
+        module.linkedFolder = nil
+        module.files = (0..<3).map { FileLink(url: URL(fileURLWithPath: "/tmp/desktop-modules-icon-\($0).txt")) }
+        module.rules = nil
+        module.sortColumn = nil
+        module.freePlacement = true
+        module.usesListView = false
+        module.fullScreenIconPositions = nil
+        let key = module.files[0].id.uuidString
+        let desktop = CGPoint(x: 20, y: 30), full = CGPoint(x: 400, y: 300)
+        module.setIconPosition(desktop, for: key)
+        update()
+        func origin(_ item: Int = 0) -> CGPoint? {
+            surface.layoutSubtreeIfNeeded()
+            precondition(grid.collectionViewLayout === freeIconLayout)
+            grid.layoutSubtreeIfNeeded()
+            return freeIconLayout.layoutAttributesForItem(at: IndexPath(item: item, section: 0))?.frame.origin
+        }
+        precondition(origin() == desktop)
+        enterFullScreen(on: screen)
+        // Nothing is placed here yet, so the icon takes the first slot.
+        precondition(origin() == CGPoint(x: 4, y: 4))
+        let others = [origin(1), origin(2)]
+        placeIcon(at: 0, origin: full)
+        precondition(origin() == full && [origin(1), origin(2)] == others)
+        // Opening the sidebar can leave an icon past the edge. It borrows a free slot and keeps its saved place.
+        module.setIconPosition(CGPoint(x: 9000, y: 4), for: key, fullScreen: true)
+        refreshIconPositions()
+        let borrowed = origin()
+        precondition(borrowed.map { $0.x < 9000 } == true && !others.contains(borrowed) && [origin(1), origin(2)] == others)
+        module.setIconPosition(full, for: key, fullScreen: true)
+        refreshIconPositions()
+        leaveFullScreen()
+        precondition(origin() == desktop && module.iconPositions?[key] == desktop)
+        enterFullScreen(on: screen)
+        precondition(origin() == full)
+        leaveFullScreen()
     }
 
     /// Drags the real divider handler on an unshown panel.
@@ -2436,8 +2476,9 @@ private final class DropArea: NSView {
     }
 
     private func refreshIconPositions() {
+        freeIconLayout.movesOverflow = isFullScreen
         freeIconLayout.positions = displayedURLs.enumerated().map { index, url in
-            module.iconPositions?[module.iconKey(at: index, url: url, subfolder: subfolder)]
+            module.iconPosition(for: module.iconKey(at: index, url: url, subfolder: subfolder), fullScreen: isFullScreen)
         }
         freeIconLayout.invalidateLayout()
     }
@@ -2456,25 +2497,37 @@ private final class DropArea: NSView {
     }
 
     private func updateIconLayout() {
-        let layout: NSCollectionViewLayout = usesFreePlacement ? freeIconLayout : thumbnailLayout
+        let layout: NSCollectionViewLayout = module.usesFreePlacementLayout ? freeIconLayout : thumbnailLayout
         freeIconLayout.itemSize = iconSize.thumbnailSize
         refreshIconPositions()
         if grid.collectionViewLayout !== layout { grid.collectionViewLayout = layout }
     }
 
     private func freeDrop(_ info: NSDraggingInfo, apply: Bool) -> Bool {
-        guard usesFreePlacement, let index = reorderIndex(info, in: grid) else { return false }
+        guard module.usesFreePlacementLayout, let index = reorderIndex(info, in: grid) else { return false }
         if apply {
-            let offset = grid.dragOffset ?? CGPoint(x: module.iconSize.thumbnailSize.width / 2,
-                                                    y: module.iconSize.thumbnailSize.height / 2)
+            let size = iconSize.thumbnailSize
+            let offset = grid.dragOffset ?? CGPoint(x: size.width / 2, y: size.height / 2)
             let point = grid.convert(info.draggingLocation, from: nil)
-            let maxX = max(4, gridScroll.contentView.bounds.width - module.iconSize.thumbnailSize.width - 4)
+            let maxX = max(4, gridScroll.contentView.bounds.width - size.width - 4)
             let placed = CGPoint(x: min(max(4, point.x - offset.x), maxX), y: max(4, point.y - offset.y))
-            module.setIconPosition(placed, for: module.iconKey(at: index, url: displayedURLs[index], subfolder: subfolder))
-            refreshIconPositions()
+            placeIcon(at: index, origin: placed)
             onChange?(module)
         }
         return true
+    }
+
+    private func placeIcon(at index: Int, origin: CGPoint) {
+        let keys = displayedURLs.enumerated().map { module.iconKey(at: $0, url: $1, subfolder: subfolder) }
+        if isFullScreen {
+            // Every icon starts out unplaced here. Keep the others from sliding into the gap.
+            for (item, key) in keys.enumerated() where module.iconPosition(for: key, fullScreen: true) == nil {
+                guard let frame = freeIconLayout.layoutAttributesForItem(at: IndexPath(item: item, section: 0))?.frame else { continue }
+                module.setIconPosition(frame.origin, for: key, fullScreen: true)
+            }
+        }
+        module.setIconPosition(origin, for: keys[index], fullScreen: isFullScreen)
+        refreshIconPositions()
     }
 
     private var selectedItem: URL? {
@@ -2938,9 +2991,7 @@ private final class DropArea: NSView {
                       let next = module.linkedIconKey(name: renamed.lastPathComponent, subfolder: subfolder) {
                 let order = module.itemOrder(in: subfolder)?.map { $0 == name ? renamed.lastPathComponent : $0 }
                 module.setItemOrder(order, in: subfolder)
-                if let point = module.iconPositions?.removeValue(forKey: previous) {
-                    module.setIconPosition(point, for: next)
-                }
+                module.moveIconPositions(from: previous, to: next)
             }
             update()
             selectItem(renamed, scrollToItem: true)
@@ -2968,9 +3019,9 @@ private final class DropArea: NSView {
             do {
                 try FileManager.default.trashItem(at: url, resultingItemURL: nil)
                 module.files.removeAll { matchingIDs.contains($0.id) }
-                for id in matchingIDs { module.iconPositions?.removeValue(forKey: id.uuidString) }
+                for id in matchingIDs { module.removeIconPositions(for: id.uuidString) }
                 if let key = module.linkedIconKey(name: url.lastPathComponent, subfolder: subfolder) {
-                    module.iconPositions?.removeValue(forKey: key)
+                    module.removeIconPositions(for: key)
                     let order = module.itemOrder(in: subfolder)?.filter { $0 != url.lastPathComponent }
                     module.setItemOrder(order, in: subfolder)
                 }
@@ -3127,8 +3178,6 @@ private final class DropArea: NSView {
         }
         let placement = makeMenuItem("Freely Place Icons", action: #selector(toggleIconPlacement))
         placement.state = module.placesIconsFreely ? .on : .off
-        // Full screen always uses the grid. An item without an action stays visible but dimmed.
-        if isFullScreen { placement.action = nil }
         menu.addItem(placement)
         let sidebarAction = module.scratchpad?.isOpen == true ? "Hide Sidebar" : "Show Sidebar"
         menu.addItem(makeMenuItem(sidebarAction, action: #selector(toggleScratchpad)))

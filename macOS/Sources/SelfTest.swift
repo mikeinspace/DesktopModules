@@ -1005,10 +1005,18 @@ private func testScratchpad(in fixture: URL, storage: ModuleStorage, module: Des
     var owner = module
     owner.freePlacement = true
     owner.setIconPosition(CGPoint(x: 72.5, y: 138), for: "test-icon")
+    owner.setIconPosition(CGPoint(x: 900, y: 400), for: "test-icon", fullScreen: true)
     owner.scratchpad = ModuleScratchpad(isOpen: true, width: 249, height: 117, note: ScratchpadNote(note))
     try storage.save([owner])
     let reopenedModule = try storage.load()![0]
     precondition(reopenedModule.freePlacement == true && reopenedModule.iconPositions?["test-icon"] == CGPoint(x: 72.5, y: 138))
+    precondition(reopenedModule.iconPosition(for: "test-icon", fullScreen: true) == CGPoint(x: 900, y: 400))
+    var renamedIcon = reopenedModule
+    renamedIcon.moveIconPositions(from: "test-icon", to: "renamed")
+    precondition(renamedIcon.iconPositions == ["renamed": CGPoint(x: 72.5, y: 138)])
+    precondition(renamedIcon.fullScreenIconPositions == ["renamed": CGPoint(x: 900, y: 400)])
+    renamedIcon.removeIconPositions(for: "renamed")
+    precondition(renamedIcon.iconPositions?.isEmpty == true && renamedIcon.fullScreenIconPositions?.isEmpty == true)
     let restored = reopenedModule.scratchpad!
     precondition(restored.isOpen && restored.width == 249 && restored.height == 117)
     precondition(restored.note.text == prefix + name)

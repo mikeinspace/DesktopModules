@@ -8,7 +8,8 @@ These notes describe each version at the time it shipped. Settings and available
 
 - Any desktop module can fill the screen. Click the new button at the end of its header, choose **Enter Full Screen** in its menu, or press **Control-Command-F** while the module has focus. Press **Esc** to go back.
 - File modules show larger icons, with the Scratchpad and cards together in a wider sidebar. Card modules enlarge their cards to use the space.
-- Full screen doesn't change a module's saved size, position, collapsed state or icon placement. In a stack, the tabs still switch modules. The menu bar and Dock return when the pointer reaches the edge of the screen.
+- Icons can be placed freely in full screen too. Those places are saved apart from the ones at the module's normal size, so arranging one never moves the other.
+- Full screen doesn't change a module's saved size, position or collapsed state. In a stack, the tabs still switch modules. The menu bar and Dock return when the pointer reaches the edge of the screen.
 - In full screen, click the Scratchpad's banner to collapse the note and give its space to the cards. Click it again to bring the note back.
 - **Freely Place Icons** is now one item in the module menu, with a checkmark while it's on. It replaces the item that switched between **Freely Place Thumbnails** and **Use Thumbnail Grid**, and stays in the menu while files are sorted or in list view. Choosing it there switches to thumbnails and ends the sort.
 - On displays with a camera housing, the module stays below the menu bar.

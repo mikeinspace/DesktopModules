@@ -58,6 +58,8 @@ struct DesktopModule: Codable, Identifiable {
     /// Whether icons can go anywhere right now. Lists and sorted files have a fixed order.
     var placesIconsFreely: Bool { usesFreePlacementLayout && usesListView != true }
     var iconPositions: [String: CGPoint]? = nil
+    /// Where icons sit in full screen, apart from their places at the module's own size.
+    var fullScreenIconPositions: [String: CGPoint]? = nil
     var positionLocked: Bool? = nil
     var stack: ModuleStackMembership? = nil
     var kind: DesktopModuleKind? = nil
@@ -117,9 +119,26 @@ struct DesktopModule: Codable, Identifiable {
         }
     }
 
-    mutating func setIconPosition(_ point: CGPoint, for key: String) {
-        if iconPositions == nil { iconPositions = [:] }
-        iconPositions?[key] = point
+    func iconPosition(for key: String, fullScreen: Bool = false) -> CGPoint? {
+        fullScreen ? fullScreenIconPositions?[key] : iconPositions?[key]
+    }
+
+    mutating func setIconPosition(_ point: CGPoint, for key: String, fullScreen: Bool = false) {
+        if fullScreen {
+            fullScreenIconPositions = (fullScreenIconPositions ?? [:]).merging([key: point]) { $1 }
+        } else {
+            iconPositions = (iconPositions ?? [:]).merging([key: point]) { $1 }
+        }
+    }
+
+    mutating func moveIconPositions(from previous: String, to next: String) {
+        if let point = iconPositions?.removeValue(forKey: previous) { iconPositions?[next] = point }
+        if let point = fullScreenIconPositions?.removeValue(forKey: previous) { fullScreenIconPositions?[next] = point }
+    }
+
+    mutating func removeIconPositions(for key: String) {
+        iconPositions?.removeValue(forKey: key)
+        fullScreenIconPositions?.removeValue(forKey: key)
     }
 
     var iconSize: ModuleIconSize { iconSizePercent.map(ModuleIconSize.init) ?? .standard }

@@ -3,6 +3,8 @@ import AppKit
 final class FreeIconLayout: NSCollectionViewLayout {
     var itemSize = ModuleIconSize.standard.thumbnailSize
     var positions: [CGPoint?] = []
+    /// Icons past the right edge take free slots until there's room again, instead of stacking up at the edge.
+    var movesOverflow = false
     private var attributes: [NSCollectionViewLayoutAttributes] = []
     private var extent = CGSize.zero
 
@@ -17,9 +19,12 @@ final class FreeIconLayout: NSCollectionViewLayout {
         let columns = max(1, Int((width - padding) / strideX))
         let size = CGSize(width: min(itemSize.width, max(1, width - 2 * padding)), height: itemSize.height)
         let lastX = max(padding, width - size.width - padding)
+        // A scroll bar can take a little width. That only nudges icons at the edge.
+        let overflowX = lastX + NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
         let count = grid.numberOfSections == 0 ? 0 : grid.numberOfItems(inSection: 0)
         var frames = (0..<count).map { item -> CGRect? in
-            guard positions.indices.contains(item), let point = positions[item] else { return nil }
+            guard positions.indices.contains(item), let point = positions[item],
+                  !movesOverflow || point.x <= overflowX else { return nil }
             return CGRect(origin: CGPoint(x: min(max(point.x, padding), lastX), y: max(padding, point.y)), size: size)
         }
         let placed = frames.compactMap { $0 }
