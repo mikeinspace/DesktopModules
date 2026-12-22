@@ -244,6 +244,10 @@ func runSelfTest() throws {
     precondition(retired == .wisteria)
     let legacy = try JSONDecoder().decode(ModuleBackground.self, from: Data(#"{"theme":"Graphite","transparency":12,"style":"Dots"}"#.utf8))
     precondition(legacy.theme == .macOSDark && legacy.transparency == 12)
+    var sync = ThemeSync()
+    precondition(sync.update(.walnut) == nil && sync.update(.walnut) == nil)
+    precondition(sync.update(.riso) == .riso && sync.update(.riso) == nil)
+    precondition(sync.update(nil) == nil && sync.update(.riso) == .riso)
     let suite = "ThemeTest." + UUID().uuidString
     if let defaults = UserDefaults(suiteName: suite) {
         defer { defaults.removePersistentDomain(forName: suite) }

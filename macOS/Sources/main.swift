@@ -483,7 +483,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private var pendingSave: DispatchWorkItem?
     private var lastCheckpoint = -1
     private var displayKey = ""
-    private var lastShared: ModuleTheme?
+    private var themeSync = ThemeSync()
     private var remembered: Bool { UserDefaults.standard.bool(forKey:"RememberDisplays") }
     private var displaySignature: String {
         let displays = NSScreen.screens.map { screen -> String in
@@ -497,10 +497,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private func applyDesign() {
         let d = UserDefaults.standard
         let shared = d.bool(forKey:"SyncAppearance") ? ModuleTheme(rawValue:d.string(forKey:IslandTheme.key) ?? "") : nil
-        let changed = lastShared != shared
-        lastShared = shared
-        if changed, let shared { d.set(shared.rawValue, forKey:"NewTheme") }
-        for panel in panels.values { panel.refreshDesign(sync:changed ? shared : nil) }
+        let next = themeSync.update(shared)
+        if let next { d.set(next.rawValue, forKey:"NewTheme") }
+        for panel in panels.values { panel.refreshDesign(sync:next) }
         if remembered && displayKey.isEmpty { screensChanged(); save() }
         if !remembered { displayKey = "" }
     }

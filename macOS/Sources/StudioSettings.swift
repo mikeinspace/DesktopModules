@@ -56,6 +56,18 @@ enum StudioColor {
     }
 }
 
+/// Decides when panels take on the Island's theme. Opening the app is not a change,
+/// so a theme chosen for one panel is kept until the Island's theme next changes.
+struct ThemeSync {
+    private var started = false
+    private var last: ModuleTheme?
+
+    mutating func update(_ shared: ModuleTheme?) -> ModuleTheme? {
+        defer { started = true; last = shared }
+        return started && last != shared ? shared : nil
+    }
+}
+
 enum StudioSettings {
     static func migrateRetiredTheme(in defaults: UserDefaults) {
         let keys = [IslandTheme.key, "NightSurface", "NewTheme"] +

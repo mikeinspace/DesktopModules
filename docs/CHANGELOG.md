@@ -15,6 +15,7 @@ These notes describe each version at the time it shipped. Settings and available
 - The chosen accent is used throughout the Island, including playback progress and Bitcoin range controls.
 - Calendar events show a time for today, "Tomorrow", or the weekday instead of a full numeric date. Long lists fade at the edge.
 - The Scratchpad/Cards switch uses the module's theme colour. The Scratchpad stays resizable and snaps to the width of the Cards panel.
+- With theme syncing on, a theme chosen for one panel is kept when the app reopens. Changing the Island theme still updates every panel.
 - Forecast days, battery labels, Tray rows and Clipboard buttons line up. The Size column clears the scrollbar. Card menus in desktop modules match the Island, and small text on Walnut, Verde Alpi and Leather cards is easier to read.
 
 ## macOS 0.20.32
