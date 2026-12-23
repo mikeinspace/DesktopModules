@@ -388,7 +388,10 @@ private struct TrailScene: View {
 
     private func country(_ context: GraphicsContext, width: CGFloat, top: CGFloat, light: Light) {
         context.fill(Path(CGRect(x: 0, y: top, width: width, height: 104 - top)), with: ink(light.sky))
-        let sun = CGPoint(x: 60 + mile * 1.6 * width / 412, y: 42 - sin(mile / 100 * 3.1) * 8)
+        // Explicit types, because GitHub's older compiler finds the mixed arithmetic ambiguous.
+        let climb: Double = sin(mile / 100 * 3.1) * 8
+        let across: CGFloat = CGFloat(mile) * 1.6 * width / 412
+        let sun = CGPoint(x: 60 + across, y: 42 - CGFloat(climb))
         context.fill(Path(ellipseIn: CGRect(x: sun.x - 15, y: sun.y - 15, width: 30, height: 30)), with: ink(light.sun))
         // The range repeats, because a wide card sees past its end.
         for turn in 0..<3 {
