@@ -287,9 +287,10 @@ struct PocketRadioCard: View {
         GeometryReader { proxy in
             let inset: CGFloat = 11
             let width: CGFloat = max(1, proxy.size.width - 2 * inset)
-            // Three digits need about 21 points. A tighter dial names every other mark.
-            let labelStep: Int = width / 5 < 27 ? 10 : 5
             Canvas { context, size in
+                // A dial too tight for three digits at each mark names every other one.
+                let widest = context.resolve(Text("100").font(.system(size: 11, weight: .semibold))).measure(in: size).width
+                let labelStep: Int = width / 5 < widest + 2 ? 10 : 5
                 for tick in 0...25 {
                     let x = inset + width * CGFloat(tick) / 25
                     let height: CGFloat = tick.isMultiple(of: 5) ? 7 : 4

@@ -71,7 +71,7 @@ Paths below are relative to `macOS/Sources/`.
   - `StackReader.swift`: draws pages, one shared open stack, the card and its window. `macOS/PondStack.py` writes the original sample, `Resources/PondNotes.stack`. Don't bundle anyone else's stacks or HyperCard's icons.
   - `CardPrompt.swift`: the small form for text that doesn't fit in a card.
   - `SahurPlayer.swift`: the floating TikTok player panel and its web embed.
-  - `Readability.swift`: the Larger text setting, Increase Contrast, and the sizes both change. Use at least 11-point text, `quietText()` instead of `.secondary` and `fadedText()` for lighter ink in cards. Pixel themes keep 10-point text, the nearest size on their grid.
+  - `Readability.swift`: the Larger text setting, Increase Contrast, and the sizes both change. Use at least 11-point text, `quietText()` instead of `.secondary` and `fadedText()` for lighter ink in cards. Pixel themes keep 10-point text, the nearest size on their grid. `ColumnRow` lays out a row of short labels evenly; use it inside `ViewThatFits`.
   - `KeyboardNavigation.swift`: Tab stops, focus outlines and arrow keys. Card buttons use `.buttonStyle(.card)`, and controls that only drag need `keyAdjustable`. None of it applies on the Island.
   - `SelfTest.swift`: the `--self-test` suite, which uses temporary files and isolated preferences.
 

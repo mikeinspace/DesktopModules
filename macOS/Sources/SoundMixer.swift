@@ -210,8 +210,8 @@ struct SoundMixerCard: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let narrow: Bool = proxy.size.width < 185
-            HStack(spacing: narrow ? 5 : 7) {
+            let narrow: Bool = proxy.size.width < 203
+            HStack(spacing: narrow ? 4 : 7) {
                 faders
                 VStack(spacing: 4) {
                     needle
@@ -220,8 +220,9 @@ struct SoundMixerCard: View {
                 }
                 .frame(width: narrow ? 40 : 50)
             }
+            .padding(.horizontal, narrow ? 7 : 9)
         }
-        .padding(.horizontal, 9).padding(.bottom, 8)
+        .padding(.bottom, 8)
     }
 
     /// The names share one size, the largest at which all of them fit.
@@ -229,15 +230,17 @@ struct SoundMixerCard: View {
         ViewThatFits(in: .horizontal) {
             faderRow(textSize: 11, shrinks: false)
             faderRow(textSize: 10, shrinks: false)
-            faderRow(textSize: 9.5, shrinks: true)
+            faderRow(textSize: 9.5, shrinks: false)
+            faderRow(textSize: 8.5, shrinks: false)
+            faderRow(textSize: 8.5, shrinks: true)
         }
-        .padding(.vertical, 4).padding(.horizontal, 3)
+        .padding(.vertical, 4).padding(.horizontal, 2)
         .background(CardArtwork.color(0x1b1d1f), in: RoundedRectangle(cornerRadius: 7))
         .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.black.opacity(0.5), lineWidth: 1) }
     }
 
     private func faderRow(textSize: CGFloat, shrinks: Bool) -> some View {
-        HStack(spacing: 0) {
+        ColumnRow(sizing: .natural) {
             ForEach(Array(mixer.tune.stems.enumerated()), id: \.offset) { channel, stem in
                 MixerFader(name: stem, textSize: textSize, shrinks: shrinks, level: mixer.levels[channel], set: { mixer.set(channel, to: $0) }) { active in
                     interaction(active)
@@ -353,7 +356,7 @@ private struct MixerFader: View {
             Text(name).font(.system(size: textSize, weight: .medium)).foregroundStyle(CardArtwork.color(0xe9e6df))
                 .lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1)
                 .fixedSize(horizontal: !shrinks, vertical: false)
-                .padding(.horizontal, 1)
+                .padding(.horizontal, textSize < 10 ? 1 : 1.5)
         }
         .frame(maxWidth: .infinity)
         .keyAdjustable { step in

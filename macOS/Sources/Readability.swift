@@ -106,3 +106,49 @@ extension View {
         modifier(FadedText(color: color, opacity: opacity))
     }
 }
+
+/// A row of columns. Inside `ViewThatFits`, it fits only while every column has room for its widest line.
+struct ColumnRow: Layout {
+    enum Sizing {
+        /// All columns as wide as the widest one needs.
+        case equal
+        /// Equal where that fits. Otherwise each column takes what it needs and an equal share of what is left.
+        case natural
+    }
+
+    var sizing = Sizing.equal
+    var spacing: CGFloat = 0
+
+    /// Column widths for a row this wide, without the spacing. `needs` holds the width each column asks for.
+    static func widths(_ needs: [CGFloat], in total: CGFloat, sizing: Sizing) -> [CGFloat] {
+        guard let widest = needs.max() else { return [] }
+        let count = CGFloat(needs.count)
+        let share: CGFloat = max(0, total / count)
+        let sum: CGFloat = needs.reduce(0, +)
+        if sizing == .equal || widest <= share || sum > total { return needs.map { _ in share } }
+        let extra: CGFloat = (total - sum) / count
+        return needs.map { $0 + extra }
+    }
+
+    private func requests(_ subviews: Subviews) -> [CGFloat] { subviews.map { $0.sizeThatFits(.unspecified).width } }
+    private func totalSpacing(_ subviews: Subviews) -> CGFloat { spacing * CGFloat(max(0, subviews.count - 1)) }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let needs = requests(subviews), gaps = totalSpacing(subviews)
+        let ideal: CGFloat = sizing == .equal ? (needs.max() ?? 0) * CGFloat(needs.count) : needs.reduce(0, +)
+        let width: CGFloat = proposal.width ?? (ideal + gaps)
+        let columns = Self.widths(needs, in: width - gaps, sizing: sizing)
+        let heights = zip(subviews, columns).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: proposal.height)).height }
+        return CGSize(width: width, height: heights.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let columns = Self.widths(requests(subviews), in: bounds.width - totalSpacing(subviews), sizing: sizing)
+        var x = bounds.minX
+        for (subview, width) in zip(subviews, columns) {
+            subview.place(at: CGPoint(x: x + width / 2, y: bounds.midY), anchor: .center,
+                          proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + spacing
+        }
+    }
+}

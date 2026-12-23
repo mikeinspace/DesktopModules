@@ -355,7 +355,7 @@ struct IslandWorldClockCard: View {
     }
 
     private func dials(symbols: Bool) -> some View {
-        HStack(alignment: .center, spacing: 5) {
+        ColumnRow(spacing: 5) {
             ForEach(0..<3) { i in
                 let city = cities[i]
                 let clock = Self.localClock(at: now, in: city.zone)
@@ -379,6 +379,7 @@ struct IslandWorldClockCard: View {
                                     .foregroundStyle(craft?.isRetro == true ? craft!.secondaryInk : daytime ? .yellow : Color(red: 0.73, green: 0.80, blue: 1))
                             }
                             .fixedSize()
+                            .padding(.horizontal, 2)
                         } else {
                             // The dial's own color already tells day from night.
                             Text(city.name).lineLimit(1).minimumScaleFactor(0.7)

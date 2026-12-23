@@ -331,26 +331,27 @@ struct IslandWeatherView: View {
             ViewThatFits(in: .horizontal) {
                 today(forecast, symbol: 1)
                 today(forecast, symbol: 0.7)
-                today(forecast, symbol: nil)
+                today(forecast, symbol: 0.7, short: true)
+                today(forecast, symbol: nil, short: true)
             }
-            // The days share one size, the largest at which all of them fit.
+            // Two-letter days keep the text at full size where whole names don't fit.
             ViewThatFits(in: .horizontal) {
-                dayRow(days, textSize: 11, shrinks: false)
-                dayRow(days, textSize: 10, shrinks: false)
-                dayRow(days, textSize: 9.5, shrinks: true)
+                dayRow(days, short: false, shrinks: false)
+                dayRow(days, short: true, shrinks: false)
+                dayRow(days, short: true, shrinks: true)
             }
         }
     }
 
-    private func dayRow(_ days: [IslandWeather.Forecast.Daily.Day], textSize: CGFloat, shrinks: Bool) -> some View {
-        HStack(spacing: 2) {
+    private func dayRow(_ days: [IslandWeather.Forecast.Daily.Day], short: Bool, shrinks: Bool) -> some View {
+        ColumnRow(sizing: .natural, spacing: 2) {
             ForEach(days) { day in
                 let title = weekday(day.id)
                 let outlook = day.code.map(Self.condition)
                 let high = day.high.map(Self.degrees)
                 let low = day.low.map(Self.degrees)
                 VStack(spacing: 2) {
-                    Text(title).lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1).fixedSize(horizontal: !shrinks, vertical: false)
+                    Text(short ? String(title.prefix(2)) : title).lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1).fixedSize(horizontal: !shrinks, vertical: false)
                     Group {
                         if native, let outlook { WeatherSymbol(name: outlook.icon) }
                         else { Image(systemName: outlook?.icon ?? "minus") }
@@ -359,7 +360,7 @@ struct IslandWeatherView: View {
                     .frame(height: 13)
                     Text(high ?? "—").lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1).fixedSize(horizontal: !shrinks, vertical: false)
                 }
-                .cardFont(size: textSize, weight: .medium)
+                .cardFont(size: 11, weight: .medium)
                 .monospacedDigit()
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
@@ -370,10 +371,10 @@ struct IslandWeatherView: View {
     }
 
     /// `symbol` scales the condition symbol. Without one, the days below still show it.
-    private func today(_ forecast: IslandWeather.Forecast, symbol: CGFloat?) -> some View {
+    private func today(_ forecast: IslandWeather.Forecast, symbol: CGFloat?, short: Bool = false) -> some View {
         let current = Self.condition(forecast.current.code)
         let days = forecast.daily.days
-        return HStack(alignment: .center, spacing: 6) {
+        return HStack(alignment: .center, spacing: short ? 4 : 6) {
             if let symbol, native, craft == .riso {
                 RisoWeatherArt(code: forecast.current.code, night: forecast.current.isDay == 0)
                     .frame(width: 58 * symbol, height: 42 * symbol).accessibilityElement().accessibilityLabel(current.name).help(current.name)
@@ -394,7 +395,7 @@ struct IslandWeatherView: View {
                         }
                     }.buttonStyle(.card).cardFont(size: 13, weight: .semibold).help("Change City")
                     if let today = days.first, let high = today.high, let low = today.low {
-                        Text("H: \(Self.degrees(high))  L: \(Self.degrees(low))").cardFont(size: 11).quietText()
+                        range(high: high, low: low, short: short).cardFont(size: 11).quietText()
                     }
                     Link(weather.unavailable ? "Last forecast" : "Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
                         .cardFont(size: 11).quietText()
@@ -407,13 +408,18 @@ struct IslandWeatherView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(current.name).cardFont(size: 11, weight: .medium).lineLimit(1)
                     if let today = days.first, let high = today.high, let low = today.low {
-                        Text("H: \(Self.degrees(high))  L: \(Self.degrees(low))").cardFont(size: 11)
+                        range(high: high, low: low, short: short).cardFont(size: 11)
                     }
                 }
                 // This text crosses the cloud photo.
                 .shadow(color: .black.opacity(0.55), radius: 2)
             }
         }
+    }
+
+    private func range(high: Double, low: Double, short: Bool) -> some View {
+        let top = Self.degrees(high), bottom = Self.degrees(low)
+        return Text(short ? "\(top) / \(bottom)" : "H: \(top)  L: \(bottom)").accessibilityLabel("High \(top), low \(bottom)")
     }
 
     @ViewBuilder private func temperature(_ value: Double) -> some View {
