@@ -80,6 +80,7 @@ internal sealed class App : Application
                     panel.AllowClose = true;
                     panel.Close();
                 }
+                ModuleWindow.CheckLinkedFolder(testApp);
                 testApp.Shutdown();
             }
             catch (Exception error)
@@ -125,7 +126,7 @@ internal sealed class App : Application
             if (File.Exists(ThemeFile))
                 _themes = JsonSerializer.Deserialize<List<SavedModuleTheme>>(File.ReadAllText(ThemeFile)) ?? [];
         }, "Couldn’t load saved themes");
-        _refresh.Tick += (_, _) => RefreshDesktop();
+        _refresh.Tick += (_, _) => RefreshDesktop(checkOnly: true);
         CreateTray();
         ModuleStacks.Normalize(_modules);
         foreach (Module module in _modules)
@@ -279,13 +280,14 @@ internal sealed class App : Application
     private void SaveIsland() =>
         TryAction(() => LayoutStore.Write(IslandFile, _islandSettings), "Couldn’t save the Island", _island);
 
-    private void RefreshDesktop()
+    private void RefreshDesktop(bool checkOnly = false)
     {
         if (!_visible) return;
         bool desktop = WindowsShell.DesktopHasFocus();
         foreach (ModuleWindow window in _windows.Values.Where(window => window.IsVisible))
         {
-            window.RefreshFiles();
+            if (checkOnly) window.CheckFiles();
+            else window.ReadFiles();
             if (desktop && !_activatedDesktop) WindowsShell.SendBehindApps(window, restore: true);
         }
         _activatedDesktop = desktop;

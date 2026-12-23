@@ -118,7 +118,12 @@ internal sealed class ModuleWindow : Window
     };
     private readonly Button _more = Visuals.IconButton("\uE712", "Module options");
     private string[] _snapshot = [];
-    private readonly List<Action> _refreshDetails = [];
+    private readonly List<(string Path, Func<bool> IsVisible, Action<FolderEntry> Show)> _rows = [];
+    private readonly FolderReader _reader;
+    // The last listing of the browsed folder, in order and by path.
+    private FolderEntry[] _entries = [];
+    private readonly Dictionary<string, FolderEntry> _listing = new(StringComparer.Ordinal);
+    private bool _awaitingFolder;
     private bool _sideBySide;
     private bool _layoutApplied;
     private Point? _dragStart;
@@ -136,6 +141,7 @@ internal sealed class ModuleWindow : Window
         _module = module;
         _notes = new Scratchpad(module, app.QueueSave);
         _cards = new CardShelf(module, app.QueueSave);
+        _reader = new FolderReader(() => _module.Folder, VisibleRows, Show, action => Dispatcher.BeginInvoke(action));
         Title = module.Name;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -277,7 +283,7 @@ internal sealed class ModuleWindow : Window
         ApplyAppearance();
         UpdatePositionLock();
         Reflow();
-        RefreshFiles(true);
+        ReadFiles();
     }
 
     private void BuildStackBar()
@@ -576,7 +582,7 @@ internal sealed class ModuleWindow : Window
             _noticeTimer.Stop();
             _moveNotice.Visibility = Visibility.Collapsed;
         };
-        Closed += (_, _) => _noticeTimer.Stop();
+        Closed += (_, _) => { _noticeTimer.Stop(); _reader.Reset(); };
         _fileArea.ContextMenu = new ContextMenu();
         AddCreationOptions(_fileArea.ContextMenu);
         _fileArea.Child = content;
@@ -685,7 +691,7 @@ internal sealed class ModuleWindow : Window
             if (e.Effects != DragDropEffects.None)
             {
                 await _app.Receive(_module, paths, ResolveBrowsedFolder());
-                RefreshFiles();
+                ReadFiles();
             }
         };
     }
@@ -913,14 +919,14 @@ internal sealed class ModuleWindow : Window
     internal void ShowSearchResult(Prompt.FileResult item)
     {
         var previous = _folderTrail.ToArray();
-        _folderTrail.Clear();
-        _folderTrail.AddRange(item.Trail);
-        RefreshFiles();
+        ReadFiles(item.Trail, _ => ShowSearchResult(item, previous));
+    }
+
+    private void ShowSearchResult(Prompt.FileResult item, string[] previous)
+    {
         if (!_snapshot.Contains(item.Path, StringComparer.OrdinalIgnoreCase))
         {
-            _folderTrail.Clear();
-            _folderTrail.AddRange(previous);
-            RefreshFiles();
+            ReadFiles(previous);
             MessageBox.Show(this, item.Path, "The item is no longer in this module");
             return;
         }
@@ -1011,10 +1017,12 @@ internal sealed class ModuleWindow : Window
         if (_browsedFolder is not null &&
             string.Equals(Module.BrowsingChild(_browsedFolder, Path.GetFileName(path)), path, StringComparison.OrdinalIgnoreCase))
         {
-            _ = Directory.EnumerateFileSystemEntries(path).FirstOrDefault();
-            _folderTrail.Add(Path.GetFileName(path));
-            RefreshFiles(true);
-            FocusFile();
+            string[] trail = [.. _folderTrail, Path.GetFileName(path)];
+            ReadFiles(trail, reading =>
+            {
+                if (reading.Trail.SequenceEqual(trail, StringComparer.Ordinal)) FocusFile();
+                else MessageBox.Show(this, reading.Problem, "Couldn’t open the item");
+            });
         }
         else WindowsShell.Open(path);
     }
@@ -1023,9 +1031,7 @@ internal sealed class ModuleWindow : Window
     {
         if (depth < 0 || depth >= _folderTrail.Count) return;
         string child = _folderTrail[depth];
-        _folderTrail.RemoveRange(depth, _folderTrail.Count - depth);
-        RefreshFiles(true);
-        FocusFile(child);
+        ReadFiles(_folderTrail.Take(depth), _ => FocusFile(child));
     }
 
     private void FocusFile(string? name = null, string? fullPath = null)
@@ -1099,6 +1105,93 @@ internal sealed class ModuleWindow : Window
         menu.IsOpen = true;
     }
 
+    /// <summary>Looks for changes in the background, on a timer.</summary>
+    internal void CheckFiles()
+    {
+        if (_module.Folder is null) RefreshFiles();
+        else _cards.Tick();
+        if (!_module.CardOnly) _reader.Check();
+    }
+
+    /// <summary>Lists the linked folder again in the background. <paramref name="then"/> runs once the result is showing.</summary>
+    internal void ReadFiles(IEnumerable<string>? trail = null, Action<FolderReading>? then = null)
+    {
+        if (_module.CardOnly) return;
+        if (_module.Folder is null || FollowLinkedFolder()) RefreshFiles();
+        _reader.Read(trail, then);
+    }
+
+    /// <summary>Starts over when the module links to a different folder.</summary>
+    private bool FollowLinkedFolder()
+    {
+        if (string.Equals(_browsedRoot, _module.Folder, StringComparison.OrdinalIgnoreCase)) return false;
+        _browsedRoot = _module.Folder;
+        _browsedFolder = null;
+        _folderTrail.Clear();
+        _entries = [];
+        _listing.Clear();
+        _reader.Reset();
+        _awaitingFolder = _module.Folder is not null;
+        return true;
+    }
+
+    private void Show(FolderReading reading)
+    {
+        if (_module.Folder is not null && reading.Entries is { } entries)
+        {
+            _awaitingFolder = false;
+            _browsedFolder = reading.Folder;
+            _folderTrail.Clear();
+            _folderTrail.AddRange(reading.Trail);
+            _entries = entries;
+            _listing.Clear();
+            foreach (FolderEntry entry in entries) _listing[entry.Path] = entry;
+            RefreshFiles();
+        }
+        foreach (var row in _rows)
+            if (reading.Details.TryGetValue(row.Path, out FolderEntry? entry)) row.Show(entry);
+    }
+
+    /// <summary>Follows a disposable linked folder through the background reader.</summary>
+    internal static void CheckLinkedFolder(App app)
+    {
+        string root = Directory.CreateTempSubdirectory("DesktopModules-").FullName;
+        try
+        {
+            string album = Directory.CreateDirectory(Path.Combine(root, "Album")).FullName;
+            File.WriteAllText(Path.Combine(album, "Cover.txt"), "cover");
+            var window = new ModuleWindow(app, new Module { Name = "Files", Folder = root, ListView = true });
+            void Wait(string step, Func<bool> done)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (!done())
+                {
+                    if (clock.Elapsed > TimeSpan.FromSeconds(20)) throw new InvalidOperationException("Linked folder check failed: " + step);
+                    window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+                    System.Threading.Thread.Sleep(5);
+                }
+            }
+            bool Lists(params string[] names) => window._snapshot.Select(path => Path.GetFileName(path)!).SequenceEqual(names);
+            if (window._fileDropReady || window._emptyState.Visibility == Visibility.Visible)
+                throw new InvalidOperationException("The folder should not look empty before it has been read.");
+            Wait("first reading", () => Lists("Album") && window._fileDropReady);
+            File.WriteAllText(Path.Combine(root, "Notes.txt"), "notes");
+            Wait("new file", () => { window.CheckFiles(); return Lists("Album", "Notes.txt"); });
+            window.OpenItem(album);
+            Wait("open subfolder", () => Lists("Cover.txt") && window._folderTrail.SequenceEqual(["Album"]));
+            window.NavigateToDepth(0);
+            Wait("return to parent", () => Lists("Album", "Notes.txt") && window._folderTrail.Count == 0);
+            Directory.Delete(root, true);
+            Wait("missing folder", () => { window.CheckFiles(); return !window._fileDropReady && Lists(); });
+            window.AllowClose = true;
+            window.Close();
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    private string[] VisibleRows() => !IsVisible ? [] : _rows.Where(row => row.IsVisible()).Select(row => row.Path).ToArray();
+
+    /// <summary>Draws the items that are already known, without touching the disk for a linked folder.</summary>
     internal void RefreshFiles(bool force = false)
     {
         _cards.Tick();
@@ -1107,33 +1200,11 @@ internal sealed class ModuleWindow : Window
             _title.Text = Title = _module.Name;
             return;
         }
-        if (!string.Equals(_browsedRoot, _module.Folder, StringComparison.OrdinalIgnoreCase))
-        {
-            _browsedRoot = _module.Folder;
-            _folderTrail.Clear();
-        }
-        string[] items;
-        string? folderError;
-        while (true)
-        {
-            _browsedFolder = ResolveBrowsedFolder();
-            try
-            {
-                if (_module.Folder is not null && _browsedFolder is null) throw new DirectoryNotFoundException();
-                items = _module.Items(_browsedFolder);
-                folderError = null;
-                break;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                if (_folderTrail.Count > 0) { _folderTrail.RemoveAt(_folderTrail.Count - 1); continue; }
-                items = [];
-                folderError = "Linked folder unavailable";
-                break;
-            }
-        }
+        if (FollowLinkedFolder() && _module.Folder is not null) _reader.Read();
+        string[] items = _module.Folder is null ? _module.Items() : _module.Arrange(_entries, _browsedFolder);
+        string? folderError = _module.Folder is null || _awaitingFolder || _browsedFolder is not null ? null : "Linked folder unavailable";
         UpdateFolderBar();
-        _fileDropReady = folderError is null;
+        _fileDropReady = folderError is null && !_awaitingFolder;
         _title.Text = _module.Name;
         Title = _module.Name;
         bool shortcuts = _module.Folder is null && !_module.LinkOnFirstDrop;
@@ -1142,7 +1213,7 @@ internal sealed class ModuleWindow : Window
         _folder.ToolTip = "Shortcuts";
         _linkedFolderIcon.ToolTip = _module.Folder ?? "Link a folder";
         UpdateViewButtons();
-        string count = items.Length == 1 ? "1 item" : $"{items.Length} items";
+        string count = _awaitingFolder ? "…" : items.Length == 1 ? "1 item" : $"{items.Length} items";
         _footer.Text = count;
         _footer.Margin = _module.Folder is null ? new Thickness(0) : new Thickness(7, 0, 0, 0);
         DockPanel.SetDock(_footer, _module.Folder is null ? Dock.Left : Dock.Right);
@@ -1158,16 +1229,15 @@ internal sealed class ModuleWindow : Window
             _folderPath.IsEnabled = folderError is null;
             System.Windows.Automation.AutomationProperties.SetName(_folderPath, "Open linked folder, " + directory);
         }
-        _emptyState.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _emptyState.Visibility = items.Length == 0 && !_awaitingFolder ? Visibility.Visible : Visibility.Collapsed;
         if (items.Length == 0) UpdateEmptyState(folderError);
         _listHeader.Visibility = items.Length > 0 && _module.ListView ? Visibility.Visible : Visibility.Collapsed;
         _files.Visibility = items.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (!force && folderError == _folderError && items.SequenceEqual(_snapshot, StringComparer.Ordinal))
         {
-            foreach (var refresh in _refreshDetails) refresh();
             return;
         }
-        _refreshDetails.Clear();
+        _rows.Clear();
         _folderError = folderError;
         _snapshot = items;
         var panel = new FrameworkElementFactory(_module.ListView ? typeof(StackPanel) : UsesFreePlacement ? typeof(FreeTilePanel) : typeof(WrapPanel));
@@ -1185,6 +1255,7 @@ internal sealed class ModuleWindow : Window
 
     private ListBoxItem BuildItem(string path)
     {
+        FolderEntry entry = _listing.GetValueOrDefault(path) ?? FolderEntry.For(path);
         bool list = _module.ListView;
         double scale = Math.Clamp(_module.IconSize, 60, 160) / 100.0;
         double renderSize = (list ? 21 : 64) * scale;
@@ -1192,7 +1263,7 @@ internal sealed class ModuleWindow : Window
         var foreground = Visuals.Palette(Visuals.ReadColor(_module.Color), theme).ink;
         var icon = new Image { Width = renderSize, Height = renderSize, Stretch = Stretch.Uniform,
             Margin = list ? new Thickness(0, 0, 7, 0) : new Thickness(0, 2, 0, 5) };
-        var symbol = new TextBlock { Text = Directory.Exists(path) ? "\uE8B7" : "\uE8A5", FontFamily = new FontFamily("Segoe Fluent Icons"),
+        var symbol = new TextBlock { Text = entry.IsFolder ? "\uE8B7" : "\uE8A5", FontFamily = new FontFamily("Segoe Fluent Icons"),
             FontSize = renderSize * .72, Foreground = foreground,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
         var iconCell = new Grid { Width = renderSize + (list ? 7 : 0), Height = renderSize + (list ? 0 : 7) };
@@ -1217,21 +1288,21 @@ internal sealed class ModuleWindow : Window
                 TextAlignment = TextAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis };
             var bytes = Column();
             var date = Column();
-            void RefreshDetails()
+            void ShowDetails(FolderEntry file)
             {
-                var (size, modified) = ModuleItems.Details(path);
+                var (size, modified) = ModuleItems.Details(file);
                 if (bytes.Text == size && date.Text == modified) return;
                 bytes.Text = size;
                 date.Text = modified;
                 item.ToolTip = path + "\n" + size + " · Modified " + modified;
             }
-            RefreshDetails();
-            _refreshDetails.Add(() =>
+            ShowDetails(entry);
+            _rows.Add((path, () =>
             {
-                if (!row.IsVisible) return;
+                if (!row.IsVisible) return false;
                 double y = row.TranslatePoint(new Point(), _files).Y;
-                if (y >= -row.ActualHeight && y <= _files.ActualHeight) RefreshDetails();
-            });
+                return y >= -row.ActualHeight && y <= _files.ActualHeight;
+            }, ShowDetails));
             var file = new DockPanel();
             file.Children.Add(iconCell);
             file.Children.Add(name);
@@ -1267,15 +1338,16 @@ internal sealed class ModuleWindow : Window
             BuildFileMenu(item.ContextMenu, path, selection);
         };
         item.ContextMenuOpening += (_, _) => item.IsSelected = true;
-        item.Loaded += async (_, _) => await LoadIcon(path, list, (int)Math.Ceiling(renderSize * 2), icon, symbol);
+        item.Loaded += async (_, _) => await LoadIcon(entry, list, (int)Math.Ceiling(renderSize * 2), icon, symbol);
         return item;
     }
 
-    private static async Task LoadIcon(string path, bool list, int pixels, Image icon, TextBlock symbol)
+    private static async Task LoadIcon(FolderEntry entry, bool list, int pixels, Image icon, TextBlock symbol)
     {
+        string path = entry.Path;
         try
         {
-            var key = (path, File.GetLastWriteTimeUtc(path).Ticks, pixels, list);
+            var key = (path, entry.Modified?.Ticks ?? 0, pixels, list);
             if (!Thumbnails.TryGetValue(key, out ImageSource? image))
             {
                 image = await Task.Run(() => WindowsShell.Thumbnail(path, pixels, list));
@@ -1356,7 +1428,7 @@ internal sealed class ModuleWindow : Window
             }
         }
         _app.QueueSave();
-        RefreshFiles(true);
+        ReadFiles();
         if (failures.Count > 0) MessageBox.Show(this, string.Join("\n", failures), "Some items couldn’t be recycled");
     }
 
@@ -1383,7 +1455,7 @@ internal sealed class ModuleWindow : Window
         if (order >= 0) folderOrder[order] = Path.GetFileName(renamed);
         if (_module.IconPositions.Remove(path, out IconPosition? point)) _module.IconPositions[renamed] = point;
         _app.QueueSave();
-        RefreshFiles(true);
+        ReadFiles();
     }
 
     private void ShowOptions()
@@ -1541,8 +1613,7 @@ internal sealed class ModuleWindow : Window
         if (name is null) return;
         string path = ModuleItems.Create(parent, name, directory);
         if (_module.Folder is null) _module.AddShortcuts([path]);
-        RefreshFiles(true);
-        FocusFile(Path.GetFileName(path), path);
+        ReadFiles(then: _ => FocusFile(Path.GetFileName(path), path));
         _app.QueueSave();
     }
 
@@ -1560,7 +1631,7 @@ internal sealed class ModuleWindow : Window
     {
         if (_app.IsMoving) return;
         _module.SetFolder(path);
-        RefreshFiles(true);
+        ReadFiles();
         _app.QueueSave();
     }
 

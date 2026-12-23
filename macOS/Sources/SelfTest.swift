@@ -825,6 +825,48 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(ModuleStacks.detach(archive.id, in: &restored) && restored[2].frame == archive.frame)
     precondition(restored.allSatisfy { $0.stack == nil } && restored[0].frame == studio.frame)
 }
+private func testFolderReading(in folder: URL, module: DesktopModule) throws {
+    let manager = FileManager.default
+    let now = Date()
+    // An old date stands in for a folder that hasn't changed lately.
+    func settle(_ date: Date) throws { try manager.setAttributes([.modificationDate: date], ofItemAtPath: folder.path) }
+    func names(_ reading: FolderReading) -> [String]? { reading.items?.map(\.lastPathComponent) }
+
+    try settle(now.addingTimeInterval(-600))
+    let first = FolderReading.read(module, now: now)
+    precondition(first.isAvailable && names(first) == ["Notes.txt", "Photos"])
+    let notes = first.items![0]
+    let quiet = FolderReading.read(module, visible: [notes], since: first.stamp, now: now.addingTimeInterval(2))
+    precondition(quiet.items == nil && quiet.isAvailable && quiet.details[notes]?.bytes == 14)
+
+    // A changed date, a changed order and an old reading each call for a full read.
+    try settle(now.addingTimeInterval(-500))
+    precondition(names(FolderReading.read(module, since: first.stamp, now: now.addingTimeInterval(2))) == ["Notes.txt", "Photos"])
+    try settle(now.addingTimeInterval(-600))
+    precondition(FolderReading.read(module, since: first.stamp, now: now.addingTimeInterval(2)).items == nil)
+    precondition(FolderReading.read(module, since: first.stamp, now: now.addingTimeInterval(60)).items != nil)
+    var ordered = module
+    ordered.setItemOrder(["Photos", "Notes.txt"], in: "")
+    precondition(first.matches(module) && !first.matches(ordered))
+    precondition(names(FolderReading.read(ordered, since: first.stamp, now: now.addingTimeInterval(2))) == ["Photos", "Notes.txt"])
+    var filtered = module
+    filtered.rules = ModuleRules(kind: "Folders")
+    precondition(names(FolderReading.read(filtered, now: now)) == ["Photos"])
+
+    // A folder that changed moments ago is read again, because its date may be too coarse to show a second change.
+    try settle(now)
+    let fresh = FolderReading.read(module, now: now)
+    precondition(FolderReading.read(module, since: fresh.stamp, now: now.addingTimeInterval(2)).items != nil)
+
+    let inside = FolderReading.read(module, trail: ["Photos"], now: now)
+    precondition(inside.trail == ["Photos"] && names(inside) == ["captions.txt"])
+    let fallback = FolderReading.read(module, trail: ["Photos", "Missing"], now: now)
+    precondition(fallback.trail == ["Photos"] && names(fallback) == ["captions.txt"])
+    var missing = module
+    missing.linkedFolder = FileLink(url: folder.appendingPathComponent("Missing"))
+    let unavailable = FolderReading.read(missing, now: now)
+    precondition(!unavailable.isAvailable && unavailable.items == [] && unavailable.stamp == nil)
+}
 private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: DesktopModule) throws {
     let manager = FileManager.default
     let desktop = fixture.appendingPathComponent("Desktop", isDirectory: true)
@@ -868,6 +910,8 @@ private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: D
     precondition(!manager.fileExists(atPath: photos.path))
     precondition(manager.fileExists(atPath: movedPhotos.appendingPathComponent("captions.txt").path))
     precondition(try! folder.contents().map(\.lastPathComponent) == ["Notes.txt", "Photos"])
+
+    try testFolderReading(in: destination, module: linkedModule)
 
     let conflictingContent = Data("Different notes".utf8)
     try conflictingContent.write(to: notes)
