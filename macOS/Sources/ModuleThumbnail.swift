@@ -15,30 +15,39 @@ final class ModuleSurface: NSView {
     static let bandHeight = DividerTabs.height - bandEdge
     private let veneerMask = CAShapeLayer()
     weak var tabStrip: DividerTabs?
-    var cardDropAllowed: ((NSPoint) -> Bool)?
-    var cardDropHighlight: ((Bool) -> Void)?
-    var cardDropped: ((ModuleCard) -> Void)?
+    /// Shows where a card would land. A point is in the window, and `reordering` means the card comes from this module.
+    var cardDragged: ((ModuleCard, _ point: NSPoint, _ reordering: Bool) -> Bool)?
+    var cardDragEnded: (() -> Void)?
+    var cardDropped: ((ModuleCard, _ point: NSPoint, _ reordering: Bool) -> Bool)?
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        let accepted = sender.draggingSourceOperationMask.contains(.copy) &&
-            ModuleCard.dragged(in: sender) != nil && cardDropAllowed?(sender.draggingLocation) == true
-        cardDropHighlight?(accepted)
-        return accepted ? .copy : []
+        guard let card = ModuleCard.dragged(in: sender) else { return [] }
+        let reordering = isReordering(sender)
+        let operation: NSDragOperation = reordering ? .move : .copy
+        guard sender.draggingSourceOperationMask.contains(operation),
+              cardDragged?(card, sender.draggingLocation, reordering) == true else {
+            cardDragEnded?()
+            return []
+        }
+        return operation
     }
 
-    override func draggingExited(_ sender: NSDraggingInfo?) { cardDropHighlight?(false) }
+    private func isReordering(_ sender: NSDraggingInfo) -> Bool {
+        window != nil && (sender.draggingSource as? NSView)?.window === window
+    }
 
-    override func draggingEnded(_ sender: NSDraggingInfo) { cardDropHighlight?(false) }
+    override func draggingExited(_ sender: NSDraggingInfo?) { cardDragEnded?() }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) { cardDragEnded?() }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        cardDropHighlight?(false)
-        guard sender.draggingSourceOperationMask.contains(.copy),
-              let card = ModuleCard.dragged(in: sender), cardDropAllowed?(sender.draggingLocation) == true,
-              let cardDropped else { return false }
-        cardDropped(card)
-        return true
+        cardDragEnded?()
+        let reordering = isReordering(sender)
+        guard sender.draggingSourceOperationMask.contains(reordering ? .move : .copy),
+              let card = ModuleCard.dragged(in: sender) else { return false }
+        return cardDropped?(card, sender.draggingLocation, reordering) == true
     }
 
     /// A panel that fills the display has square corners.

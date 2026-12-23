@@ -26,7 +26,7 @@ Choose **New Module…** from the Mac menu bar or Windows notification area to g
 
 Choose **Use Shortcuts** to collect files from several locations. For example, keep a design brief, exported artwork and a shared folder in one tab. Open **Scratchpad** in the header to add a launch checklist.
 
-On Mac, the sidebar switches between **Scratchpad** and **Cards**. Drag a card by its grip from the expanded Island to the module's sidebar to copy it without removing it from the Island. You can also use **••• → Add Sidebar Card**. Use a card's chevron to reorder or remove it. Each module saves its own selection, and narrow panels place cards below the files. Some cards share live data and settings with the Island.
+On Mac, the sidebar switches between **Scratchpad** and **Cards**. Drag a card by its grip from the expanded Island to the module's sidebar to copy it without removing it from the Island. You can also use **••• → Add Sidebar Card**. Drag a card by its grip to reorder it, or drop it on another module to copy it there. Its chevron can also reorder or remove it. Each module saves its own selection, and narrow panels place cards below the files. Some cards share live data and settings with the Island.
 
 ![Design Studio file panel with Calculator and World Clock cards in the sidebar](docs/screenshots/macos-card-sidebar.jpg)
 
@@ -36,7 +36,7 @@ On Mac, the sidebar switches between **Scratchpad** and **Cards**. Drag a card b
 
 ### Standalone card modules on Mac
 
-Choose **New Card Module** from the menu bar and select a card, or choose **Empty Card Module…** to start with a named blank panel. These modules have no file browser or Scratchpad. Click **+** or drag a card from the Island to add more cards; use each card's menu to reorder or remove it. Resize the panel to arrange cards side by side or in a single column, and scroll to reach additional cards. Use the module menu to change its theme, rename, lock or stack it with another module. Standalone cards work even without an Island on the desktop and are saved with your layout.
+Choose **New Card Module** from the menu bar and select a card, or choose **Empty Card Module…** to start with a named blank panel. These modules have no file browser or Scratchpad. Click **+** or drag a card from the Island to add more cards; drag a card by its grip to reorder it or copy it to another module, and use its menu to remove it. Resize the panel to arrange cards side by side or in a single column, and scroll to reach additional cards. Use the module menu to change its theme, rename, lock or stack it with another module. Standalone cards work even without an Island on the desktop and are saved with your layout.
 
 ![Standalone Daily Tools panel with World Clock, Calculator, Game of Life and Blockfall cards](docs/screenshots/macos-card-module.jpg)
 

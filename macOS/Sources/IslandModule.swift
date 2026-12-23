@@ -1729,7 +1729,7 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
     override func draggingEnded(_ sender: NSDraggingInfo) { onDropTarget?(false) }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        if ModuleCard.dragged(in: sender) != nil { return .move }
+        if ModuleCard.dragged(in: sender) != nil { return isOwnCard(sender) ? .move : [] }
         let mask = sender.draggingSourceOperationMask
         let operation: NSDragOperation = mask.contains(.link) ? .link : mask.intersection(.copy)
         let accepted = !operation.isEmpty && !fileURLs(from: sender).isEmpty
@@ -1743,11 +1743,16 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         onDropTarget?(false)
-        if ModuleCard.dragged(in: sender) != nil { return true }
+        if ModuleCard.dragged(in: sender) != nil { return isOwnCard(sender) }
         let urls = fileURLs(from: sender)
         guard !urls.isEmpty else { return false }
         onFilesDropped?(urls)
         return true
+    }
+
+    /// The Island already has every card, so one from a desktop module has nothing to do here.
+    private func isOwnCard(_ sender: NSDraggingInfo) -> Bool {
+        window != nil && (sender.draggingSource as? NSView)?.window === window
     }
 
     private func fileURLs(from sender: NSDraggingInfo) -> [URL] {

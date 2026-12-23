@@ -38,15 +38,51 @@ struct ModuleCardSidebar: Codable, Equatable {
         max(0, min(IslandWidth.medium.card, contentWidth))
     }
 
-    mutating func insert(_ card: ModuleCard) {
+    /// Adds a card at the end, or at a position counted before the card leaves its old place.
+    mutating func insert(_ card: ModuleCard, at position: Int? = nil) {
         guard ModuleCard.available.contains(card) else { return }
-        if !cards.contains(card) { cards.append(card) }
         showsCards = true
+        let current = cards.firstIndex(of: card)
+        guard var target = position ?? (current == nil ? cards.count : nil) else { return }
+        if let current {
+            cards.remove(at: current)
+            if target > current { target -= 1 }
+        }
+        cards.insert(card, at: min(max(0, target), cards.count))
     }
 
     mutating func move(_ card: ModuleCard, by offset: Int) {
         guard let index = cards.firstIndex(of: card), cards.indices.contains(index + offset) else { return }
         cards.swapAt(index, index + offset)
+    }
+}
+
+/// Where a dragged card would land among the cards on show. Frames run down from the top.
+struct CardDropGap: Equatable {
+    typealias Slot = (index: Int, frame: CGRect)
+    let index: Int
+    let marker: CGRect
+
+    init?(at point: CGPoint, among slots: [Slot]) {
+        func distance(_ slot: Slot) -> CGFloat { max(slot.frame.minY - point.y, point.y - slot.frame.maxY, 0) }
+        guard let nearest = slots.min(by: { distance($0) < distance($1) }) else { return nil }
+        let thickness: CGFloat = 3, offset: CGFloat = 4
+        func sharesRow(_ first: Slot, _ second: Slot) -> Bool { abs(first.frame.minY - second.frame.minY) < 1 }
+        let sideBySide = slots.contains { slot in slots.contains { $0.index != slot.index && sharesRow($0, slot) } }
+        let line = (sideBySide ? slots.filter { sharesRow($0, nearest) } : slots).sorted { $0.index < $1.index }
+        let next = line.first { slot in
+            sideBySide ? point.x < slot.frame.midX && point.y <= slot.frame.maxY + offset : point.y < slot.frame.midY
+        }
+        guard let slot = next ?? line.last else { return nil }
+        let frame = slot.frame
+        index = next == nil ? slot.index + 1 : slot.index
+        if sideBySide {
+            let x = next == nil ? frame.maxX + offset : frame.minX - offset
+            marker = CGRect(x: x - thickness / 2, y: frame.minY, width: thickness, height: frame.height)
+        } else {
+            let y = next == nil ? frame.maxY + offset : frame.minY - offset
+            marker = CGRect(x: frame.minX, y: y - thickness / 2, width: frame.width, height: thickness)
+        }
     }
 }
 
@@ -149,6 +185,32 @@ private struct ScaledCard: Layout {
 /// so each layer that draws itself is given the pixels it covers on screen.
 final class ModuleCardsHost: NSHostingView<ModuleCardsView> {
     private var sharpened = false
+    private var lastScroll: TimeInterval = 0
+
+    /// The cards that are at least partly in view, with their frames in this view.
+    var visibleSlots: [CardDropGap.Slot] {
+        CardSlotView.all(in: self).compactMap { slot in
+            let frame = slot.convert(slot.bounds, to: self)
+            guard frame.intersects(bounds), let index = rootView.cards.firstIndex(of: slot.card) else { return nil }
+            return (index, frame)
+        }
+    }
+
+    /// Scrolls while a card is held near the top or bottom edge, so it can reach cards out of view.
+    func scrollForDrag(at point: CGPoint) {
+        let edge: CGFloat = 24
+        let direction: CGFloat = point.y < bounds.minY + edge ? -1 : point.y > bounds.maxY - edge ? 1 : 0
+        let now = ProcessInfo.processInfo.systemUptime
+        let elapsed = min(0.05, now - lastScroll)
+        lastScroll = now
+        guard direction != 0, bounds.contains(point),
+              let scroll = CardSlotView.all(in: self).first?.enclosingScrollView else { return }
+        let clip = scroll.contentView
+        var target = clip.bounds
+        target.origin.y += direction * 320 * elapsed * (clip.isFlipped ? 1 : -1)
+        clip.scroll(to: clip.constrainBoundsRect(target).origin)
+        scroll.reflectScrolledClipView(clip)
+    }
 
     override func layout() {
         super.layout()
@@ -182,6 +244,24 @@ final class ModuleCardsHost: NSHostingView<ModuleCardsView> {
         [#selector(CALayer.draw(in:)), #selector(CALayer.display)].contains { (selector: Selector) -> Bool in
             layer.method(for: selector) != CALayer.instanceMethod(for: selector)
         }
+    }
+}
+
+/// Marks the space a card takes up in its module, at the size it is shown.
+private struct CardSlot: NSViewRepresentable {
+    let card: ModuleCard
+
+    func makeNSView(context: Context) -> CardSlotView { CardSlotView() }
+    func updateNSView(_ view: CardSlotView, context: Context) { view.card = card }
+}
+
+final class CardSlotView: NSView {
+    var card = ModuleCard.weather
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    static func all(in view: NSView) -> [CardSlotView] {
+        view.subviews.flatMap { subview in (subview as? CardSlotView).map { [$0] } ?? all(in: subview) }
     }
 }
 
@@ -235,6 +315,7 @@ struct ModuleCardsView: View {
                     ScaledCard(scale: fit?.scale ?? 1) {
                         magnified(cardView(card, index: index), by: fit?.scale)
                     }
+                    .background { CardSlot(card: card) }
                   }
                 }
             }
@@ -356,6 +437,7 @@ struct ModuleCardsView: View {
         let ink: Color = headerInk(card)
         let font: Font = craft?.headerFont ?? .system(size: 13, weight: .semibold, design: surface.headerDesign)
         return HStack {
+            cardGrip(card, ink: ink)
             Text(card.rawValue).font(font).lineLimit(1)
                 .foregroundStyle(ink).layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
@@ -377,6 +459,16 @@ struct ModuleCardsView: View {
             .accessibilityLabel("\(card.rawValue) card options")
         }
         .padding(.horizontal, 4)
+    }
+
+    /// The Island's grip. The card's menu offers the same moves to VoiceOver.
+    private func cardGrip(_ card: ModuleCard, ink: Color) -> some View {
+        IslandGripDots()
+            .fill(ink.opacity(0.5))
+            .frame(width: IslandDashboardModule.gripSize, height: IslandDashboardModule.gripSize)
+            .overlay { IslandCardDragGrip(card: card, radius: radius(card)).padding(-7) }
+            .help("Drag to reorder or copy to another module")
+            .accessibilityHidden(true)
     }
 
     /// The Island's rules. A card's own surface setting still wins over the panel's theme.
@@ -497,11 +589,11 @@ private struct SidebarCameraCard: View {
 
 struct IslandCardDragGrip: NSViewRepresentable {
     let card: ModuleCard
-    let cardSize: CGSize
+    var cardSize = CGSize(width: IslandWidth.medium.card, height: IslandDashboardModule.cardHeight)
     let radius: CGFloat
-    let began: () -> Void
-    let moved: (CGSize?) -> Void
-    let ended: (CGSize?) -> Void
+    var began: () -> Void = {}
+    var moved: (CGSize?) -> Void = { _ in }
+    var ended: (CGSize?) -> Void = { _ in }
 
     func makeNSView(context: Context) -> IslandCardDragView { IslandCardDragView() }
 
@@ -539,26 +631,39 @@ final class IslandCardDragView: NSView, NSDraggingSource {
         let item = NSDraggingItem(pasteboardWriter: pasteboard)
         let image = cardPreview(in: window)
         let local = convert(event.locationInWindow, from: nil)
-        item.setDraggingFrame(CGRect(x: local.x - 18, y: local.y - image.size.height + 18,
-                                     width: image.size.width, height: image.size.height), contents: image)
+        // Full screen magnifies the grip along with its card, but the picture keeps its size.
+        let unit = abs(convert(CGSize(width: 1, height: 1), from: nil).width)
+        item.setDraggingFrame(CGRect(x: local.x - 18 * unit, y: local.y - (image.size.height - 18) * unit,
+                                     width: image.size.width * unit, height: image.size.height * unit), contents: image)
         began?()
         beginDraggingSession(with: [item], event: event, source: self)
     }
 
+    /// The card's place in a desktop module. The Island gives the size of its card instead.
+    private var slot: CardSlotView? {
+        var ancestor = superview
+        while let view = ancestor, !(view is ModuleCardsHost) { ancestor = view.superview }
+        return ancestor.flatMap { host in CardSlotView.all(in: host).first { $0.card == card } }
+    }
+
     func cardPreview(in window: NSWindow) -> NSImage {
+        let slot = slot
+        let cardSize = slot?.convert(slot?.bounds ?? .zero, to: nil).size ?? cardSize
         let scale = min(1, IslandWidth.medium.card / cardSize.width)
         let padding: CGFloat = 10
         let face = CGRect(x: padding, y: padding, width: cardSize.width * scale, height: cardSize.height * scale)
         let size = CGSize(width: face.width + 2 * padding, height: face.height + 2 * padding)
         let cardRect = CGRect(x: 0, y: bounds.maxY - cardSize.height, width: cardSize.width, height: cardSize.height)
-        let host = window.contentView
-        let content = convert(cardRect, to: host)
+        // The window shows only part of a card at the edge of the list, so draw that card from the list itself.
+        let cutOff = slot.map { !$0.visibleRect.insetBy(dx: -1, dy: -1).contains($0.bounds) } ?? false
+        let host = cutOff ? slot?.enclosingScrollView?.documentView : window.contentView
+        let content = slot?.convert(slot?.bounds ?? .zero, to: host) ?? convert(cardRect, to: host)
         let bitmap = host?.bitmapImageRepForCachingDisplay(in: content)
         if let host, let bitmap { host.cacheDisplay(in: content, to: bitmap) }
         let capture = NSImage(size: cardSize)
         if let bitmap { capture.addRepresentation(bitmap) }
         let title = card.rawValue
-        let radius = radius * scale
+        let radius = slot == nil ? radius * scale : radius
         return NSImage(size: size, flipped: false) { _ in
             let outline = NSBezierPath(roundedRect: face, xRadius: radius, yRadius: radius)
             NSGraphicsContext.saveGraphicsState()
@@ -606,9 +711,18 @@ final class IslandCardDragView: NSView, NSDraggingSource {
 }
 
 final class CardDropHighlight: NSView {
+    /// A plain bar between two cards, instead of an outline around the whole area.
+    var isMarker = false { didSet { needsDisplay = true } }
+
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func draw(_ dirtyRect: NSRect) {
+        if isMarker {
+            let radius = min(bounds.width, bounds.height) / 2
+            NSColor.controlAccentColor.setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
+            return
+        }
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 9, yRadius: 9)
         let accent = NSColor.controlAccentColor
         accent.withAlphaComponent(0.17).setFill()
