@@ -36,7 +36,7 @@ On Mac, the sidebar switches between **Scratchpad** and **Cards**. Drag a card b
 
 ### Standalone card modules on Mac
 
-Choose **New Card Module** from the menu bar and select a card, or choose **Empty Card Module…** to start with a named blank panel. These modules have no file browser or Scratchpad. Click **+** or drag a card from the Island to add more cards; use each card's menu to reorder or remove it. Resize the panel to arrange cards side by side or in a single column, and scroll to reach additional cards. Use the module menu to change its theme, rename, lock or stack it with another module. Standalone cards work even without an Island on the desktop and are saved with your layout.
+Choose **New Card Module** from the menu bar and select a card, or choose **Empty Card Module…** to start with a named blank panel. These modules have no file browser or Scratchpad. Click **+** or drag a card from the Island to add more cards; use each card's menu to reorder or remove it. Resize the panel to arrange cards side by side or in a single column, and scroll to reach additional cards. A card on its own keeps its proportions and grows or shrinks with the panel. Use the module menu to change its theme, rename, lock or stack it with another module. Standalone cards work even without an Island on the desktop and are saved with your layout.
 
 ![Standalone Daily Tools panel with World Clock, Calculator, Game of Life and Blockfall cards](docs/screenshots/macos-card-module.jpg)
 
