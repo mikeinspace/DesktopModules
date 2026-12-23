@@ -346,11 +346,15 @@ struct IslandWorldClockCard: View {
         if craft == .departures {
             FlapWorldClock(cities: cities.map { ($0.name, $0.zone) }, now: now)
         } else {
-            dials
+            // Every city shows its sun or moon, or none does.
+            ViewThatFits(in: .horizontal) {
+                dials(symbols: true)
+                dials(symbols: false)
+            }
         }
     }
 
-    private var dials: some View {
+    private func dials(symbols: Bool) -> some View {
         HStack(alignment: .center, spacing: 5) {
             ForEach(0..<3) { i in
                 let city = cities[i]
@@ -366,15 +370,19 @@ struct IslandWorldClockCard: View {
                         .cardFont(size: 13, weight: .medium, design: .rounded).monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    ViewThatFits(in: .horizontal) {
-                        Label {
-                            Text(city.name).lineLimit(1)
-                        } icon: {
-                            Image(systemName: daytime ? "sun.max" : "moon")
-                                .foregroundStyle(craft?.isRetro == true ? craft!.secondaryInk : daytime ? .yellow : Color(red: 0.73, green: 0.80, blue: 1))
+                    Group {
+                        if symbols {
+                            Label {
+                                Text(city.name).lineLimit(1)
+                            } icon: {
+                                Image(systemName: daytime ? "sun.max" : "moon")
+                                    .foregroundStyle(craft?.isRetro == true ? craft!.secondaryInk : daytime ? .yellow : Color(red: 0.73, green: 0.80, blue: 1))
+                            }
+                            .fixedSize()
+                        } else {
+                            // The dial's own color already tells day from night.
+                            Text(city.name).lineLimit(1).minimumScaleFactor(0.7)
                         }
-                        // The dial's own color already tells day from night.
-                        Text(city.name).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .cardFont(size: 11, weight: .medium)
                     .fadedText(0.86)

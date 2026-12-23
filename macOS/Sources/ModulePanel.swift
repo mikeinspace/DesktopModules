@@ -404,7 +404,7 @@ private final class FileListHeader: NSTableHeaderView {
     private var isFocused: Bool { window?.firstResponder === self && window?.isKeyWindow == true }
 
     override var acceptsFirstResponder: Bool { takesKeyboardFocus }
-    override var canBecomeKeyView: Bool { isKeyboardStop && enclosingScrollView?.isHiddenOrHasHiddenAncestor == false }
+    override var canBecomeKeyView: Bool { isKeyboardStop }
     override func becomeFirstResponder() -> Bool {
         focusedColumn = max(0, columns.firstIndex { $0.name == order } ?? 0)
         return super.becomeFirstResponder()
@@ -1707,6 +1707,8 @@ private final class DropArea: NSView {
         precondition(sorted == "Name")
         heading.sort = sort
         let list = usesListView
+        // Tab reaches the headings in the list and skips them in the thumbnail view.
+        precondition(heading.canBecomeKeyView == !scroll.isHiddenOrHasHiddenAncestor)
         press(list ? KeyCode.right : KeyCode.left, viewPicker)
         precondition(usesListView != list)
         press(KeyCode.returnKey, viewPicker)

@@ -287,12 +287,14 @@ struct PocketRadioCard: View {
         GeometryReader { proxy in
             let inset: CGFloat = 11
             let width: CGFloat = max(1, proxy.size.width - 2 * inset)
+            // Three digits need about 21 points. A tighter dial names every other mark.
+            let labelStep: Int = width / 5 < 27 ? 10 : 5
             Canvas { context, size in
                 for tick in 0...25 {
                     let x = inset + width * CGFloat(tick) / 25
                     let height: CGFloat = tick.isMultiple(of: 5) ? 7 : 4
                     context.fill(Path(CGRect(x: x - 0.5, y: 2, width: 1, height: height)), with: .color(ink))
-                    if tick.isMultiple(of: 5) {
+                    if tick.isMultiple(of: labelStep) {
                         let mark = Text("\(88 + tick * 4 / 5)").font(.system(size: 11, weight: .semibold)).foregroundStyle(ink)
                         context.draw(mark, at: CGPoint(x: x, y: 18))
                     }

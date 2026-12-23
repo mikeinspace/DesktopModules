@@ -329,49 +329,57 @@ struct IslandWeatherView: View {
         let days = forecast.daily.days
         return VStack(alignment: .leading, spacing: 4) {
             ViewThatFits(in: .horizontal) {
-                today(forecast, compact: false)
-                today(forecast, compact: true)
+                today(forecast, symbol: 1)
+                today(forecast, symbol: 0.7)
+                today(forecast, symbol: nil)
             }
-            HStack(spacing: 2) {
-                ForEach(days) { day in
-                    let title = weekday(day.id)
-                    let outlook = day.code.map(Self.condition)
-                    let high = day.high.map(Self.degrees)
-                    let low = day.low.map(Self.degrees)
-                    VStack(spacing: 2) {
-                        Text(title).lineLimit(1).minimumScaleFactor(0.7)
-                        Group {
-                            if native, let outlook { WeatherSymbol(name: outlook.icon) }
-                            else { Image(systemName: outlook?.icon ?? "minus") }
-                        }
-                        // Symbols differ in height; a fixed row keeps the days level.
-                        .frame(height: 13)
-                        Text(high ?? "—").lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .cardFont(size: 11, weight: .medium)
-                    .monospacedDigit()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(title), \(outlook?.name ?? "Conditions unavailable"), high \(high ?? "unavailable"), low \(low ?? "unavailable")")
-                    .help("\(title)  H: \(high ?? "—")  L: \(low ?? "—")")
-                }
+            // The days share one size, the largest at which all of them fit.
+            ViewThatFits(in: .horizontal) {
+                dayRow(days, textSize: 11, shrinks: false)
+                dayRow(days, textSize: 10, shrinks: false)
+                dayRow(days, textSize: 9.5, shrinks: true)
             }
         }
     }
 
-    private func today(_ forecast: IslandWeather.Forecast, compact: Bool) -> some View {
+    private func dayRow(_ days: [IslandWeather.Forecast.Daily.Day], textSize: CGFloat, shrinks: Bool) -> some View {
+        HStack(spacing: 2) {
+            ForEach(days) { day in
+                let title = weekday(day.id)
+                let outlook = day.code.map(Self.condition)
+                let high = day.high.map(Self.degrees)
+                let low = day.low.map(Self.degrees)
+                VStack(spacing: 2) {
+                    Text(title).lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1).fixedSize(horizontal: !shrinks, vertical: false)
+                    Group {
+                        if native, let outlook { WeatherSymbol(name: outlook.icon) }
+                        else { Image(systemName: outlook?.icon ?? "minus") }
+                    }
+                    // Symbols differ in height; a fixed row keeps the days level.
+                    .frame(height: 13)
+                    Text(high ?? "—").lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1).fixedSize(horizontal: !shrinks, vertical: false)
+                }
+                .cardFont(size: textSize, weight: .medium)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(title), \(outlook?.name ?? "Conditions unavailable"), high \(high ?? "unavailable"), low \(low ?? "unavailable")")
+                .help("\(title)  H: \(high ?? "—")  L: \(low ?? "—")")
+            }
+        }
+    }
+
+    /// `symbol` scales the condition symbol. Without one, the days below still show it.
+    private func today(_ forecast: IslandWeather.Forecast, symbol: CGFloat?) -> some View {
         let current = Self.condition(forecast.current.code)
         let days = forecast.daily.days
         return HStack(alignment: .center, spacing: 6) {
-            if compact {
-                // The days below repeat the symbol.
-                EmptyView()
-            } else if native, craft == .riso {
+            if let symbol, native, craft == .riso {
                 RisoWeatherArt(code: forecast.current.code, night: forecast.current.isDay == 0)
-                    .frame(width: 58, height: 42).accessibilityElement().accessibilityLabel(current.name).help(current.name)
-            } else if native {
-                WeatherSymbol(name: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars" : current.icon, pixel: 2.5)
-                    .font(.system(size: 30)).accessibilityLabel(current.name).help(current.name)
+                    .frame(width: 58 * symbol, height: 42 * symbol).accessibilityElement().accessibilityLabel(current.name).help(current.name)
+            } else if let symbol, native {
+                WeatherSymbol(name: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars" : current.icon, pixel: symbol < 1 ? 2 : 2.5)
+                    .font(.system(size: 30 * symbol)).accessibilityLabel(current.name).help(current.name)
             }
             temperature(forecast.current.temperature)
                 .accessibilityElement(children: .ignore)
@@ -392,8 +400,8 @@ struct IslandWeatherView: View {
                         .cardFont(size: 11).quietText()
                 }
             } else {
-                if !compact {
-                    Image(systemName: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars.fill" : current.icon).font(.system(size: 19, weight: .medium))
+                if let symbol {
+                    Image(systemName: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars.fill" : current.icon).font(.system(size: 19 * symbol, weight: .medium))
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {

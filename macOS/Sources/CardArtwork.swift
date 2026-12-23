@@ -76,8 +76,12 @@ enum CardArtwork {
         case .worldClock:
             LinearGradient(colors: [color(0x101737), color(0x363468), color(0x824d63)], startPoint: .top, endPoint: .bottomTrailing)
             Canvas { context, size in
-                for i in 0..<Int(size.width / 4) {
-                    let x = CGFloat((i * 97) % Int(max(1, size.width)))
+                // The sky repeats every 224 points, the width of a card. Fitting the stars to each
+                // width instead would line them up in columns at some sizes.
+                let tiles = Int((size.width / 224).rounded(.up))
+                for i in 0..<(max(1, tiles) * 56) {
+                    let x = CGFloat((i * 97) % 224 + (i / 56) * 224)
+                    guard x < size.width else { continue }
                     let seed: Int = i * i * 11 + 7 * i + 3
                     let y = CGFloat(seed % 89)
                     let r: CGFloat = i.isMultiple(of: 6) ? 1.8 : 1
