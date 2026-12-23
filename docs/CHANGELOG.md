@@ -4,7 +4,7 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
-## Next macOS version
+## macOS 0.20.38
 
 - Eight new cards for the Island and desktop modules. Existing layouts keep their cards, and earlier versions skip the new ones.
 - **Pocket Golf** is nine holes of putting. Drag back from the ball and let go. Walls bounce the ball and sand slows it. The best round is saved, but an unfinished one lasts only until the app quits. At double width, a scorecard appears beside the green.
