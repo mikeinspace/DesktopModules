@@ -851,6 +851,7 @@ private struct IslandModuleView: View {
     @AppStorage(IslandTheme.key) private var selectedTheme = IslandTheme.standard
     @AppStorage("StudioCorner") private var corner = StudioSettings.defaultCornerRadius
     @ObservedObject private var live = IslandLive.shared
+    @ObservedObject private var readability = Readability.shared
     @AppStorage("ShowTransfer") private var showTransfer=true
     @AppStorage("StudioGlass") private var glass = 1.0
     private var theme:IslandTheme { StudioSettings.effective(selectedTheme,at:state.now) }
@@ -1002,6 +1003,7 @@ private struct IslandModuleView: View {
         .environment(\.islandAccent, highlight)
         .environment(\.themeCraft, detachedCameraRest ? nil : theme.craft)
         .environment(\.colorScheme, surfaceScheme)
+        .environment(\.strongContrast, readability.strong)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.19), value: state.page)
         .animation(reduceMotion ? nil : .easeOut(duration: state.expanded ? 0.27 : 0.20), value: state.expanded)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: state.dropTargeted)
@@ -1533,7 +1535,7 @@ private struct IslandModuleView: View {
         Group {
             if state.batteries.isEmpty {
                 Label("No battery data", systemImage: "battery.0")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.system(size: 11)).quietText()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if usesThemedSurface(.battery) {
                 MacBatteryGauges(batteries: state.batteries)
@@ -1561,7 +1563,7 @@ private struct IslandModuleView: View {
             } else if state.end != nil {
                 focusRing.frame(width: 30, height: 30)
             }
-            if state.pomodoro && !state.finished { Text(state.resting ? "Break" : "Pomodoro").foregroundStyle(.secondary) }
+            if state.pomodoro && !state.finished { Text(state.resting ? "Break" : "Pomodoro").quietText() }
             Text(state.finished ? "Focus complete" : state.end != nil ? state.remaining : "Focus")
                 .cardFont(size: 24, weight: .semibold).monospacedDigit()
             if state.end != nil || state.finished {
@@ -1614,8 +1616,8 @@ private struct IslandModuleView: View {
             }
             if let message = state.dropConfirmation {
                 Label(message, systemImage: "checkmark.circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.primary.opacity(0.82))
+                    .font(.system(size: 11))
+                    .fadedText(0.82)
                     .lineLimit(1)
                     .frame(maxWidth: 132, alignment: .leading)
                     .padding(.leading, 12)
@@ -1635,7 +1637,7 @@ private struct IslandModuleView: View {
             HStack(spacing: controlSpacing) {
                 Button { select(state.page == .focus ? .status : .focus) } label: {
                     Image(systemName: state.finished ? "checkmark.circle.fill" : "timer")
-                        .foregroundStyle(state.page == .focus || state.end != nil || state.finished ? highlight : .secondary)
+                        .quietText(state.page == .focus || state.end != nil || state.finished ? highlight : nil)
                         .frame(width: focusButtonWidth, height: 28)
                 }
                 .buttonStyle(.plain)
@@ -1643,7 +1645,7 @@ private struct IslandModuleView: View {
                 .accessibilityLabel("Focus timer")
                 Button(action: togglePin) {
                     Image(systemName: state.pinned ? "pin.fill" : "pin")
-                        .foregroundStyle(state.pinned ? highlight : .secondary)
+                        .quietText(state.pinned ? highlight : nil)
                         .frame(width: edgeButtonWidth, height: 28)
                 }
                 .buttonStyle(.plain)
@@ -1651,7 +1653,7 @@ private struct IslandModuleView: View {
                 .accessibilityLabel(state.pinned ? "Unpin Island" : "Pin Island")
                 Button(action: toggle) {
                     Image(systemName: "chevron.up")
-                        .foregroundStyle(.secondary)
+                        .quietText()
                         .frame(width: edgeButtonWidth, height: 28)
                 }
                 .buttonStyle(.plain)

@@ -156,6 +156,7 @@ struct KitchenTimerCard: View {
                 })
         }
         .help("Turn the dial clockwise and let go to start")
+        .keyAdjustable { timer.step(Double($0) * 5) }
         .accessibilityElement()
         .accessibilityLabel("Timer dial")
         .accessibilityValue(KitchenTimer.clock(left))
@@ -172,19 +173,19 @@ struct KitchenTimerCard: View {
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .accessibilityHidden(true)
             Text(timer.finished ? "Time’s up" : timer.running ? "Winding down" : "Turn the dial")
-                .font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                .font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
             HStack(spacing: 4) {
                 stepButton("−5", "Five minutes less", -5)
                 stepButton("+5", "Five minutes more", 5)
             }
             Button(action: act) {
-                Text(timer.running ? "Stop" : timer.setting > 0 ? "Start" : "Reset").font(.system(size: 10, weight: .bold))
+                Text(timer.running ? "Stop" : timer.setting > 0 ? "Start" : "Reset").font(.system(size: 11, weight: .bold))
                     .frame(maxWidth: .infinity, minHeight: 21)
                     .foregroundStyle(CardArtwork.color(0x8a1f13))
                     .background(cream, in: RoundedRectangle(cornerRadius: 6))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .foregroundStyle(cream)
     }
 
@@ -200,7 +201,7 @@ struct KitchenTimerCard: View {
 
     private func stepButton(_ title: String, _ label: String, _ minutes: Double) -> some View {
         Button { timer.step(minutes) } label: {
-            Text(title).font(.system(size: 10, weight: .bold)).frame(maxWidth: .infinity, minHeight: 20)
+            Text(title).font(.system(size: 11, weight: .bold)).frame(maxWidth: .infinity, minHeight: 20)
                 .background(CardArtwork.color(0x7c1b11), in: RoundedRectangle(cornerRadius: 6))
         }
         .help(label).accessibilityLabel(label)

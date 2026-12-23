@@ -71,7 +71,7 @@ struct GameSoundButton: View {
             Image(systemName: on ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 8, weight: .semibold))
                 .frame(width: 15, height: 13).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).help(on ? "Turn game sounds off" : "Turn game sounds on")
+        .buttonStyle(.card).help(on ? "Turn game sounds off" : "Turn game sounds on")
         .accessibilityLabel("Game sounds").accessibilityValue(on ? "On" : "Off")
     }
 }

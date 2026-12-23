@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import SwiftUI
 #if canImport(Sparkle)
@@ -20,6 +21,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private var modules: [DesktopModule] = []
     private var panels: [UUID: ModulePanelController] = [:]
     private let shortcut = IslandShortcut()
+    private let moduleShortcut = IslandShortcut(id: 2, key: kVK_ANSI_M)
+    /// The app that had the keyboard before ⌥⌘M moved it to a module.
+    private var appBeforeModules: NSRunningApplication?
     private var settingsWindow: NSWindow?
     private let settingsNavigation = SettingsNavigation()
 
@@ -57,6 +61,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     @objc private func showSettings() {
         if settingsWindow == nil {
             let apply: () -> Void = { [weak self] in
+                self?.applyReadability()
                 self?.applyDesign()
                 self?.island?.preferencesChanged()
                 if let options = self?.statusItem?.menu?.item(withTitle: "Dynamic Island Settings")?.submenu {
@@ -71,9 +76,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                 }
             }
             #if canImport(Sparkle)
-            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, changed: apply, updater: updater)
+            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, moduleShortcut: moduleShortcut, changed: apply, updater: updater)
             #else
-            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, changed: apply)
+            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, moduleShortcut: moduleShortcut, changed: apply)
             #endif
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "Desktop Modules Settings"
@@ -140,6 +145,13 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         if !shortcut.enable(UserDefaults.standard.bool(forKey: "IslandShortcut")) {
             UserDefaults.standard.set(false, forKey: "IslandShortcut")
         }
+        moduleShortcut.toggle = { [weak self] in self?.focusNextModule() }
+        if ModuleShortcut.isOn(), !moduleShortcut.enable(true) {
+            UserDefaults.standard.set(false, forKey: ModuleShortcut.preference)
+        }
+        Readability.shared.onContrastChange = { [weak self] in
+            for panel in self?.panels.values.map({ $0 }) ?? [] { panel.refreshReadability() }
+        }
         do { themes = try JSONDecoder().decode([SavedModuleTheme].self, from: Data(contentsOf: themeFile)) }
         catch let error as CocoaError where error.code == .fileReadNoSuchFile {}
         catch { showError("Couldn’t load saved themes", error.localizedDescription) }
@@ -191,6 +203,35 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         #if !canImport(Sparkle)
         previewUpdates.start()
         #endif
+    }
+
+    private func applyReadability() {
+        let readability = Readability.shared
+        let before = readability.larger
+        readability.reload()
+        guard before != readability.larger else { return }
+        for panel in panels.values { panel.refreshReadability() }
+    }
+
+    /// Moves the keyboard to a module, then to the next one in reading order each time.
+    private func focusNextModule() {
+        guard NSApp.modalWindow == nil else { return }
+        if !modulesVisible { toggleModules() }
+        let full = ModulePanelController.fullScreenModule
+        let shown = panels.values.filter { $0.panel.isVisible && (full == nil || $0 === full) }
+            .sorted { ModuleFocus.precedes($0.panel.frame, $1.panel.frame) }
+        guard !shown.isEmpty else { return }
+        let current = shown.firstIndex { $0.panel.isKeyWindow }
+        if current.map({ shown[$0].panel.keyboardNavigating }) != true {
+            appBeforeModules = NSWorkspace.shared.frontmostApplication
+        }
+        shown[current.map { ($0 + 1) % shown.count } ?? 0].beginKeyboardNavigation()
+    }
+
+    private func leaveKeyboardNavigation(_ controller: ModulePanelController?) {
+        controller?.endKeyboardNavigation()
+        if let app = appBeforeModules, app != .current, !app.isTerminated { app.activate() }
+        appBeforeModules = nil
     }
 
     @objc private func refreshLinkedFolders() {
@@ -362,6 +403,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         let id = module.id
         controller.onUndoDrop = { [weak self] batch in self?.undoMoveBatch(batch) }
         controller.onDelete = { [weak self] in self?.deleteModule(id) }
+        controller.onLeaveKeyboard = { [weak self, weak controller] in self?.leaveKeyboardNavigation(controller) }
         controller.transferMenu = { [weak self] urls in self?.transferMenu(urls, from: id) }
         controller.savedThemesMenu = { [weak self] in self?.savedThemesMenu(for: id) }
         controller.onSaveTheme = { [weak self] background, noteColor in
@@ -1005,13 +1047,15 @@ try MainActor.assumeIsolated {
         let controller = ModulePanelController(module: module)
         controller.checkStandaloneCardLayout()
         controller.checkFullScreen()
+        controller.checkReadability()
         controller.panel.close()
         let files = ModulePanelController(module: DesktopModule(name: "Test Files", frame: CGRect(x: 100, y: 100, width: 720, height: 360),
                                                                 color: 0, files: []))
         files.checkScratchpadSnap()
         files.checkFullScreen()
+        files.checkReadability()
         files.panel.close()
-        print("Passed standalone card panel layout, visibility, sidebar width and full-screen checks.")
+        print("Passed standalone card panel layout, visibility, sidebar width, full-screen, text size and keyboard checks.")
     } else {
         let application = NSApplication.shared
         let delegate = DesktopModulesApp()

@@ -107,6 +107,7 @@ Choose from 38 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 
 - **Reminders** — Right-click the expanded card and choose **New Reminder…**.
 - **Navigation** — With the Island focused, use the arrow keys for pages and ⌘1 through ⌘4 for Home, Tray, Clipboard and Selfie Camera. Enable the optional ⌥⌘I shortcut in Settings.
+- **Reading and keyboard** — Turn on larger text for modules in **Settings → Appearance**. Panels and cards follow the Mac’s Increase Contrast setting. Press ⌥⌘M to reach a module from any app, Tab to move through it and Esc to go back.
 - **At Rest** — Choose a clock, calendar, local weather, BTC ticker or battery display. Playback, Focus and file drops can temporarily take its place.
 - **mempool.space** — The card shows projected block medians, the latest mined block and recommended Bitcoin fees in sat/vB. Click a block to open it. The At Rest display shows the next projected median and briefly shows the height when it detects a new block. Both views share a one-minute refresh while visible.
 - **Visualizations** — Choose Daylight, Network Traffic, Moon Phase, Audio Spectrum, Oscilloscope, Game of Life or Retro LED Ticker under **At Rest**. With rotation enabled, check the displays to include. Daylight estimates sunrise and sunset for your Weather city. Moon Phase shows approximate illumination. Network Traffic shows downloads in mint and uploads in violet. The ticker scrolls the time, available temperature and BTC price in CAD.

@@ -252,6 +252,7 @@ struct CraftHeaderBand: View {
 
 /// The theme's own card border, or the lit edge other cards share.
 struct CardEdge: View {
+    @Environment(\.strongContrast) private var strong
     let craft: ThemeCraft?
     let radius: CGFloat
     let top: Double
@@ -262,7 +263,14 @@ struct CardEdge: View {
             CraftCardEdge(craft: craft, radius: radius)
         } else {
             let light = LinearGradient(colors: [.white.opacity(top), .white.opacity(bottom)], startPoint: .top, endPoint: .bottom)
-            RoundedRectangle(cornerRadius: radius).strokeBorder(light).allowsHitTesting(false)
+            let shape = RoundedRectangle(cornerRadius: radius)
+            if strong {
+                // A light line inside a dark one shows on any card and any panel.
+                shape.strokeBorder(.black, lineWidth: 3).overlay { shape.inset(by: 0.75).strokeBorder(.white, lineWidth: 1.5) }
+                    .allowsHitTesting(false)
+            } else {
+                shape.strokeBorder(light).allowsHitTesting(false)
+            }
         }
     }
 }
@@ -382,11 +390,11 @@ struct CraftDay: View {
         let weekday = Text(date, format: .dateTime.weekday(.abbreviated)).textCase(.uppercase)
         if craft == .aqua {
             VStack(spacing: 1) {
-                weekday.font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                weekday.font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 17)
                     .background(LinearGradient(colors: [CardArtwork.color(0xf0705f), CardArtwork.color(0xc02a1e)], startPoint: .top, endPoint: .bottom))
                 day.font(.system(size: 28, weight: .semibold))
-                month.font(.system(size: 10, weight: .semibold)).padding(.bottom, 4)
+                month.font(.system(size: 11, weight: .semibold)).padding(.bottom, 4)
             }
             .foregroundStyle(craft.ink)
             .background(.white)

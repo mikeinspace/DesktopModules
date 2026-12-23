@@ -30,6 +30,7 @@ func runSelfTest() throws {
     precondition(foundUpdate?.page.absoluteString == "https://github.com/mikeinspace/DesktopModules/releases/tag/preview-0.20.31-win-0.12.0")
     precondition(try! PreviewUpdate.newest(in: updateFixture, installed: PreviewVersion("0.20.31")!) == nil)
     precondition(PreviewVersion("0.01.0") == nil && PreviewVersion("0.9.99")! < PreviewVersion("0.10.0")!)
+    checkReadabilityRules()
     testIslandVisualizations()
     try testStudioFeatures(in:folder,file:file)
     let storage = ModuleStorage(file: fixture.appendingPathComponent("config/layout.json"))
@@ -1507,6 +1508,21 @@ private struct SteadySource: RandomNumberGenerator {
         state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
         return state ^ (state >> 29)
     }
+}
+
+@MainActor private func checkReadabilityRules() {
+    precondition(Readability.text(8, larger: false) == 11 && Readability.text(11, larger: false) == 11)
+    precondition(Readability.text(13, larger: false) == 13 && Readability.text(16, larger: false) == 16)
+    precondition(Readability.text(8, larger: true) == 13 && Readability.text(16, larger: true) == 19)
+    let suite = "local.desktopmodules.readability-test-" + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    precondition(ModuleShortcut.isOn(in: defaults))
+    defaults.set(false, forKey: ModuleShortcut.preference)
+    precondition(!ModuleShortcut.isOn(in: defaults))
+    let left = CGRect(x: 0, y: 500, width: 200, height: 300), right = CGRect(x: 300, y: 505, width: 200, height: 300)
+    let below = CGRect(x: 0, y: 100, width: 200, height: 200)
+    precondition([below, right, left].sorted(by: ModuleFocus.precedes) == [left, right, below])
 }
 
 @MainActor private func checkSweets(_ preferences: UserDefaults) {

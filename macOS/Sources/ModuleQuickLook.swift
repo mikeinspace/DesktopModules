@@ -13,20 +13,35 @@ final class DesktopPanel: NSPanel, QLPreviewPanelDataSource, QLPreviewPanelDeleg
     var onCardEvent: ((NSEvent) -> Bool)?
     var onToggleFullScreen: (() -> Void)?
     var onEscape: (() -> Bool)?
+    /// Tab shows focus outlines and a click hides them again.
+    var onKeyboardNavigation: ((Bool) -> Void)?
+    var keyboardNavigating = false {
+        didSet { if oldValue != keyboardNavigating { onKeyboardNavigation?(keyboardNavigating) } }
+    }
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
     override func sendEvent(_ event: NSEvent) {
-        let flags = event.modifierFlags.intersection([.control, .shift, .command, .option])
+        let flags = event.heldModifiers
         if event.type == .keyDown, event.keyCode == 48, flags == .control || flags == [.control, .shift],
            onCycleStack?(flags.contains(.shift) ? -1 : 1) == true { return }
         if event.type == .keyDown || event.type == .leftMouseDown, onCardEvent?(event) == true { return }
         // Esc first cancels unfinished input-method text, as it does in any text view.
         if event.type == .keyDown, event.keyCode == 53, flags.isEmpty,
            (firstResponder as? NSTextView)?.hasMarkedText() != true, onEscape?() == true { return }
+        if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { keyboardNavigating = false }
+        if event.type == .keyDown, event.keyCode == KeyCode.tab, !keyboardNavigating,
+           flags.isEmpty || flags == .shift, (firstResponder as? NSTextView)?.isFieldEditor != false {
+            keyboardNavigating = true
+            // Cards add their Tab stops on the next pass, so let them appear before the focus moves.
+            DispatchQueue.main.async { [weak self] in self?.deliver(event) }
+            return
+        }
         super.sendEvent(event)
     }
+
+    private func deliver(_ event: NSEvent) { super.sendEvent(event) }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.intersection([.control, .shift, .command, .option]) == [.control, .command],

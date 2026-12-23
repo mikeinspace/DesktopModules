@@ -41,7 +41,7 @@ struct IslandTrayView: View {
                 Image(systemName: "list.bullet").tag(false).accessibilityLabel("List")
                 Image(systemName: "square.grid.2x2").tag(true).accessibilityLabel("Grid")
             }.pickerStyle(.segmented).labelsHidden().fixedSize()
-            Text(selected.isEmpty ? "Select files, then drag an icon" : "\(chosen.count) selected").font(.caption).foregroundStyle(.secondary)
+            Text(selected.isEmpty ? "Select files, then drag an icon" : "\(chosen.count) selected").font(.system(size: 11)).quietText()
             Spacer()
             if !selected.isEmpty {
                 Button("Deselect") { selected.removeAll() }
@@ -60,7 +60,7 @@ struct IslandTrayView: View {
                     Image(systemName: "tray").font(.title2)
                     Text("Drop files or folders here")
                 }
-                .foregroundStyle(.secondary)
+                .quietText()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: 6) {
@@ -109,7 +109,7 @@ struct IslandTrayView: View {
             }.buttonStyle(.plain).help(url.path).accessibilityAddTraits(active ? .isSelected : [])
             HStack(spacing: 9) {
             Button { pin(file) } label: {
-                Image(systemName: pinned ? "pin.fill" : "pin").foregroundStyle(pinned ? islandAccent : Color.secondary)
+                Image(systemName: pinned ? "pin.fill" : "pin").quietText(pinned ? islandAccent : nil)
             }.accessibilityLabel(pinned ? "Unpin" : "Pin")
             Menu {
                 Button("Save Copy…") { export(url) }

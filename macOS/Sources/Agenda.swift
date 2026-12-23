@@ -161,7 +161,7 @@ struct AgendaCard: View {
             entries.frame(maxWidth: .infinity, alignment: tasks ? .leading : .center)
                 .padding(.top, tasks ? 0 : 5)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .task(id: Int(now.timeIntervalSince1970) / 30) { agenda.refresh(tasks) }
     }
 
@@ -193,7 +193,7 @@ struct AgendaCard: View {
                             .cardFont(size: 12, weight: .semibold, design: .rounded)
                     }.frame(maxWidth: .infinity).contentShape(Rectangle())
                 }.foregroundStyle(.tint)
-                if !agenda.issue.isEmpty { Text(agenda.issue).cardFont(.caption2, size: 10).padding(.horizontal, 5) }
+                if !agenda.issue.isEmpty { Text(agenda.issue).cardFont(size: 11).padding(.horizontal, 5) }
             } else if tasks {
                 Button {
                     keepOpen()
@@ -215,7 +215,7 @@ struct AgendaCard: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if agenda.reminders.isEmpty {
-                            ruledRow { Text("All caught up").foregroundStyle(.secondary) }
+                            ruledRow { Text("All caught up").quietText() }
                         }
                         ForEach(agenda.reminders, id: \.calendarItemIdentifier) { item in
                             Button {
@@ -235,7 +235,7 @@ struct AgendaCard: View {
                     }
                 }
             } else if agenda.events.isEmpty {
-                Text("No events in the next week").foregroundStyle(.secondary)
+                Text("No events in the next week").quietText()
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
@@ -252,8 +252,7 @@ struct AgendaCard: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(event.title ?? "Event").lineLimit(1).fontWeight(.semibold)
                                     if event.isAllDay {
-                                        Text(event.startDate, style: .date).foregroundStyle(.secondary).font(
-                                            .caption2)
+                                        Text(event.startDate, style: .date).quietText().cardFont(size: 11)
                                     } else if event.startDate.timeIntervalSince(now) < 3600 {
                                         let countdown = Text(
                                             event.startDate > now
@@ -267,10 +266,10 @@ struct AgendaCard: View {
                                                 countdown.fixedSize()
                                             }
                                             countdown.lineLimit(1)
-                                        }.cardFont(.caption2, size: 10)
+                                        }.cardFont(size: 11)
                                     } else {
                                         Text(Self.startLabel(event.startDate, now: now))
-                                            .foregroundStyle(.secondary).cardFont(.caption2, size: 10).lineLimit(1)
+                                            .quietText().cardFont(size: 11).lineLimit(1)
                                     }
                                 }
                                 Spacer(minLength: 0)

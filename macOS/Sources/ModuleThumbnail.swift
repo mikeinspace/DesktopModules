@@ -104,6 +104,11 @@ final class ModuleSurface: NSView {
 
     override func updateLayer() {
         guard let layer else { return }
+        let outlined = Readability.shared.strong && !fillsScreen
+        layer.borderWidth = outlined ? 2 : 0
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer.borderColor = outlined ? (background.theme?.textColor ?? .labelColor).cgColor : nil
+        }
         layer.cornerRadius = fillsScreen ? 0 : CGFloat(min(32,max(0,UserDefaults.standard.object(forKey:"PanelRadius") as? Int ?? 22)))
         if backdrop.superlayer == nil {
             layer.insertSublayer(backdrop, at: 0)
@@ -229,9 +234,9 @@ private final class ThumbnailFrame: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = isSelected || hovered ? ink.withAlphaComponent(isSelected ? 0.15 : 0.08).cgColor : nil
+        layer?.backgroundColor = isSelected || hovered ? ink.withAlphaComponent(isSelected ? (Readability.shared.strong ? 0.3 : 0.15) : 0.08).cgColor : nil
         layer?.borderColor = isSelected ? ink.cgColor : nil
-        layer?.borderWidth = isSelected ? 2 : 0
+        layer?.borderWidth = isSelected ? (Readability.shared.strong ? 3 : 2) : 0
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -288,6 +293,7 @@ final class ModuleThumbnail: NSCollectionViewItem {
     func applySize(_ size: ModuleIconSize) {
         _ = view
         previewHeight.constant = size.previewHeight
+        filename.font = .systemFont(ofSize: Readability.shared.text(11))
     }
 
     func applyTheme(_ theme: ModuleTheme?, accent: NSColor? = nil) {

@@ -98,7 +98,7 @@ struct IslandCalculatorCard: View {
                     } label: { Image(systemName: "clock.arrow.circlepath") }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("Calculation history")
                     Text(calculator.expression)
-                        .cardFont(.caption2, size: 10).foregroundStyle(.secondary).lineLimit(1)
+                        .cardFont(size: 11).quietText().lineLimit(1)
                     Text(calculator.display).cardFont(size: 18, weight: .semibold, design: .monospaced).lineLimit(1)
                         .minimumScaleFactor(0.45)
                         .accessibilityLabel("Result \(calculator.display)")
@@ -142,7 +142,7 @@ struct IslandCalculatorCard: View {
                 .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.white.opacity(0.14)))
                 .shadow(color: .black.opacity(0.35), radius: 0, y: 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
     }
 }
 
@@ -236,7 +236,7 @@ struct IslandNotepadCard: View {
                         .padding(.horizontal, 5)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.card)
                 .accessibilityHint("Edit the note")
                 .id(index)
                 .transition(.asymmetric(insertion: .move(edge: forward ? .trailing : .leading),
@@ -270,12 +270,12 @@ struct IslandNotepadCard: View {
                 Spacer(minLength: 0)
                 if editing {
                     Button("Done") { editing = false }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(ink.opacity(0.75))
+                        .buttonStyle(.card)
+                        .fadedText(0.75, ink)
                 }
             }
-            .buttonStyle(.plain).foregroundStyle(ink)
-            .cardFont(.caption2, size: 10)
+            .buttonStyle(.card).foregroundStyle(ink)
+            .cardFont(size: 11)
             .padding(.horizontal, 5)
         }
         .padding(.horizontal, 9)
@@ -359,20 +359,25 @@ struct IslandWorldClockCard: View {
                 let readout = Self.localTime(at: now, in: city.zone)
                 VStack(spacing: 4) {
                     dial(hour: clock.hour, minute: clock.minute, second: clock.second, daytime: daytime)
-                        .frame(width: 54, height: 54)
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(maxWidth: 54, maxHeight: 54)
                         .accessibilityHidden(true)
                     Text(readout)
                         .cardFont(size: 13, weight: .medium, design: .rounded).monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Label {
+                    ViewThatFits(in: .horizontal) {
+                        Label {
+                            Text(city.name).lineLimit(1)
+                        } icon: {
+                            Image(systemName: daytime ? "sun.max" : "moon")
+                                .foregroundStyle(craft?.isRetro == true ? craft!.secondaryInk : daytime ? .yellow : Color(red: 0.73, green: 0.80, blue: 1))
+                        }
+                        // The dial's own color already tells day from night.
                         Text(city.name).lineLimit(1).minimumScaleFactor(0.7)
-                    } icon: {
-                        Image(systemName: daytime ? "sun.max" : "moon")
-                            .foregroundStyle(craft?.isRetro == true ? craft!.secondaryInk : daytime ? .yellow : Color(red: 0.73, green: 0.80, blue: 1))
                     }
-                    .cardFont(size: 10, weight: .medium)
-                    .foregroundStyle(.primary.opacity(0.86))
+                    .cardFont(size: 11, weight: .medium)
+                    .fadedText(0.86)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)

@@ -109,7 +109,7 @@ struct MacBatteryGauges: View {
                         if device.charging { Image(systemName: "bolt.fill").foregroundStyle(color) }
                         Text("\(device.percent)%").monospacedDigit()
                     }.cardFont(size: 14, weight: .bold).frame(height: 17)
-                    Text(device.cardName).cardFont(size: 10, weight: .medium).foregroundStyle(.secondary)
+                    Text(device.cardName).cardFont(size: 11, weight: .medium).quietText()
                 }
                 .lineLimit(1).minimumScaleFactor(0.72)
                 .frame(maxWidth: .infinity)

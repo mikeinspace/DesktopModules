@@ -160,7 +160,7 @@ struct IslandRestContent: View {
                     case .daylight:
                         if let place {
                             DaylightStrip(sun: SolarArc(date: date, latitude: place.latitude, longitude: place.longitude))
-                        } else { Text("Set city").cardFont(.caption, size: 10).foregroundStyle(.secondary) }
+                        } else { Text("Set city").cardFont(size: 11).quietText() }
                     case .life: LifeStrip()
                     default: SoundStrip(style: style, sample: sample, playing: true, atRest: true)
                     }
@@ -187,7 +187,7 @@ struct IslandRestContent: View {
                             if weatherStale { staleIcon }
                         }
                     } else {
-                        Text(city == nil ? "Set city" : "—°").cardFont(.caption, size: 10).foregroundStyle(.secondary)
+                        Text(city == nil ? "Set city" : "—°").cardFont(size: 11).quietText()
                     }
                 }
             case .bitcoin:
@@ -201,7 +201,7 @@ struct IslandRestContent: View {
                                 .frame(width: stale ? 38 : 50, height: 18)
                         }
                     } else {
-                        Text("BTC/CAD —").cardFont(.caption, size: 10)
+                        Text("BTC/CAD —").cardFont(size: 11)
                     }
                 }
             case .battery:

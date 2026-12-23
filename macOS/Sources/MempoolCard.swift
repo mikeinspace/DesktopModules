@@ -112,7 +112,7 @@ struct MempoolCard: View {
           stale: feed.failed || now.timeIntervalSince(snapshot.updated) > 120)
       } else if feed.failed {
         Link("Open mempool.space ↗", destination: URL(string: "https://mempool.space")!)
-          .font(.caption).help("Data unavailable. Retrying in one minute.")
+          .font(.system(size: 11)).help("Data unavailable. Retrying in one minute.")
       } else {
         ProgressView().controlSize(.small).accessibilityLabel("Loading mempool.space")
       }
@@ -150,7 +150,7 @@ struct MempoolContent: View {
       Spacer(minLength: 0)
       if stale {
         Text("Last updated " + snapshot.updated.formatted(date: .omitted, time: .shortened))
-          .font(.system(size: 9)).foregroundStyle(.orange)
+          .font(.system(size: 11)).foregroundStyle(.orange)
       }
       HStack(spacing: 0) {
         fee("Low", snapshot.fees.hourFee, 0x69e5b1)
@@ -159,7 +159,7 @@ struct MempoolContent: View {
         separator
         fee("High", snapshot.fees.fastestFee, 0xff9776)
       }.padding(.horizontal, 5).padding(.bottom, 9)
-    }.foregroundStyle(.white).buttonStyle(.plain).lineLimit(1).minimumScaleFactor(0.72)
+    }.foregroundStyle(.white).buttonStyle(.card).lineLimit(1).minimumScaleFactor(0.72)
   }
 
   private var separator: some View {
@@ -174,12 +174,12 @@ struct MempoolContent: View {
 
   private func fee(_ label: String, _ rate: Double, _ color: UInt32) -> some View {
     VStack(spacing: 2) {
-      Text(label).font(.system(size: 10, weight: .medium)).foregroundStyle(
+      Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(
         CardArtwork.color(0xc4cce4))
       HStack(alignment: .firstTextBaseline, spacing: 3) {
         Text(MempoolSnapshot.rate(rate)).font(.system(size: 16, weight: .bold, design: .rounded))
           .foregroundStyle(CardArtwork.color(color))
-        Text("sat/vB").font(.system(size: 10, weight: .medium))
+        Text("sat/vB").font(.system(size: 11, weight: .medium))
       }
     }.frame(maxWidth: .infinity)
       .accessibilityElement(children: .combine)
@@ -216,8 +216,8 @@ private struct MempoolTile: View {
       LinearGradient(colors: [tint, tint.opacity(0.66)], startPoint: .top, endPoint: .bottom)
         .overlay {
           VStack(spacing: 3) {
-            Text(title).font(.system(size: 9, weight: .medium))
-            Text(value).font(.system(size: 10.5, weight: .bold, design: .rounded))
+            Text(title).font(.system(size: 11, weight: .medium))
+            Text(value).font(.system(size: 11, weight: .bold, design: .rounded))
           }.lineLimit(1).minimumScaleFactor(0.68).padding(.horizontal, 4)
         }.padding(.top, 5).padding(.trailing, 6)
     }.frame(height: 49).contentShape(Rectangle())

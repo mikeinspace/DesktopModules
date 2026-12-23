@@ -149,7 +149,7 @@ struct IslandClipboardView: View {
                 if filteredClips.isEmpty {
                     Label(clipboard.clips.isEmpty ? "No saved clips" : "No matching clips",
                           systemImage: clipboard.clips.isEmpty ? "list.clipboard" : "magnifyingglass")
-                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                        .font(.system(size: 12, weight: .medium)).quietText()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
@@ -164,7 +164,7 @@ struct IslandClipboardView: View {
                 VStack(spacing: 9) {
                     Image(systemName: "list.clipboard").font(.title2).foregroundStyle(islandAccent)
                     Text("Keep recent text and links in memory until you quit. Manage images and exclusions in Settings.")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.system(size: 12)).quietText()
                         .multilineTextAlignment(.center)
                     Button("Enable Clipboard History") { clipboard.setEnabled(true) }
                 }
@@ -186,12 +186,12 @@ struct IslandClipboardView: View {
     private var toolbar: some View {
         HStack(spacing: 8) {
             HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                Image(systemName: "magnifyingglass").quietText().accessibilityHidden(true)
                 TextField("Search clipboard", text: $query)
                     .textFieldStyle(.plain)
                 if !query.isEmpty {
                     Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        Image(systemName: "xmark.circle.fill").quietText()
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear search")
@@ -227,7 +227,7 @@ struct IslandClipboardView: View {
         HStack(spacing: 9) {
             Button { clipboard.pin(clip) } label: {
                 Image(systemName: clip.pinned ? "pin.fill" : "pin")
-                    .foregroundStyle(clip.pinned ? islandAccent : Color.secondary)
+                    .quietText(clip.pinned ? islandAccent : nil)
             }.buttonStyle(.plain).accessibilityLabel(clip.pinned ? "Unpin clip" : "Pin clip")
             Group {
                 if let preview = clip.preview { Image(nsImage: preview).resizable().scaledToFit() }
@@ -237,7 +237,7 @@ struct IslandClipboardView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(clip.text).font(.system(size: 12, weight: .medium)).lineLimit(2)
                 if let source = clip.source {
-                    Text(source).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(source).font(.system(size: 11)).quietText().lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

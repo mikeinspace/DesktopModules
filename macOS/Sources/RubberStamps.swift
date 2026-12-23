@@ -51,7 +51,7 @@ struct RubberStampsCard: View {
                 StampShape(wood: CardArtwork.color(stamp.blank ? 0xcdb08a : chosen == index ? 0xd9762f : 0xb98352),
                            pad: stamp.blank ? red.opacity(0.35) : red)
                 Text(stamp.blank ? "Add" : stamp.name)
-                    .font(.system(size: 9.5, weight: chosen == index ? .bold : .semibold))
+                    .font(.system(size: 11, weight: chosen == index ? .bold : .semibold))
                     .foregroundStyle(ink.opacity(stamp.blank ? 0.75 : 1))
                     .lineLimit(1).truncationMode(.tail)
             }
@@ -59,7 +59,7 @@ struct RubberStampsCard: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .contextMenu {
             Button(stamp.blank ? "Add Text…" : "Edit…") { edit(index) }
             if !stamp.blank { Button("Clear Stamp") { clear(index) } }
@@ -74,10 +74,10 @@ struct RubberStampsCard: View {
             : "Press a stamp to copy its text."
         return HStack(spacing: 6) {
             Text(text.isEmpty ? hint : text)
-                .font(.system(size: 10)).foregroundStyle(CardArtwork.color(0x43240f).opacity(text.isEmpty ? 0.75 : 1))
+                .font(.system(size: 11)).foregroundStyle(CardArtwork.color(0x43240f).opacity(text.isEmpty ? 0.75 : 1))
                 .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
             if !text.isEmpty {
-                Text("Copied").font(.system(size: 9, weight: .bold)).foregroundStyle(red)
+                Text("Copied").font(.system(size: 11, weight: .bold)).foregroundStyle(red)
                     .padding(.horizontal, 4).padding(.vertical, 1.5)
                     .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(red, lineWidth: 1.5) }
                     .rotationEffect(.degrees(-7))

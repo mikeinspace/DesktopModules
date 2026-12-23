@@ -218,7 +218,7 @@ struct SoundMixerCard: View {
                     tuneMenu
                     playButton(narrow: narrow)
                 }
-                .frame(width: narrow ? 42 : 56)
+                .frame(width: narrow ? 40 : 50)
             }
         }
         .padding(.horizontal, 9).padding(.bottom, 8)
@@ -267,13 +267,13 @@ struct SoundMixerCard: View {
         Button { mixer.toggle() } label: {
             HStack(spacing: 3) {
                 Image(systemName: mixer.playing ? "stop.fill" : "play.fill").font(.system(size: 9))
-                if !narrow { Text(mixer.playing ? "Stop" : "Play").font(.system(size: 10, weight: .bold)) }
+                if !narrow { Text(mixer.playing ? "Stop" : "Play").font(.system(size: 11, weight: .bold)) }
             }
             .frame(maxWidth: .infinity, minHeight: 21)
             .foregroundStyle(CardArtwork.color(0x1b1d1f))
             .background(CardArtwork.color(mixer.playing ? 0xffb454 : 0xe9e6df), in: RoundedRectangle(cornerRadius: 6))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .accessibilityLabel(mixer.playing ? "Stop" : "Play")
         .help("Keeps playing when the card is out of sight. You can also stop it from the menu bar.")
     }
@@ -339,10 +339,14 @@ private struct MixerFader: View {
                     active(false)
                 })
             }
-            Text(name).font(.system(size: 9, weight: .medium)).foregroundStyle(CardArtwork.color(0xe9e6df))
-                .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 1)
+            Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(CardArtwork.color(0xe9e6df))
+                .lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity)
+        .keyAdjustable { step in
+            set(level + Double(step) * 0.1)
+            active(false)
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name) level")
         .accessibilityValue("\(Int((level * 100).rounded())) percent")

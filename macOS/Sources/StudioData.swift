@@ -46,7 +46,7 @@ struct StockCard: View {
                 ).frame(minWidth: 28, idealWidth: 48, maxWidth: 68, maxHeight: 19)
                 HStack(spacing: 3) {
                     Text(quote.price, format: .number.precision(.fractionLength(2))).monospacedDigit()
-                    Text(currencies[symbol] ?? "").cardFont(.caption2, size: 10).foregroundStyle(.secondary)
+                    Text(currencies[symbol] ?? "").cardFont(size: 11).quietText()
                 }.layoutPriority(1)
             } else if loading {
                 Text("…")
@@ -63,7 +63,7 @@ struct StockCard: View {
             HStack {
                 Button(action: edit) { Label(list.isEmpty ? "Choose stocks" : "Edit", systemImage: "plus.circle") }
                 Spacer()
-                Text("May be delayed").cardFont(.caption2, size: 10).foregroundStyle(.secondary)
+                Text("May be delayed").cardFont(size: 11).quietText()
             }
             GeometryReader { viewport in
                 ScrollView {
@@ -75,7 +75,7 @@ struct StockCard: View {
                     }
                 }
             }
-        }.buttonStyle(.plain)
+        }.buttonStyle(.card)
             .task(id: symbols) {
                 while !Task.isCancelled && !list.isEmpty {
                     loading = true
@@ -167,7 +167,7 @@ struct ConverterCard: View {
                         .frame(width: 21, height: 21)
                         .background(.primary.opacity(0.16), in: Circle())
                         .accessibilityLabel("Swap units")
-                }.buttonStyle(.plain)
+                }.buttonStyle(.card)
                 if let result {
                     Text(result, format: .number.precision(.fractionLength(0...5)))
                         .cardFont(size: 14, weight: .bold, design: .monospaced)
@@ -179,7 +179,7 @@ struct ConverterCard: View {
                 Spacer()
                 units($dest)
             }
-            if group == 3 { Text(status).cardFont(.caption2, size: 10).foregroundStyle(.secondary) }
+            if group == 3 { Text(status).cardFont(size: 11).quietText() }
         }.task(id: source + ":" + dest) {
             rate = nil
             status = ""
@@ -263,7 +263,7 @@ struct MetricsCard: View {
                 Text("↓ \(inbound)")
                 Spacer()
                 Text("↑ \(outbound)")
-            }.cardFont(size: 10, design: .monospaced)
+            }.cardFont(size: 11, design: .monospaced)
                 .foregroundStyle(macAccent ?? CardArtwork.color(0x9ce6cd))
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.top, 4)

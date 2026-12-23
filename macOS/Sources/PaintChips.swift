@@ -115,7 +115,7 @@ struct PaintChipsCard: View {
             }
             HStack(spacing: 5) {
                 Text(message).accessibilityLabel(copied.map { "Copied " + format.text($0) } ?? message)
-                    .font(.system(size: 10, weight: .medium)).foregroundStyle(ink)
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(ink)
                     .lineLimit(1).minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
@@ -137,7 +137,7 @@ struct PaintChipsCard: View {
                 .foregroundStyle(.white)
                 .help("Pick a color anywhere on the screen")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.card)
         }
         .padding(.horizontal, 9).padding(.top, 2).padding(.bottom, 8)
     }
@@ -151,7 +151,7 @@ struct PaintChipsCard: View {
     }
 
     private func label(_ text: String) -> some View {
-        Text(text).font(.system(size: 10, weight: .bold)).frame(height: 21)
+        Text(text).font(.system(size: 11, weight: .bold)).frame(height: 21)
     }
 
     private func chip(_ color: UInt32) -> some View {
@@ -160,7 +160,7 @@ struct PaintChipsCard: View {
             VStack(spacing: 0) {
                 CardArtwork.color(color)
                 Text(PaintFormat.hex.text(color).dropFirst())
-                    .font(.system(size: 8, weight: .bold)).foregroundStyle(CardArtwork.color(0x26282c))
+                    .font(.system(size: 11, weight: .bold)).foregroundStyle(CardArtwork.color(0x26282c))
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.horizontal, 1)
                     .frame(maxWidth: .infinity).frame(height: 15)
@@ -172,7 +172,7 @@ struct PaintChipsCard: View {
             .offset(y: raised ? -2 : 0)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .contextMenu {
             ForEach(PaintFormat.allCases, id: \.self) { choice in
                 Button("Copy \(choice.text(color))") { format = choice; copy(color) }
