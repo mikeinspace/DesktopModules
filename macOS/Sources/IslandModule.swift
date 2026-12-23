@@ -344,6 +344,7 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case honeyRoad = "The Honey Road"
     case glimmerBay = "Glimmer Bay"
     case stackReader = "Stack Reader"
+    case qrMaker = "QR Maker"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -1507,6 +1508,7 @@ private struct IslandModuleView: View {
         case .honeyRoad: HoneyRoadCard(session: state.trail)
         case .glimmerBay: GlimmerBayCard(session: state.bay, keepOpen: keepOpen)
         case .stackReader: StackReaderCard(interaction: interactionChanged)
+        case .qrMaker: QRMakerCard(interaction: interactionChanged)
         case .life:
             LifeCard(session: state.life, wide: state.wide.contains(.life))
         case .wordClues:

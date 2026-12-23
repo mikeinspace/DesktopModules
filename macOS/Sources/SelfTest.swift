@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
@@ -1269,6 +1270,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     checkSweets(preferences)
     checkSoundCards(preferences)
     try checkDeskCards(preferences)
+    checkQRMaker(preferences)
     checkGames(preferences)
     checkBeatBox(preferences)
     checkRetroGames(preferences)
@@ -1345,7 +1347,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==38 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==39 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -1601,6 +1603,45 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(!radio.add(first) && radio.stations.count == RadioStation.limit)
     radio.remove(0)
     precondition(radio.stations.first == list)
+}
+
+@MainActor private func checkQRMaker(_ preferences: UserDefaults) {
+    precondition(QRKind.link("example.com/a") == "https://example.com/a" && QRKind.link("") == "")
+    precondition(QRKind.link("http://example.com") == "http://example.com" && QRKind.link("mailto:a@example.com") == "mailto:a@example.com")
+    precondition(QRKind.link("localhost:3000") == "https://localhost:3000")
+    precondition(QRKind.wifi(name: "Cafe; \"Up\"", password: "a:b\\c") == #"WIFI:T:WPA;S:Cafe\; \"Up\";P:a\:b\\c;;"#)
+    precondition(QRKind.wifi(name: "Open", password: "") == "WIFI:T:nopass;S:Open;;" && QRKind.wifi(name: "", password: "x") == "")
+    precondition(QRCode("") == nil && QRCode(String(repeating: "a", count: QRCode.limit + 1)) == nil)
+
+    // Read finished pictures back, so the whole path from text to pixels is covered.
+    let reader = CIDetector(ofType: CIDetectorTypeQRCode, context: CIContext(options: [.useSoftwareRenderer: true]),
+                            options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])!
+    for text in ["https://example.com", QRKind.wifi(name: "Guest", password: "sample-password"), "Café at 6:30 ☕️",
+                 String(repeating: "Long note. ", count: 45)] {
+        let code = QRCode(text)!
+        precondition((code.count - 17) % 4 == 0 && code.dark.count == code.count * code.count && code.dark[0])
+        let picture = code.picture()!
+        precondition(picture.pixelsWide % (code.count + 2 * QRCode.margin) == 0)
+        let found = reader.features(in: CIImage(cgImage: picture.cgImage!)).compactMap { ($0 as? CIQRCodeFeature)?.messageString }
+        precondition(found == [text], "The code for “\(text.prefix(30))” reads as \(found).")
+    }
+
+    let maker = QRMaker(defaults: preferences)
+    precondition(maker.kind == .link && maker.code == nil)
+    maker.set("example.com")
+    let link = maker.code
+    precondition(link != nil)
+    maker.choose(.wifi)
+    precondition(maker.code == nil)
+    maker.set("Guest", password: "sample-password")
+    precondition(maker.code != nil && maker.code != link && maker.title == "Guest")
+    let reopened = QRMaker(defaults: preferences)
+    precondition(reopened.kind == .wifi && reopened.network.isEmpty && reopened.password.isEmpty && reopened.code == nil)
+    precondition(!preferences.dictionaryRepresentation().values.contains { "\($0)".contains("sample-password") })
+    reopened.choose(.link)
+    precondition(reopened.code == link)
+    reopened.set("")
+    precondition(reopened.code == nil)
 }
 
 @MainActor private func checkDeskCards(_ preferences: UserDefaults) throws {
