@@ -720,6 +720,13 @@ private func testModuleStacks(in fixture: URL) throws {
         }
     }
     precondition(CardFit.grid(200, in: laptop, inset: 5).scale == 1)
+    // A card alone in a module follows the tighter dimension, so spare width or height never stretches it.
+    precondition(CardFit.single(in: laptop, inset: 5) == CardFit.grid(1, in: laptop, inset: 5))
+    precondition(CardFit.single(in: CGSize(width: 224, height: 159), inset: 5).scale == 1)
+    precondition(CardFit.single(in: CGSize(width: 900, height: 308), inset: 5).scale == 2)
+    precondition(CardFit.single(in: CGSize(width: 448, height: 900), inset: 5).scale == 2)
+    precondition(CardFit.single(in: CGSize(width: 900, height: 84.5), inset: 5).scale == 0.5)
+    precondition(CardFit.single(in: .zero, inset: 5).scale > 0)
     precondition(ModuleIconSize.standard.enlarged(for: 900).percentage == 140)
     precondition(ModuleIconSize(160).enlarged(for: 1440).percentage == ModuleIconSize.largest)
     precondition(CardFit.column(in: CGSize(width: 448, height: 500)) == CardFit(columns: 1, scale: 2))

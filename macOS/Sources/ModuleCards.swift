@@ -100,7 +100,7 @@ final class ModuleCardSession: ObservableObject {
     }
 }
 
-/// How far cards can grow, and in how many columns, when their module fills a display.
+/// How far cards can scale, and in how many columns, when they keep their own proportions.
 struct CardFit: Equatable {
     /// A card with its header and padding at the size it is drawn for.
     static let card = CGSize(width: IslandWidth.medium.card, height: 152)
@@ -120,6 +120,15 @@ struct CardFit: Equatable {
             if scale > best.scale { best = CardFit(columns: columns, scale: scale) }
         }
         return best
+    }
+
+    /// The tallest card in any theme, without the room to spare that the grid leaves. Most cards are 146.
+    static let tallest: CGFloat = 149
+
+    /// One card in a module of any shape. It also shrinks, so the whole card stays in view.
+    static func single(in size: CGSize, inset: CGFloat) -> CardFit {
+        let height = (size.height - 2 * inset) / tallest
+        return CardFit(columns: 1, scale: max(0.1, min(largest, size.width / card.width, height)))
     }
 
     static func column(in size: CGSize) -> CardFit {
@@ -152,11 +161,11 @@ final class ModuleCardsHost: NSHostingView<ModuleCardsView> {
 
     override func layout() {
         super.layout()
-        let expanded: Bool = rootView.expanded
-        guard expanded || sharpened, let layer, let backing: CGFloat = window?.backingScaleFactor else { return }
-        // Back on the desktop, continue until every layer has returned to the window's own scale.
+        let scales: Bool = rootView.scalesCards
+        guard scales || sharpened, let layer, let backing: CGFloat = window?.backingScaleFactor else { return }
+        // Once cards are back at their usual size, continue until every layer has returned to the window's own scale.
         let magnified: Bool = sharpen(layer, in: layer, backing: backing)
-        sharpened = expanded || magnified
+        sharpened = scales || magnified
     }
 
     /// Returns whether any layer was drawn for more than the window's scale.
@@ -198,6 +207,9 @@ struct ModuleCardsView: View {
     var theme: ModuleTheme?
     /// Full screen magnifies each card to use the room, keeping its own proportions.
     var expanded = false
+    /// A card alone in its module keeps its proportions at any size, rather than stretching to the module's width.
+    private var single: Bool { standalone && cards.count == 1 }
+    var scalesCards: Bool { !cards.isEmpty && (expanded || single) }
     @ObservedObject private var readings = DesktopCardReadings.shared
     @ObservedObject private var weather = DesktopCardReadings.shared.weather
     @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
@@ -220,7 +232,8 @@ struct ModuleCardsView: View {
     }
 
     private func cardList(in size: CGSize) -> some View {
-        let fit: CardFit? = !expanded || cards.isEmpty ? nil
+        let fit: CardFit? = !scalesCards ? nil
+            : single ? .single(in: size, inset: Self.listInset)
             : standalone ? .grid(cards.count, in: size, inset: Self.listInset) : .column(in: size)
         return ScrollView {
             VStack(spacing: 6) {
@@ -240,12 +253,14 @@ struct ModuleCardsView: View {
             }
             .padding(.vertical, Self.listInset)
             .frame(maxWidth: .infinity, minHeight: expanded && standalone ? size.height : nil)
+            // A single card always fits, so rounding must not leave a point to scroll.
+            .frame(height: single ? size.height : nil, alignment: .top)
         }
     }
 
     private func magnified<Card: View>(_ card: Card, by scale: CGFloat?) -> some View {
         // Symbols that arrive as images are chosen for this scale. ModuleCardsHost sharpens the rest.
-        card.transformEnvironment(\.displayScale) { (display: inout CGFloat) in display *= scale ?? 1 }
+        card.transformEnvironment(\.displayScale) { (display: inout CGFloat) in display *= max(1, scale ?? 1) }
             .scaleEffect(scale ?? 1, anchor: .topLeading)
     }
 
@@ -254,7 +269,7 @@ struct ModuleCardsView: View {
             let item = GridItem(.fixed(CardFit.card.width * fit.scale), spacing: CardFit.spacing, alignment: .top)
             return Array(repeating: item, count: fit.columns)
         }
-        return standalone && cards.count > 1
+        return standalone
             ? [GridItem(.adaptive(minimum: IslandWidth.small.card), spacing: 8, alignment: .top)]
             : [GridItem(.flexible(minimum: 0), spacing: 6, alignment: .top)]
     }
