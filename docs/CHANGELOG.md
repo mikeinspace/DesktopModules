@@ -4,6 +4,16 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Next macOS version
+
+- Five new cards for the Island and desktop modules. Existing layouts keep their cards, and earlier versions skip the new ones.
+- **Pocket Golf** is nine holes of putting. Drag back from the ball and let go. Walls bounce the ball and sand slows it. The best round is saved, but an unfinished one lasts only until the app quits. At double width, a scorecard appears beside the green.
+- **Minefield** is classic mine clearing on a small grid. The first dig always opens a clear patch. Right-click to flag a mine, or turn on **Flag**.
+- **Beat Box** is an eight-step drum machine with a kick, snare, hat and clap, all made on the Mac. The pattern and tempo are saved. It keeps playing when the Island closes, and starting it stops Sound Mixer and Pocket Radio.
+- **Dice Tray** rolls one to five dice. Click a die to hold it.
+- **Moon Dial** shows the moon's phase and the approximate date of the next full moon. Slide to look up to 15 days ahead or back. It needs no network connection.
+- The menu bar item that stops card music is now **Stop Mixer, Radio and Beat Box**.
+
 ## macOS 0.20.37
 
 - Any desktop module can fill the screen. Click the new button at the end of its header, choose **Enter Full Screen** in its menu, or press **Control-Command-F** while the module has focus. Press **Esc** to go back.

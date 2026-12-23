@@ -29,6 +29,11 @@ enum CardArtwork {
         case .paintChips: color(0x26282c)
         case .rubberStamps: color(0x43240f)
         case .kitchenTimer: color(0xfff3e2)
+        case .golf: color(0xf1ffe9)
+        case .minefield: color(0xdff3ff)
+        case .beatBox: color(0xf4efe6)
+        case .diceTray: color(0xffe9cf)
+        case .moonDial: color(0xe9e4d2)
         default: nil
         }
     }
@@ -159,6 +164,11 @@ enum CardArtwork {
             LinearGradient(colors: [color(0xf2dfb4), color(0xdcbf85)], startPoint: .top, endPoint: .bottom)
         case .kitchenTimer:
             LinearGradient(colors: [color(0xd9432f), color(0xa3271a)], startPoint: .top, endPoint: .bottom)
+        case .golf: color(0x1c5a34)
+        case .minefield: color(0x123b57)
+        case .beatBox: color(0x2a2826)
+        case .diceTray: color(0x4b2a18)
+        case .moonDial: color(0x141a33)
         default: fallback
         }
     }

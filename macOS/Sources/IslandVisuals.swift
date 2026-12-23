@@ -68,10 +68,11 @@ struct DaylightStrip: View {
 }
 
 struct MoonReading {
+  static let month = 29.530588853 * 86400
   let cycle: Double
   init(_ date: Date) {
     // Mean synodic months since the January 6, 2000 new moon, 18:14 UTC.
-    let months = (date.timeIntervalSince1970 - 947_182_440) / (29.530588853 * 86400)
+    let months = (date.timeIntervalSince1970 - 947_182_440) / Self.month
     cycle = months - floor(months)
   }
   var fraction: Double { (1 - cos(cycle * 2 * .pi)) / 2 }
@@ -80,6 +81,27 @@ struct MoonReading {
       "New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon",
       "Waning gibbous", "Last quarter", "Waning crescent",
     ][Int((cycle * 8).rounded()) % 8]
+  }
+  /// The lit part of a disc, waxing from the right as seen north of the equator.
+  func light(center: CGPoint, radius: Double) -> Path {
+    let side = cycle < 0.5 ? radius : -radius
+    var path = Path()
+    for i in 0...100 {
+      let t = Double(i) * .pi / 100
+      let point = CGPoint(x: center.x + side * sin(t), y: center.y - radius * cos(t))
+      if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+    }
+    for i in (0...100).reversed() {
+      let t = Double(i) * .pi / 100
+      path.addLine(
+        to: CGPoint(x: center.x + side * sin(t) * (1 - 2 * fraction), y: center.y - radius * cos(t)))
+    }
+    return path
+  }
+  static func nextFull(after date: Date) -> Date {
+    let cycle = MoonReading(date).cycle
+    let wait = cycle <= 0.5 ? 0.5 - cycle : 1.5 - cycle
+    return date.addingTimeInterval(wait * month)
   }
   var detail: String { "≈ \(Int((fraction*100).rounded()))% illuminated" }
   var summary: String { name + ", " + detail }
@@ -105,19 +127,7 @@ struct MoonStrip: View {
         }
         let disc = Path(ellipseIn: CGRect(x: x - 13, y: 2, width: 26, height: 26))
         c.fill(disc, with: .color(Color(red: 0.14, green: 0.19, blue: 0.29)))
-        var light = Path()
-        for i in 0...100 {
-          let t = Double(i) * .pi / 100
-          let side = moon.cycle < 0.5 ? 13.0 : -13.0
-          let p = CGPoint(x: x + side * sin(t), y: 15 - 13 * cos(t))
-          if i == 0 { light.move(to: p) } else { light.addLine(to: p) }
-        }
-        for i in (0...100).reversed() {
-          let t = Double(i) * .pi / 100
-          let side = moon.cycle < 0.5 ? 13.0 : -13.0
-          light.addLine(
-            to: CGPoint(x: x + side * sin(t) * (1 - 2 * moon.fraction), y: 15 - 13 * cos(t)))
-        }
+        let light = moon.light(center: CGPoint(x: x, y: 15), radius: 13)
         c.fill(light, with: .color(Color(red: 0.89, green: 0.92, blue: 1)))
         c.clip(to: light)
         for i in 0..<9 {

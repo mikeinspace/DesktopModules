@@ -1236,6 +1236,8 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     checkSweets(preferences)
     checkSoundCards(preferences)
     try checkDeskCards(preferences)
+    checkGames(preferences)
+    checkBeatBox(preferences)
     let cards=IslandDashboardModule.available
     preferences.set(cards.map(\.rawValue), forKey: IslandDashboardModule.preference)
     preferences.set(["Habit Tracker"], forKey: "HiddenCards")
@@ -1307,7 +1309,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==30 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==35 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -1418,6 +1420,19 @@ private func testIslandVisualizations() {
     let newMoon = Date(timeIntervalSince1970: 947182440)
     precondition(MoonReading(newMoon).fraction < 0.001)
     precondition(MoonReading(newMoon.addingTimeInterval(14.765 * 86400)).fraction > 0.999)
+    // The next full moon is always ahead, within a month, and fully lit.
+    for day in 0..<60 {
+        let date = newMoon.addingTimeInterval(Double(day) * 86400)
+        let full = MoonReading.nextFull(after: date)
+        precondition(full >= date && full.timeIntervalSince(date) <= MoonReading.month)
+        precondition(MoonReading(full).fraction > 0.999)
+    }
+    precondition(MoonDialCard.fullMoon(from: newMoon.addingTimeInterval(7 * 86400)).hasPrefix("Full about "))
+    precondition(MoonDialCard.fullMoon(from: newMoon.addingTimeInterval(14 * 86400)).hasPrefix("Peaks about "))
+    precondition(MoonDialCard.fullMoon(from: newMoon.addingTimeInterval(15.5 * 86400)).hasPrefix("Next about "))
+    let disc = CGRect(x: -10, y: -10, width: 20, height: 20)
+    precondition(MoonReading(newMoon.addingTimeInterval(7.4 * 86400)).light(center: .zero, radius: 10).boundingRect.minX > -0.2)
+    precondition(MoonReading(newMoon.addingTimeInterval(14.765 * 86400)).light(center: .zero, radius: 10).boundingRect.insetBy(dx: -0.1, dy: -0.1).contains(disc))
     precondition(MatrixTicker.columns("12:30 PM").contains { $0 != 0 })
     let analyzer = AudioAnalyzer()
     let silent = [Float](repeating: 0, count: 512)
@@ -1605,4 +1620,138 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(KitchenTimer(defaults: preferences).setting == 90)
     precondition(KitchenTimer.clock(600) == "10:00" && KitchenTimer.clock(59.2) == "1:00" && KitchenTimer.clock(0) == "0:00")
     if Bundle.main.bundleURL.pathExtension == "app" { precondition(KitchenTimer.bell != nil) }
+}
+
+@MainActor private func checkGames(_ preferences: UserDefaults) {
+    // A known way round, which shows that every hole can be finished in par or better.
+    let round: [[(Double, Double)]] = [
+        [(-50, 0)], [(-91, -48)], [(-20, 0), (-68, -87)], [(-35, 0), (-79, 76)], [(-95, 0)],
+        [(-71, -38), (-48, -99)], [(-91, -26)], [(-20, 0), (-79, -76)], [(-20, 0), (-25, -43)]
+    ]
+    let golf = GolfSession(defaults: preferences)
+    golf.animated = false
+    precondition(golf.best == 0 && !golf.holed)
+    golf.next()
+    precondition(golf.index == 0)
+    for (index, putts) in round.enumerated() {
+        precondition(golf.index == index && golf.putts == 0)
+        for (x, y) in putts {
+            precondition(!golf.holed)
+            golf.putt(CGVector(dx: x, dy: y))
+        }
+        precondition(golf.holed && putts.count <= golf.hole.par && golf.green.ball == golf.hole.cup)
+        golf.putt(CGVector(dx: 50, dy: 0))
+        precondition(golf.putts == putts.count)
+        golf.next()
+    }
+    precondition(golf.over && golf.total == round.reduce(0) { $0 + $1.count } && golf.best == golf.total)
+    golf.restart()
+    precondition(golf.index == 0 && golf.card.isEmpty && GolfSession(defaults: preferences).best == golf.best)
+    // However hard it is hit, the ball stays on the green and comes to rest.
+    for hole in GolfHole.course {
+        for turn in 0..<24 {
+            var green = GolfGreen(hole)
+            let angle = Double(turn) * .pi / 12
+            green.putt(CGVector(dx: cos(angle) * 500, dy: sin(angle) * 500))
+            var steps = 0
+            while green.step() == .rolling {
+                steps += 1
+                precondition(steps < 1_000)
+                precondition(CGRect(x: 17, y: 17, width: 378, height: 138).insetBy(dx: -0.001, dy: -0.001).contains(green.ball))
+                precondition(!hole.walls.contains { $0.contains(green.ball) })
+            }
+        }
+    }
+    precondition(GolfSession.score(1, par: 2) == "Hole in one!" && GolfSession.score(4, par: 3) == "In for 4, par 3"
+                 && GolfSession.score(2, par: 3) == "In for 2, birdie" && GolfSession.score(3, par: 3) == "In for 3, par")
+
+    // Mines at the ends of the top row. The rest opens in one go.
+    var source = SteadySource(state: 3)
+    var board = MineBoard(columns: 8, mines: [0, 7])
+    precondition(board.neighbors(0) == [1, 8, 9] && board.neighbors(15) == [6, 7, 14, 22, 23] && board.neighbors(17).count == 8)
+    precondition(board.count(1) == 1 && board.count(3) == 0 && board.unmarked == 2)
+    board.toggleFlag(1)
+    board.dig(1, using: &source)
+    precondition(board.open.isEmpty && board.unmarked == 1)
+    board.dig(20, using: &source)
+    precondition(board.outcome == .cleared && board.open.count == 38 && board.flags == [0, 7])
+    board = MineBoard(columns: 8, mines: [0, 7])
+    board.dig(7, using: &source)
+    board.dig(20, using: &source)
+    precondition(board.outcome == .hit && board.struck == 7 && board.open.isEmpty)
+    for (columns, mines) in [(8, 6), (18, 13)] {
+        for seed in 1...30 {
+            var source = SteadySource(state: UInt64(seed))
+            var fresh = MineBoard(columns: columns)
+            let first = seed % fresh.cells
+            precondition(fresh.mineCount == mines)
+            fresh.dig(first, using: &source)
+            precondition(fresh.mines.count == mines && fresh.count(first) == 0 && fresh.outcome != .hit)
+            precondition(fresh.open.isDisjoint(with: fresh.mines) && fresh.open.count > 3)
+        }
+    }
+    let field = MineSession()
+    field.flagging = true
+    field.click(4)
+    precondition(field.board.flags == [4] && field.board.open.isEmpty)
+    field.resize(true)
+    precondition(field.board.columns == 18 && field.board.flags.isEmpty && !field.flagging)
+
+    let dice = DiceSession(count: 9)
+    dice.animated = false
+    precondition(dice.dice.count == DiceSession.most)
+    dice.hold(2)
+    let held = dice.dice[2]
+    for _ in 0..<200 {
+        dice.roll()
+        precondition(dice.dice[2] == held && dice.dice.allSatisfy { (1...6).contains($0.value) })
+        precondition(dice.total == dice.dice.map(\.value).reduce(0, +))
+    }
+    for _ in 0..<9 { dice.remove() }
+    precondition(dice.dice.count == 1)
+}
+
+/// Renders the drum machine straight to memory, without opening a sound output.
+@MainActor private func checkBeatBox(_ preferences: UserDefaults) {
+    for drum in BeatDrum.allCases {
+        let sound = drum.sound()
+        let peak = sound.map(abs).max() ?? 0
+        precondition((0.05...0.8).contains(peak) && abs(sound.last ?? 1) < 0.01)
+    }
+    let clock = BeatClock()
+    func render(_ frames: Int) -> [Float] {
+        var output = [Float](repeating: 1, count: frames)
+        // Odd sizes show that steps don't depend on how the audio is cut up.
+        output.withUnsafeMutableBufferPointer { buffer in
+            var start = 0
+            while start < frames {
+                let count = min(509, frames - start)
+                clock.render(into: buffer.baseAddress! + start, count: count)
+                start += count
+            }
+        }
+        return output
+    }
+    clock.set(pattern: BeatBox.pattern(["x.......", "", "..x.....", ""]), tempo: 120)
+    precondition(render(1_000).allSatisfy { $0 == 0 } && clock.step == -1)
+    clock.run(true)
+    let step = 44_100 / 4
+    let bar = render(step * 8)
+    precondition(clock.step == 7)
+    func loud(_ index: Int) -> Bool { bar[(index * step)..<(index * step + 2_000)].contains { abs($0) > 0.05 } }
+    precondition(loud(0) && loud(2) && !loud(4) && !loud(5) && !loud(7))
+    precondition(render(step * 8).elementsEqual(bar))
+    clock.run(false)
+    clock.reset()
+    clock.hit(.clap)
+    precondition(render(2_000).contains { abs($0) > 0.05 } && clock.step == -1)
+
+    let beat = BeatBox(defaults: preferences)
+    precondition(beat.pattern != 0 && beat.tempo == 104 && !beat.playing)
+    beat.clear()
+    beat.set(tempo: 500)
+    beat.saveTempo()
+    precondition(beat.pattern == 0 && beat.tempo == 160)
+    let saved = BeatBox(defaults: preferences)
+    precondition(saved.pattern == 0 && saved.tempo == 160)
 }

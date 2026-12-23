@@ -92,6 +92,9 @@ final class ModuleCardSession: ObservableObject {
     let blocks = BlockSession()
     let life = LifeSession()
     let sweets = SweetSession()
+    let golf = GolfSession()
+    let mines = MineSession()
+    let dice = DiceSession()
     @Published var calculator = IslandCalculator()
 
     func pause() {
@@ -331,7 +334,8 @@ struct ModuleCardsView: View {
         }
     }
 
-    private static let roomy: Set<ModuleCard> = [.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer]
+    private static let roomy: Set<ModuleCard> = [.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
+                                                .golf, .minefield, .beatBox, .diceTray, .moonDial]
 
     private func playbackView(atRest: Bool) -> some View {
         IslandPlaybackView(playback: readings.playback, interactionChanged: { _ in }, sourceOpened: {},
@@ -474,6 +478,11 @@ private struct SidebarCardContent: View {
             case .paintChips: PaintChipsCard()
             case .rubberStamps: RubberStampsCard()
             case .kitchenTimer: KitchenTimerCard(now: now)
+            case .golf: PocketGolfCard(session: session.golf)
+            case .minefield: MinefieldCard(session: session.mines, wide: false)
+            case .beatBox: BeatBoxCard()
+            case .diceTray: DiceTrayCard(session: session.dice)
+            case .moonDial: MoonDialCard(now: now)
             case .wordClues: IslandWordCluesCard(day: IslandWordPuzzle.day(for: now), activateEditor: activate)
             }
         }

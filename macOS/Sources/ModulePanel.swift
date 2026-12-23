@@ -1401,13 +1401,17 @@ private final class DropArea: NSView {
         let x = blocks.board.x
         precondition(press(124) && blocks.board.x == x + 1 && !press(124, .command))
         cardSession.calculator.press("7")
-        for card in [ModuleCard.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer] {
+        for card in [ModuleCard.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
+                     .golf, .minefield, .beatBox, .diceTray, .moonDial] {
             surface.cardDropped?(card)
         }
         updateCardContents(open: true, visible: true)
         surface.layoutSubtreeIfNeeded()
         let sweets = cardSession.sweets.board
         cardSession.sweets.tap(3)
+        cardSession.mines.click(17)
+        let mines = cardSession.mines.board
+        let dice = cardSession.dice.dice
         cardSession.life.step()
         cardSession.life.playing = true
         let life = cardSession.life.board
@@ -1418,7 +1422,8 @@ private final class DropArea: NSView {
         precondition(cardSession.life.board == life && cardSession.life.generation == 1)
         precondition(cardSession.calculator.display == "7")
         precondition(cardSession.sweets.board == sweets && cardSession.sweets.selected == 3)
-        precondition(!SoundMixer.shared.playing && RadioTuner.shared.current == nil && !KitchenTimer.shared.running)
+        precondition(cardSession.mines.board == mines && !mines.open.isEmpty && cardSession.dice.dice == dice)
+        precondition(!SoundMixer.shared.playing && RadioTuner.shared.current == nil && !BeatBox.shared.playing && !KitchenTimer.shared.running)
     }
 
     /// Fills a display and returns on an unshown panel. Nothing about the trip may reach the saved module.

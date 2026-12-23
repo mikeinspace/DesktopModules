@@ -135,6 +135,7 @@ final class SoundMixer: ObservableObject {
     func play() {
         stop()
         RadioTuner.shared.turnOff()
+        BeatBox.shared.stop()
         playing = true
         failed = false
         let tune = tune

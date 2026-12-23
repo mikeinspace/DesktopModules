@@ -116,6 +116,7 @@ final class RadioTuner: ObservableObject {
         if current == index, signal == .playing || signal == .tuning { return }
         disconnect()
         SoundMixer.shared.stop()
+        BeatBox.shared.stop()
         current = index
         signal = .tuning
         let station = stations[index]

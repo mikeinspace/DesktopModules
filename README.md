@@ -87,16 +87,16 @@ Under **Settings → Island → Live activity**, enable download notices to watc
 
 ### What goes on Home?
 
-Choose from 30 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
+Choose from 35 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
 
 | Group | Available cards |
 | --- | --- |
 | Your day | Calendar, Reminders, Notepad, World Clock, Weather, News |
-| Files and media | Quick Launch, Downloads, Quick Capture, Photo Frame, Playback, Sound Mixer, Pocket Radio, Selfie Camera |
+| Files and media | Quick Launch, Downloads, Quick Capture, Photo Frame, Playback, Sound Mixer, Pocket Radio, Beat Box, Selfie Camera |
 | Mac and network | Battery, System Monitor, Internet Monitor |
-| Desk tools | Kitchen Timer, Rubber Stamps, Paint Chips |
+| Desk tools | Kitchen Timer, Rubber Stamps, Paint Chips, Moon Dial |
 | Numbers | Calculator, Unit Converter, BTC Price, mempool.space, Stock Watchlist |
-| Games and simulations | Boiled Sweets, Blockfall, Game of Life, Tung Tung Tung Sahur, Rare Pepe of the Day |
+| Games and simulations | Boiled Sweets, Blockfall, Pocket Golf, Minefield, Dice Tray, Game of Life, Tung Tung Tung Sahur, Rare Pepe of the Day |
 
 **Battery** shows up to four devices when macOS reports their charge. **Internet Monitor** charts traffic across Wi-Fi and Ethernet, including local transfers. Hover over a graph to compare upload and download rates. The optional Wi-Fi name may require Location Services. Click **Latency** to time an HTTPS request to Apple.
 
@@ -117,6 +117,11 @@ Choose from 30 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 - **Paint Chips** — Click **Pick**, then click a color on the screen. Click a chip to copy it. The format button switches between HEX, RGB and HSL. Right-click a chip to remove it.
 - **Rubber Stamps** — Click a blank stamp to add text, then press the stamp to copy it. Right-click to edit or clear it. Stamps are saved as plain text, so don't keep passwords there.
 - **Kitchen Timer** — Turn the dial clockwise and let go, or use the buttons. It rings even when the Island is closed, but not after the app quits.
+- **Beat Box** — Click pads to place kick, snare, hat and clap hits on an eight-step bar, then press Play. The slider sets the tempo and the trash button clears every pad. It keeps playing when the Island closes. Stop it from the card or the menu bar.
+- **Pocket Golf** — Drag back from the ball and let go to putt. A longer pull hits harder, and sand slows the ball. A round has nine holes, and your best total is saved.
+- **Minefield** — Click a square to dig. Numbers count the mines next to it. Right-click to flag a mine, or turn on **Flag** and click. The first dig is always safe.
+- **Dice Tray** — Roll one to five dice. Click a die to hold it for the next roll.
+- **Moon Dial** — Shows the moon's phase and the approximate date of the next full moon, worked out on your Mac. Slide to look up to 15 days ahead or back. The picture is drawn as seen from the northern hemisphere.
 - **Photo Frame** — Right-click to add photos, pause or resume the slideshow, center a photo or remove it. Hover for navigation and drag a photo to adjust its crop.
 - **Weather and News** — Choose a city for the Open-Meteo forecast. Switch news feeds or enter a custom HTTPS RSS feed. Click a headline to open the story.
 - **Camera and capture** — Selfie Camera starts off and saves photos to Downloads. Quick Capture saves screenshots under `Pictures/Desktop Modules` and adds them to Tray.

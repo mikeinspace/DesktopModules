@@ -336,6 +336,11 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case paintChips = "Paint Chips"
     case rubberStamps = "Rubber Stamps"
     case kitchenTimer = "Kitchen Timer"
+    case golf = "Pocket Golf"
+    case minefield = "Minefield"
+    case beatBox = "Beat Box"
+    case diceTray = "Dice Tray"
+    case moonDial = "Moon Dial"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -426,6 +431,9 @@ final class IslandModuleState: ObservableObject {
     let life = LifeSession()
     let blocks = BlockSession()
     let sweets = SweetSession()
+    let golf = GolfSession()
+    let mines = MineSession()
+    let dice = DiceSession()
     @Published var expanded = false
     @Published fileprivate var expandedContentSize: CGSize = .zero
     @Published fileprivate var notch = false
@@ -1486,6 +1494,11 @@ private struct IslandModuleView: View {
         case .paintChips: PaintChipsCard(wide: state.wide.contains(.paintChips), interaction: interactionChanged)
         case .rubberStamps: RubberStampsCard(interaction: interactionChanged)
         case .kitchenTimer: KitchenTimerCard(now: state.now, interaction: interactionChanged)
+        case .golf: PocketGolfCard(session: state.golf, interaction: interactionChanged)
+        case .minefield: MinefieldCard(session: state.mines, wide: state.wide.contains(.minefield))
+        case .beatBox: BeatBoxCard(interaction: interactionChanged)
+        case .diceTray: DiceTrayCard(session: state.dice)
+        case .moonDial: MoonDialCard(now: state.now, interaction: interactionChanged)
         case .life:
             LifeCard(session: state.life, wide: state.wide.contains(.life))
         case .wordClues:
