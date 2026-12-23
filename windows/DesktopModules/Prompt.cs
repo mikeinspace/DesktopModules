@@ -90,6 +90,86 @@ internal static class Prompt
         return window.ShowDialog() == true ? text.Text : null;
     }
 
+    /// <summary>Returns the layout to use in place of a damaged one, or null to quit.</summary>
+    internal static List<Module>? RecoverLayout(IReadOnlyList<LayoutRecovery> backups, List<Module> starter)
+    {
+        List<Module>? choice = null;
+        RecoveryWindow(backups, starter, modules => choice = modules).ShowDialog();
+        return choice;
+    }
+
+    private static Window RecoveryWindow(IReadOnlyList<LayoutRecovery> backups, List<Module> starter, Action<List<Module>> choose)
+    {
+        var window = Window("Desktop Modules", null);
+        window.ShowInTaskbar = true;
+        var stack = new StackPanel { Margin = new Thickness(18), Width = 400 };
+        stack.Children.Add(new TextBlock { Text = "Your saved layout is damaged", FontSize = 16, FontWeight = FontWeights.SemiBold });
+        stack.Children.Add(new TextBlock
+        {
+            Text = (backups.Count > 0 ? "Choose a daily backup to restore, or start with a new layout."
+                : "No daily backup could be read. You can start with a new layout.") +
+                " Your files aren’t affected, and a copy of the damaged layout is kept.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 10)
+        });
+        var list = new ListBox { MaxHeight = 210 };
+        System.Windows.Automation.AutomationProperties.SetName(list, "Daily backups");
+        foreach (LayoutRecovery backup in backups)
+        {
+            string count = backup.Modules.Count == 1 ? "1 module" : $"{backup.Modules.Count} modules";
+            list.Items.Add(new ListBoxItem { Content = $"{backup.Saved:f} · {count}", Tag = backup, Padding = new Thickness(6, 5, 6, 5) });
+        }
+        void Finish(List<Module> modules)
+        {
+            choose(modules);
+            window.Close();
+        }
+        void Restore()
+        {
+            if (list.SelectedItem is ListBoxItem { Tag: LayoutRecovery backup }) Finish(backup.Modules);
+        }
+        if (backups.Count > 0)
+        {
+            list.SelectedIndex = 0;
+            list.MouseDoubleClick += (_, _) => Restore();
+            stack.Children.Add(list);
+        }
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 14, 0, 0) };
+        Button Add(string text, Action? action)
+        {
+            var button = new Button { Content = text, IsCancel = action is null, Padding = new Thickness(12, 5, 12, 5),
+                Margin = new Thickness(8, 0, 0, 0) };
+            if (action is not null) button.Click += (_, _) => action();
+            row.Children.Add(button);
+            return button;
+        }
+        Add("Quit", null);
+        var fresh = Add("Start New Layout", () => Finish(starter));
+        (backups.Count > 0 ? Add("Restore Backup", Restore) : fresh).IsDefault = true;
+        stack.Children.Add(row);
+        window.Content = stack;
+        return window;
+    }
+
+    internal static void TestRecovery()
+    {
+        List<Module> starter = [new Module()], saved = [new Module(), new Module()];
+        foreach (int count in new[] { 0, 7 })
+        {
+            List<Module>? chosen = null;
+            var backups = Enumerable.Range(0, count).Select(day => new LayoutRecovery(DateTime.Today.AddDays(-day), saved)).ToArray();
+            var window = RecoveryWindow(backups, starter, modules => chosen = modules);
+            var content = (StackPanel)window.Content;
+            content.Measure(new Size(436, 600));
+            content.Arrange(new Rect(content.DesiredSize));
+            var buttons = content.Children.OfType<StackPanel>().Single().Children.OfType<Button>().ToArray();
+            if (buttons.Length != (count > 0 ? 3 : 2) || content.Children.OfType<ListBox>().Any() != count > 0)
+                throw new InvalidOperationException("Layout recovery window check failed.");
+            buttons.Single(button => button.IsDefault).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if (chosen != (count > 0 ? saved : starter)) throw new InvalidOperationException("Layout recovery choice check failed.");
+        }
+    }
+
     internal static void Appearance(Module module, Window owner, Action change)
     {
         var window = Window($"{module.Name} Appearance", owner);

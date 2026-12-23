@@ -136,6 +136,37 @@ try
     LayoutStore.Write(file, backup);
     var decoded = System.Text.Json.JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(file))!;
     Module imported = decoded.Restore(fixture, newDesktop).Single();
+    string recovery = Path.Combine(fixture, "Recovery");
+    Check(LayoutRecovery.Find(recovery, fixture, newDesktop).Count == 0);
+    LayoutStore.Write(Path.Combine(recovery, "Layout-Monday.json"), backup);
+    LayoutStore.Write(Path.Combine(recovery, "Layout-Tuesday.json"), new LayoutBackup(1, "Windows", fixture, desktop, [layout, new Module()]));
+    File.SetLastWriteTime(Path.Combine(recovery, "Layout-Monday.json"), DateTime.Now.AddDays(-1));
+    // Text, a raw layout, another app's file, a Mac backup and one without its folders all get the app's own message.
+    string[] unusable = ["", "hello", "null", "[]", "{}", """{"Version":1,"Platform":"macOS","Modules":[]}""",
+        """{"Version":1,"Platform":"Windows","Modules":[]}""", """{"Version":"one"}"""];
+    foreach (string text in unusable)
+    {
+        string wrong = Path.Combine(recovery, "Layout-Friday.json");
+        File.WriteAllText(wrong, text);
+        try { LayoutBackup.Read(wrong).Restore(fixture, desktop); Check(false); }
+        catch (InvalidDataException error) { Check(error.Message == "Choose a valid Desktop Modules backup exported on Windows."); }
+        Check(LayoutRecovery.Find(recovery, fixture, newDesktop).Select(found => found.Modules.Count).SequenceEqual([2, 1]));
+    }
+    string damaged = Path.Combine(fixture, "damaged", "layout.json");
+    var damagedStore = new LayoutStore(damaged);
+    Check(damagedStore.Load() is null);
+    Directory.CreateDirectory(Path.GetDirectoryName(damaged)!);
+    foreach (string text in new[] { "", "[{\"Name\":", "null", "[null]", """[{"Shortcuts":null}]""", """[{"Width":0}]""" })
+    {
+        File.WriteAllText(damaged, text);
+        try { damagedStore.Load(); Check(false); }
+        catch (InvalidDataException) { }
+        damagedStore.ReplaceDamaged(LayoutRecovery.Find(recovery, fixture, newDesktop)[0].Modules);
+        Check(damagedStore.Load()!.Count == 2);
+        string[] kept = Directory.GetFiles(Path.GetDirectoryName(damaged)!, "Damaged layout *.json");
+        Check(File.ReadAllText(kept.Single()) == text);
+        File.Delete(kept[0]);
+    }
     Check(imported.PositionLocked && imported.Folder == Path.Combine(newDesktop, "Projects"));
     Check(imported.Notes[0].Runs[1].Path == Path.Combine(newDesktop, "One.txt"));
     Check(imported.IconPositions.ContainsKey(Path.Combine(newDesktop, "One.txt")));

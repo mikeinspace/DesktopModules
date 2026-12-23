@@ -200,7 +200,7 @@ struct IslandSettings: View {
             set: { updater.updater.automaticallyChecksForUpdates = $0 }))
         Button("Check for Updates…") { updater.checkForUpdates(nil) }
         #else
-        Text("Local build • Automatic updates require a signed release feed.").foregroundStyle(.secondary)
+        Text("Previews can check for updates daily. Turn this on or off in the menu bar menu.").foregroundStyle(.secondary)
         #endif
     }
 

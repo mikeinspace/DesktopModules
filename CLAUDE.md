@@ -80,7 +80,9 @@ Paths below are relative to `macOS/Sources/`.
 - `CardShelf.cs` and `CardDrag.cs` implement reusable panel cards and native drag/drop. `DesktopModules.Core/ModuleCards.cs` defines the six supported card IDs and normalization/add/reorder rules. The core library also holds `FileMoves.cs`, `FolderSearch.cs`, `ModuleItems.cs`, `ModuleStacks.cs`, `Layout.cs`, `Life.cs`, `PreviewUpdates.cs` (testable, UI-independent logic).
 - `PreviewUpdateChecker.cs` coordinates periodic/manual checks and the browser release offer. The core parser validates the architecture-specific installer.
 - Version in `windows/DesktopModules/DesktopModules.csproj`. Installer definition: `windows/Installer.iss` (Inno Setup, per-user installation in LocalAppData, no admin elevation required).
-- `windows/DesktopModules/Prompt.cs` provides the file search, text entry, module appearance and color picker dialogs.
+- `windows/DesktopModules/Prompt.cs` provides the file search, text entry, damaged-layout recovery, module appearance and color picker dialogs.
+- `windows/DesktopModules/SignInStartup.cs` turns **Open at Sign-In** on or off through the current user's Run key. `Installer.iss` removes that value on uninstall.
+- `windows/DesktopModules.Core/LayoutRecovery.cs` lists the readable daily backups when `LayoutStore.Load` finds a damaged layout. A copy of the damaged file is always kept.
 - `windows/DesktopModules/ModuleScroll.xaml` defines the shared scroll bar styles and the view-switch button template.
 - `windows/DesktopModules.Tests/Program.cs` runs the core library checks against a temporary folder.
 
@@ -161,7 +163,6 @@ The GitHub issue list was empty for open issues when reviewed. Do not interpret 
 
 | Status | Item / next action |
 | --- | --- |
-| **Verified documentation drift (open)** | README says expanded width is user-adjustable and the two-column width picker is available. Current code deliberately uses Medium expanded width (`IslandModuleState.expandedWidth`) and `CardOptions.showWidthControl = false`; old saved spans are preserved. Align documentation to source or restore controls only when explicitly requested. |
 | **Needs hardware verification** | 0.20.32 notch sizing/black detached pill passes geometry and CI checks and real-view simulated previews; no physical notched MacBook validation was recorded. Verify safe-area measurement, colors around the housing, alternate scaling, native system Island models and all display transitions before declaring hardware support flawless. |
 | **Feature gap, not a crash** | Windows preview is not full macOS parity. Windows has six panel cards (World Clock, Calculator, Notepad, Battery, System Monitor, Game of Life), supported drag sources, and Home/Tray/Tools; Mac has 38 available dashboard cards, richer notes/themes, additional pages and Mac-specific services. Windows does not implement fixed hardware notch behavior. Prioritize shared core behavior and native Windows equivalents over copying Mac-specific APIs. |
 | **Intentional pause** | Word Clues, Package Tracker and Habit Tracker exist in Mac code but are excluded from `IslandDashboardModule.available`. Preserve hidden/paused preferences and saved ordering; don't silently re-enable or advertise them. |
@@ -210,6 +211,5 @@ Windows signing/automatic installation remains future work requiring a trusted W
 ## 6. Suggested next work
 
 1. Verify the revised notch on physical MacBook hardware and capture actual, privacy-safe screenshots; refine only if measured behavior differs from the reference.
-2. Correct stale README width/span guidance; retain the intentional fixed expanded layout unless the owner reopens size controls.
-3. Expand Windows card/module feature parity gradually using the existing core model and native APIs; preserve file safety and tested layout migrations.
-4. When signing certificates are available, add the signed distribution/update pipeline and upgrade/rollback tests. Until then, keep safe download prompts and current manual installation.
+2. Expand Windows card/module feature parity gradually using the existing core model and native APIs; preserve file safety and tested layout migrations.
+3. When signing certificates are available, add the signed distribution/update pipeline and upgrade/rollback tests. Until then, keep safe download prompts and current manual installation.

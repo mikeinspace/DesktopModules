@@ -60,7 +60,7 @@ Choose **New Card Module** from the menu bar and select a card, or choose **Empt
 - **Group projects.** Choose **Tab Symbol…** or **Choose Tab Image…** to identify a tab. Use **Collapse All Tabs** to keep the group compact as you switch tabs.
 - **Switch workspaces.** Save a layout in **Workspaces**, then choose **Assign Workspace to App…**. Activating that app recalls the saved layout. The same menu lets you unlink it.
 - **Find recent files.** Choose **Quick Filter → Opened This Week** or **Sort By → Last Opened**. These use filesystem access dates in the current folder or collection. File previews and other apps can change those dates.
-- **Use a background image.** Choose **Appearance… → Background style → Image** and click one of the eight images, or **Choose Image…** for your own (in the next macOS release).
+- **Use a background image.** Choose **Appearance… → Background style → Image** and click one of the eight images, or **Choose Image…** for your own.
 - **Preview a palette.** Choose **Appearance… → Theme → Browse Gallery…** and hover over a swatch. Click to apply it. In **Settings → Modules**, turn on sync to apply shared Island palettes to all panels. This replaces individual panel themes whenever the Island theme changes.
 - **Recover a layout.** Choose **Restore Daily Backup…** to select a local snapshot. The app keeps up to seven rotating snapshots. Back up the original files separately.
 
@@ -76,7 +76,7 @@ Choose **Add Dynamic Island** from the menu bar. Hover to expand it, click to pi
 
 ![Pine Island showing a song in progress, a seven-day Toronto forecast and charge levels for a MacBook, keyboard and mouse](docs/screenshots/macos-island.png)
 
-- **Arrange cards.** Drag a card by its grip. Use the chevron to swap it or choose **Hide this card**. Open **Settings → Cards** to restore cards, give a card two columns or change its theme. At least one card stays visible.
+- **Arrange cards.** Drag a card by its grip. Use the chevron to swap it or choose **Hide this card**. Open **Settings → Cards** to restore cards or change a card’s theme. At least one card stays visible.
 - **Choose the size.** Under **Settings → Island**, set **Collapsed width** to Small, Medium or Large. The expanded Island always uses Medium width. Choose one to three rows. Swipe across Home or click the page dots to see more cards.
 - **Position the Island.** Under **Dynamic Island Settings → Display Mode**, choose **Automatic** to adapt to your display. Choose **Island** to float the dashboard or **Notch** to attach it to the top edge. On a MacBook with a fixed camera housing (macOS 0.20.32 or later), Notch mode wraps the chosen theme around the camera, while Island mode rests as a separate black pill beneath it and expands into your chosen theme.
 - **Set the theme.** Open **Settings → Appearance → Island theme**. Choose **macOS** to follow light and dark mode, **macOS Dark** to stay dark, or a palette such as Pine, shown above. You can give the Island and each desktop panel different themes.
@@ -160,6 +160,8 @@ Tools sends a city to Open-Meteo only when you click **Check weather**. Reminder
 Clipboard history starts off. **Start history** retains up to 20 text entries in memory and can capture sensitive information. Choose **Stop and clear** or close the Island to erase the list.
 
 Resize a panel from any corner. Turn on **Global Search Shortcut** in the notification-area menu to search your modules from any app with **Ctrl+Alt+F**. **Restore Daily Backup…** opens the saved layout snapshots.
+
+In Windows previews after 0.12.1, choose **Open at Sign-In** from the notification-area menu to open Desktop Modules when you sign in. If your saved layout is ever damaged, the app lists your daily backups when it opens so you can restore one or start a new layout.
 
 Use **Island At Rest** to show the clock, calendar or battery level. On a desktop without a battery, the battery display shows power status. A running timer or a file drop temporarily takes over the compact display.
 
