@@ -1311,7 +1311,9 @@ private final class DropArea: NSView {
 
     /// A running game takes its keys unless the file list or a text field has focus.
     private func handleCardEvent(_ event: NSEvent) -> Bool {
-        guard renderedCards?.contains(.blockfall) == true, cardSession.blocks.running else { return false }
+        let blocks = renderedCards?.contains(.blockfall) == true && cardSession.blocks.running
+        let bay = renderedCards?.contains(.glimmerBay) == true && cardSession.bay.mode == .playing
+        guard blocks || bay else { return false }
         let filesFocused = panel.firstResponder === table || panel.firstResponder === grid
         if event.type == .leftMouseDown {
             // Clicking back on the cards returns the keys to the game.
@@ -1322,7 +1324,8 @@ private final class DropArea: NSView {
         }
         guard event.type == .keyDown, !filesFocused, !(panel.firstResponder is NSTextView),
               event.modifierFlags.isDisjoint(with: [.control, .command, .option]) else { return false }
-        return cardSession.blocks.handle(event.keyCode, repeating: event.isARepeat)
+        if blocks, cardSession.blocks.handle(event.keyCode, repeating: event.isARepeat) { return true }
+        return bay && cardSession.bay.handle(event.keyCode, repeating: event.isARepeat)
     }
 
     // AppKit can order a hosting window out without removing its SwiftUI
@@ -1468,7 +1471,7 @@ private final class DropArea: NSView {
         precondition(press(124) && blocks.board.x == x + 1 && !press(124, .command))
         cardSession.calculator.press("7")
         for card in [ModuleCard.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
-                     .golf, .minefield, .beatBox, .diceTray, .moonDial] {
+                     .golf, .minefield, .beatBox, .diceTray, .moonDial, .honeyRoad, .glimmerBay, .stackReader] {
             updateCardSidebar { $0.insert(card) }
         }
         updateCardContents(open: true, visible: true)
@@ -1478,10 +1481,16 @@ private final class DropArea: NSView {
         cardSession.mines.click(17)
         let mines = cardSession.mines.board
         let dice = cardSession.dice.dice
+        let mile = cardSession.trail.trail.mile
         cardSession.life.step()
         cardSession.life.playing = true
         let life = cardSession.life.board
+        blocks.pause()
+        precondition(!press(124))
+        cardSession.bay.start()
+        precondition(press(124) && !press(124, .command))
         suspendCards()
+        precondition(cardSession.bay.mode == .paused)
         precondition(!blocks.running && !cardSession.life.playing && !press(124))
         updateCardContents(open: true, visible: true)
         precondition(blocks.started && blocks.board.x == x + 1)
@@ -1489,6 +1498,7 @@ private final class DropArea: NSView {
         precondition(cardSession.calculator.display == "7")
         precondition(cardSession.sweets.board == sweets && cardSession.sweets.selected == 3)
         precondition(cardSession.mines.board == mines && !mines.open.isEmpty && cardSession.dice.dice == dice)
+        precondition(cardSession.trail.trail.mile == mile && cardSession.bay.mode == .paused)
         precondition(!SoundMixer.shared.playing && RadioTuner.shared.current == nil && !BeatBox.shared.playing && !KitchenTimer.shared.running)
     }
 

@@ -81,6 +81,7 @@ extension IslandDashboardModule {
         case .photos, .sahur, .life, .blockfall, .rarePepe, .mempool, .selfieCamera: true
         case .sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer: true
         case .golf, .minefield, .beatBox, .diceTray, .moonDial: true
+        case .honeyRoad, .glimmerBay, .stackReader: true
         default: false
         }
     }

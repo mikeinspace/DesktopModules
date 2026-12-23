@@ -6,12 +6,15 @@ These notes describe each version at the time it shipped. Settings and available
 
 ## Next macOS version
 
-- Five new cards for the Island and desktop modules. Existing layouts keep their cards, and earlier versions skip the new ones.
+- Eight new cards for the Island and desktop modules. Existing layouts keep their cards, and earlier versions skip the new ones.
 - **Pocket Golf** is nine holes of putting. Drag back from the ball and let go. Walls bounce the ball and sand slows it. The best round is saved, but an unfinished one lasts only until the app quits. At double width, a scorecard appears beside the green.
 - **Minefield** is classic mine clearing on a small grid. The first dig always opens a clear patch. Right-click to flag a mine, or turn on **Flag**.
 - **Beat Box** is an eight-step drum machine with a kick, snare, hat and clap, all made on the Mac. The pattern and tempo are saved. It keeps playing when the Island closes, and starting it stops Sound Mixer and Pocket Radio.
 - **Dice Tray** rolls one to five dice. Click a die to hold it.
 - **Moon Dial** shows the moon's phase and the approximate date of the next full moon. Slide to look up to 15 days ahead or back. It needs no network connection.
+- **The Honey Road** is an original journey game. Bring five beehives over the mountains before the first frost, with different events on each trip.
+- **Glimmer Bay** is an original shooter in a harbor at night. Send up flares before the glims carry off the lamps. It works with the pointer or the keyboard. A speaker button turns the sounds of both games off.
+- **Stack Reader** opens HyperCard 2 stacks. It draws their pages, follows simple links between cards, shows scripts and searches text in a larger window. It runs no other scripts or add-ons, and it can't open HyperCard 1 or password-protected stacks. It has been tested only with the sample stack made for this app.
 - The menu bar item that stops card music is now **Stop Mixer, Radio and Beat Box**.
 - Cards in sidebars and card modules have the Island's grip. Drag a card to reorder it, with a bar showing where it will land, or drop it on another module to copy it there.
 - A card on its own in a card module keeps its proportions and grows or shrinks with the module, instead of stretching.

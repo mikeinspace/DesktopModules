@@ -131,10 +131,13 @@ final class ModuleCardSession: ObservableObject {
     let golf = GolfSession()
     let mines = MineSession()
     let dice = DiceSession()
+    let trail = TrailSession()
+    let bay = BaySession()
     @Published var calculator = IslandCalculator()
 
     func pause() {
         blocks.pause()
+        bay.pause()
         if life.playing { life.playing = false }
     }
 }
@@ -431,7 +434,8 @@ struct ModuleCardsView: View {
     }
 
     private static let roomy: Set<ModuleCard> = [.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
-                                                .golf, .minefield, .beatBox, .diceTray, .moonDial]
+                                                .golf, .minefield, .beatBox, .diceTray, .moonDial,
+                                                .honeyRoad, .glimmerBay, .stackReader]
 
     private func playbackView(atRest: Bool) -> some View {
         IslandPlaybackView(playback: readings.playback, interactionChanged: { _ in }, sourceOpened: {},
@@ -590,6 +594,13 @@ private struct SidebarCardContent: View {
             case .beatBox: BeatBoxCard()
             case .diceTray: DiceTrayCard(session: session.dice)
             case .moonDial: MoonDialCard(now: now)
+            case .honeyRoad: HoneyRoadCard(session: session.trail)
+            case .glimmerBay:
+                GlimmerBayCard(session: session.bay, keepOpen: {
+                    activate()
+                    focusGame()
+                })
+            case .stackReader: StackReaderCard()
             case .wordClues: IslandWordCluesCard(day: IslandWordPuzzle.day(for: now), activateEditor: activate)
             }
         }

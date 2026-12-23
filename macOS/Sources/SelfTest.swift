@@ -1271,6 +1271,9 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     try checkDeskCards(preferences)
     checkGames(preferences)
     checkBeatBox(preferences)
+    checkRetroGames(preferences)
+    checkStackActions()
+    try checkStackReader(preferences, in: folder)
     let cards=IslandDashboardModule.available
     preferences.set(cards.map(\.rawValue), forKey: IslandDashboardModule.preference)
     preferences.set(["Habit Tracker"], forKey: "HiddenCards")
@@ -1342,7 +1345,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==35 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==38 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -1787,4 +1790,212 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(beat.pattern == 0 && beat.tempo == 160)
     let saved = BeatBox(defaults: preferences)
     precondition(saved.pattern == 0 && saved.tempo == 160)
+}
+
+@MainActor private func checkRetroGames(_ preferences: UserDefaults) {
+    // Both spellings of a drawing give the same outline.
+    precondition(Path(drawing: "M10 10h20v10H10z").boundingRect == CGRect(x: 10, y: 10, width: 20, height: 10))
+    precondition(Path(drawing: "M-1.5.5l3-1 1 2").boundingRect == CGRect(x: -1.5, y: -0.5, width: 4, height: 2))
+    let tune = GameSound.Tune(notes: [440, 660])
+    let samples = GameSound.samples(tune)
+    precondition(samples.count == Int(0.53 * 22_050) && samples.contains { $0 > 2_000 } && abs(Int(samples.last ?? 9_999)) < 200)
+    precondition(GameSound.wave(samples).count == 44 + samples.count * 2)
+
+    // Every event can be met, and both answers move the trip along.
+    precondition(TrailEvent.all.map(\.mile) == TrailEvent.all.map(\.mile).sorted() && TrailEvent.all.allSatisfy { (1..<Trail.length).contains($0.mile) })
+    for event in TrailEvent.all {
+        for choice in [event.first, event.second] {
+            var trail = Trail(events: [event])
+            while trail.event == nil { trail.travel(.walk) }
+            precondition(trail.mile == event.mile && trail.line == event.text)
+            let day = trail.day
+            trail.travel(.walk)
+            precondition(trail.mile == event.mile)
+            precondition(trail.choose(choice) && trail.event == nil && trail.line == choice.result && trail.day == day + choice.days)
+        }
+    }
+    // Careful travelers always make it, whichever events come up. Nothing ever goes below zero.
+    var source = SteadySource(state: 11)
+    var arrivals = 0
+    for trip in 0..<400 {
+        var trail = Trail(using: &source)
+        var turns = 0
+        while trail.outcome == .traveling {
+            turns += 1
+            precondition(turns < 60)
+            if let event = trail.event {
+                let wise = trip < 200 ? event.mile == 25 && trail.goods.honey > 1 || event.mile == 38 || event.mile == 63 && trail.goods.honey > 0
+                    : Bool.random(using: &source)
+                if !trail.choose(wise ? event.first : event.second) { trail.choose(event.second) }
+            } else if trip < 200 {
+                if trail.goods.honey < 2, trail.goods.oats > 6, trail.day < 9 { trail.feedBees() } else { trail.travel(.walk) }
+            } else {
+                switch Int.random(in: 0..<3, using: &source) {
+                case 0: trail.feedBees()
+                case 1: trail.travel(.walk)
+                default: trail.travel(.hurry)
+                }
+            }
+            precondition(trail.goods.oats >= 0 && trail.goods.honey >= 0 && trail.goods.blankets >= 0 && trail.goods.hives >= 0)
+            precondition(trail.mile <= Trail.length)
+        }
+        if trail.outcome == .arrived { arrivals += 1 }
+        precondition(trip >= 200 || trail.outcome == .arrived)
+    }
+    precondition(arrivals < 400)
+    var heard: [GameSound.Tune] = []
+    let journey = TrailSession(defaults: preferences, trail: Trail(events: []), play: { heard.append($0) })
+    journey.animated = false
+    while journey.trail.outcome == .traveling { journey.travel(.walk) }
+    precondition(journey.trail.outcome == .arrived && journey.best == 5 && journey.shown == 100 && heard.count == journey.trail.day)
+    journey.restart()
+    precondition(journey.trail.mile == 0 && TrailSession(defaults: preferences, play: { _ in }).best == 5)
+
+    // Left alone, the glims take every lamp. A keeper who aims clears waves of all three shapes.
+    for keeper in [false, true] {
+        var bay = Bay()
+        var dark = false
+        var steps = 0
+        while !dark, steps < 60 * 120 {
+            steps += 1
+            let wanted = bay.glims.first { $0.mood != .drifting } ?? bay.glims.first
+            dark = bay.advance(toward: keeper ? (wanted?.at.x ?? 206) - 11 : 40, firing: keeper, using: &source).contains(.dark)
+            precondition(Bay.reach.contains(bay.boat) && bay.shots.count <= Bay.flares && bay.lit.count == Bay.lamps.count)
+            precondition(bay.glims.allSatisfy { (-60...472).contains($0.at.x) && (-27...140).contains($0.at.y) })
+        }
+        precondition(keeper ? bay.wave > 3 && bay.score > 300 : dark && bay.score == 0 && !bay.lit.contains(true))
+    }
+    let harbour = BaySession(defaults: preferences, play: { _ in })
+    precondition(!harbour.handle(49, repeating: false) && harbour.mode == .ready)
+    harbour.start()
+    precondition(harbour.handle(124, repeating: false) && harbour.handle(49, repeating: false) && !harbour.handle(0, repeating: false))
+    harbour.advance(1)
+    precondition(harbour.bay.shots.count == 1 && harbour.bay.boat > 176)
+    harbour.advance(10)
+    precondition(harbour.bay.shots.count == 1)
+    precondition(harbour.handle(35, repeating: false) && harbour.mode == .paused)
+    let frozen = harbour.bay.time
+    harbour.advance(10)
+    precondition(harbour.bay.time == frozen)
+    harbour.start()
+    precondition(harbour.bay.time == frozen && harbour.mode == .playing)
+    harbour.pause()
+}
+
+private func checkStackActions() {
+    func action(_ line: String) -> StackAction { StackAction(script: "on mouseUp\n  \(line)\nend mouseUp") }
+    precondition(action("go to next card") == .offset(1) && action("go prev") == .offset(-1) && action("GO TO LAST CARD") == .last)
+    precondition(action("go to card \"Grey Heron\" -- the bird") == .named("Grey Heron") && action("go card id 4021") == .id(4021))
+    precondition(action("go to first card") == .position(0) && action("go to card 7") == .position(6) && action("go back") == .back)
+    precondition(action("go next card with visual effect dissolve") == .offset(1))
+    precondition(action("go to stack \"Addresses\"") == .otherStack && action("go home") == .otherStack && action("go \"Addresses\"") == .otherStack)
+    precondition(action("go to card theNumber") == .unsupported && action("put 3 into it") == .unsupported)
+    precondition(action("visual effect wipe left\n  go to next card") == .offset(1) && action("beep") == .none)
+    // A script that does more than move is left alone, wherever the extra step comes.
+    precondition(action("go to next card\n  add 1 to field \"Count\"") == .unsupported)
+    precondition(action("if the shiftKey is down then beep\n  go to next card") == .unsupported)
+    precondition(StackAction(script: "") == .none && StackAction(script: "on mouseEnter\n  go next\nend mouseEnter") == .none)
+}
+
+@MainActor private func checkStackReader(_ preferences: UserDefaults, in folder: URL) throws {
+    // Each packing instruction, on a picture 32 pixels wide.
+    func rows(_ bytes: [UInt8], _ count: Int) -> [[UInt8]] {
+        let flat = StackFile.unpack(bytes, rowBytes: 4, rows: count)
+        return (0..<count).map { Array(flat[($0 * 4)..<($0 * 4 + 4)]) }
+    }
+    precondition(rows([0x80, 1, 2, 3, 4, 0x82, 0x81, 0x87], 4) == [[1, 2, 3, 4], [255, 255, 255, 255], [0, 0, 0, 0], [1, 2, 3, 4]])
+    precondition(rows([0x84, 0x83, 7, 0x85, 0x86], 4) == [[0xaa, 0xaa, 0xaa, 0xaa], [7, 7, 7, 7], [7, 7, 7, 7], [7, 7, 7, 7]])
+    precondition(rows([0x21, 9, 8, 0x10, 5], 1) == [[0, 9, 8, 5]] && rows([0x10, 6, 0xe1, 0x82], 2) == [[6, 0, 0, 0], [255, 255, 255, 255]])
+    precondition(rows([0xa3, 0x82, 0x81], 4) == [[255, 255, 255, 255], [255, 255, 255, 255], [255, 255, 255, 255], [0, 0, 0, 0]])
+    precondition(rows([0x8f, 0x13, 0xff, 0x10, 0x80], 1) == [[0, 0, 0, 0xff]])
+    precondition(rows([0x8f, 0x10, 0x81, 0x03], 1) == [[0x81, 0x81, 0x81, 0x81]])
+    precondition(rows([0x82, 0x8a, 0x10, 0x0f, 0x03], 2) == [[255, 255, 255, 255], [0xf0, 255, 255, 255]])
+    precondition(StackFile.unpack([0xc1, 1, 2, 3, 4, 5, 6, 7, 8], rowBytes: 8, rows: 1) == [1, 2, 3, 4, 5, 6, 7, 8])
+    precondition(rows([0x80, 1], 2) == [[0, 0, 0, 0], [0, 0, 0, 0]])
+
+    func failure(_ data: Data) -> StackFile.Failure? {
+        do { _ = try StackFile(data: data) } catch { return error as? StackFile.Failure }
+        return nil
+    }
+    precondition(failure(Data()) == .notAStack && failure(Data("A plain note".utf8)) == .notAStack)
+    guard Bundle.main.bundleURL.pathExtension == "app" else { return }
+    guard let sample = StackReader.sample else { preconditionFailure("The sample stack is missing.") }
+    let data = try Data(contentsOf: sample)
+    let stack = try StackFile(contentsOf: sample)
+    precondition(stack.width == 512 && stack.height == 342 && stack.cards.map(\.name) == ["Cover", "Contents", "Newt", "Heron", "Skater"])
+    precondition(stack.backgrounds.count == 3 && stack.fonts == [2: "New York", 3: "Geneva"] && !stack.hidesScripts && !stack.script.isEmpty)
+    let newt = stack.cards[2]
+    precondition(stack.searchable(newt).contains("Hides under the\nflat stone") && newt.parts.isEmpty)
+    let art = stack.picture(newt.picture)
+    precondition(art?.pixels.count == 512 * 342 && art?.pixels[0] == 0 && art?.pixels[72 * 512 + 24] == 2 && art?.pixels.contains(1) == true)
+
+    // Old, locked and cut-off files are refused or read as far as they go, and never crash the app.
+    func edited(_ at: Int, _ bytes: [UInt8]) -> Data {
+        var copy = data
+        copy.replaceSubrange(at..<(at + bytes.count), with: bytes)
+        return copy
+    }
+    precondition(failure(edited(16, [0, 0, 0, 8])) == .tooOld && failure(edited(76, [0x30, 0])) == .locked)
+    let quiet = try StackFile(data: edited(76, [0x14, 0]))
+    precondition(quiet.hidesScripts)
+    precondition(failure(data.prefix(2_800)) == .damaged)
+    let short = try StackFile(data: data.prefix(3_500))
+    precondition(short.cards.count == 2)
+    var source = SteadySource(state: 5)
+    for _ in 0..<150 {
+        var broken = data
+        for _ in 0..<12 { broken[Int.random(in: 2_048..<4_400, using: &source)] = UInt8.random(in: 0...255, using: &source) }
+        broken[Int.random(in: 4_400..<data.count, using: &source)] = UInt8.random(in: 0...255, using: &source)
+        guard let stack = try? StackFile(data: broken) else { continue }
+        for card in stack.cards {
+            _ = stack.searchable(card)
+            _ = stack.picture(card.picture)
+        }
+    }
+
+    // A MacBinary copy keeps the icons that a plain copy loses.
+    func big(_ value: Int, _ width: Int) -> [UInt8] { (0..<width).reversed().map { UInt8(value >> ($0 * 8) & 0xff) } }
+    let image = [UInt8](repeating: 0x81, count: 128)
+    var fork: [UInt8] = big(256, 4) + big(388, 4) + big(132, 4) + big(50, 4) + [UInt8](repeating: 0, count: 240)
+    fork += big(128, 4) + image + [UInt8](repeating: 0, count: 24) + big(28, 2) + big(50, 2)
+    fork += big(0, 2) + Array("ICON".utf8) + big(0, 2) + big(10, 2) + big(1007, 2) + big(0xffff, 2) + big(0, 4) + big(0, 4)
+    var wrapped = [UInt8](repeating: 0, count: 128)
+    wrapped.replaceSubrange(83..<91, with: big(data.count, 4) + big(fork.count, 4))
+    wrapped += [UInt8](data) + [UInt8](repeating: 0, count: (128 - data.count % 128) % 128) + fork
+    let binary = try StackFile(data: Data(wrapped))
+    precondition(binary.cards.count == 5 && binary.icon(1007) == image && binary.icon(1) == nil && stack.icon(1007) == nil)
+
+    // Turn pages the way the card does.
+    let reader = StackReader(defaults: preferences)
+    reader.show(stack, title: "Pond Notes", path: "")
+    precondition(reader.count == 5 && reader.index == 0 && reader.page?.size == CGSize(width: 512, height: 342))
+    func press(_ name: String) {
+        guard let spot = reader.page?.spots.first(where: { $0.name == name }) else { preconditionFailure("No \(name) button") }
+        reader.press(spot)
+    }
+    press("Open")
+    precondition(reader.index == 1 && reader.page?.spots.map(\.name) == ["Smooth newt", "Grey heron", "Pond skater"])
+    press("Grey heron")
+    precondition(reader.index == 3 && reader.scripts.contains("go to card \"Contents\""))
+    reader.follow(.back)
+    precondition(reader.index == 1)
+    press("Pond skater")
+    press("Splash")
+    precondition(reader.index == 4 && reader.note == "This button’s script can’t run here.")
+    press("Contents")
+    precondition(reader.index == 1 && reader.note.isEmpty)
+    reader.find("FLAT stone")
+    precondition(reader.index == 2)
+    reader.find("flat stone")
+    precondition(reader.index == 2 && reader.note.hasPrefix("Only this card"))
+    reader.find("otter")
+    precondition(reader.index == 2 && reader.note.hasPrefix("No card"))
+    reader.step(-3)
+    precondition(reader.index == 4)
+    reader.step(1)
+    precondition(reader.index == 0)
+    let copy = folder.appendingPathComponent("Copied stack")
+    try data.write(to: copy)
+    reader.show(try StackFile(contentsOf: copy), title: "Copied stack", path: copy.path, card: 4004)
+    precondition(reader.index == 3 && reader.recents == [copy.path] && StackReader(defaults: preferences).recents == [copy.path])
 }

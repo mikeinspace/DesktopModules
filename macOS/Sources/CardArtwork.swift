@@ -34,6 +34,9 @@ enum CardArtwork {
         case .beatBox: color(0xf4efe6)
         case .diceTray: color(0xffe9cf)
         case .moonDial: color(0xe9e4d2)
+        case .honeyRoad: color(0xffe3b8)
+        case .glimmerBay: color(0xd3ecff)
+        case .stackReader: color(0x1d2f2b)
         default: nil
         }
     }
@@ -169,6 +172,9 @@ enum CardArtwork {
         case .beatBox: color(0x2a2826)
         case .diceTray: color(0x4b2a18)
         case .moonDial: color(0x141a33)
+        case .honeyRoad: color(0x43204a)
+        case .glimmerBay: color(0x0b2145)
+        case .stackReader: color(0xc3d2ca)
         default: fallback
         }
     }

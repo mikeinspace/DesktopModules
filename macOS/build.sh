@@ -59,7 +59,7 @@ fi
 ditto Resources/RarePepe "$contents/Resources/RarePepe"
 ditto Resources/Stems "$contents/Resources/Stems"
 ditto Resources/Backgrounds "$contents/Resources/Backgrounds"
-cp Resources/PlaybackCassette.png Resources/Leather.png Resources/VerdeAlpi.png Resources/Walnut.png Resources/IslandWeatherCloud.png Resources/Sahur.png Resources/Sahur.wav Resources/SahurNight.wav Resources/KitchenTimer.wav Resources/DesktopPixel-Regular.ttf Resources/DesktopPixel-Bold.ttf "$contents/Resources/"
+cp Resources/PlaybackCassette.png Resources/Leather.png Resources/VerdeAlpi.png Resources/Walnut.png Resources/IslandWeatherCloud.png Resources/Sahur.png Resources/Sahur.wav Resources/SahurNight.wav Resources/KitchenTimer.wav Resources/PondNotes.stack Resources/DesktopPixel-Regular.ttf Resources/DesktopPixel-Bold.ttf "$contents/Resources/"
 "$contents/MacOS/DesktopModules" --self-test
 xcrun swift -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$module_cache" DrawIcon.swift "$build/icon.png"
 for points in 16 32 128 256 512; do

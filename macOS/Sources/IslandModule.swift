@@ -341,6 +341,9 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case beatBox = "Beat Box"
     case diceTray = "Dice Tray"
     case moonDial = "Moon Dial"
+    case honeyRoad = "The Honey Road"
+    case glimmerBay = "Glimmer Bay"
+    case stackReader = "Stack Reader"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -434,6 +437,8 @@ final class IslandModuleState: ObservableObject {
     let golf = GolfSession()
     let mines = MineSession()
     let dice = DiceSession()
+    let trail = TrailSession()
+    let bay = BaySession()
     @Published var expanded = false
     @Published fileprivate var expandedContentSize: CGSize = .zero
     @Published fileprivate var notch = false
@@ -1499,6 +1504,9 @@ private struct IslandModuleView: View {
         case .beatBox: BeatBoxCard(interaction: interactionChanged)
         case .diceTray: DiceTrayCard(session: state.dice)
         case .moonDial: MoonDialCard(now: state.now, interaction: interactionChanged)
+        case .honeyRoad: HoneyRoadCard(session: state.trail)
+        case .glimmerBay: GlimmerBayCard(session: state.bay, keepOpen: keepOpen)
+        case .stackReader: StackReaderCard(interaction: interactionChanged)
         case .life:
             LifeCard(session: state.life, wide: state.wide.contains(.life))
         case .wordClues:
@@ -1916,6 +1924,8 @@ final class IslandModuleController: NSObject {
             guard flags.isEmpty, state.page == .status else { return false }
             if state.dashboardModules.contains(.blockfall),
                state.blocks.handle(event.keyCode, repeating: event.isARepeat) { return true }
+            if state.dashboardModules.contains(.glimmerBay),
+               state.bay.handle(event.keyCode, repeating: event.isARepeat) { return true }
             if [123,124].contains(event.keyCode), state.dashboardGroupCount > 1 {
                 return swipe(positiveDelta: event.keyCode == 123, overFooter: false)
             }
@@ -1924,7 +1934,7 @@ final class IslandModuleController: NSObject {
             }
             return false
         }
-        NotificationCenter.default.addObserver(self, selector: #selector(pauseBlocks),
+        NotificationCenter.default.addObserver(self, selector: #selector(pauseGames),
             name: NSWindow.didResignKeyNotification, object: panel)
         NotificationCenter.default.addObserver(self, selector: #selector(menuBegan(_:)),
             name: NSMenu.didBeginTrackingNotification, object: nil)
@@ -1944,7 +1954,10 @@ final class IslandModuleController: NSObject {
         clock = timer
     }
 
-    @objc private func pauseBlocks() { state.blocks.pause() }
+    @objc private func pauseGames() {
+        state.blocks.pause()
+        state.bay.pause()
+    }
 
     private func presentPanel() {
         placePanel()
@@ -1956,7 +1969,7 @@ final class IslandModuleController: NSObject {
 
     func setVisible(_ visible: Bool) {
         state.presented = visible
-        if !visible { state.life.playing = false; state.blocks.pause() }
+        if !visible { state.life.playing = false; pauseGames() }
         if visible {
             guard !panel.isVisible else { return }
             playback.refresh()
@@ -1988,7 +2001,7 @@ final class IslandModuleController: NSObject {
     func close() {
         state.presented = false
         state.life.playing = false
-        state.blocks.pause()
+        pauseGames()
         selfie.turnOff()
         hoverTask?.cancel()
         dropTask?.cancel()
@@ -2071,7 +2084,7 @@ final class IslandModuleController: NSObject {
     private func collapse(fromHover: Bool = false) {
         closingOnHover = fromHover
         trackingMenus.removeAll()
-        state.blocks.pause()
+        pauseGames()
         selfie.turnOff()
         hoverTask?.cancel()
         state.pinned = false
@@ -2095,7 +2108,7 @@ final class IslandModuleController: NSObject {
     private func jump(_ index: Int) {
         guard index != state.dashboardGroup, (0..<state.dashboardGroupCount).contains(index) else { return }
         state.swipeForward = index > state.dashboardGroup
-        state.blocks.pause()
+        pauseGames()
         state.dashboardGroup = index
         updateBattery()
         if !state.dashboardModules.contains(.selfieCamera) { selfie.turnOff() }
@@ -2226,7 +2239,7 @@ final class IslandModuleController: NSObject {
     private func showPage(_ page: IslandPage, pin: Bool = true, swipeForward: Bool? = nil) {
         if let app = NSWorkspace.shared.frontmostApplication, app != NSRunningApplication.current { destination = app }
         else if !state.expanded { destination = nil }
-        if state.page != page { selfie.turnOff(); state.blocks.pause() }
+        if state.page != page { selfie.turnOff(); pauseGames() }
         hoverTask?.cancel()
         if pin { state.pinned = true }
         state.swipeForward = swipeForward
@@ -2385,7 +2398,7 @@ final class IslandModuleController: NSObject {
         let wasFinished = state.finished
         state.tick()
         if state.finished && !wasFinished { NSSound.beep() }
-        if !panel.isOnActiveSpace { LiveMeter.shared.setActive(false); state.blocks.pause() }
+        if !panel.isOnActiveSpace { LiveMeter.shared.setActive(false); pauseGames() }
         if panel.isVisible && panel.isOnActiveSpace {
             playback.pollOutput(at: state.now)
             if playback.track?.playing == true || state.now.timeIntervalSince(lastPlayerPoll) >= 3 {
