@@ -13,6 +13,8 @@ These notes describe each version at the time it shipped. Settings and available
 - **Dice Tray** rolls one to five dice. Click a die to hold it.
 - **Moon Dial** shows the moon's phase and the approximate date of the next full moon. Slide to look up to 15 days ahead or back. It needs no network connection.
 - The menu bar item that stops card music is now **Stop Mixer, Radio and Beat Box**.
+- Cards in sidebars and card modules have the Island's grip. Drag a card to reorder it, with a bar showing where it will land, or drop it on another module to copy it there.
+- A card on its own in a card module keeps its proportions and grows or shrinks with the module, instead of stretching.
 
 ## macOS 0.20.37
 

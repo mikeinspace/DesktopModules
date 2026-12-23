@@ -1191,21 +1191,39 @@ private final class DropArea: NSView {
         cardDropHighlight.isHidden = true
         surface.addSubview(cardDropHighlight, positioned: .above, relativeTo: nil)
         surface.registerForDraggedTypes([ModuleCard.pasteboardType])
-        surface.cardDropAllowed = { [weak self] location in
-            guard let self else { return false }
-            return cardDropRect.contains(surface.convert(location, from: nil))
+        surface.cardDragged = { [weak self] card, point, reordering in
+            guard let self, let drop = cardDrop(card, at: point, reordering: reordering) else { return false }
+            cardDropHighlight.isMarker = drop.marker != nil
+            cardDropHighlight.frame = drop.marker ?? cardDropRect
+            cardDropHighlight.needsDisplay = true
+            cardDropHighlight.isHidden = false
+            if !cardsView.isHidden { cardsView.scrollForDrag(at: cardsView.convert(point, from: nil)) }
+            return true
         }
-        surface.cardDropHighlight = { [weak self] show in
-            guard let self else { return }
-            if show {
-                cardDropHighlight.frame = cardDropRect
-                cardDropHighlight.needsDisplay = true
-            }
-            cardDropHighlight.isHidden = !show
+        surface.cardDragEnded = { [weak self] in self?.cardDropHighlight.isHidden = true }
+        surface.cardDropped = { [weak self] card, point, reordering in
+            guard let self, let drop = cardDrop(card, at: point, reordering: reordering) else { return false }
+            updateCardSidebar(open: true) { $0.insert(card, at: drop.index) }
+            return true
         }
-        surface.cardDropped = { [weak self] card in
-            self?.updateCardSidebar(open: true) { $0.insert(card) }
+    }
+
+    /// Where a card dropped at a point in the window would go. Without cards on show it joins the end.
+    /// Returns nil where a drop would change nothing.
+    private func cardDrop(_ card: ModuleCard, at point: NSPoint, reordering: Bool) -> (index: Int?, marker: CGRect?)? {
+        guard cardDropRect.contains(surface.convert(point, from: nil)) else { return nil }
+        guard !cardsView.isHidden,
+              let gap = CardDropGap(at: cardsView.convert(point, from: nil), among: cardsView.visibleSlots) else {
+            return reordering ? nil : (nil, nil)
         }
+        if reordering, let current = module.cardSidebar?.cards.firstIndex(of: card),
+           gap.index == current || gap.index == current + 1 { return nil }
+        // Keep the whole marker in view beside a card that touches the edge.
+        var marker = gap.marker
+        let area = cardsView.bounds
+        marker.origin.x = min(max(marker.minX, area.minX), max(area.minX, area.maxX - marker.width))
+        marker.origin.y = min(max(marker.minY, area.minY), max(area.minY, area.maxY - marker.height))
+        return (gap.index, surface.convert(marker.intersection(area), from: cardsView))
     }
 
     private var cardDropRect: CGRect {
@@ -1342,9 +1360,10 @@ private final class DropArea: NSView {
                          cardDropRect.contains(CGPoint(x: cardDropRect.midX, y: cardDropRect.midY)))
         }
         let originalCards = module.cardSidebar?.cards ?? []
-        surface.cardDropped?(.worldClock)
-        surface.cardDropped?(.worldClock)
+        updateCardSidebar { $0.insert(.worldClock) }
+        updateCardSidebar { $0.insert(.worldClock) }
         precondition(module.cardSidebar?.cards == originalCards + [.worldClock])
+        checkCardDrops()
         precondition(!receiveDrop([URL(fileURLWithPath: "/tmp/card-panel-test")], folderTarget: nil))
         updateCardContents(open: true, visible: true)
         precondition(renderedCards == module.cardSidebar?.cards)
@@ -1353,6 +1372,53 @@ private final class DropArea: NSView {
         checkBandSpacing()
         suspendCards()
         precondition(cardsView.isHidden && renderedCards == nil)
+    }
+
+    /// Drops cards on the real card layout, in one column and side by side.
+    private func checkCardDrops() {
+        let original = module.cardSidebar, size = panel.frame.size
+        func lay(_ width: CGFloat) {
+            panel.setFrame(CGRect(origin: panel.frame.origin, size: CGSize(width: width, height: 560)), display: false)
+            updateScratchpadLayout(for: panel.frame.size)
+            updateCardContents(open: true, visible: true)
+            surface.layoutSubtreeIfNeeded()
+            // SwiftUI places its cards on the next pass of the run loop.
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            surface.layoutSubtreeIfNeeded()
+        }
+        func point(_ index: Int, _ x: CGFloat, _ y: CGFloat) -> NSPoint {
+            guard let frame = cardsView.visibleSlots.first(where: { $0.index == index })?.frame else {
+                preconditionFailure("Card \(index) has no frame")
+            }
+            return cardsView.convert(CGPoint(x: frame.minX + frame.width * x, y: frame.minY + frame.height * y), to: nil)
+        }
+        let start: [ModuleCard] = [.calculator, .worldClock, .life]
+        for width in [CGFloat(244), CGFloat(520)] {
+            let across = width > 400
+            updateCardSidebar { $0.cards = start }
+            lay(width)
+            precondition(cardsView.visibleSlots.count == 3)
+            // A card dropped beside itself stays put and shows no marker.
+            precondition(surface.cardDragged?(.calculator, point(0, 0.5, 0.5), true) == false)
+            let afterSecond = point(1, across ? 0.9 : 0.5, across ? 0.5 : 0.9)
+            precondition(surface.cardDragged?(.calculator, afterSecond, true) == true)
+            precondition(!cardDropHighlight.isHidden && cardDropHighlight.isMarker)
+            precondition(surface.bounds.contains(cardDropHighlight.frame))
+            precondition(across == (cardDropHighlight.frame.height > cardDropHighlight.frame.width))
+            surface.cardDragEnded?()
+            precondition(cardDropHighlight.isHidden && module.cardSidebar?.cards == start)
+            precondition(surface.cardDropped?(.calculator, afterSecond, true) == true)
+            precondition(module.cardSidebar?.cards == [.worldClock, .calculator, .life])
+            lay(width)
+            // A copy from elsewhere lands where it is dropped.
+            precondition(surface.cardDropped?(.weather, point(0, 0.1, 0.1), false) == true)
+            precondition(module.cardSidebar?.cards == [.weather, .worldClock, .calculator, .life])
+        }
+        module.cardSidebar = original
+        panel.setFrame(CGRect(origin: panel.frame.origin, size: size), display: false)
+        updateScratchpadLayout(for: size)
+        updateCardContents(open: true, visible: true)
+        surface.layoutSubtreeIfNeeded()
     }
 
     /// Changes the theme as the appearance editor does, and expects the cards to follow.
@@ -1393,7 +1459,7 @@ private final class DropArea: NSView {
         blocks.play(wide: false)
         precondition(!press(124)) // No Blockfall card in this panel yet.
         blocks.pause()
-        surface.cardDropped?(.blockfall)
+        updateCardSidebar { $0.insert(.blockfall) }
         updateCardContents(open: true, visible: true)
         precondition(!press(124))
         blocks.play(wide: false)
@@ -1403,7 +1469,7 @@ private final class DropArea: NSView {
         cardSession.calculator.press("7")
         for card in [ModuleCard.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
                      .golf, .minefield, .beatBox, .diceTray, .moonDial] {
-            surface.cardDropped?(card)
+            updateCardSidebar { $0.insert(card) }
         }
         updateCardContents(open: true, visible: true)
         surface.layoutSubtreeIfNeeded()
