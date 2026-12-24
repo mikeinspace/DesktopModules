@@ -144,7 +144,7 @@ func runSelfTest() throws {
             precondition(island.accent == Color(nsColor: palette.accent))
         }
     }
-    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures, .aqua] {
+    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .goldLeaf, .crushedVelvet, .damascusSteel, .abalone, .petriDish, .riso, .departures, .aqua] {
         var background = ModuleBackground()
         background.applyTheme(palette)
         let restored = try JSONDecoder().decode(ModuleBackground.self, from: JSONEncoder().encode(background))
@@ -164,6 +164,25 @@ func runSelfTest() throws {
         let pair = [luminance(first), luminance(second)].sorted()
         return (pair[1] + 0.05) / (pair[0] + 0.05)
     }
+    // Bundled materials share one size, so their grain keeps one scale.
+    let materials = ModuleTheme.materials.map(\.theme)
+    precondition(materials.map(\.rawValue) == ["Walnut", "Verde Alpi", "Leather", "Gold Leaf", "Crushed Velvet", "Damascus Steel"])
+    for palette in materials {
+        precondition(palette.usesSlabTexture && palette.craft == nil && !palette.drawsTitleStrip)
+        precondition(palette.headerTexture?.representations.first.map { $0.pixelsWide == 2172 && $0.pixelsHigh == 724 } == true)
+        precondition(palette.headerTexture?.size == CGSize(width: 2172, height: 724))
+        precondition(IslandTheme(rawValue: palette.rawValue)?.hasBusyMaterial == palette.hasBusyMaterial)
+    }
+    for palette in materials.filter(\.hasBusyMaterial) {
+        let paper = ModuleBackground.Color(hex: palette.scratchpadColors.paper).appKitColor
+        precondition(contrast(palette.scratchpadAccent, paper) >= 4.5)
+        precondition(contrast(ModuleBackground.Color(hex: palette.scratchpadColors.text).appKitColor, paper) >= 7)
+        for stop in [palette.color] + palette.gradientStops {
+            precondition(contrast(palette.accent, stop.appKitColor) >= 4.5 && contrast(palette.textColor!, stop.appKitColor) >= 7)
+        }
+    }
+    precondition(ModuleTheme.leather.cardShade == 0.30 && ModuleTheme.damascusSteel.cardShade > ModuleTheme.crushedVelvet.cardShade)
+    precondition(IslandTheme.goldLeaf.scheme(system: .dark) == .light && !IslandTheme.leather.hasBusyMaterial && !IslandTheme.riso.hasBusyMaterial)
     let crafted: [ModuleTheme] = [.riso, .departures, .aqua, .classic, .workbench, .pocket]
     precondition(ModuleTheme.allCases.filter { $0.craft != nil } == crafted)
     for palette in crafted {

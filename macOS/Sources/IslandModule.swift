@@ -14,6 +14,9 @@ enum IslandTheme: String, CaseIterable {
     case walnut = "Walnut"
     case verdeAlpi = "Verde Alpi"
     case leather = "Leather"
+    case goldLeaf = "Gold Leaf"
+    case crushedVelvet = "Crushed Velvet"
+    case damascusSteel = "Damascus Steel"
     case abalone = "Abalone"
     case petriDish = "Petri Dish"
     case honey = "Honey"
@@ -30,14 +33,15 @@ enum IslandTheme: String, CaseIterable {
 
     var isMac: Bool { self == .macOS || self == .macOSDark }
     var usesPanelStyle: Bool {
-        isMac || self == .pine || self == .wisteria || self == .merlot || self == .honey || [.walnut, .verdeAlpi, .leather, .abalone, .petriDish].contains(self) || craft != nil
+        isMac || self == .pine || self == .wisteria || self == .merlot || self == .honey || [.walnut, .verdeAlpi, .leather, .abalone, .petriDish].contains(self) || hasBusyMaterial || craft != nil
     }
+    var hasBusyMaterial: Bool { ModuleTheme(rawValue: rawValue)?.hasBusyMaterial == true }
 
     func scheme(system: ColorScheme) -> ColorScheme {
         if let craft { return craft.isLight ? .light : .dark }
         return switch self {
         case .macOS: system
-        case .wisteria, .honey, .petriDish: .light
+        case .wisteria, .honey, .petriDish, .goldLeaf: .light
         default: .dark
         }
     }
@@ -47,7 +51,7 @@ enum IslandTheme: String, CaseIterable {
     var accent: Color? {
         switch self {
         case .standard: nil
-        case .vaporwave, .deepOcean, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures, .aqua, .classic, .workbench, .pocket, .macOS, .macOSDark:
+        case .vaporwave, .deepOcean, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .goldLeaf, .crushedVelvet, .damascusSteel, .abalone, .petriDish, .riso, .departures, .aqua, .classic, .workbench, .pocket, .macOS, .macOSDark:
             ModuleTheme(rawValue: rawValue).map { Color(nsColor: $0.accent) }
         case .custom: StudioColor.read("StudioAccent",fallback:0x65ffe1)
         }
@@ -1199,14 +1203,22 @@ private struct IslandModuleView: View {
     private var playbackRadius: CGFloat { headerCraft(.playback)?.cardRadius ?? IslandDashboardModule.cardRadius }
 
     /// Lines up with the cards on Home, or sits just inside the sheet when there is one.
-    private var pageInset: CGFloat { state.dashboardHorizontalInset + (theme.craft == nil ? 0 : 8) }
+    private var pageInset: CGFloat { state.dashboardHorizontalInset + (theme.craft != nil || theme.hasBusyMaterial ? 8 : 0) }
 
-    /// Riso and Departures have a busy material, so pages without cards get a card of their own.
+    /// Some materials are too busy for text, so pages without cards get a card of their own.
     @ViewBuilder private var pageSheet: some View {
         if let craft = theme.craft {
             let radius: CGFloat = cardRadius(craft)
             RoundedRectangle(cornerRadius: radius).fill(craft.card)
                 .overlay { CraftCardEdge(craft: craft, radius: radius) }
+                .padding(.horizontal, state.dashboardHorizontalInset)
+                .padding(.vertical, IslandDashboardModule.dashboardInset / 2)
+        } else if theme.hasBusyMaterial {
+            let dark: Bool = theme.scheme(system: systemScheme) == .dark
+            let shape = RoundedRectangle(cornerRadius: IslandDashboardModule.cardRadius, style: .continuous)
+            MaterialVeil(theme: theme, dark: dark)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(.white.opacity(dark ? 0.20 : 0.68)) }
                 .padding(.horizontal, state.dashboardHorizontalInset)
                 .padding(.vertical, IslandDashboardModule.dashboardInset / 2)
         }

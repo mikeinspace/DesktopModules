@@ -4,6 +4,14 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.44
+
+- Three new premium themes for modules and the Island: **Gold Leaf**, hand-laid squares of leaf with dark text and a clay-red accent; **Crushed Velvet**, deep crimson with a champagne accent; and **Damascus Steel**, folded grey bands with a tempered-blue accent.
+- Like Walnut, Verde Alpi and Leather, their materials keep one scale when a module or the Island changes size.
+- Cards on Crushed Velvet and Damascus Steel darken the pattern more than on Leather, and in all three themes the Tray, Clipboard, Camera and Focus pages sit on a plain sheet, so small text stays readable.
+
+These themes are on the Mac only. A layout that uses one doesn't open in older versions of the app.
+
 ## macOS 0.20.43 and Windows 0.12.3
 
 macOS:

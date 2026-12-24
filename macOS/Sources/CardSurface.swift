@@ -99,9 +99,21 @@ struct CardSurfaceFill: View {
             if let custom = surface.custom, !custom.isMac, custom != surface.theme {
                 IslandSurface(theme: custom, notch: false)
             }
+            MaterialVeil(theme: surface.cardTheme, dark: dark)
+        }
+    }
+}
+
+/// The translucent layer between a theme's background and a card's content.
+struct MaterialVeil: View {
+    let theme: IslandTheme
+    let dark: Bool
+
+    var body: some View {
+        ZStack {
             // Quiet the grain of a dark material so small text stays readable.
-            if dark, ModuleTheme(rawValue: surface.cardTheme.rawValue)?.usesSlabTexture == true {
-                Color.black.opacity(0.30)
+            if dark, let material = ModuleTheme(rawValue: theme.rawValue), material.usesSlabTexture {
+                Color.black.opacity(material.cardShade)
             }
             Color.white.opacity(dark ? 0.11 : 0.55)
         }

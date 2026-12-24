@@ -31,7 +31,25 @@ enum PremiumTextureGrid {
 }
 
 extension ModuleTheme {
-    var usesSlabTexture: Bool { self == .walnut || self == .verdeAlpi || self == .leather || craft != nil }
+    /// Themes drawn from a bundled picture of a material, and the picture's name.
+    static let materials: [(theme: ModuleTheme, resource: String)] = [
+        (.walnut, "Walnut"), (.verdeAlpi, "VerdeAlpi"), (.leather, "Leather"),
+        (.goldLeaf, "GoldLeaf"), (.crushedVelvet, "CrushedVelvet"), (.damascusSteel, "DamascusSteel")
+    ]
+
+    var usesSlabTexture: Bool { Self.materials.contains { $0.theme == self } || craft != nil }
+
+    /// Materials with a strong pattern, where the Island's pages without cards get a sheet to sit on.
+    var hasBusyMaterial: Bool { self == .goldLeaf || self == .crushedVelvet || self == .damascusSteel }
+
+    /// How far a dark material is quieted behind a card so small text stays readable.
+    var cardShade: Double {
+        switch self {
+        case .crushedVelvet: 0.42
+        case .damascusSteel: 0.55
+        default: 0.30
+        }
+    }
 
     var headerTexture: NSImage? { Self.textures[self] }
 
@@ -69,7 +87,7 @@ extension ModuleTheme {
             }
         }
         var textures: [ModuleTheme: NSImage] = [.abalone:shell,.petriDish:agar]
-        for (theme, resource) in [(ModuleTheme.walnut, "Walnut"), (.verdeAlpi, "VerdeAlpi"), (.leather, "Leather")] {
+        for (theme, resource) in materials {
             if let url = Bundle.main.url(forResource: resource, withExtension: "png") {
                 textures[theme] = NSImage(contentsOf: url)
             }

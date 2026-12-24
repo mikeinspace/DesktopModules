@@ -135,6 +135,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
     case walnut = "Walnut"
     case verdeAlpi = "Verde Alpi"
     case leather = "Leather"
+    case goldLeaf = "Gold Leaf"
+    case crushedVelvet = "Crushed Velvet"
+    case damascusSteel = "Damascus Steel"
     case abalone = "Abalone"
     case petriDish = "Petri Dish"
     case honey = "Honey"
@@ -169,6 +172,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .workbench: 0xffffff
         case .pocket: ThemeCraft.lcdDark
         case .walnut: 0xffefd5
+        case .goldLeaf: 0x2a1a0c
+        case .crushedVelvet: 0xfff1ee
+        case .damascusSteel: 0xf1f5f8
         case .vaporwave: 0xc0ff60
         default: nil
         }
@@ -193,6 +199,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .walnut: 0xd9af69
         case .verdeAlpi: 0xb7dec6
         case .leather: 0xe3ad81
+        case .goldLeaf: 0x7a2216
+        case .crushedVelvet: 0xf0c98a
+        case .damascusSteel: 0x8fcaf7
         case .abalone: 0xff8778
         case .petriDish: 0x972248
         case .honey: 0x895006
@@ -219,6 +228,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .walnut: (0xf6e6cb,0xe9d3ad,0x3c291b)
         case .verdeAlpi: (0xc4d7c6,0xb0c9b6,0x193328)
         case .leather: (0xe8d6bd,0xdcc4a7,0x382719)
+        case .goldLeaf: (0xfffaee, 0xf1e4c4, 0x3a2412)
+        case .crushedVelvet: (0xf8e8e4, 0xecd1cd, 0x3d1018)
+        case .damascusSteel: (0xe6eaee, 0xd0d7dd, 0x1f262d)
         case .abalone: (0x193d42,0x275356,0xeefdfa)
         case .petriDish: (0xf8ebbd,0xe9d79a,0x332c15)
         case .honey: (0xfff7da, 0xfce9b0, 0x493719)
@@ -233,9 +245,23 @@ enum ModuleTheme: String, CaseIterable, Codable {
         }
     }
 
+    /// Checkboxes and links on the theme's paper. Panels darker than their paper need a deeper accent there.
+    var scratchpadAccent: NSColor {
+        let hex: UInt32? = switch self {
+        case .leather: scratchpadColors.text
+        case .verdeAlpi: 0x325e47
+        case .walnut: 0x815d29
+        case .deepOcean: 0x126270
+        case .crushedVelvet: 0x9b2136
+        case .damascusSteel: 0x2b6a9e
+        default: nil
+        }
+        return hex.map { ModuleBackground.Color(hex: $0).appKitColor } ?? accent
+    }
+
     var style: ModuleBackground.Style {
         switch self {
-        case .vaporwave, .deepOcean, .terracotta, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .abalone, .petriDish, .riso, .departures, .aqua: .diagonalGradient
+        case .vaporwave, .deepOcean, .terracotta, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .goldLeaf, .crushedVelvet, .damascusSteel, .abalone, .petriDish, .riso, .departures, .aqua: .diagonalGradient
         case .matcha: .pinstripes
         case .macOS, .macOSDark, .classic, .workbench, .pocket: .solid
         }
@@ -253,6 +279,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .walnut: .init(hex: 0x271b16)
         case .verdeAlpi: .init(hex: 0x0a2118)
         case .leather: .init(hex: 0x241a16)
+        case .goldLeaf: .init(hex: 0xf5edda)
+        case .crushedVelvet: .init(hex: 0x260910)
+        case .damascusSteel: .init(hex: 0x191c20)
         case .abalone: .init(hex: 0x103033)
         case .petriDish: .init(hex: 0xffedbb)
         case .honey: .init(hex: 0xffedbc)
@@ -278,6 +307,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .walnut: [.init(hex: 0x412c21)]
         case .verdeAlpi: [.init(hex: 0x1b392d)]
         case .leather: [.init(hex: 0x3a2a22)]
+        case .goldLeaf: [.init(hex: 0xdccba3)]
+        case .crushedVelvet: [.init(hex: 0x48131e)]
+        case .damascusSteel: [.init(hex: 0x343b43)]
         case .abalone: [.init(hex: 0x235456)]
         case .petriDish: [.init(hex: 0xe4ce95)]
         case .honey: [.init(hex: 0xeac373)]
@@ -299,7 +331,11 @@ enum ModuleTheme: String, CaseIterable, Codable {
         NSImage(size: CGSize(width: 25, height: 15), flipped: false) { bounds in
             NSBezierPath(roundedRect: bounds, xRadius: 3, yRadius: 3).addClip()
             let base = color.appKitColor
-            if self == .macOS {
+            if hasBusyMaterial, let headerTexture {
+                // The panel color alone would not suggest gold, velvet or steel.
+                headerTexture.draw(in: bounds, from: CGRect(x: 0, y: 0, width: bounds.width * 8, height: bounds.height * 8),
+                                   operation: .copy, fraction: 1)
+            } else if self == .macOS {
                 base.setFill()
                 bounds.fill()
                 NSColor.darkGray.setFill()
