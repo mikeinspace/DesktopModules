@@ -25,5 +25,9 @@ Source: "..\dist\{#Runtime}\*"; DestDir: "{app}"; Flags: ignoreversion recursesu
 [Icons]
 Name: "{userprograms}\Desktop Modules"; Filename: "{app}\DesktopModules.exe"
 
+[Registry]
+; The app adds this value when Open at Sign-In is on. Setup only removes it on uninstall.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Desktop Modules"; Flags: dontcreatekey uninsdeletevalue
+
 [Run]
 Filename: "{app}\DesktopModules.exe"; Description: "Launch Desktop Modules"; Flags: nowait postinstall skipifsilent

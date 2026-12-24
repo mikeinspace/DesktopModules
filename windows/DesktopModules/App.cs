@@ -25,6 +25,7 @@ internal sealed class App : Application
     private static string ThemeFile => Path.Combine(Settings, "themes.json");
     private readonly PreviewUpdateChecker _updates = new(Path.Combine(Settings, "updates.json"));
     private readonly LayoutStore _store = new(Path.Combine(Settings, "layout.json"));
+    private readonly SignInStartup _signIn = new();
     private readonly FileMoves _moves = new(WindowsShell.Identity);
     private readonly Dictionary<Guid, ModuleWindow> _windows = [];
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -53,6 +54,8 @@ internal sealed class App : Application
             {
                 var testApp = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 IslandWindow.TestTools();
+                SignInStartup.Test();
+                Prompt.TestRecovery();
                 var model = new Module { Name = "Preview", NotesOpen = true, Width = 660, Height = 340 };
                 foreach (string name in new[] { "Honey", "Pine" })
                 {
@@ -102,18 +105,32 @@ internal sealed class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        LayoutRecovery? recovery = null;
         try
         {
-            _modules = _store.Load() ??
-                [new Module { Name = "Projects", LinkOnFirstDrop = true }, new Module { Name = "Reference", Top = 310, Color = "#F4D1BB", LinkOnFirstDrop = true }];
+            try { _modules = _store.Load() ?? StarterLayout(); }
+            catch (InvalidDataException)
+            {
+                var backups = LayoutRecovery.Find(Path.Combine(Settings, "Recovery"), Home, Desktop);
+                recovery = Prompt.RecoverLayout(backups, StarterLayout());
+                if (recovery is null)
+                {
+                    Shutdown();
+                    return;
+                }
+                _store.ReplaceDamaged(recovery.Modules);
+                _modules = recovery.Modules;
+            }
             _canSave = true;
         }
-        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show($"Desktop Modules couldn’t read its saved layout.\n\n{error.Message}", "Desktop Modules");
+            MessageBox.Show($"Desktop Modules couldn’t open its saved layout.\n\n{error.Message}", "Desktop Modules");
             Shutdown(1);
             return;
         }
+        if (recovery is not null)
+            TryAction(() => recovery.FillIn(ThemeFile, IslandFile), "Couldn’t restore the Island and saved themes");
         // The backup includes the themes and the Island, so read them first.
         TryAction(() =>
         {
@@ -125,7 +142,8 @@ internal sealed class App : Application
             if (File.Exists(IslandFile))
                 _islandSettings = (JsonSerializer.Deserialize<IslandSettings>(File.ReadAllText(IslandFile)) ?? new()).Normalize();
         }, "Couldn’t restore the Island");
-        if (File.Exists(Path.Combine(Settings,"layout.json")))
+        // Skip the launch that recovers, so the replacement doesn't take the place of a backup that might still be needed.
+        if (recovery is null && File.Exists(Path.Combine(Settings,"layout.json")))
             TryAction(() =>
             {
                 string slot = Path.Combine(Settings,"Recovery",$"Layout-{DateTime.Today.DayOfWeek}.json");
@@ -149,6 +167,19 @@ internal sealed class App : Application
         }, "Couldn’t restore the Island");
         _refresh.Start();
         _updates.Start();
+    }
+
+    private static List<Module> StarterLayout() =>
+        [new Module { Name = "Projects", LinkOnFirstDrop = true }, new Module { Name = "Reference", Top = 310, Color = "#F4D1BB", LinkOnFirstDrop = true }];
+
+    private void ToggleSignIn()
+    {
+        bool enable = !_signIn.Enabled;
+        _signIn.Set(enable);
+        if (enable && _signIn.Blocked && MessageBox.Show(
+                "Windows is set to keep Desktop Modules from opening at sign-in. Open Startup settings to turn it on?",
+                "Desktop Modules", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            WindowsShell.Open("ms-settings:startupapps");
     }
 
     private void CreateTray()
@@ -220,6 +251,9 @@ internal sealed class App : Application
         menu.Items.Add(rest);
         menu.Items.Add(new Forms.ToolStripSeparator());
         var undo = menu.Items.Add("Undo Last File Move", null, async (_, _) => await UndoMoves());
+        var signIn = new Forms.ToolStripMenuItem("Open at Sign-In");
+        signIn.Click += (_, _) => TryAction(ToggleSignIn, "Couldn’t change the sign-in setting");
+        menu.Items.Add(signIn);
         menu.Items.Add("Create Desktop Shortcut", null, (_, _) =>
             TryAction(CreateDesktopShortcut, "Couldn’t create desktop shortcut"));
         menu.Items.Add("Export Layout…", null, (_, _) => TryAction(ExportLayout, "Couldn’t export layout"));
@@ -230,6 +264,7 @@ internal sealed class App : Application
         menu.Opening += (_, _) =>
         {
             searchKey.Checked = _searchHost != null;
+            signIn.Checked = _signIn.Enabled;
             visibility.Text = _visible ? "Hide Modules" : "Show Modules";
             undo.Enabled = !_busy && _moves.CanUndo;
             restore.Enabled = _windows.Count > 0;
@@ -632,8 +667,7 @@ internal sealed class App : Application
         var picker = new Microsoft.Win32.OpenFileDialog { Filter = "Desktop Modules layout (*.json)|*.json" };
         if (recovery) picker.InitialDirectory = Path.Combine(Settings,"Recovery");
         if (picker.ShowDialog() != true) return;
-        var backup = JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(picker.FileName))
-            ?? throw new InvalidDataException("The backup is empty.");
+        LayoutBackup backup = LayoutBackup.Read(picker.FileName);
         List<Module> restored = backup.Restore(Home, Desktop);
         ModuleStacks.Normalize(restored);
         IslandSettings? island = backup.RestoreIsland(Home, Desktop);
@@ -732,7 +766,7 @@ internal sealed class App : Application
     {
         try { action(); }
         catch (OperationCanceledException) { }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException or JsonException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException or JsonException or InvalidDataException)
         {
             if (owner is { IsVisible: true }) MessageBox.Show(owner, error.Message, title);
             else MessageBox.Show(error.Message, title);

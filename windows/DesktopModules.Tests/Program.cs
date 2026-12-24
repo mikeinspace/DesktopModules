@@ -181,6 +181,53 @@ try
     LayoutStore.Write(file, backup);
     var decoded = System.Text.Json.JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(file))!;
     Module imported = decoded.Restore(fixture, newDesktop).Single();
+    string recovery = Path.Combine(fixture, "Recovery");
+    Check(LayoutRecovery.Find(recovery, fixture, newDesktop).Count == 0);
+    LayoutStore.Write(Path.Combine(recovery, "Layout-Monday.json"), backup);
+    LayoutStore.Write(Path.Combine(recovery, "Layout-Tuesday.json"), new LayoutBackup(1, "Windows", fixture, desktop, [layout, new Module()]));
+    File.SetLastWriteTime(Path.Combine(recovery, "Layout-Monday.json"), DateTime.Now.AddDays(-1));
+    // Text, a raw layout, another app's file, a Mac backup and one without its folders all get the app's own message.
+    string[] unusable = ["", "hello", "null", "[]", "{}", """{"Version":1,"Platform":"macOS","Modules":[]}""",
+        """{"Version":1,"Platform":"Windows","Modules":[]}""", """{"Version":"one"}"""];
+    foreach (string text in unusable)
+    {
+        string wrong = Path.Combine(recovery, "Layout-Friday.json");
+        File.WriteAllText(wrong, text);
+        try { LayoutBackup.Read(wrong).Restore(fixture, desktop); Check(false); }
+        catch (InvalidDataException error) { Check(error.Message == "Choose a valid Desktop Modules backup exported on Windows."); }
+        Check(LayoutRecovery.Find(recovery, fixture, newDesktop).Select(found => found.Modules.Count).SequenceEqual([2, 1]));
+    }
+    // A recovery replaces only the theme and Island files that can't be read.
+    string themeFile = Path.Combine(fixture, "fill", "themes.json"), islandFile = Path.Combine(fixture, "fill", "island.json");
+    var fuller = new LayoutRecovery(DateTime.Now, [new Module()], new IslandSettings { Note = "Older note" },
+        [SavedModuleTheme.Capture("Harbor", new Module())]);
+    fuller.FillIn(themeFile, islandFile);
+    Check(File.ReadAllText(themeFile).Contains("Harbor") && File.ReadAllText(islandFile).Contains("Older note"));
+    LayoutStore.Write(islandFile, new IslandSettings { Note = "Newer note" });
+    File.WriteAllText(themeFile, "[{");
+    fuller.FillIn(themeFile, islandFile);
+    Check(File.ReadAllText(themeFile).Contains("Harbor") && File.ReadAllText(islandFile).Contains("Newer note"));
+    new LayoutRecovery(DateTime.Now, [new Module()]).FillIn(themeFile, islandFile);
+    Check(File.ReadAllText(themeFile).Contains("Harbor"));
+    LayoutStore.Write(Path.Combine(recovery, "Layout-Friday.json"), new LayoutBackup(1, "Windows", fixture, desktop, [layout],
+        new IslandSettings { Note = "Kept" }, []));
+    Check(LayoutRecovery.Find(recovery, fixture, newDesktop) is [{ Island.Note: "Kept", Themes.Count: 0 }, ..]);
+    File.Delete(Path.Combine(recovery, "Layout-Friday.json"));
+    string damaged = Path.Combine(fixture, "damaged", "layout.json");
+    var damagedStore = new LayoutStore(damaged);
+    Check(damagedStore.Load() is null);
+    Directory.CreateDirectory(Path.GetDirectoryName(damaged)!);
+    foreach (string text in new[] { "", "[{\"Name\":", "null", "[null]", """[{"Shortcuts":null}]""", """[{"Width":0}]""" })
+    {
+        File.WriteAllText(damaged, text);
+        try { damagedStore.Load(); Check(false); }
+        catch (InvalidDataException) { }
+        damagedStore.ReplaceDamaged(LayoutRecovery.Find(recovery, fixture, newDesktop)[0].Modules);
+        Check(damagedStore.Load()!.Count == 2);
+        string[] kept = Directory.GetFiles(Path.GetDirectoryName(damaged)!, "Damaged layout *.json");
+        Check(File.ReadAllText(kept.Single()) == text);
+        File.Delete(kept[0]);
+    }
     Check(imported.PositionLocked && imported.Folder == Path.Combine(newDesktop, "Projects"));
     Check(imported.Notes[0].Runs[1].Path == Path.Combine(newDesktop, "One.txt"));
     Check(imported.IconPositions.ContainsKey(Path.Combine(newDesktop, "One.txt")));
@@ -191,11 +238,11 @@ try
         new IslandSettings { Theme = "Pine", City = "Toronto", Note = "Call the framer", Enabled = true, Tray = [Path.Combine(desktop, "One.txt")] },
         [preset]);
     LayoutStore.Write(file, fullBackup);
-    var full = System.Text.Json.JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(file))!;
-    var island = full.RestoreIsland(fixture, newDesktop)!;
+    var fullImport = System.Text.Json.JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(file))!;
+    var island = fullImport.RestoreIsland(fixture, newDesktop)!;
     Check(island.Theme == "Pine" && island.City == "Toronto" && island.Note == "Call the framer" && island.Enabled);
-    Check(island.Tray.SequenceEqual([Path.Combine(newDesktop, "One.txt")]) && full.Island!.Tray[0] == Path.Combine(desktop, "One.txt"));
-    Check(full.RestoreThemes()!.Single().Name == "My theme" && full.Restore(fixture, newDesktop).Count == 1);
+    Check(island.Tray.SequenceEqual([Path.Combine(newDesktop, "One.txt")]) && fullImport.Island!.Tray[0] == Path.Combine(desktop, "One.txt"));
+    Check(fullImport.RestoreThemes()!.Single().Name == "My theme" && fullImport.Restore(fixture, newDesktop).Count == 1);
     var appearanceOnly = new Module { NoteWidth = 240, PositionLocked = true };
     preset.ApplyTo(appearanceOnly);
     Check(appearanceOnly.NoteColor == imported.NoteColor && appearanceOnly.BackgroundImage!.SequenceEqual(layout.BackgroundImage));

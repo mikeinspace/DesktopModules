@@ -243,19 +243,30 @@ public sealed record LayoutBackup(int Version, string Platform, string Home, str
         return Path.GetFullPath(path);
     }
 
+    private const string Invalid = "Choose a valid Desktop Modules backup exported on Windows.";
+
+    public static LayoutBackup Read(string file)
+    {
+        try { return JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(file)) ?? throw new InvalidDataException(Invalid); }
+        catch (JsonException error) { throw new InvalidDataException(Invalid, error); }
+    }
+
+    /// <summary>Whether every module has the values a panel needs to open.</summary>
+    internal static bool IsUsable(List<Module>? modules) => modules is not null && !modules.Exists(module =>
+            module is null || string.IsNullOrWhiteSpace(module.Name) || string.IsNullOrWhiteSpace(module.Color) || module.Shortcuts is null ||
+            module.Shortcuts.Contains(null!) || module.FolderOrder is null || module.Notes is null || module.IconPositions is null ||
+            module.Width <= 0 || module.Height <= 0 || !double.IsFinite(module.Top) ||
+            !double.IsFinite(module.Left) || !double.IsFinite(module.Width) || !double.IsFinite(module.Height) ||
+            !double.IsFinite(module.NoteHeight) || !double.IsFinite(module.NoteWidth) ||
+            (module.Stack is not null && !module.Stack.HasValidFrame()) ||
+            module.Notes.Exists(line => line?.Runs is null || line.Runs.Exists(run => run?.Text is null))) &&
+        modules.Select(module => module.Id).Distinct().Count() == modules.Count;
+
     public List<Module> Restore(string home, string desktop)
     {
-        if (Version != 1 || Platform != "Windows" || !Path.IsPathFullyQualified(Home) ||
-            !Path.IsPathFullyQualified(Desktop) || Modules is null || Modules.Exists(module =>
-                module is null || string.IsNullOrWhiteSpace(module.Name) || string.IsNullOrWhiteSpace(module.Color) || module.Shortcuts is null ||
-                module.FolderOrder is null || module.Notes is null || module.IconPositions is null ||
-                module.Width <= 0 || module.Height <= 0 || !double.IsFinite(module.Top) ||
-                !double.IsFinite(module.Left) || !double.IsFinite(module.Width) || !double.IsFinite(module.Height) ||
-                !double.IsFinite(module.NoteHeight) || !double.IsFinite(module.NoteWidth) ||
-                (module.Stack is not null && !module.Stack.HasValidFrame()) ||
-                module.Notes.Exists(line => line?.Runs is null || line.Runs.Exists(run => run?.Text is null))) ||
-            Modules.Select(module => module.Id).Distinct().Count() != Modules.Count)
-            throw new InvalidDataException("Choose a valid Desktop Modules backup exported on Windows.");
+        if (Version != 1 || Platform != "Windows" || Home is null || Desktop is null || !Path.IsPathFullyQualified(Home) ||
+            !Path.IsPathFullyQualified(Desktop) || !IsUsable(Modules))
+            throw new InvalidDataException(Invalid);
 
         string Rebase(string path) => this.Rebase(path, home, desktop);
         var restored = Modules.Select(module => module.Copy()).ToList();
@@ -285,12 +296,25 @@ public sealed class LayoutStore(string file)
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
-    public List<Module>? Load() => File.Exists(file)
-        ? JsonSerializer.Deserialize<List<Module>>(File.ReadAllText(file), Options)
-            ?? throw new InvalidDataException("The saved layout is empty.")
-        : null;
+    public List<Module>? Load()
+    {
+        if (!File.Exists(file)) return null;
+        try
+        {
+            var modules = JsonSerializer.Deserialize<List<Module>>(File.ReadAllText(file), Options);
+            return LayoutBackup.IsUsable(modules) ? modules : throw new InvalidDataException("The saved layout is damaged.");
+        }
+        catch (JsonException error) { throw new InvalidDataException("The saved layout is damaged.", error); }
+    }
 
     public void Save(List<Module> modules) => Write(file, modules);
+
+    /// <summary>Replaces a damaged layout, keeping a copy of it beside the new one.</summary>
+    public void ReplaceDamaged(List<Module> modules)
+    {
+        File.Copy(file, Path.Combine(Path.GetDirectoryName(file)!, $"Damaged layout {Guid.NewGuid()}.json"));
+        Save(modules);
+    }
 
     public static void Write<T>(string file, T value)
     {
