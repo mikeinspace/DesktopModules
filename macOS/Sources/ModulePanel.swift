@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 import ImageIO
@@ -642,10 +643,12 @@ private final class DropArea: NSView {
     private let linkedCount = NSTextField(labelWithString: "")
     private let empty = NSStackView()
     private let setupModeButton = PanelButton()
-    private let moveNotice = NSStackView()
+    private let moveNotice = NoticeSurface()
     private let moveMessage = NSTextField(labelWithString: "")
     private let undoMove = PanelButton()
     private var noticeBatch: UUID?
+    private var noticeNote: UUID?
+    private var removedWatch: AnyCancellable?
     private var noticeTimer: Timer?
     private let scroll = NSScrollView()
     private let listTopInset: CGFloat = 4
@@ -727,6 +730,7 @@ private final class DropArea: NSView {
     var onChange: ((DesktopModule) -> Void)?
     var onRename: (() -> Void)?
     var onDelete: (() -> Void)?
+    var onBringBack: ((UUID) -> Void)?
     var transferMenu: (([URL]) -> NSMenu?)?
     var savedThemesMenu: (() -> NSMenu?)?
     var onSaveTheme: ((ModuleBackground?, ModuleBackground.Color?) -> Void)?
@@ -1751,9 +1755,27 @@ private final class DropArea: NSView {
         alert.addButton(withTitle:"Cancel")
         alert.addButton(withTitle:"Delete").hasDestructiveAction = true
         guard alert.runModal() == .alertSecondButtonReturn else { return }
+        removeActiveNote()
+    }
+
+    private func removeActiveNote() {
+        let deleted = activeNote
         var others = module.scratchpad?.otherNotes ?? []
         let next = others.isEmpty ? ScratchpadNote() : others.removeFirst()
         presentNote(next,others:others)
+        guard !deleted.text.isEmpty else { return }
+        let item = RemovedItem(removed: Date(), moduleNote: .init(note: deleted, owner: module.id, ownerName: module.name))
+        RecentlyRemoved.shared.add(item)
+        noticeBatch = nil
+        noticeNote = item.id
+        undoMove.isHidden = false
+        undoMove.isEnabled = true
+        presentNotice("Deleted “\(item.title)”")
+    }
+
+    /// Opens a deleted note again and keeps the others beside it.
+    func bringBackNote(_ note: ScratchpadNote) {
+        presentNote(note, others: (activeNote.text.isEmpty ? [] : [activeNote]) + (module.scratchpad?.otherNotes ?? []))
     }
 
     private func noteWindow(_ title:String) -> NSPanel {
@@ -2680,16 +2702,16 @@ private final class DropArea: NSView {
         moveNotice.alignment = .centerY
         moveNotice.spacing = 4
         moveNotice.edgeInsets = NSEdgeInsets(top: 2, left: 7, bottom: 2, right: 5)
+        moveNotice.distribution = .fill
         moveNotice.wantsLayer = true
-        moveNotice.layer?.cornerRadius = 7
-        moveNotice.layer?.borderWidth = 1
-        moveNotice.layer?.borderColor = NSColor.separatorColor.cgColor
-        moveNotice.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        moveNotice.cornerRadius = 7
         moveNotice.isHidden = true
         moveNotice.translatesAutoresizingMaskIntoConstraints = false
         moveMessage.font = .systemFont(ofSize: 11, weight: .medium)
         moveMessage.lineBreakMode = .byTruncatingTail
         moveMessage.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        moveMessage.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        undoMove.setContentHuggingPriority(.required, for: .horizontal)
         undoMove.title = "Undo"
         undoMove.controlSize = .small
         undoMove.bezelStyle = .rounded
@@ -2698,6 +2720,11 @@ private final class DropArea: NSView {
         moveNotice.addArrangedSubview(moveMessage)
         moveNotice.addArrangedSubview(undoMove)
         dropArea.addSubview(moveNotice)
+        removedWatch = RecentlyRemoved.shared.$items.sink { [weak self] items in
+            guard let self, let id = noticeNote, !items.contains(where: { $0.id == id }) else { return }
+            noticeNote = nil
+            moveNotice.isHidden = true
+        }
         NSLayoutConstraint.activate([
             moveNotice.leadingAnchor.constraint(equalTo: dropArea.leadingAnchor, constant: 5),
             moveNotice.trailingAnchor.constraint(equalTo: dropArea.trailingAnchor, constant: -5),
@@ -2709,16 +2736,21 @@ private final class DropArea: NSView {
         guard count > 0 else { return }
         let itemCount = count == 1 ? "1 item" : "\(count) items"
         let message = "Moved \(itemCount) to \(destination.lastPathComponent.isEmpty ? destination.path : destination.lastPathComponent)"
-        moveMessage.stringValue = message
-        moveMessage.toolTip = message
+        noticeNote = nil
         noticeBatch = batch
         undoMove.isHidden = batch == nil
         undoMove.isEnabled = FileMoveHistory.shared.canUndo
+        presentNotice(message)
+    }
+
+    private func presentNotice(_ message: String) {
+        moveMessage.stringValue = message
+        moveMessage.toolTip = message
         moveNotice.isHidden = false
         NSAccessibility.post(element: moveNotice, notification: .announcementRequested,
                              userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
         noticeTimer?.invalidate()
-        noticeTimer = Timer.scheduledTimer(withTimeInterval: 12, repeats: false) { [weak self] _ in
+        noticeTimer = Timer.scheduledTimer(withTimeInterval: RecentlyRemoved.noticeTime, repeats: false) { [weak self] _ in
             self?.moveNotice.isHidden = true
         }
     }
@@ -2730,6 +2762,7 @@ private final class DropArea: NSView {
     }
 
     @objc private func undoDroppedFiles() {
+        if let id = noticeNote { onBringBack?(id); return }
         guard let batch = noticeBatch, FileMoveHistory.shared.undoBatch == batch else { return }
         onUndoDrop?(batch)
     }

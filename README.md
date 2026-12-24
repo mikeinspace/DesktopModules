@@ -62,6 +62,7 @@ Choose **New Card Module** from the menu bar and select a card, or choose **Empt
 - **Find recent files.** Choose **Quick Filter → Opened This Week** or **Sort By → Last Opened**. These use filesystem access dates in the current folder or collection. File previews and other apps can change those dates.
 - **Use a background image.** Choose **Appearance… → Background style → Image** and click one of the eight images, or **Choose Image…** for your own (in the next macOS release).
 - **Preview a palette.** Choose **Appearance… → Theme → Browse Gallery…** and hover over a swatch. Click to apply it. In **Settings → Modules**, turn on sync to apply shared Island palettes to all panels. This replaces individual panel themes whenever the Island theme changes.
+- **Bring something back.** In the next macOS release, removing a module or deleting a note shows **Undo** for 12 seconds. After that, choose **Recently Removed** in the menu bar. It keeps the last 10 for 30 days on this Mac, and **Clear List** forgets them at once.
 - **Recover a layout.** Choose **Restore Daily Backup…** to select a local snapshot. The app keeps up to seven rotating snapshots. From the next macOS release, snapshots and **Export Layout…** also hold workspaces, Island and card settings, radio stations, rubber stamps, Island notes and saved themes. Restoring one of these replaces all of that and reopens the app, after saving a recovery copy. Older files still import. Back up the original files separately.
 
 ### Scratchpad on Mac

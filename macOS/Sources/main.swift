@@ -14,7 +14,7 @@ extension NSMenu {
 }
 
 @MainActor
-final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate {
     private static let showInDockKey = "ShowInDock"
     private let storage = ModuleStorage()
     private var modules: [DesktopModule] = []
@@ -90,6 +90,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private var island: IslandModuleController?
     private var islandItem: NSMenuItem?
     private var statusItem: NSStatusItem?
+    private let removedMenu = NSMenu()
+    private var removalNotice: RemovalNotice?
     private var soundWatch: AnyCancellable?
     private var visibilityItem: NSMenuItem?
     private var modulesVisible = true
@@ -185,6 +187,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         NotificationCenter.default.addObserver(self,selector:#selector(screensChanged),name:NSApplication.didChangeScreenParametersNotification,object:nil)
         NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(frontAppChanged(_:)),name:NSWorkspace.didActivateApplicationNotification,object:nil)
         saveDailyBackup()
+        RecentlyRemoved.shared.prune()
         NotificationCenter.default.addObserver(self,selector:#selector(dayChanged),name:.NSCalendarDayChanged,object:nil)
         if firstRun { welcome() }
         folderRefreshTimer = Timer.scheduledTimer(timeInterval: 2, target: self,
@@ -287,6 +290,10 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         menu.addItem(showInDock)
         menu.addItem(.separator())
         menu.addItem(menuItem("Undo Last File Move", #selector(undoFileMove), ""))
+        let removed = NSMenuItem(title: "Recently Removed", action: nil, keyEquivalent: "")
+        removedMenu.delegate = self
+        removed.submenu = removedMenu
+        menu.addItem(removed)
         menu.addItem(menuItem("Export Layout…", #selector(exportLayout), ""))
         menu.addItem(menuItem("Restore Daily Backup…", #selector(recoverLayout), ""))
         menu.addItem(menuItem("Import Layout…", #selector(importLayout), ""))
@@ -364,6 +371,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         let id = module.id
         controller.onUndoDrop = { [weak self] batch in self?.undoMoveBatch(batch) }
         controller.onDelete = { [weak self] in self?.deleteModule(id) }
+        controller.onBringBack = { [weak self] in self?.bringBack($0) }
         controller.transferMenu = { [weak self] urls in self?.transferMenu(urls, from: id) }
         controller.savedThemesMenu = { [weak self] in self?.savedThemesMenu(for: id) }
         controller.onSaveTheme = { [weak self] background, noteColor in
@@ -666,7 +674,10 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     // Settings change without a layout save, so the backup can't wait for one.
     @objc nonisolated private func dayChanged() {
-        Task { @MainActor [weak self] in self?.saveDailyBackup() }
+        Task { @MainActor [weak self] in
+            self?.saveDailyBackup()
+            RecentlyRemoved.shared.prune()
+        }
     }
 
     private func saveDailyBackup() {
@@ -802,6 +813,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     @objc private func toggleModules() {
+        removalNotice?.close()
         modulesVisible.toggle()
         visibilityItem?.title = modulesVisible ? "Hide Modules" : "Show Modules"
         refreshLinkedFolders()
@@ -813,9 +825,10 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         let alert = NSAlert()
         alert.messageText = "Remove “\(controller.name)”?"
         let pad = modules.first { $0.id == id }?.scratchpad
-        alert.informativeText = pad?.note.text.isEmpty == false || pad?.otherNotes?.isEmpty == false
+        alert.informativeText = (pad?.note.text.isEmpty == false || pad?.otherNotes?.isEmpty == false
             ? "This also removes all notes in the module’s scratchpad."
-            : "This removes the module from the desktop."
+            : "This removes the module from the desktop.")
+            + " For 30 days, you can bring it back from Recently Removed in the menu bar."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Remove")
         alert.buttons[1].hasDestructiveAction = true
@@ -823,10 +836,77 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         guard alert.runModal() == .alertSecondButtonReturn else { return }
         controller.closeAppearanceEditor()
         controller.closeNotes()
-        controller.panel.close()
+        let panel = controller.panel
+        if let module = modules.first(where: { $0.id == id }) {
+            let mates = module.stack.map { stack in modules.filter { $0.stack?.id == stack.id && $0.id != id }.map(\.id) }
+            let item = RemovedItem(removed: Date(), module: module, stackmates: mates)
+            RecentlyRemoved.shared.add(item)
+            removalNotice?.close()
+            removalNotice = RemovalNotice(item: item.id, name: module.name, frame: panel.frame, level: panel.level, behavior: panel.collectionBehavior,
+                                          undo: { [weak self] in self?.bringBack(item.id) },
+                                          closed: { [weak self] in self?.removalNotice = nil })
+        }
+        panel.close()
         panels.removeValue(forKey: id)
         modules.removeAll { $0.id == id }
         ModuleStacks.normalize(&modules)
+        syncStackWindows()
+        save()
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === removedMenu else { return }
+        RecentlyRemoved.shared.prune()
+        menu.removeAllItems()
+        for removed in RecentlyRemoved.shared.items {
+            let item = menuItem(removed.title, #selector(bringBackItem(_:)), "")
+            if #available(macOS 14.4, *) { item.subtitle = removed.detail } else { item.toolTip = removed.detail }
+            item.representedObject = removed.id
+            menu.addItem(item)
+        }
+        if menu.items.isEmpty {
+            menu.addItem(NSMenuItem(title: "Nothing to bring back", action: nil, keyEquivalent: ""))
+        } else {
+            menu.addItem(.separator())
+            menu.addItem(menuItem("Clear List", #selector(clearRemoved), ""))
+        }
+    }
+
+    @objc private func bringBackItem(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { bringBack(id) }
+    }
+
+    @objc private func clearRemoved() {
+        removalNotice?.close()
+        RecentlyRemoved.shared.clear()
+    }
+
+    private func bringBack(_ id: UUID) {
+        guard let item = RecentlyRemoved.shared.take(id) else { return }
+        if removalNotice?.item == id { removalNotice?.close() }
+        if let note = item.islandNote { IslandNotes.bringBack(note); return }
+        revealModules()
+        if let note = item.moduleNote, let owner = panels[note.owner] {
+            selectStackTab(note.owner)
+            owner.bringBackNote(note.note)
+            return
+        }
+        var module: DesktopModule
+        if let removed = item.module {
+            module = removed
+            // An imported layout may already hold this module.
+            if modules.contains(where: { $0.id == module.id }) { module.id = UUID() }
+        } else if let note = item.moduleNote {
+            // Its module has gone, so the note gets one of its own.
+            var pad = ModuleScratchpad()
+            pad.isOpen = true
+            pad.note = note.note
+            module = DesktopModule(name: note.ownerName, frame: newFrame(at: panels.count), color: panels.count % moduleColors.count,
+                                   linkOnFirstDrop: true, scratchpad: pad)
+        } else { return }
+        ModuleStacks.bringBack(module, stackmates: item.stackmates ?? [], in: &modules)
+        guard let placed = modules.last else { return }
+        installPanel(placed)
         syncStackWindows()
         save()
     }

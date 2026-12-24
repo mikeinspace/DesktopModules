@@ -33,6 +33,7 @@ func runSelfTest() throws {
     testIslandVisualizations()
     try testStudioFeatures(in:folder,file:file)
     try testBackupSettings(in: fixture)
+    try testRecentlyRemoved(in: fixture)
     let storage = ModuleStorage(file: fixture.appendingPathComponent("config/layout.json"))
     precondition(try! storage.load() == nil)
 
@@ -826,6 +827,65 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(ModuleStacks.detach(archive.id, in: &restored) && restored[2].frame == archive.frame)
     precondition(restored.allSatisfy { $0.stack == nil } && restored[0].frame == studio.frame)
 }
+@MainActor
+private func testRecentlyRemoved(in fixture: URL) throws {
+    let file = fixture.appendingPathComponent("removed/recently-removed.json")
+    let frame = CGRect(x: 40, y: 60, width: 300, height: 220)
+    var studio = DesktopModule(name: "Studio", frame: frame, color: 0)
+    var note = ScratchpadNote()
+    note.text = "Paint colors\nHall: Harbor Grey"
+    studio.scratchpad = ModuleScratchpad(isOpen: true, note: note)
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let list = RecentlyRemoved(file: file)
+    let first = RemovedItem(removed: start, module: studio)
+    list.add(first)
+    list.add(RemovedItem(removed: start, moduleNote: .init(note: note, owner: studio.id, ownerName: "Studio")))
+    list.add(RemovedItem(removed: start, islandNote: .init(text: "Call the framer", bold: true)))
+    let reopened = RecentlyRemoved(file: file)
+    precondition(reopened.items.map(\.title) == ["Call the framer", "Paint colors", "Studio"])
+    precondition(reopened.items[0].detail.hasPrefix("Island note, deleted "))
+    precondition(reopened.items[1].detail.hasPrefix("Note from Studio, deleted "))
+    precondition(reopened.items[2].detail.hasPrefix("Module, removed "))
+    precondition(reopened.take(first.id)?.module?.scratchpad?.note.text == note.text && reopened.take(first.id) == nil)
+    for hour in 1...12 {
+        reopened.add(RemovedItem(removed: start.addingTimeInterval(Double(hour) * 3600), islandNote: .init(text: "Note \(hour)", bold: false)))
+    }
+    precondition(reopened.items.count == RecentlyRemoved.limit && reopened.items[0].title == "Note 12")
+    reopened.prune(at: start.addingTimeInterval(RecentlyRemoved.lifetime + 5 * 3600 + 1))
+    precondition(RecentlyRemoved(file: file).items.map(\.title) == (6...12).reversed().map { "Note \($0)" })
+    reopened.clear()
+    precondition(!FileManager.default.fileExists(atPath: file.path) && RecentlyRemoved(file: file).items.isEmpty)
+
+    // A tab goes back between the others, and a dissolved pair becomes a stack again.
+    let reference = DesktopModule(name: "Reference", frame: frame, color: 1)
+    let archive = DesktopModule(name: "Archive", frame: frame, color: 2)
+    for others in [[studio, archive], [studio]] {
+        var modules = [others[0], reference] + others.dropFirst()
+        for guest in modules.dropFirst() { precondition(ModuleStacks.attach(guest.id, to: studio.id, in: &modules)) }
+        let order = ModuleStacks.members(modules[0].stack!.id, in: modules).map { modules[$0].id }
+        let removed = modules.remove(at: 1)
+        ModuleStacks.normalize(&modules)
+        ModuleStacks.bringBack(removed, stackmates: others.map(\.id), in: &modules)
+        let stack = modules.last!.stack!
+        precondition(stack.selected && ModuleStacks.members(stack.id, in: modules).map { modules[$0].id } == order)
+        precondition(stack.frame == removed.stack!.frame)
+    }
+    var alone = [archive]
+    var loose = reference
+    loose.stack = ModuleStackMembership(id: UUID(), order: 1, selected: true, frame: frame, locked: false)
+    ModuleStacks.bringBack(loose, stackmates: [studio.id], in: &alone)
+    precondition(alone.count == 2 && alone[1].stack == nil && alone[1].frame == frame && alone[0].stack == nil)
+
+    let domain = "local.desktopmodules.selftest." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: domain)!
+    defer { defaults.removePersistentDomain(forName: domain) }
+    IslandNotes.bringBack(.init(text: "First", bold: false), defaults: defaults)
+    precondition(defaults.string(forKey: IslandNotes.key(0)) == "First" && defaults.integer(forKey: "IslandNoteCount") == 1)
+    IslandNotes.bringBack(.init(text: "Second", bold: true), defaults: defaults)
+    precondition(defaults.string(forKey: IslandNotes.key(1)) == "Second" && defaults.integer(forKey: "IslandNoteCount") == 2)
+    precondition(defaults.integer(forKey: "IslandNoteIndex") == 1 && defaults.string(forKey: "IslandNoteStyles") == "[1]")
+}
+
 /// Uses preferences of its own, never the app's.
 private func testBackupSettings(in fixture: URL) throws {
     let domain = "local.desktopmodules.selftest." + UUID().uuidString

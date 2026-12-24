@@ -95,6 +95,19 @@ enum ModuleStacks {
         return true
     }
 
+    /// Adds a removed module again, in its old place among the tabs if any of them are still here.
+    static func bringBack(_ removed: DesktopModule, stackmates: [UUID], in modules: inout [DesktopModule]) {
+        var module = removed
+        let previous = module.stack
+        module.stack = nil
+        let mates = modules.filter { stackmates.contains($0.id) }
+        let host = mates.first { $0.stack != nil && $0.stack?.id == previous?.id } ?? mates.first { $0.stack == nil }
+        modules.append(module)
+        guard let previous, let host, attach(module.id, to: host.id, in: &modules),
+              let stack = modules.last?.stack else { return }
+        _ = move(module.id, to: min(previous.order, members(stack.id, in: modules).count - 1), in: &modules)
+    }
+
     static func adjacent(to module: UUID, offset: Int, in modules: [DesktopModule]) -> UUID? {
         guard let stack = modules.first(where: { $0.id == module })?.stack else { return nil }
         let group = members(stack.id, in: modules).map { modules[$0].id }

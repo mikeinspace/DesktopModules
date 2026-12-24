@@ -39,6 +39,7 @@ Paths below are relative to `macOS/Sources/`.
 - **Other source files:**
   - `Model.swift`: file links, desktop modules, layout backups and `ModuleStorage`, which loads and saves layouts.
   - `BackupSettings.swift`: the preferences that go in exports and daily backups. It takes every saved key except those `belongs` rules out, so exclude any new cache there. An import that holds settings reopens the app, because shared card objects read theirs once.
+  - `RecentlyRemoved.swift`: the last 10 removed modules and deleted notes, kept for 30 days in `recently-removed.json` and left out of backups, plus the Undo notice where a module was. Route any new way of deleting a module or note through it.
   - `BackgroundSamples.swift`: the bundled background images, their matching colors and the picker grid. Layouts store a sample's name, so don't rename one.
   - `CardSurface.swift`: how a theme or a card's own surface reaches a card, shared by the Island and desktop modules, plus the colored battery readings.
   - `ModuleCards.swift`: the desktop card sidebar model, shared readings, card views and native card dragging.
