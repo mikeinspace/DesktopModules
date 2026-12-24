@@ -33,13 +33,13 @@ struct ThemeGallery: View {
                     .padding(12).background(Color(nsColor:ModuleBackground.Color(hex:preview.scratchpadColors.paper).appKitColor),
                                             in:RoundedRectangle(cornerRadius:9))
             }.padding(12).background(background(preview),in:RoundedRectangle(cornerRadius:14))
-            LazyVGrid(columns:[GridItem(.fixed(160)),GridItem(.fixed(160))],spacing:6) {
+            LazyVGrid(columns:[GridItem(.fixed(172)),GridItem(.fixed(172))],spacing:6) {
                 ForEach(ModuleTheme.allCases,id:\.rawValue) { palette in
                     Button { choose(palette) } label: {
-                        HStack {
+                        HStack(spacing:6) {
                             Image(nsImage:palette.swatch)
-                            Text(palette.rawValue)
-                            Spacer()
+                            Text(palette.rawValue).lineLimit(1)
+                            Spacer(minLength:0)
                             if selected == palette { Image(systemName:"checkmark") }
                         }.padding(6).contentShape(Rectangle())
                             .background(Color.primary.opacity(hovered == palette ? 0.09 : 0),in:RoundedRectangle(cornerRadius:6))
@@ -48,6 +48,6 @@ struct ThemeGallery: View {
                     }
                 }
             }
-        }.padding(14).frame(width:366)
+        }.padding(14).frame(width:390)
     }
 }

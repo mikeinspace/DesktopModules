@@ -71,7 +71,7 @@ struct IslandRestContent: View {
     let quoteStale: Bool
     let batteries: [IslandBattery]
     var accent: Color = IslandColors.accent
-    /// Gold is as bright as the status colors, so those styles sit on a dark plate set into it.
+    /// Set where a dark `IslandRestPlate` lies behind this content.
     var plate = false
 
     var place: IslandWeather.Place?
@@ -143,17 +143,9 @@ struct IslandRestContent: View {
         }
     }
 
-    var usesPlate: Bool { plate && style != .clock && style != .calendar }
-
     @ViewBuilder var body: some View {
-        if usesPlate {
-            content
-                .background {
-                    Capsule().fill(CardArtwork.color(0x1d130a))
-                        .padding(.vertical, 5)
-                        .padding(.horizontal, style.visualization ? 6 : 0)
-                }
-                .environment(\.colorScheme, .dark)
+        if plate {
+            content.environment(\.colorScheme, .dark)
         } else {
             content
         }
@@ -259,7 +251,7 @@ struct IslandRestContent: View {
     }
 
     private var staleIcon: some View {
-        Image(systemName: "clock.arrow.circlepath").foregroundStyle(usesPlate ? .white : accent).font(.system(size: 10))
+        Image(systemName: "clock.arrow.circlepath").foregroundStyle(plate ? .white : accent).font(.system(size: 10))
     }
 
     static func example(_ style: IslandRestStyle) -> Self {
@@ -274,6 +266,23 @@ struct IslandRestContent: View {
     }
 }
 
+/// Gold is as bright as the status colors, so readouts that use them sit on a dark plate with a gold rim.
+struct IslandRestPlate: View {
+    static let rim: CGFloat = 3
+    let outline: IslandOutline
+
+    var body: some View {
+        CardArtwork.color(0x1d130a)
+            .mask {
+                // Half of the stroke falls inside the shape.
+                outline.fill(.white)
+                    .overlay { outline.stroke(.black, lineWidth: Self.rim * 2).blendMode(.destinationOut) }
+                    .compositingGroup()
+            }
+            .allowsHitTesting(false)
+    }
+}
+
 struct IslandThemePreview: View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage(IslandWidth.Mode.collapsed.rawValue) private var width = IslandWidth.saved(.collapsed)
@@ -285,10 +294,13 @@ struct IslandThemePreview: View {
     var body: some View {
         var example = IslandRestContent.example(style)
         example.accent = theme.accent ?? IslandOptions.color(accent)
-        example.plate = theme.usesRestPlate
+        example.plate = theme.usesRestPlate(for: style)
         return example
             .frame(width: width.compact, height: 40)
-            .background { IslandSurface(theme: theme, notch: notch) }
+            .background {
+                IslandSurface(theme: theme, notch: notch)
+                if theme.usesRestPlate(for: style) { IslandRestPlate(outline: IslandOutline(notch: notch, expanded: false)) }
+            }
             .clipShape(IslandOutline(notch: notch, expanded: false))
             .foregroundStyle(theme.craft?.ink ?? .primary)
             .environment(\.themeCraft, theme.craft)

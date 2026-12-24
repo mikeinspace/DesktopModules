@@ -9,7 +9,7 @@ These notes describe each version at the time it shipped. Settings and available
 - Three new premium themes for modules and the Island: **Gold Leaf**, hand-laid squares of leaf with dark text and a clay-red accent; **Crushed Velvet**, deep crimson with a champagne accent; and **Damascus Steel**, folded grey bands with a tempered-blue accent.
 - Like Walnut, Verde Alpi and Leather, their materials keep one scale when a module or the Island changes size.
 - Cards on Crushed Velvet and Damascus Steel darken the pattern more than on Leather, and in all three themes the Tray, Clipboard, Camera and Focus pages sit on a plain sheet, so small text stays readable.
-- On a Gold Leaf Island at rest, readouts with their own colors, such as Battery and Weather, sit on a dark plate set into the gold.
+- On a Gold Leaf Island at rest, readouts with their own colors, such as Battery and Weather, sit on a dark plate with a gold rim.
 - The Camera page keeps its controls clear of the sheet's edge in themes that draw one.
 
 These themes are on the Mac only. A layout that uses one doesn't open in older versions of the app.

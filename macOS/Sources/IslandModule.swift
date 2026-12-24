@@ -35,7 +35,9 @@ enum IslandTheme: String, CaseIterable {
     var usesPanelStyle: Bool {
         isMac || self == .pine || self == .wisteria || self == .merlot || self == .honey || [.walnut, .verdeAlpi, .leather, .abalone, .petriDish].contains(self) || hasBusyMaterial || craft != nil
     }
-    var usesRestPlate: Bool { self == .goldLeaf }
+    func usesRestPlate(for style: IslandRestStyle) -> Bool {
+        self == .goldLeaf && style != .clock && style != .calendar
+    }
     var hasBusyMaterial: Bool { ModuleTheme(rawValue: rawValue)?.hasBusyMaterial == true }
 
     func scheme(system: ColorScheme) -> ColorScheme {
@@ -941,6 +943,20 @@ private struct IslandModuleView: View {
         .padding(.horizontal, state.notch && state.expanded ? IslandPlacement.expandedNotchGutter : 0)
     }
 
+    /// Notices, drops, the focus timer and plain tracks use the theme's own ink, so they stay on the material.
+    private var showsRestPlate: Bool {
+        let resting: Bool = !state.expanded && !detachedCameraRest && live.notice == nil
+            && !state.dropTargeted && state.dropConfirmation == nil && !state.finished && state.end == nil
+        guard resting else { return false }
+        let style = StudioSettings.rotated(restStyle, at: state.now)
+        return theme.usesRestPlate(for: showsCompactTrack ? (showsTrackSound(style) ? .spectrum : .clock) : style)
+    }
+
+    /// Whether a playing track shows the bright sound display instead of the plain waveform.
+    private func showsTrackSound(_ style: IslandRestStyle) -> Bool {
+        style.usesAudio || (!playback.canControl && playback.showsSpectrum)
+    }
+
     @ViewBuilder private var islandBackground: some View {
         if detachedCameraRest {
             Color.black
@@ -952,6 +968,7 @@ private struct IslandModuleView: View {
                     if state.cameraHousingWidth > 0 && !state.notch && state.expanded && theme == .vaporwave {
                         Color.black.opacity(0.28)
                     }
+                    if showsRestPlate { IslandRestPlate(outline: outline) }
                 }
         }
     }
@@ -1048,7 +1065,7 @@ private struct IslandModuleView: View {
                                      city: weather.place?.name, weatherStale: weather.unavailable,
                                      quote: bitcoin.tickerQuote, quoteStale: bitcoin.tickerStale,
                                      batteries: state.batteries, accent: idleAccent,
-                                     plate: theme.usesRestPlate && !detachedCameraRest, place: weather.place)
+                                     plate: showsRestPlate, place: weather.place)
         return Button(action: openCompact) {
             Group {
                 if let notice=live.notice, !drop {
@@ -1057,7 +1074,7 @@ private struct IslandModuleView: View {
                     HStack(spacing: 8) {
                         artwork(width: 26, height: 24)
                         IslandTrackMarquee(text: theme.usesPanelStyle && !track.title.isEmpty ? track.title : track.compactTitle, playing: track.playing)
-                        if style.usesAudio || (!playback.canControl && playback.showsSpectrum) {
+                        if showsTrackSound(style) {
                             SoundStrip(style: style.usesAudio ? style : .spectrum, sample: false,
                                        playing: track.playing, stripWidth: 56)
                                 .frame(height: 22, alignment: .trailing)
@@ -1067,6 +1084,7 @@ private struct IslandModuleView: View {
                         }
                     }
                     .padding(.horizontal, 19)
+                    .foregroundStyle(showsRestPlate ? .white : theme.craft?.ink ?? .primary)
                 } else if !drop && !focus {
                     idle
                         .padding(.horizontal, state.collapsedWidth == .small && !style.visualization && style != .mempool ? 12 : 0)

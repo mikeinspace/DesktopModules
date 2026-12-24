@@ -112,10 +112,11 @@ struct MaterialVeil: View {
     var body: some View {
         ZStack {
             // Quiet the grain of a dark material so small text stays readable.
-            if dark, let material = ModuleTheme(rawValue: theme.rawValue), material.usesSlabTexture {
+            let material = ModuleTheme(rawValue: theme.rawValue)
+            if dark, let material, material.usesSlabTexture {
                 Color.black.opacity(material.cardShade)
             }
-            Color.white.opacity(dark ? 0.11 : 0.55)
+            Color.white.opacity(dark ? 0.11 : material?.cardVeil ?? 0.55)
         }
     }
 }
