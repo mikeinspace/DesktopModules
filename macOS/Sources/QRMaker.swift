@@ -182,7 +182,7 @@ struct QRMakerCard: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .foregroundStyle(pale)
         .padding(.horizontal, 9).padding(.bottom, 8)
     }
@@ -211,7 +211,7 @@ struct QRMakerCard: View {
             Button(action: edit) {
                 VStack(spacing: 3) {
                     Image(systemName: tooLong ? "exclamationmark.triangle" : "qrcode").font(.system(size: 22))
-                    Text(tooLong ? "Too long" : "Add").font(.system(size: 10, weight: .semibold))
+                    Text(tooLong ? "Too long" : "Add").font(.system(size: 11, weight: .semibold))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay { shape.strokeBorder(pale.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])) }
@@ -236,7 +236,7 @@ struct QRMakerCard: View {
             ForEach(QRKind.allCases) { kind in
                 let chosen: Bool = kind == maker.kind
                 Button { maker.choose(kind) } label: {
-                    Text(kind.rawValue).font(.system(size: 9.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(kind.rawValue).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 21)
                         .foregroundStyle(chosen ? deep : pale)
                         .background(chosen ? pale : deep, in: RoundedRectangle(cornerRadius: 5))
@@ -250,7 +250,7 @@ struct QRMakerCard: View {
     private var text: some View {
         Button(action: edit) {
             Text(maker.title.isEmpty ? prompt : maker.title)
-                .font(.system(size: 10, weight: .medium)).opacity(maker.title.isEmpty ? 0.8 : 1)
+                .font(.system(size: 11, weight: .medium)).opacity(maker.title.isEmpty ? 0.8 : 1)
                 .multilineTextAlignment(.leading).truncationMode(maker.kind == .link ? .middle : .tail)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(.horizontal, 7).padding(.vertical, 5)
@@ -264,7 +264,7 @@ struct QRMakerCard: View {
     private var copyButton: some View {
         let done: Bool = copied != nil && copied == maker.code
         return Button(action: copy) {
-            Text(done ? "Copied" : "Copy picture").font(.system(size: 10, weight: .bold))
+            Text(done ? "Copied" : "Copy picture").font(.system(size: 11, weight: .bold))
                 .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 3)
                 .frame(maxWidth: .infinity, minHeight: 22)
                 .foregroundStyle(deep)

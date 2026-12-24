@@ -108,7 +108,7 @@ struct MinefieldCard: View {
                 VStack(spacing: 4) {
                     field
                     HStack(spacing: 5) {
-                        Text(title).font(.system(size: 9, weight: .medium))
+                        Text(title).font(.system(size: 11, weight: .medium))
                         Text(reading).font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                         Spacer(minLength: 0)
                         flagButton(height: 15).frame(width: 34)
@@ -121,7 +121,7 @@ struct MinefieldCard: View {
                     field
                     VStack(alignment: .leading, spacing: 5) {
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(title).font(.system(size: 9, weight: .medium))
+                            Text(title).font(.system(size: 11, weight: .medium))
                             Text(reading).font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
                                 .minimumScaleFactor(0.7)
                         }
@@ -136,7 +136,7 @@ struct MinefieldCard: View {
         }
         .lineLimit(1).monospacedDigit()
         .foregroundStyle(foam)
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .padding(.horizontal, 9).padding(.bottom, 8)
         .onChange(of: wide, initial: true) { session.resize(wide) }
     }
@@ -152,7 +152,7 @@ struct MinefieldCard: View {
 
     private func flagButton(height: CGFloat) -> some View {
         Button { session.flagging.toggle() } label: {
-            Text("Flag").font(.system(size: 10, weight: .bold)).frame(maxWidth: .infinity, minHeight: height)
+            Text("Flag").font(.system(size: 11, weight: .bold)).frame(maxWidth: .infinity, minHeight: height)
                 .foregroundStyle(session.flagging ? CardArtwork.color(0x2b1600) : .white)
                 .background(CardArtwork.color(session.flagging ? 0xffb13d : 0x28597a), in: RoundedRectangle(cornerRadius: 6))
         }
@@ -162,7 +162,7 @@ struct MinefieldCard: View {
 
     private func newButton(height: CGFloat) -> some View {
         Button { session.restart() } label: {
-            Text("New").font(.system(size: 10, weight: .bold)).frame(maxWidth: .infinity, minHeight: height)
+            Text("New").font(.system(size: 11, weight: .bold)).frame(maxWidth: .infinity, minHeight: height)
                 .foregroundStyle(CardArtwork.color(0x123b57))
                 .background(foam, in: RoundedRectangle(cornerRadius: 6))
         }

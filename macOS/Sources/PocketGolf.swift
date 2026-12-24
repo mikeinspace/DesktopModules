@@ -240,9 +240,9 @@ struct PocketGolfCard: View {
                 Image(systemName: "arrow.counterclockwise").font(.system(size: 9, weight: .bold))
                     .frame(width: 16, height: 14).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).help("Start the round again").accessibilityLabel("New round")
+            .buttonStyle(.card).help("Start the round again").accessibilityLabel("New round")
         }
-        .font(.system(size: 10, weight: .medium)).foregroundStyle(chalk)
+        .font(.system(size: 11, weight: .medium)).foregroundStyle(chalk)
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
     }
 
@@ -284,7 +284,7 @@ struct PocketGolfCard: View {
                         RoundedRectangle(cornerRadius: 6).fill(.white).shadow(color: .black.opacity(0.35), radius: 3, y: 2)
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.card)
         }
     }
 
@@ -300,7 +300,7 @@ struct PocketGolfCard: View {
                 Text("Best round \(session.best)").frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .font(.system(size: 10)).monospacedDigit().foregroundStyle(chalk)
+        .font(.system(size: 11)).monospacedDigit().foregroundStyle(chalk)
         .padding(8).background(.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 7))
     }
 

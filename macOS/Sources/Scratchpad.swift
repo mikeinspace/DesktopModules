@@ -292,7 +292,7 @@ final class ScratchpadTextView: NSTextView {
     }
 }
 
-private final class ScratchpadColorButton: NSButton {
+private final class ScratchpadColorButton: KeyStopButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
@@ -339,14 +339,14 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
     private let scroll = NSScrollView()
     private let status = NSTextField(labelWithString: "")
     private let title = NSTextField(labelWithString: "Scratchpad")
-    private let checklist = NSButton()
+    private let checklist = ScratchpadColorButton(frame: .zero)
     private let colorButton = ScratchpadColorButton(frame: .zero)
     private let palette = NSPopover()
     private let header = ScratchpadHeader()
     private let chevron = ScratchpadColorButton(frame: .zero)
     private static let yellow = NSColor(srgbRed: 1, green: 0.94, blue: 0.69, alpha: 1)
     private static let checkboxFont = NSFont(name: "AppleSymbols", size: 21) ?? .systemFont(ofSize: 21)
-    private static let bodyFont = NSFont.systemFont(ofSize: 13)
+    private static var bodyFont: NSFont { .systemFont(ofSize: Readability.shared.text(13)) }
     private var paper = yellow
     private var appliedColor: ModuleBackground.Color?
     private var theme: ModuleTheme?
@@ -400,9 +400,9 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         checklist.action = #selector(toggleChecklist)
         checklist.isBordered = false
         checklist.toolTip = "Add or toggle a checklist item"
-        title.font = .systemFont(ofSize: 13, weight: .semibold)
+        title.font = .systemFont(ofSize: Readability.shared.text(13), weight: .semibold)
         title.lineBreakMode = .byTruncatingTail
-        status.font = .systemFont(ofSize: 10)
+        status.font = .systemFont(ofSize: Readability.shared.text(11))
         status.textColor = .secondaryLabelColor
         status.lineBreakMode = .byTruncatingTail
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -474,6 +474,17 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         return true
     }
 
+    /// Applies a new text size without touching the note, its selection or its undo history.
+    func refreshReadability() {
+        title.font = .systemFont(ofSize: Readability.shared.text(13), weight: .semibold)
+        status.font = .systemFont(ofSize: Readability.shared.text(11))
+        if let storage = editor.textStorage, storage.length > 0 {
+            storage.addAttribute(.font, value: Self.bodyFont, range: NSRange(location: 0, length: storage.length))
+        }
+        updateCheckboxFonts()
+        applyAppearance(theme: theme, color: appliedColor)
+    }
+
     func load(_ note: ScratchpadNote) {
         editor.textStorage?.setAttributedString(note.attributedText(using: plainAttributes))
         editor.typingAttributes = plainAttributes
@@ -513,7 +524,7 @@ final class ScratchpadView: NSView, NSTextViewDelegate {
         // Deep Ocean uses light paper on a dark panel.
         editor.accent = color != nil || theme == .leather ? ink : theme == .verdeAlpi ? ModuleBackground.Color(hex: 0x325e47).appKitColor : theme == .walnut ? ModuleBackground.Color(hex: 0x815d29).appKitColor : theme == .deepOcean ? ModuleBackground.Color(hex: 0x126270).appKitColor : theme?.accent ?? .controlAccentColor
         title.textColor = ink
-        status.textColor = native ? .secondaryLabelColor : ink.withAlphaComponent(0.72)
+        status.textColor = native ? Readability.shared.quietText : ink.withAlphaComponent(Readability.shared.opacity(0.72))
         colorButton.contentTintColor = ink
         title.stringValue = "Scratchpad"
         if let icon = NSImage(systemSymbolName: "note", accessibilityDescription: nil) {

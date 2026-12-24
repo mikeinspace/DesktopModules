@@ -273,7 +273,7 @@ struct PocketRadioCard: View {
                 .help("Stations").accessibilityLabel("Stations")
             }
             .frame(height: 15)
-            Text(detail).font(.system(size: 9, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+            Text(detail).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             scale.frame(height: 26)
         }
@@ -285,15 +285,18 @@ struct PocketRadioCard: View {
 
     private var scale: some View {
         GeometryReader { proxy in
-            let inset: CGFloat = 8
+            let inset: CGFloat = 11
             let width: CGFloat = max(1, proxy.size.width - 2 * inset)
             Canvas { context, size in
+                // A dial too tight for three digits at each mark names every other one.
+                let widest = context.resolve(Text("100").font(.system(size: 11, weight: .semibold))).measure(in: size).width
+                let labelStep: Int = width / 5 < widest + 2 ? 10 : 5
                 for tick in 0...25 {
                     let x = inset + width * CGFloat(tick) / 25
                     let height: CGFloat = tick.isMultiple(of: 5) ? 7 : 4
                     context.fill(Path(CGRect(x: x - 0.5, y: 2, width: 1, height: height)), with: .color(ink))
-                    if tick.isMultiple(of: 5) {
-                        let mark = Text("\(88 + tick * 4 / 5)").font(.system(size: 8, weight: .semibold)).foregroundStyle(ink)
+                    if tick.isMultiple(of: labelStep) {
+                        let mark = Text("\(88 + tick * 4 / 5)").font(.system(size: 11, weight: .semibold)).foregroundStyle(ink)
                         context.draw(mark, at: CGPoint(x: x, y: 18))
                     }
                 }
@@ -312,13 +315,15 @@ struct PocketRadioCard: View {
                 interaction(false)
             })
         }
+        .keyAdjustable { turn($0) }
         .accessibilityElement()
         .accessibilityLabel("Tuning dial")
         .accessibilityValue(heading.0)
-        .accessibilityAdjustableAction { direction in
-            let next = (radio.current ?? (direction == .increment ? -1 : radio.stations.count)) + (direction == .increment ? 1 : -1)
-            radio.tune(next)
-        }
+        .accessibilityAdjustableAction { turn($0 == .increment ? 1 : -1) }
+    }
+
+    private func turn(_ step: Int) {
+        radio.tune((radio.current ?? (step > 0 ? -1 : radio.stations.count)) + step)
     }
 
     private var keys: some View {
@@ -396,7 +401,7 @@ private struct RadioKey: View {
                 .offset(y: down ? 1.5 : 0)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .help(label).accessibilityLabel(label)
         .accessibilityAddTraits(down ? .isSelected : [])
     }

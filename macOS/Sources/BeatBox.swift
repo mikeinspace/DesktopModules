@@ -280,17 +280,17 @@ struct BeatBoxCard: View {
             HStack(spacing: 4) {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(BeatDrum.allCases, id: \.self) { drum in
-                        Text(drum.name).font(.system(size: 9, weight: .medium)).frame(maxHeight: .infinity)
+                        Text(drum.name).font(.system(size: 11, weight: .medium)).frame(maxHeight: .infinity)
                     }
                 }
-                .frame(width: 28, alignment: .leading)
+                .frame(width: 34, alignment: .leading)
                 .accessibilityHidden(true)
                 pads.overlay { playhead }
             }
             controls.frame(height: 21)
         }
         .foregroundStyle(chalk)
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .padding(.horizontal, 9).padding(.bottom, 8)
     }
 
@@ -332,8 +332,8 @@ struct BeatBoxCard: View {
     private var controls: some View {
         HStack(spacing: 6) {
             Button { beat.toggle() } label: {
-                Text(beat.failed ? "No sound" : beat.playing ? "Stop" : "Play").font(.system(size: 10, weight: .bold))
-                    .frame(width: 50, height: 21).foregroundStyle(CardArtwork.color(0x1c1a18))
+                Text(beat.failed ? "No sound" : beat.playing ? "Stop" : "Play").font(.system(size: 11, weight: .bold))
+                    .frame(width: 54, height: 21).foregroundStyle(CardArtwork.color(0x1c1a18))
                     .background(CardArtwork.color(beat.playing ? 0xff9d2e : 0xf4efe6), in: RoundedRectangle(cornerRadius: 6))
             }
             .help(beat.failed ? "The beat couldn’t be played. Check your sound output and try again."
@@ -344,10 +344,14 @@ struct BeatBoxCard: View {
                 if !editing { beat.saveTempo() }
             }
             .controlSize(.mini).tint(CardArtwork.color(0xff9d2e))
+            .keyAdjustable { step in
+                beat.set(tempo: beat.tempo + step)
+                beat.saveTempo()
+            }
             .help("Tempo in beats per minute").accessibilityLabel("Tempo")
             .accessibilityValue("\(beat.tempo) beats per minute")
-            Text("\(beat.tempo)").font(.system(size: 10, weight: .bold)).monospacedDigit()
-                .frame(width: 21, alignment: .trailing).accessibilityHidden(true)
+            Text("\(beat.tempo)").font(.system(size: 11, weight: .bold)).monospacedDigit()
+                .frame(width: 24, alignment: .trailing).accessibilityHidden(true)
             Button { beat.clear() } label: {
                 Image(systemName: "trash").font(.system(size: 10, weight: .semibold)).frame(width: 16, height: 21)
                     .contentShape(Rectangle())

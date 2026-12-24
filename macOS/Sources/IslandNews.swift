@@ -267,8 +267,8 @@ struct IslandNewsCard: View {
                     story(headline)
                 } else {
                     Text(news.unavailable ? "Headlines unavailable" : "Loading headlines…")
-                        .cardFont(.caption, size: 10)
-                        .foregroundStyle(ink.opacity(0.75))
+                        .cardFont(size: 11)
+                        .fadedText(0.75, ink)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -300,7 +300,7 @@ struct IslandNewsCard: View {
                 .frame(height: 20)
                 .background(ink.opacity(0.08), in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.card)
             .help("Choose a news feed")
             .accessibilityLabel("Choose news feed, \(news.feedLabel)")
             .popover(isPresented: $pickerOpen, arrowEdge: .top) { feedPicker }
@@ -313,18 +313,18 @@ struct IslandNewsCard: View {
                 pageButton("chevron.right", "Next headline", offset: 1, disabled: news.page + 1 >= news.pageCount)
             }
         }
-        .cardFont(size: 10, weight: .medium)
+        .cardFont(size: 11, weight: .medium)
         .foregroundStyle(ink)
     }
 
     private func pageButton(_ icon: String, _ label: String, offset: Int, disabled: Bool) -> some View {
         Button { news.movePage(offset) } label: {
             Image(systemName: icon)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .frame(width: 18, height: 20)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .disabled(disabled)
         .opacity(disabled ? 0.32 : 1)
         .help(label)
@@ -369,7 +369,7 @@ struct IslandNewsCard: View {
                         .padding(.horizontal, 5)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.card)
                 }
             }
         }
@@ -396,7 +396,7 @@ struct IslandNewsCard: View {
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(byline(item.published))
-                        .cardFont(size: 10)
+                        .cardFont(size: 11)
                         .foregroundStyle(news.unavailable ? Self.rule : ink.opacity(0.73))
                         .lineLimit(1)
                 }
@@ -408,7 +408,7 @@ struct IslandNewsCard: View {
             .multilineTextAlignment(.leading)
             .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .help(item.title)
         .onHover { reading = $0 }
         .task(id: rotate && !reading && !pickerOpen && !editingCustom) {
@@ -427,7 +427,7 @@ struct IslandNewsCard: View {
             } else {
                 Image(systemName: "newspaper")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(ink.opacity(0.65))
+                    .fadedText(0.65, ink)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(ink.opacity(0.08))
             }

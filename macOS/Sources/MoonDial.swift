@@ -26,16 +26,17 @@ struct MoonDialCard: View {
                     Spacer(minLength: 0)
                     Slider(value: $offset, in: -15...15) { interaction($0) }
                         .controlSize(.mini).tint(brass)
+                        .keyAdjustable { offset = min(15, max(-15, offset + Double($0))) }
                         .help("Slide to look up to 15 days ahead or back")
                         .accessibilityLabel("Days from today").accessibilityValue("\(Int(offset.rounded()))")
                     Button { offset = 0 } label: {
-                        Text("Today").font(.system(size: 10, weight: .bold)).frame(maxWidth: .infinity, minHeight: 19)
+                        Text("Today").font(.system(size: 11, weight: .bold)).frame(maxWidth: .infinity, minHeight: 19)
                             .foregroundStyle(CardArtwork.color(0x1d1505))
                             .background(brass, in: RoundedRectangle(cornerRadius: 6))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.card)
                 }
-                .font(.system(size: 10, weight: .medium)).monospacedDigit()
+                .font(.system(size: 11, weight: .medium)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .frame(maxWidth: 200)
             }

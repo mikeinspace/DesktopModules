@@ -4,6 +4,15 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.40
+
+- No text in panels, cards or the Island is smaller than 11 points. The pixel themes keep 10-point text, because their typeface has no size in between. Long names and values can still shrink to fit.
+- **Larger text in modules**, in **Settings → Appearance**, enlarges panel text by about a fifth and cards by about a seventh. It is off by default. The Island keeps its size.
+- With **Increase Contrast** turned on in System Settings, panels and cards get solid outlines, stronger stripes and selection, and no gray text.
+- **⌥⌘M** moves the keyboard to a module from any app, then to the next one. The module comes to the front until you press **Esc** or click elsewhere. This replaces **Minimize All** in other apps; turn it off in **Settings → General**.
+- In a module, **Tab** moves through its buttons, column headings, files and cards, with an outline around the current one. **Return** opens or presses it, **Control-Return** opens the menu for a file or card, and the arrow keys turn dials and move levels.
+- Pop-up menus inside a card, such as Sound Mixer’s list of tunes, still need **Keyboard navigation** turned on in System Settings.
+
 ## macOS 0.20.39
 
 - **Undo for modules and notes.** Removing a module, or deleting a note in a module or on the Island, shows **Undo** for 12 seconds. After that, **Recently Removed** in the menu bar keeps the last 10 for 30 days. **Clear List** forgets them at once. The list stays on this Mac and isn't part of backups.

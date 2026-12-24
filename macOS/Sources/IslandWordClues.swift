@@ -111,7 +111,7 @@ struct IslandWordCluesCard: View {
                 } icon: {
                     if current.solved { Image(systemName: "checkmark") }
                 }
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(current.solved ? blue : islandAccent)
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .background((current.solved ? blue : islandAccent).opacity(0.15), in: Capsule())
@@ -122,9 +122,9 @@ struct IslandWordCluesCard: View {
                     entering = false
                     update { $0.reset() }
                 }
-                .buttonStyle(.plain)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.secondary)
+                .buttonStyle(.card)
+                .font(.system(size: 11, weight: .medium))
+                .quietText()
                 .disabled(!current.solved && current.clue == 0 && current.entry.isEmpty)
                 .help("Restart today’s puzzle")
             }
@@ -140,20 +140,20 @@ struct IslandWordCluesCard: View {
             if current.solved {
                 Divider().padding(.top, 4)
                 Text(current.clue == 0 ? "1 clue used" : "\(current.clue + 1) clues used")
-                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                    .font(.system(size: 11)).quietText()
             } else {
                 HStack(spacing: 5) {
                     Button(current.clue == 2 ? "All clues shown" : "Reveal clue") {
                         incorrect = false
                         update { $0.reveal() }
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .buttonStyle(.card)
+                    .quietText()
                     .disabled(current.clue == 2)
                     Spacer(minLength: 0)
                     if incorrect { Text("Try again").foregroundStyle(islandAccent) }
                     Button("Submit", action: submit)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.card)
                         .fontWeight(.semibold)
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(islandAccent.opacity(0.88), in: RoundedRectangle(cornerRadius: 5))
@@ -161,7 +161,7 @@ struct IslandWordCluesCard: View {
                         .opacity(current.entry.count == 5 ? 1 : 0.45)
                         .disabled(current.entry.count != 5)
                 }
-                .font(.system(size: 10))
+                .font(.system(size: 11))
             }
         }
         .padding(.horizontal, 12)
@@ -215,7 +215,7 @@ struct IslandWordCluesCard: View {
                         Color.clear
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.card)
                     .accessibilityLabel("Enter five-letter answer")
                     .accessibilityValue(current.entry.isEmpty ? "Empty" : current.entry)
                 }

@@ -587,7 +587,7 @@ struct IslandPlaybackView<Artwork: View>: View {
                     .accessibilityHidden(true)
                 Text(playback.message ?? "Waiting for audio")
                     .cardFont(size: 12, weight: .medium, design: .rounded)
-                    .foregroundStyle(.secondary)
+                    .quietText()
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
             }
@@ -612,7 +612,7 @@ struct IslandPlaybackView<Artwork: View>: View {
                             .lineLimit(1).minimumScaleFactor(0.8)
                             .help(track.title)
                         Text(subtitle(for: track))
-                            .cardFont(size: 11).foregroundStyle(.secondary).lineLimit(1)
+                            .cardFont(size: 11).quietText().lineLimit(1)
                         if track.duration > 0 {
                             IslandPlaybackProgress(elapsed: track.elapsed, duration: track.duration,
                                                    seek: { playback.send(.seek($0)) }, interactionChanged: { seeking = $0 })
@@ -667,7 +667,7 @@ struct IslandPlaybackView<Artwork: View>: View {
                                 .padding(.horizontal, 10).frame(height: cassetteMode ? 24 : 27)
                                 .background(.primary.opacity(0.10), in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.card)
                         .disabled(openingSource)
                         .help("Open " + source.name)
                     }
@@ -711,7 +711,7 @@ struct IslandPlaybackView<Artwork: View>: View {
                     }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .accessibilityLabel(label)
         .help(label)
     }
@@ -765,13 +765,14 @@ private struct IslandPlaybackProgress: View {
                     Text(timestamp(displayedTime))
                     Spacer()
                     Text(timestamp(duration))
-                }.cardFont(size: 9, weight: .medium).monospacedDigit()
+                }.cardFont(size: 11, weight: .medium).monospacedDigit()
             } else { Text(timestamp(duration)) }
         }
         .onChange(of: scrub != nil) { _, isScrubbing in interactionChanged(isScrubbing) }
         .onDisappear { if scrub != nil { interactionChanged(false) } }
-        .cardFont(size: 10, weight: .medium, design: .monospaced)
-        .foregroundStyle(.primary.opacity(0.67))
+        .cardFont(size: 11, weight: .medium, design: .monospaced)
+        .fadedText(0.67)
+        .keyAdjustable { seek(min(duration, max(0, displayedTime + Double($0) * 5))) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Playback position")
         .accessibilityValue("\(timestamp(displayedTime)) of \(timestamp(duration))")

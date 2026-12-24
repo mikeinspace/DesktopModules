@@ -20,9 +20,29 @@ private final class ViewPicker: NSSegmentedControl {
     var labelFont = NSFont.systemFont(ofSize: 11, weight: .medium) { didSet { needsDisplay = true } }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var acceptsFirstResponder: Bool { isEnabled && takesKeyboardFocus }
+    override var canBecomeKeyView: Bool { isEnabled && isKeyboardStop }
+    override var focusRingMaskBounds: NSRect { bounds }
+    override func drawFocusRingMask() { drawFocusMask(radius: 6) }
+
+    /// The arrow keys choose a side. Return and Space switch to the other one.
+    override func keyDown(with event: NSEvent) {
+        let next: Int
+        switch event.keyCode {
+        case _ where !event.heldModifiers.isEmpty: super.keyDown(with: event); return
+        case KeyCode.left: next = 0
+        case KeyCode.right: next = segmentCount - 1
+        case KeyCode.returnKey, KeyCode.enter, KeyCode.space: next = (selectedSegment + 1) % segmentCount
+        default: super.keyDown(with: event); return
+        }
+        guard next != selectedSegment, !event.isARepeat else { return }
+        selectedSegment = next
+        needsDisplay = true
+        sendAction(action, to: target)
+    }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.labelColor.withAlphaComponent(0.09).setFill()
+        NSColor.labelColor.withAlphaComponent(Readability.shared.strong ? 0.22 : 0.09).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
         let width = bounds.width / 2
         for index in 0..<segmentCount {
@@ -48,7 +68,7 @@ private final class ViewPicker: NSSegmentedControl {
     }
 }
 
-private final class PanelButton: NSButton {
+private final class PanelButton: KeyStopButton {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil && !trackingAreas.contains(where:{ $0.userInfo?["toolbar"] != nil }) {
@@ -176,7 +196,7 @@ private final class FileRow: NSTableRowView {
             accent.withAlphaComponent(0.09).setFill()
             NSBezierPath(roundedRect:bounds.insetBy(dx:1.5,dy:0),xRadius:6,yRadius:6).fill()
         } else if alternate {
-            NSColor.labelColor.withAlphaComponent(0.045).setFill()
+            NSColor.labelColor.withAlphaComponent(Readability.shared.strong ? 0.13 : 0.045).setFill()
             NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 0), xRadius: 6, yRadius: 6).fill()
         } else {
             super.drawBackground(in: dirtyRect)
@@ -186,15 +206,31 @@ private final class FileRow: NSTableRowView {
     override func drawSelection(in dirtyRect: NSRect) {
         guard isSelected, selectionHighlightStyle != .none else { return }
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 6, yRadius: 6)
-        accent.withAlphaComponent(0.15).setFill()
+        accent.withAlphaComponent(Readability.shared.strong ? 0.3 : 0.15).setFill()
         shape.fill()
         accent.setStroke()
-        shape.lineWidth = 2
+        shape.lineWidth = Readability.shared.strong ? 3 : 2
         shape.stroke()
     }
 }
 
 private final class FileTable: NSTableView {
+    /// Tab shows where it has arrived by selecting the first file.
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        if takesKeyboardFocus, (window as? DesktopPanel)?.keyboardNavigating == true, selectedRow < 0, numberOfRows > 0 {
+            selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        }
+        return true
+    }
+
+    private func showSelectionMenu() -> Bool {
+        guard selectedRow >= 0, let menu = fileMenu?(selectedRow) else { return false }
+        scrollRowToVisible(selectedRow)
+        let area = rect(ofRow: selectedRow)
+        return menu.popUp(positioning: nil, at: NSPoint(x: area.minX + 24, y: area.maxY), in: self)
+    }
+
     var fileMenu: ((Int) -> NSMenu?)?
     var onPreview: (() -> Bool)?
     var onOpenSelection: (() -> Bool)?
@@ -204,7 +240,13 @@ private final class FileTable: NSTableView {
 
     override func keyDown(with event: NSEvent) {
         if isQuickLookKey(event), event.isARepeat || onPreview?() == true { return }
-        if event.keyCode == 36 || event.keyCode == 76, onOpenSelection?() == true { return }
+        if KeyCode.isReturn(event.keyCode) {
+            if event.heldModifiers == .control {
+                if !event.isARepeat { _ = showSelectionMenu() }
+                return
+            }
+            if onOpenSelection?() == true { return }
+        }
         super.keyDown(with: event)
     }
 
@@ -243,6 +285,22 @@ private final class FileTable: NSTableView {
 }
 
 private final class FileGrid: NSCollectionView {
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        if takesKeyboardFocus, (window as? DesktopPanel)?.keyboardNavigating == true, selectionIndexPaths.isEmpty,
+           numberOfSections > 0, numberOfItems(inSection: 0) > 0 {
+            selectionIndexPaths = [IndexPath(item: 0, section: 0)]
+        }
+        return true
+    }
+
+    private func showSelectionMenu() -> Bool {
+        guard let path = selectionIndexPaths.min(), let menu = fileMenu?(path.item) else { return false }
+        scrollToItems(at: [path], scrollPosition: .nearestVerticalEdge)
+        guard let area = collectionViewLayout?.layoutAttributesForItem(at: path)?.frame else { return false }
+        return menu.popUp(positioning: nil, at: NSPoint(x: area.midX, y: area.midY), in: self)
+    }
+
     var fileMenu: ((Int) -> NSMenu?)?
     var onOpen: ((Int) -> Void)?
     var onPreview: (() -> Bool)?
@@ -255,7 +313,13 @@ private final class FileGrid: NSCollectionView {
 
     override func keyDown(with event: NSEvent) {
         if isQuickLookKey(event), event.isARepeat || onPreview?() == true { return }
-        if event.keyCode == 36 || event.keyCode == 76, onOpenSelection?() == true { return }
+        if KeyCode.isReturn(event.keyCode) {
+            if event.heldModifiers == .control {
+                if !event.isARepeat { _ = showSelectionMenu() }
+                return
+            }
+            if onOpenSelection?() == true { return }
+        }
         super.keyDown(with: event)
     }
 
@@ -316,16 +380,53 @@ private final class FileListHeader: NSTableHeaderView {
     var order: String? { didSet { needsDisplay = true } }
     var descending = false { didSet { needsDisplay = true } }
     override func mouseDown(with event:NSEvent) {
-        guard let tableView else { return }
         let x = convert(event.locationInWindow,from:nil).x
-        let file = tableView.rect(ofColumn:0)
-        let kindWidth = FileListCell.kindWidth(for: file.width)
-        if kindWidth > 0 && x >= file.maxX - kindWidth && x < file.maxX {
-            sort?("Kind")
-            return
-        }
-        sort?(x >= file.maxX ? "Size" : file.width >= FileListCell.dateThreshold && x >= file.maxX - kindWidth - 142 ? "Modified" : "Name")
+        if let column = columns.last(where: { x >= $0.area.minX }) ?? columns.first { sort?(column.name) }
     }
+
+    /// The columns on show, from left to right.
+    var columns: [(name: String, area: CGRect)] {
+        guard let tableView else { return [] }
+        let file = tableView.rect(ofColumn: 0)
+        let size = tableView.rect(ofColumn: 1)
+        let kindWidth = FileListCell.kindWidth(for: file.width)
+        let dated = file.width >= FileListCell.dateThreshold
+        let dateStart = dated ? file.maxX - kindWidth - Readability.shared.dateWidth : file.maxX
+        func area(_ from: CGFloat, _ to: CGFloat) -> CGRect { CGRect(x: from, y: 0, width: max(0, to - from), height: bounds.height) }
+        var result = [(name: "Name", area: area(file.minX, dateStart))]
+        if dated { result.append((name: "Modified", area: area(dateStart, file.maxX - kindWidth))) }
+        if kindWidth > 0 { result.append((name: "Kind", area: area(file.maxX - kindWidth, file.maxX))) }
+        result.append((name: "Size", area: area(file.maxX, size.maxX)))
+        return result
+    }
+
+    /// The column the arrow keys have reached while the headings have the focus.
+    private(set) var focusedColumn = 0 { didSet { needsDisplay = true } }
+    private var isFocused: Bool { window?.firstResponder === self && window?.isKeyWindow == true }
+
+    override var acceptsFirstResponder: Bool { takesKeyboardFocus }
+    override var canBecomeKeyView: Bool { isKeyboardStop }
+    override func becomeFirstResponder() -> Bool {
+        focusedColumn = max(0, columns.firstIndex { $0.name == order } ?? 0)
+        return super.becomeFirstResponder()
+    }
+    override func resignFirstResponder() -> Bool {
+        needsDisplay = true
+        return super.resignFirstResponder()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        let columns = columns
+        guard event.heldModifiers.isEmpty, !columns.isEmpty else { super.keyDown(with: event); return }
+        let index = min(focusedColumn, columns.count - 1)
+        switch event.keyCode {
+        case KeyCode.left: focusedColumn = max(0, index - 1)
+        case KeyCode.right: focusedColumn = min(columns.count - 1, index + 1)
+        case KeyCode.returnKey, KeyCode.enter, KeyCode.space: if !event.isARepeat { sort?(columns[index].name) }
+        default: super.keyDown(with: event)
+        }
+    }
+
     func label(_ text:String) -> NSString {
         (order == text ? text + (descending ? " ↓" : " ↑") : text) as NSString
     }
@@ -339,8 +440,8 @@ private final class FileListHeader: NSTableHeaderView {
         let file = tableView.rect(ofColumn: 0)
         let size = tableView.rect(ofColumn: 1)
         let style: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-            .foregroundColor: ink.withAlphaComponent(0.78)
+            .font: NSFont.systemFont(ofSize: Readability.shared.text(11), weight: .semibold),
+            .foregroundColor: ink.withAlphaComponent(Readability.shared.opacity(0.78))
         ]
         func title(_ text: NSString, right: CGFloat) {
             text.draw(at: CGPoint(x: right - text.size(withAttributes: style).width, y: 4), withAttributes: style)
@@ -350,16 +451,24 @@ private final class FileListHeader: NSTableHeaderView {
         if kindWidth > 0 { title(label("Kind"), right: file.maxX - 8) }
         if file.width >= FileListCell.dateThreshold { title(label("Modified"), right: file.maxX - kindWidth - 8) }
         title(label("Size"), right: size.maxX - FileListCell.sizeInset)
-        ink.withAlphaComponent(0.14).setFill()
+        ink.withAlphaComponent(Readability.shared.strong ? 0.7 : 0.14).setFill()
         NSRect(x: 4, y: bounds.height - 1, width: bounds.width - 8, height: 1).fill()
+        let columns = columns
+        if isFocused, !columns.isEmpty {
+            let area = columns[min(focusedColumn, columns.count - 1)].area.insetBy(dx: 1.5, dy: 1.5)
+            let outline = NSBezierPath(roundedRect: area, xRadius: 5, yRadius: 5)
+            outline.lineWidth = 2.5
+            NSColor.controlAccentColor.setStroke()
+            outline.stroke()
+        }
     }
 }
 
 private final class FileListCell: NSTableCellView {
-    static let dateThreshold: CGFloat = 308
+    static var dateThreshold: CGFloat { 86 + Readability.shared.kindWidth + Readability.shared.dateWidth }
     // Leaves room for the overlay scroller beside the last column.
     static let sizeInset: CGFloat = 14
-    static func kindWidth(for width: CGFloat) -> CGFloat { width >= dateThreshold ? 80 : 0 }
+    static func kindWidth(for width: CGFloat) -> CGFloat { width >= dateThreshold ? Readability.shared.kindWidth : 0 }
     private let kind = NSTextField(labelWithString: "")
     var isSize = false
     var iconSize: CGFloat = 0
@@ -381,9 +490,9 @@ private final class FileListCell: NSTableCellView {
     func configure(_ url: URL, details: FileDetails, color: NSColor) {
         show(details, for: url)
         let label = isSize ? bytes : date
-        label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        label.font = .monospacedDigitSystemFont(ofSize: Readability.shared.text(11), weight: .regular)
         label.textColor = color
-        label.alphaValue = 0.82
+        label.alphaValue = Readability.shared.opacity(0.82)
         label.alignment = .right
         label.lineBreakMode = .byTruncatingTail
         addSubview(label)
@@ -399,20 +508,22 @@ private final class FileListCell: NSTableCellView {
 
     override func layout() {
         super.layout()
-        let y = floor(bounds.midY - 8)
+        let line = Readability.shared.lineHeight
+        let dateWidth = Readability.shared.dateWidth
+        let y = floor(bounds.midY - line / 2)
         if isSize {
-            bytes.frame = CGRect(x: 0, y: y, width: max(0, bounds.width - Self.sizeInset), height: 16)
+            bytes.frame = CGRect(x: 0, y: y, width: max(0, bounds.width - Self.sizeInset), height: line)
             return
         }
         date.isHidden = bounds.width < Self.dateThreshold
         let kindWidth = Self.kindWidth(for: bounds.width)
         kind.isHidden = kindWidth == 0
-        kind.frame = CGRect(x: bounds.maxX - kindWidth, y: y, width: max(0, kindWidth - 8), height: 16)
-        date.frame = CGRect(x: bounds.maxX - kindWidth - 142, y: y, width: 134, height: 16)
+        kind.frame = CGRect(x: bounds.maxX - kindWidth, y: y, width: max(0, kindWidth - 8), height: line)
+        date.frame = CGRect(x: bounds.maxX - kindWidth - dateWidth, y: y, width: dateWidth - 8, height: line)
         imageView?.frame = CGRect(x: 5, y: floor(bounds.midY - iconSize / 2), width: iconSize, height: iconSize)
         let start = iconSize + 12
         let end = date.isHidden ? bounds.maxX : date.frame.minX
-        textField?.frame = CGRect(x: start, y: y, width: max(0, end - start - 5), height: 16)
+        textField?.frame = CGRect(x: start, y: y, width: max(0, end - start - 5), height: line)
     }
 }
 
@@ -642,6 +753,7 @@ private final class DropArea: NSView {
     private let linkedLabel = NSTextField(labelWithString: "Linked folder:")
     private let folderPath = PanelButton()
     private lazy var folderPathWidth = folderPath.widthAnchor.constraint(equalToConstant: 0)
+    private lazy var folderPathHeight = folderPath.heightAnchor.constraint(equalToConstant: Readability.shared.lineHeight)
     private let linkedCount = NSTextField(labelWithString: "")
     private let empty = NSStackView()
     private let setupModeButton = PanelButton()
@@ -731,6 +843,7 @@ private final class DropArea: NSView {
     private var folderBarLabels: [String] = []
     private var subfolder: String { folderTrail.joined(separator: "/") }
     var onChange: ((DesktopModule) -> Void)?
+    var onLeaveKeyboard: (() -> Void)?
     var onRename: (() -> Void)?
     var onDelete: (() -> Void)?
     var onBringBack: ((UUID) -> Void)?
@@ -763,10 +876,17 @@ private final class DropArea: NSView {
         panel.level = Self.desktopLevel
         panel.onToggleFullScreen = { [weak self] in self?.toggleFullScreen() }
         panel.onEscape = { [weak self] in
-            guard let self, isFullScreen else { return false }
-            leaveFullScreen()
+            guard let self else { return false }
+            if isFullScreen {
+                leaveFullScreen()
+                return true
+            }
+            guard panel.keyboardNavigating else { return false }
+            onLeaveKeyboard?()
             return true
         }
+        panel.onKeyboardNavigation = { [weak self] in self?.cardSession.keyboard.active = $0 }
+        panel.autorecalculatesKeyViewLoop = true
         buildContent()
         NotificationCenter.default.addObserver(self, selector: #selector(fitFullScreen),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
@@ -847,12 +967,7 @@ private final class DropArea: NSView {
         }
         divider.onBegin = { [weak self] in self?.draggedWidth = nil }
         divider.onResize = { [weak self] delta in self?.resizeScratchpad(by: delta) }
-        count.font = .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
-        count.textColor = .secondaryLabelColor
-        linkedCount.font = count.font
-        linkedCount.textColor = .secondaryLabelColor
         linkedCount.setContentCompressionResistancePriority(.required, for: .horizontal)
-        linkedLabel.font = .systemFont(ofSize: 10)
         linkedLabel.setContentHuggingPriority(.required, for: .horizontal)
         linkedLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         folderPath.isBordered = false
@@ -867,9 +982,7 @@ private final class DropArea: NSView {
 
         dropIcon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 23, weight: .light)
         dropIcon.setAccessibilityElement(false)
-        dropLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         dropLabel.alignment = .center
-        dropNote.font = .systemFont(ofSize: 11)
         dropNote.alignment = .center
         empty.orientation = .vertical
         empty.alignment = .centerX
@@ -890,19 +1003,16 @@ private final class DropArea: NSView {
         column.title = "Name"
         let sizeColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("size"))
         sizeColumn.title = "Size"
-        sizeColumn.width = 82
-        sizeColumn.minWidth = 82
-        sizeColumn.maxWidth = 82
         sizeColumn.resizingMask = []
         table.addTableColumn(sizeColumn)
         table.style = .plain
         table.allowsColumnReordering = false
         table.allowsColumnResizing = false
-        let columnHeader = FileListHeader(frame: NSRect(x: 0, y: 0, width: 200, height: 22))
+        let columnHeader = FileListHeader(frame: NSRect(x: 0, y: 0, width: 200, height: Readability.shared.columnHeaderHeight))
         columnHeader.sort = { [weak self] column in self?.sortItems(column) }
         table.headerView = columnHeader
         table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
-        table.rowHeight = module.iconSize.listRowHeight
+        table.rowHeight = module.iconSize.listRowHeight + Readability.shared.extraRowHeight
         table.intercellSpacing = NSSize(width: 0, height: 1)
         table.backgroundColor = .clear
         table.delegate = self
@@ -1070,7 +1180,7 @@ private final class DropArea: NSView {
             linkedCount.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -20),
             linkedCount.centerYAnchor.constraint(equalTo: count.centerYAnchor),
             folderPath.centerYAnchor.constraint(equalTo: count.centerYAnchor),
-            folderPath.heightAnchor.constraint(equalToConstant: 16)
+            folderPathHeight
         ])
         for handle in corners {
             handle.translatesAutoresizingMaskIntoConstraints = false
@@ -1315,10 +1425,58 @@ private final class DropArea: NSView {
             }, focusGame: { [weak self] in
                 self?.panel.makeKey()
                 self?.panel.makeFirstResponder(nil)
+            }, showMenu: { [weak self] in
+                self?.showCardMenu($0)
             }, standalone: module.isCardOnly, theme: theme, expanded: isFullScreen, doubled: doubled, toggleDouble: { [weak self] card in
                 self?.updateCardSidebar { $0.toggleDouble(card) }
             })
         }
+    }
+
+    /// The card's own menu, opened from the keyboard.
+    private func showCardMenu(_ card: ModuleCard) {
+        guard let cards = module.cardSidebar?.cards, let index = cards.firstIndex(of: card),
+              let slot = CardSlotView.all(in: cardsView).first(where: { $0.card == card }) else { return }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for (title, offset, enabled) in [(module.isCardOnly ? "Move Earlier" : "Move Up", -1, index > 0),
+                                         (module.isCardOnly ? "Move Later" : "Move Down", 1, index < cards.count - 1)] {
+            let item = makeMenuItem(title, action: #selector(moveCard(_:)), value: card.rawValue)
+            item.tag = offset
+            item.isEnabled = enabled
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        if module.isCardOnly {
+            let double = makeMenuItem("Double Size", action: #selector(toggleDoubleCard(_:)), value: card.rawValue)
+            double.state = module.cardSidebar?.doubled.contains(card) == true ? .on : .off
+            double.isEnabled = cards.count > 1
+                && CardGrid.columns(in: cardsView.bounds.width, spacing: 8, zoom: Readability.shared.cardScale) > 1
+            menu.addItem(double)
+            menu.addItem(.separator())
+        }
+        menu.addItem(makeMenuItem("Remove Card", action: #selector(removeCard(_:)), value: card.rawValue))
+        let area = slot.convert(slot.bounds, to: cardsView)
+        menu.popUp(positioning: nil, at: NSPoint(x: area.minX + 24, y: cardsView.isFlipped ? area.minY + 30 : area.maxY - 30), in: cardsView)
+    }
+
+    private func menuCard(_ sender: NSMenuItem) -> ModuleCard? {
+        (sender.representedObject as? String).flatMap(ModuleCard.init(rawValue:))
+    }
+
+    @objc private func toggleDoubleCard(_ sender: NSMenuItem) {
+        guard let card = menuCard(sender) else { return }
+        updateCardSidebar { $0.toggleDouble(card) }
+    }
+
+    @objc private func moveCard(_ sender: NSMenuItem) {
+        guard let card = menuCard(sender) else { return }
+        updateCardSidebar { $0.move(card, by: sender.tag) }
+    }
+
+    @objc private func removeCard(_ sender: NSMenuItem) {
+        guard let card = menuCard(sender) else { return }
+        updateCardSidebar { $0.cards.removeAll { $0 == card } }
     }
 
     /// A running game takes its keys unless the file list or a text field has focus.
@@ -1334,7 +1492,9 @@ private final class DropArea: NSView {
             }
             return false
         }
-        guard event.type == .keyDown, !filesFocused, !(panel.firstResponder is NSTextView),
+        // Focus that Tab has moved to a button belongs to that button, not to the game.
+        let buttonFocused = panel.keyboardNavigating && panel.firstResponder !== panel
+        guard event.type == .keyDown, !filesFocused, !buttonFocused, !(panel.firstResponder is NSTextView),
               event.modifierFlags.isDisjoint(with: [.control, .command, .option]) else { return false }
         if blocks, cardSession.blocks.handle(event.keyCode, repeating: event.isARepeat) { return true }
         return bay && cardSession.bay.handle(event.keyCode, repeating: event.isARepeat)
@@ -1540,6 +1700,87 @@ private final class DropArea: NSView {
         precondition(cardSession.mines.board == mines && !mines.open.isEmpty && cardSession.dice.dice == dice)
         precondition(cardSession.trail.trail.mile == mile && cardSession.bay.mode == .paused)
         precondition(!SoundMixer.shared.playing && RadioTuner.shared.current == nil && !BeatBox.shared.playing && !KitchenTimer.shared.running)
+    }
+
+    /// Switches the text size and contrast, then follows the keyboard through the panel's own controls.
+    func checkReadability() {
+        let readability = Readability.shared
+        let larger = readability.larger, strong = readability.strong
+        let original = module, changed = onChange
+        defer {
+            readability.preview(larger: larger, strong: strong)
+            module = original
+            onChange = changed
+            refreshReadability()
+        }
+        var changes = 0
+        onChange = { _ in changes += 1 }
+        let frame = panel.frame
+        readability.preview(larger: false, strong: false)
+        refreshReadability()
+        surface.layoutSubtreeIfNeeded()
+        let row = table.rowHeight, titleSize = title.font!.pointSize
+        precondition(count.font!.pointSize == 11 && linkedLabel.font!.pointSize == 11)
+        readability.preview(larger: true, strong: true)
+        refreshReadability()
+        surface.layoutSubtreeIfNeeded()
+        // Neither setting may move, resize or save the module.
+        precondition(panel.frame == frame && changes == 0)
+        precondition(count.font!.pointSize > 11 && title.font!.pointSize > titleSize)
+        updateCardContents(open: true, visible: true)
+        precondition(cardsView.rootView.cards.isEmpty || cardsView.rootView.scalesCards)
+        for control in [scratchpadButton, more] as [NSView] { precondition(control.canBecomeKeyView && control.acceptsFirstResponder) }
+        panel.keyboardNavigating = true
+        precondition(cardSession.keyboard.active)
+        guard module.acceptsFileContent else {
+            panel.keyboardNavigating = false
+            precondition(!cardSession.keyboard.active)
+            return
+        }
+        precondition(table.rowHeight == row + readability.extraRowHeight)
+        let heading = table.headerView as! FileListHeader
+        precondition(heading.frame.height == readability.columnHeaderHeight)
+        precondition(table.tableColumns.last!.width == readability.sizeWidth)
+        let names = heading.columns.map(\.name)
+        precondition(names.first == "Name" && names.last == "Size")
+        precondition(zip(heading.columns, heading.columns.dropFirst()).allSatisfy { $0.area.maxX == $1.area.minX })
+        func press(_ code: UInt16, _ view: NSView) {
+            view.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                windowNumber: panel.windowNumber, context: nil, characters: "",
+                                                charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!)
+        }
+        let sort = heading.sort
+        var sorted: String?
+        heading.sort = { sorted = $0 }
+        for _ in names { press(KeyCode.right, heading) }
+        press(KeyCode.returnKey, heading)
+        precondition(sorted == "Size")
+        for _ in names { press(KeyCode.left, heading) }
+        press(KeyCode.space, heading)
+        precondition(sorted == "Name")
+        heading.sort = sort
+        let list = usesListView
+        // Tab reaches the headings in the list and skips them in the thumbnail view.
+        precondition(heading.canBecomeKeyView == !scroll.isHiddenOrHasHiddenAncestor)
+        press(list ? KeyCode.right : KeyCode.left, viewPicker)
+        precondition(usesListView != list)
+        press(KeyCode.returnKey, viewPicker)
+        precondition(usesListView == list)
+        // Arriving by shortcut selects a file even when the file list already has the focus.
+        let shown = displayedURLs
+        showItems([Bundle.main.bundleURL])
+        focusFiles()
+        table.deselectAll(nil)
+        grid.deselectAll(nil)
+        focusFirstStop()
+        precondition(isCollapsed || (usesListView ? table.selectedRow == 0 : grid.selectionIndexPaths == [IndexPath(item: 0, section: 0)]))
+        showItems(shown)
+        KeyboardReturn.begin()
+        precondition(!panel.canBecomeKey)
+        KeyboardReturn.cancel()
+        precondition(panel.canBecomeKey)
+        panel.keyboardNavigating = false
+        precondition(!cardSession.keyboard.active)
     }
 
     /// Fills a display and returns on an unshown panel. Nothing about the trip may reach the saved module.
@@ -1995,7 +2236,7 @@ private final class DropArea: NSView {
         divider.sideBySide = layout == .beside
         guard !module.isCardOnly else { return }
         let label = state.isOpen ? "Hide Sidebar" : "Show Sidebar"
-        scratchpadButton.contentTintColor = state.isOpen ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
+        scratchpadButton.contentTintColor = state.isOpen ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? Readability.shared.quietText)
         scratchpadButton.toolTip = label
         scratchpadButton.setAccessibilityLabel(label)
     }
@@ -2174,6 +2415,48 @@ private final class DropArea: NSView {
         if noteCollapsed, editing { focusFiles() }
     }
 
+    /// Brings the module in front of other windows and gives it the keyboard, until it is left or loses the focus.
+    func beginKeyboardNavigation() {
+        KeyboardReturn.cancel()
+        if !isFullScreen { panel.level = .floating }
+        panel.orderFrontRegardless()
+        refreshCardVisibility()
+        panel.makeKey()
+        panel.keyboardNavigating = true
+        focusFirstStop()
+    }
+
+    private func focusFirstStop() {
+        // The files are often focused already, and they select the first one only on gaining the focus.
+        panel.makeFirstResponder(nil)
+        if module.acceptsFileContent, !isCollapsed, !displayedURLs.isEmpty {
+            focusFiles()
+        } else {
+            let first: NSView? = [viewPicker, scratchpadButton, more].first { $0.canBecomeKeyView }
+            panel.makeFirstResponder(first)
+        }
+    }
+
+    /// Goes back to the desktop. The window server then returns the keyboard to the app in front.
+    func endKeyboardNavigation() {
+        panel.keyboardNavigating = false
+        panel.makeFirstResponder(nil)
+        settleOnDesktop()
+        guard panel.isKeyWindow, !isFullScreen else { return }
+        KeyboardReturn.begin()
+        panel.orderOut(nil)
+        panel.orderFrontRegardless()
+    }
+
+    private func settleOnDesktop() {
+        if !isFullScreen, panel.level != Self.desktopLevel { panel.level = Self.desktopLevel }
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        panel.keyboardNavigating = false
+        settleOnDesktop()
+    }
+
     private func focusFiles() {
         let files: NSView = usesListView ? table : grid
         panel.makeFirstResponder(displayedURLs.isEmpty ? nil : files)
@@ -2208,7 +2491,7 @@ private final class DropArea: NSView {
         freeIconLayout.invalidateLayout()
         for case let thumbnail as ModuleThumbnail in grid.visibleItems() { thumbnail.applySize(size) }
         thumbnailLayout.invalidateLayout()
-        table.rowHeight = listIconSize.listRowHeight
+        table.rowHeight = listIconSize.listRowHeight + Readability.shared.extraRowHeight
         table.reloadData()
     }
 
@@ -2221,7 +2504,7 @@ private final class DropArea: NSView {
         panel.display()
         panel.order(.above, relativeTo: previous.panel.windowNumber)
         refreshCardVisibility()
-        panel.makeKey()
+        if previous.panel.keyboardNavigating { beginKeyboardNavigation() } else { panel.makeKey() }
         previous.suspendCards()
         previous.panel.orderOut(nil)
     }
@@ -2343,10 +2626,6 @@ private final class DropArea: NSView {
         if !isFullScreen { panel.level = .floating }
     }
 
-    func windowDidResignKey(_ notification: Notification) {
-        if panel.level == .floating { panel.level = Self.desktopLevel }
-    }
-
     func checkSearchReveal() {
         raiseAboveApps()
         precondition(panel.level == .floating)
@@ -2380,14 +2659,54 @@ private final class DropArea: NSView {
             ? ModuleSurface.bandHeight + inset - headerTop.constant - headerHeight.constant : 0
     }
 
+    /// Everything whose size comes from the text size setting.
+    private func applyTextSize() {
+        let readability = Readability.shared
+        count.font = .monospacedDigitSystemFont(ofSize: readability.text(11), weight: .regular)
+        linkedCount.font = count.font
+        linkedLabel.font = .systemFont(ofSize: readability.text(11))
+        dropLabel.font = .systemFont(ofSize: readability.text(13), weight: .semibold)
+        dropNote.font = .systemFont(ofSize: readability.text(11))
+        moveMessage.font = .systemFont(ofSize: readability.text(11), weight: .medium)
+        folderPathHeight.constant = readability.lineHeight
+        if let size = table.tableColumns.last, size.width != readability.sizeWidth {
+            size.minWidth = min(size.minWidth, readability.sizeWidth)
+            size.maxWidth = readability.sizeWidth
+            size.minWidth = readability.sizeWidth
+            size.width = readability.sizeWidth
+        }
+        if let heading = table.headerView, heading.frame.height != readability.columnHeaderHeight {
+            heading.setFrameSize(NSSize(width: heading.frame.width, height: readability.columnHeaderHeight))
+            scroll.tile()
+            updateFileVisibility()
+        }
+    }
+
+    /// Redraws this module after the text size or Increase Contrast changes.
+    func refreshReadability() {
+        dividerTabs.refreshReadability()
+        scratchpad.refreshReadability()
+        (floatingNote?.contentView as? ScratchpadView)?.refreshReadability()
+        surface.needsDisplay = true
+        guard module.acceptsFileContent else { applyTheme(); return }
+        let selection = selectedItems
+        applyIconSize()
+        update()
+        selectItems(selection)
+        table.sizeLastColumnToFit()
+        table.headerView?.needsDisplay = true
+        cardsView.needsLayout = true
+    }
+
     private func applyTheme() {
+        applyTextSize()
         updateBodyTop()
         let style:NSScroller.KnobStyle = surface.effectiveAppearance.bestMatch(from:[.aqua,.darkAqua]) == .darkAqua ? .light : .dark
         scroll.scrollerKnobStyle = style
         gridScroll.scrollerKnobStyle = style
-        let secondary = theme?.textColor ?? .secondaryLabelColor
+        let secondary = theme?.textColor ?? Readability.shared.quietText
         title.textColor = ink
-        title.font = theme?.craft?.isPixel == true ? PixelFont.appKit(16, bold: true) : .systemFont(ofSize: 16, weight: .semibold)
+        title.font = theme?.craft?.isPixel == true ? PixelFont.appKit(Readability.shared.text(16), bold: true) : .systemFont(ofSize: Readability.shared.text(16), weight: .semibold)
         folderBar.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.09).cgColor
         folderBarLabels = []
         updateFolderBar()
@@ -2403,14 +2722,14 @@ private final class DropArea: NSView {
         dropIcon.contentTintColor = dropArea.accent
         viewPicker.accent = module.background?.selectionAccent ?? .controlAccentColor
         sidebarMode.accent = viewPicker.accent
-        sidebarMode.labelFont = theme?.craft?.isPixel == true ? PixelFont.appKit(11, bold: false) : .systemFont(ofSize: 11, weight: .medium)
+        sidebarMode.labelFont = theme?.craft?.isPixel == true ? PixelFont.appKit(Readability.shared.text(11), bold: false) : .systemFont(ofSize: Readability.shared.text(11), weight: .medium)
         viewPicker.selectedSegment = usesListView ? 0 : 1
         headerIcon.contentTintColor = theme?.accent ?? ink
         more.contentTintColor = theme?.textColor
         addTab.contentTintColor = ink
         fullScreenButton.contentTintColor = theme?.textColor
         if isFullScreen { panel.backgroundColor = theme?.isMac == true ? .clear : .windowBackgroundColor }
-        scratchpadButton.contentTintColor = module.isCardOnly || module.scratchpad?.isOpen == true ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? .secondaryLabelColor)
+        scratchpadButton.contentTintColor = module.isCardOnly || module.scratchpad?.isOpen == true ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? Readability.shared.quietText)
         scratchpad.applyAppearance(theme: theme, color: module.scratchpad?.color)
         (floatingNote?.contentView as? ScratchpadView)?.applyAppearance(theme:theme,color:module.scratchpad?.color)
     }
@@ -2559,7 +2878,7 @@ private final class DropArea: NSView {
         }
         addChevron()
         let name = NSTextField(labelWithString: current)
-        name.font = .systemFont(ofSize: 12, weight: .semibold)
+        name.font = .systemFont(ofSize: Readability.shared.text(12), weight: .semibold)
         name.textColor = ink
         name.lineBreakMode = .byTruncatingTail
         name.toolTip = current
@@ -2576,7 +2895,7 @@ private final class DropArea: NSView {
         button.tag = depth
         button.isBordered = false
         button.attributedTitle = NSAttributedString(string: name, attributes: [
-            .font: NSFont.systemFont(ofSize: 12),
+            .font: NSFont.systemFont(ofSize: Readability.shared.text(12)),
             .foregroundColor: ink
         ])
         (button.cell as? NSButtonCell)?.lineBreakMode = .byTruncatingTail
@@ -2643,7 +2962,7 @@ private final class DropArea: NSView {
             let path = link.url.path
             let label = (path as NSString).abbreviatingWithTildeInPath
             folderPath.attributedTitle = NSAttributedString(string: label, attributes: [
-                .font: NSFont.systemFont(ofSize: 10),
+                .font: NSFont.systemFont(ofSize: Readability.shared.text(11)),
                 .foregroundColor: ink,
                 .underlineStyle: NSUnderlineStyle.single.rawValue
             ])
@@ -2820,7 +3139,6 @@ private final class DropArea: NSView {
         moveNotice.cornerRadius = 7
         moveNotice.isHidden = true
         moveNotice.translatesAutoresizingMaskIntoConstraints = false
-        moveMessage.font = .systemFont(ofSize: 11, weight: .medium)
         moveMessage.lineBreakMode = .byTruncatingTail
         moveMessage.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         moveMessage.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -3004,7 +3322,7 @@ private final class DropArea: NSView {
         let iconSize = listIconSize.listIconSize
         let name = NSTextField(labelWithString: details.name)
         name.lineBreakMode = .byTruncatingMiddle
-        name.font = .systemFont(ofSize: 12)
+        name.font = .systemFont(ofSize: Readability.shared.text(12))
         name.textColor = ink
         cell.iconSize = iconSize
         cell.addSubview(icon)

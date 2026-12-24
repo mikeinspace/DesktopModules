@@ -15,7 +15,7 @@ struct ThemeGallery: View {
             HStack {
                 Text("Theme gallery").font(.headline)
                 Spacer()
-                Text(preview.rawValue).foregroundStyle(.secondary)
+                Text(preview.rawValue).quietText()
             }
             HStack(spacing:10) {
                 VStack(alignment:.leading,spacing:9) {

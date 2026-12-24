@@ -1,6 +1,6 @@
 import AppKit
 
-private final class DividerTabButton: NSButton {
+private final class DividerTabButton: KeyStopButton {
     private let selected: Bool
     var accent = NSColor.controlAccentColor
     private static let labelInset: CGFloat = 10
@@ -17,7 +17,7 @@ private final class DividerTabButton: NSButton {
         focusRingType = .exterior
         toolTip = title
         attributedTitle = NSAttributedString(string: title.replacingOccurrences(of: "\n", with: " "), attributes: [
-            .font: pixel ? PixelFont.appKit(13, bold: selected) : NSFont.systemFont(ofSize: 13, weight: selected ? .bold : .medium),
+            .font: pixel ? PixelFont.appKit(Readability.shared.text(13), bold: selected) : NSFont.systemFont(ofSize: Readability.shared.text(13), weight: selected ? .bold : .medium),
             .foregroundColor: ink
         ])
         setAccessibilityLabel(selected ? "\(title), selected tab" : "\(title), tab")
@@ -247,14 +247,19 @@ final class DividerTabs: NSView {
         renderTabs()
     }
 
+    func refreshReadability() {
+        if !tabs.isEmpty { renderTabs() }
+    }
+
     private func renderTabs() {
         buttons.forEach { $0.removeFromSuperview() }
         // The entire strip sits on the selected module's background.
         let theme = tabs.first(where: { $0.selected })?.theme
         let active: NSColor = theme?.accent ?? .controlAccentColor
-        let inactive: NSColor = theme?.isMac == true ? .secondaryLabelColor : NSColor(name: nil) { appearance in
+        let fade: CGFloat = Readability.shared.opacity(0.80)
+        let inactive: NSColor = theme?.isMac == true ? Readability.shared.quietText : NSColor(name: nil) { appearance in
             let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            return (dark ? NSColor.white : NSColor.black).withAlphaComponent(0.80)
+            return (dark ? NSColor.white : NSColor.black).withAlphaComponent(fade)
         }
         buttons = tabs.enumerated().map { index, entry in
             let ink = entry.selected ? active : inactive

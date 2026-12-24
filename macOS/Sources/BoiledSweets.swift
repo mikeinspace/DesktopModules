@@ -347,17 +347,17 @@ struct BoiledSweetsCard: View {
 
     private func newRound(height: CGFloat) -> some View {
         Button { session.restart() } label: {
-            Text("New").font(.system(size: 10, weight: .bold))
+            Text("New").font(.system(size: 11, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: height)
                 .foregroundStyle(CardArtwork.color(0x55102f))
                 .background(pink, in: RoundedRectangle(cornerRadius: 6))
         }
-        .buttonStyle(.plain).help("Start a new round").accessibilityLabel("New round")
+        .buttonStyle(.card).help("Start a new round").accessibilityLabel("New round")
     }
 
     private func tally(_ name: String, _ value: Int) -> some View {
         HStack(spacing: 3) {
-            Text(name).font(.system(size: 9, weight: .medium)).foregroundStyle(pink.opacity(0.85))
+            Text(name).font(.system(size: 11, weight: .medium)).fadedText(0.85, pink)
             Text(value.formatted()).font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 .monospacedDigit()
         }
@@ -367,7 +367,7 @@ struct BoiledSweetsCard: View {
 
     private func metric(_ name: String, _ value: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(name).font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundStyle(pink.opacity(0.8))
+            Text(name).font(.system(size: 11, weight: .bold, design: .monospaced)).fadedText(0.8, pink)
             Text(value.formatted()).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.65).monospacedDigit()
         }
@@ -455,7 +455,7 @@ struct BoiledSweetsCard: View {
     private var summary: some View {
         VStack(spacing: 2) {
             Text("Round over").fontWeight(.bold).foregroundStyle(pink)
-            Text("Best " + session.best.formatted()).font(.caption2).foregroundStyle(.white)
+            Text("Best " + session.best.formatted()).font(.system(size: 11)).foregroundStyle(.white)
         }
         .font(.system(size: 11, design: .rounded)).padding(6)
         .background(.black.opacity(0.76), in: RoundedRectangle(cornerRadius: 6))
