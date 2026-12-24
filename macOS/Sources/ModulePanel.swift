@@ -685,6 +685,7 @@ private final class DropArea: NSView {
     private let cardDropHighlight = CardDropHighlight()
     private let cardVideo = SahurPlayer()
     private var renderedCards: [ModuleCard]?
+    private var renderedDoubled: [ModuleCard] = []
     private var renderedTheme: ModuleTheme?
     private var renderedExpanded = false
     /// Where the panel sits while it fills a display. This is never saved, so the module keeps its place on the desktop.
@@ -1295,21 +1296,25 @@ private final class DropArea: NSView {
         if scratchpad.isHidden { scratchpad.endColorEditing() }
         if next?.contains(.sahur) != true { cardVideo.close() }
         if !showCards { cardSession.pause() }
-        if renderedCards != next || renderedTheme != theme || renderedExpanded != isFullScreen {
+        let doubled: [ModuleCard] = module.cardSidebar?.doubled ?? []
+        if renderedCards != next || renderedDoubled != doubled || renderedTheme != theme || renderedExpanded != isFullScreen {
             renderedCards = next
+            renderedDoubled = doubled
             renderedExpanded = isFullScreen
             renderedTheme = theme
             cardsView.rootView = ModuleCardsView(cards: next ?? [], session: cardSession, move: { [weak self] card, offset in
                 self?.updateCardSidebar { $0.move(card, by: offset) }
             }, remove: { [weak self] card in
-                self?.updateCardSidebar { $0.cards.removeAll { $0 == card } }
+                self?.updateCardSidebar { $0.remove(card) }
             }, playVideo: { [weak self] video in
                 guard let self, let screen = panel.screen else { return }
                 cardVideo.show(video, below: panel.frame, screen: screen)
             }, focusGame: { [weak self] in
                 self?.panel.makeKey()
                 self?.panel.makeFirstResponder(nil)
-            }, standalone: module.isCardOnly, theme: theme, expanded: isFullScreen)
+            }, standalone: module.isCardOnly, theme: theme, expanded: isFullScreen, doubled: doubled, toggleDouble: { [weak self] card in
+                self?.updateCardSidebar { $0.toggleDouble(card) }
+            })
         }
     }
 
@@ -1381,6 +1386,32 @@ private final class DropArea: NSView {
         precondition(cardsView.isHidden && renderedCards == nil)
     }
 
+    /// Enlarges a card on the real layout and drops another beside it.
+    private func checkDoubleSize(_ cards: [ModuleCard], lay: (CGFloat) -> Void, point: (Int, CGFloat, CGFloat) -> NSPoint) {
+        func frames() -> [CGRect] { cardsView.visibleSlots.sorted { $0.index < $1.index }.map(\.frame) }
+        updateCardSidebar { $0.cards = cards; $0.toggleDouble(.calculator) }
+        lay(760)
+        var shown = frames()
+        precondition(shown.count == 3 && shown.allSatisfy { cardsView.bounds.insetBy(dx: -1, dy: -1).contains($0) })
+        precondition(abs(shown[0].width - 2 * shown[1].width - 8) < 1 && abs(shown[0].height - 2 * shown[1].height - 8) < 1)
+        precondition(abs(shown[1].minX - shown[2].minX) < 1 && abs(shown[2].maxY - shown[0].maxY) < 1)
+        // Dropping on the lower small card goes by that card, not the large one beside it.
+        precondition(surface.cardDragged?(.calculator, point(2, 0.9, 0.5), true) == true)
+        precondition(abs(cardDropHighlight.frame.height - shown[2].height) < 1)
+        surface.cardDragEnded?()
+        precondition(surface.cardDropped?(.weather, point(2, 0.1, 0.5), false) == true)
+        precondition(module.cardSidebar?.cards == [.calculator, .worldClock, .weather, .life])
+        updateCardSidebar { $0.remove(.weather) }
+        // Two columns give the large card the full width, and one column has no room for it.
+        lay(520)
+        shown = frames()
+        precondition(abs(shown[0].width - 2 * shown[1].width - 8) < 1 && shown[1].minY > shown[0].maxY)
+        lay(244)
+        shown = frames()
+        precondition(abs(shown[0].width - shown[1].width) < 1 && abs(shown[0].height - shown[1].height) < 4)
+        updateCardSidebar { $0.toggleDouble(.calculator) }
+    }
+
     /// Drops cards on the real card layout, in one column and side by side.
     private func checkCardDrops() {
         let original = module.cardSidebar, size = panel.frame.size
@@ -1421,6 +1452,7 @@ private final class DropArea: NSView {
             precondition(surface.cardDropped?(.weather, point(0, 0.1, 0.1), false) == true)
             precondition(module.cardSidebar?.cards == [.weather, .worldClock, .calculator, .life])
         }
+        checkDoubleSize(start, lay: lay, point: point)
         module.cardSidebar = original
         panel.setFrame(CGRect(origin: panel.frame.origin, size: size), display: false)
         updateScratchpadLayout(for: size)

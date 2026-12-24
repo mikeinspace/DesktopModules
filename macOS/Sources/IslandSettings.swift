@@ -45,7 +45,7 @@ enum IslandOptions {
         defaults.set(hidden + [module.rawValue], forKey: "HiddenCards")
     }
     static var initialGroup: Int {
-        max(0, min(UserDefaults.standard.integer(forKey: "IslandGroup"), CardLayout.pages(cards,rows:IslandModuleController.rows(),wide:CardLayout.savedWide).count - 1))
+        max(0, min(UserDefaults.standard.integer(forKey: "IslandGroup"), CardLayout.pages(cards,rows:IslandModuleController.rows(),wide:CardLayout.savedWide,doubled:CardLayout.savedDoubled).count - 1))
     }
 }
 
