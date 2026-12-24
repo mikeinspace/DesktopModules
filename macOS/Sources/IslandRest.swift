@@ -28,7 +28,7 @@ enum IslandRestStyle: String, CaseIterable {
         let rimmed: Bool = notch && plate
         if self == .mempool || self == .led { return rimmed ? 4 : 0 }
         guard small && !visualization else { return 0 }
-        return rimmed ? 22 : 12
+        return rimmed ? (self == .bitcoin ? 20 : 18) : 12
     }
     static let key = "IslandAtRest"
     static var saved: Self {
@@ -215,7 +215,7 @@ struct IslandRestContent: View {
                         if stale { staleIcon }
                         if quote.series.count > 1 {
                             IslandBitcoinCard.sparkline(quote.series, color: stale ? .gray : IslandBitcoinCard.changeColor(quote.change, craft))
-                                .frame(minWidth: 34, maxWidth: stale ? 38 : 50).frame(height: 18)
+                                .frame(minWidth: stale ? 20 : 34, maxWidth: stale ? 38 : 50).frame(height: 18)
                         }
                     } else {
                         Text("BTC/CAD —").cardFont(size: 11)
