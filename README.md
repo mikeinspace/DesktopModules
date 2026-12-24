@@ -10,9 +10,9 @@
 
 | Download | How to install |
 | --- | --- |
-| [Download for Mac · Apple silicon and Intel](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.42-win-0.12.2/Desktop-Modules-macOS.dmg) | Open the disk image and drag Desktop Modules to Applications. Requires macOS 14 or later. |
-| [Download for Windows 11 · most PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.42-win-0.12.2/Desktop-Modules-win-x64-Setup.exe) | Run the installer, then open Desktop Modules from Start. |
-| [Download for Windows 11 · Arm PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.42-win-0.12.2/Desktop-Modules-win-arm64-Setup.exe) | Choose this installer if Settings → System → About lists an Arm-based processor. |
+| [Download for Mac · Apple silicon and Intel](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.43-win-0.12.3/Desktop-Modules-macOS.dmg) | Open the disk image and drag Desktop Modules to Applications. Requires macOS 14 or later. |
+| [Download for Windows 11 · most PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.43-win-0.12.3/Desktop-Modules-win-x64-Setup.exe) | Run the installer, then open Desktop Modules from Start. |
+| [Download for Windows 11 · Arm PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.43-win-0.12.3/Desktop-Modules-win-arm64-Setup.exe) | Choose this installer if Settings → System → About lists an Arm-based processor. |
 
 The first time you open the app, one page sets up your desktop: choose a folder to show, whether to add the Island and cards, and a theme. **Skip Setup** starts with two empty modules instead. Choose **New Module…** from the Mac menu bar or Windows notification area to add more. In macOS 0.20.31 and Windows 0.12.0 or later, previews check for updates daily and offer a link to the official release when a newer compatible build is available. Use **Check for Updates…** or turn off **Automatically Check for Updates** in the menu bar or notification area. Preview installation remains manual; signed Mac builds use Sparkle. These preview builds may show a publisher warning. The Mac build is ad hoc signed. Portable ZIPs are also available on the [releases page](https://github.com/mikeinspace/DesktopModules/releases).
 
