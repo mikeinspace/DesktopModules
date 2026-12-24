@@ -165,8 +165,6 @@ enum StudioSettings {
         }
     }
 
-    static let defaultCornerRadius = 30.0
-
     static func effective(_ base: IslandTheme, at date: Date) -> IslandTheme {
         let d = UserDefaults.standard
         guard d.bool(forKey: "AutoSurface") else { return base }
@@ -215,7 +213,6 @@ struct CardOptions: View {
 
 struct StudioAppearance: View {
     let changed: () -> Void
-    @AppStorage("StudioCorner") var corner = StudioSettings.defaultCornerRadius
     @AppStorage("StudioGlass") var glass = 1.0
     @AppStorage("AutoSurface") var automatic = false
     @AppStorage("NightSurface") var night = IslandTheme.macOSDark
@@ -233,13 +230,6 @@ struct StudioAppearance: View {
             })
     }
     var body: some View {
-        HStack {
-            Slider(value: $corner, in: 6...36) { Text("Corner radius") }
-            Button("Default") { corner = StudioSettings.defaultCornerRadius }
-                .disabled(corner == StudioSettings.defaultCornerRadius)
-                .accessibilityLabel("Reset corner radius to default")
-                .help("Restore the default corner radius of 30 points")
-        }
         Slider(value: $glass, in: 0.35...1) { Text("Card opacity") }
         DisclosureGroup("Custom gradient") {
             ColorPicker("Start", selection: color($start), supportsOpacity: false)
