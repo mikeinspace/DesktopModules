@@ -45,32 +45,33 @@ enum IslandOptions {
         defaults.set(hidden + [module.rawValue], forKey: "HiddenCards")
     }
     static var initialGroup: Int {
-        max(0, min(UserDefaults.standard.integer(forKey: "IslandGroup"), CardLayout.pages(cards,rows:IslandModuleController.rows(),wide:CardLayout.savedWide).count - 1))
+        max(0, min(UserDefaults.standard.integer(forKey: "IslandGroup"), CardLayout.pages(cards,rows:IslandModuleController.rows(),wide:CardLayout.savedWide,doubled:CardLayout.savedDoubled).count - 1))
     }
 }
 
 @MainActor
-final class IslandShortcut {
-    static let signature: OSType = 0x444D4953
+final class GlobalShortcut {
     private let id: UInt32
     private let key: Int
+    private let modifiers: Int
     private var hotkey: EventHotKeyRef?
     private var handler: EventHandlerRef?
     var toggle: () -> Void = {}
-    /// ⌥⌘ and a key. Each shortcut needs its own number.
-    init(id: UInt32 = 1, key: Int = kVK_ANSI_I) {
+    init(id: UInt32, key: Int, modifiers: Int) {
         self.id = id
         self.key = key
+        self.modifiers = modifiers
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
             guard let context, let event else { return OSStatus(eventNotHandledErr) }
             var id = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
-            let pressed = id
+            guard id.signature == 0x444D4953 else { return OSStatus(eventNotHandledErr) }
+            let pressed = id.id
             return MainActor.assumeIsolated {
-                let shortcut = Unmanaged<IslandShortcut>.fromOpaque(context).takeUnretainedValue()
-                guard pressed.signature == IslandShortcut.signature, pressed.id == shortcut.id else { return OSStatus(eventNotHandledErr) }
+                let shortcut = Unmanaged<GlobalShortcut>.fromOpaque(context).takeUnretainedValue()
+                guard shortcut.id == pressed else { return OSStatus(eventNotHandledErr) }
                 shortcut.toggle()
                 return noErr
             }
@@ -79,8 +80,8 @@ final class IslandShortcut {
     func enable(_ enabled: Bool) -> Bool {
         if let hotkey { UnregisterEventHotKey(hotkey); self.hotkey = nil }
         guard enabled else { return true }
-        return handler != nil && RegisterEventHotKey(UInt32(key), UInt32(cmdKey | optionKey),
-            EventHotKeyID(signature: Self.signature, id: id), GetApplicationEventTarget(), 0, &hotkey) == noErr
+        return handler != nil && RegisterEventHotKey(UInt32(key), UInt32(modifiers),
+            EventHotKeyID(signature: 0x444D4953, id: id), GetApplicationEventTarget(), 0, &hotkey) == noErr
     }
     deinit {
         if let hotkey { UnregisterEventHotKey(hotkey) }
@@ -103,8 +104,9 @@ final class SettingsNavigation: ObservableObject {
 struct IslandSettings: View {
     @ObservedObject var navigation: SettingsNavigation
     @ObservedObject var clipboard: IslandClipboard
-    let shortcut: IslandShortcut
-    let moduleShortcut: IslandShortcut
+    let shortcut: GlobalShortcut
+    let finderShortcut: GlobalShortcut
+    let moduleShortcut: GlobalShortcut
     let changed: () -> Void
     #if canImport(Sparkle)
     let updater: SPUStandardUpdaterController
@@ -126,6 +128,7 @@ struct IslandSettings: View {
     @AppStorage("IslandMotion") var motion = true
     @AppStorage("IslandOpacity") var opacity = 1.0
     @AppStorage("IslandShortcut") var hotkey = false
+    @AppStorage("FinderShortcut") var finderHotkey = false
     @AppStorage(ModuleShortcut.preference) var moduleHotkey = true
     @AppStorage(Readability.largerKey) var largerText = false
     @AppStorage("RotateNews") var rotate = false
@@ -201,6 +204,9 @@ struct IslandSettings: View {
             Toggle("Toggle the Island with ⌥⌘I", isOn: $hotkey).onChange(of: hotkey) {
                 if !shortcut.enable(hotkey) { hotkey = false; issue = "This shortcut is unavailable." }
             }
+            Toggle("Find a file from any app with ⌃⌥F", isOn: $finderHotkey).onChange(of: finderHotkey) {
+                if !finderShortcut.enable(finderHotkey) { finderHotkey = false; issue = "This shortcut is unavailable." }
+            }
             Toggle("Jump to modules with ⌥⌘M", isOn: $moduleHotkey).onChange(of: moduleHotkey) {
                 if !moduleShortcut.enable(moduleHotkey) { moduleHotkey = false; issue = "This shortcut is unavailable." }
             }
@@ -232,7 +238,7 @@ struct IslandSettings: View {
             set: { updater.updater.automaticallyChecksForUpdates = $0 }))
         Button("Check for Updates…") { updater.checkForUpdates(nil) }
         #else
-        Text("Local build • Automatic updates require a signed release feed.").foregroundStyle(.secondary)
+        Text("Previews can check for updates daily. Turn this on or off in the menu bar menu.").foregroundStyle(.secondary)
         #endif
     }
 

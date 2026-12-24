@@ -20,6 +20,17 @@ struct LinkedFolder {
         return child
     }
 
+    /// Follows a module's breadcrumb trail from its linked folder.
+    static func browsing(_ link: FileLink?, trail: [String]) -> LinkedFolder? {
+        guard let link, let root = try? LinkedFolder(url: link.url) else { return nil }
+        var url = root.url
+        for name in trail {
+            guard let child = browsingChild(named: name, in: url) else { return nil }
+            url = child
+        }
+        return trail.isEmpty ? root : try? LinkedFolder(url: url)
+    }
+
     static func forDrop(_ items: [URL], validateContents: Bool = true) throws -> LinkedFolder {
         var destination: LinkedFolder?
         for item in items {

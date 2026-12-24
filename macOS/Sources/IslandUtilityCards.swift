@@ -166,6 +166,19 @@ enum IslandNotes {
     }
 }
 
+extension IslandNotes {
+    /// Puts a deleted note back after the others, or in the only one if it is empty.
+    static func bringBack(_ note: RemovedItem.IslandNote, defaults: UserDefaults = .standard) {
+        let count = max(1, defaults.integer(forKey: "IslandNoteCount"))
+        let index = count == 1 && (defaults.string(forKey: key(0)) ?? "").isEmpty ? 0 : count
+        let styles = (defaults.string(forKey: "IslandNoteStyles") ?? "").replacingOccurrences(of: "[\(index)]", with: "")
+        defaults.set(note.text, forKey: key(index))
+        defaults.set(note.bold ? styles + "[\(index)]" : styles, forKey: "IslandNoteStyles")
+        defaults.set(max(count, index + 1), forKey: "IslandNoteCount")
+        defaults.set(index, forKey: "IslandNoteIndex")
+    }
+}
+
 struct IslandNotepadCard: View {
     static let paper = Color(red: 1, green: 0.88, blue: 0.49)
     @Environment(\.macAccent) private var macAccent
@@ -195,8 +208,35 @@ struct IslandNotepadCard: View {
     private var bold: Bool { styles.contains("[\(index)]") }
     @State private var editing = false
     @State private var confirmingDeletion = false
+    /// The note this card deleted a moment ago, while its Undo shows.
+    @State private var deleted: UUID?
+
+    private func bringBack() {
+        guard let id = deleted, let note = RecentlyRemoved.shared.take(id)?.islandNote else { return }
+        deleted = nil
+        editing = false
+        IslandNotes.bringBack(note)
+    }
+
+    private var undoNotice: some View {
+        HStack(spacing: 6) {
+            Text("Note deleted").lineLimit(1)
+            Spacer(minLength: 0)
+            Button("Undo") { keepOpen(); bringBack() }.controlSize(.small)
+        }
+        .font(.system(size: 11, weight: .medium))
+        .padding(.leading, 8).padding(.trailing, 4).padding(.vertical, 3)
+        .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 7))
+        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color(nsColor: .separatorColor)))
+        .padding(.horizontal, 9).padding(.bottom, 28)
+    }
 
     private func deleteNote() {
+        if !note.isEmpty {
+            let item = RemovedItem(removed: Date(), islandNote: .init(text: note, bold: bold))
+            RecentlyRemoved.shared.add(item)
+            deleted = item.id
+        }
         editorFocused = false
         editing = false
         confirmingDeletion = false
@@ -280,6 +320,17 @@ struct IslandNotepadCard: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 8)
+        .overlay(alignment: .bottom) { if deleted != nil { undoNotice } }
+        .onReceive(RecentlyRemoved.shared.$items) { items in
+            // The menu bar can bring a note back too. Read the text again, and drop an Undo that no longer applies.
+            revision += 1
+            if let id = deleted, !items.contains(where: { $0.id == id }) { deleted = nil }
+        }
+        .task(id: deleted) {
+            guard deleted != nil else { return }
+            try? await Task.sleep(for: .seconds(RecentlyRemoved.noticeTime))
+            if !Task.isCancelled { deleted = nil }
+        }
         .disabled(confirmingDeletion)
         .accessibilityHidden(confirmingDeletion)
         .overlay {

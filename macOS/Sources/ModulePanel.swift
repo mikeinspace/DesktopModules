@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 import ImageIO
@@ -474,21 +475,20 @@ private final class FileListCell: NSTableCellView {
     private let date = NSTextField(labelWithString: "")
     private let bytes = NSTextField(labelWithString: "")
 
-    func refresh(_ url: URL) {
-        let values = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey, .localizedTypeDescriptionKey])
-        let size = values?.isDirectory == true ? "—" : values?.fileSize.map {
+    func show(_ details: FileDetails, for url: URL) {
+        let size = details.isDirectory == true ? "—" : details.bytes.map {
             ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
         } ?? "—"
-        let modified = values?.contentModificationDate?.formatted(date: .numeric, time: .shortened) ?? "—"
-        let type = values?.localizedTypeDescription ?? "—"
+        let modified = details.modified?.formatted(date: .numeric, time: .shortened) ?? "—"
+        let type = details.kind ?? "—"
         if kind.stringValue != type { kind.stringValue = type }
         if bytes.stringValue != size { bytes.stringValue = size }
         if date.stringValue != modified { date.stringValue = modified }
         toolTip = url.path + "\n" + type + " · " + size + " · Modified " + modified
     }
 
-    func configure(_ url: URL, color: NSColor) {
-        refresh(url)
+    func configure(_ url: URL, details: FileDetails, color: NSColor) {
+        show(details, for: url)
         let label = isSize ? bytes : date
         label.font = .monospacedDigitSystemFont(ofSize: Readability.shared.text(11), weight: .regular)
         label.textColor = color
@@ -551,7 +551,8 @@ private final class DropArea: NSView {
     var onDrop: (([URL], URL?) -> Bool)?
     var folderAt: ((NSPoint, [URL]) -> (URL, CGRect)?)?
     private let highlight = CAShapeLayer()
-    var springOpen: ((URL) -> Bool)?
+    /// Opens a hovered folder, then reports that its contents are showing. Until then, a drop still goes into that folder.
+    var springOpen: ((URL, @escaping () -> Void) -> Void)?
     private var springTimer: Timer?
     private var springSequence: Int?
     private var folder: URL? {
@@ -560,13 +561,15 @@ private final class DropArea: NSView {
             springTimer?.invalidate()
             guard let folder, let sequence else { return }
             springTimer = Timer(timeInterval:0.85,repeats:false) { [weak self] _ in
-                guard let self, self.sequence == sequence, self.folder == folder,
-                      self.springOpen?(folder) == true else { return }
-                self.springSequence = sequence
-                self.folder = nil
-                self.highlight.path = nil
-                self.displayedAction = "Move into " + folder.lastPathComponent
-                self.updateMessage()
+                guard let self, self.sequence == sequence, self.folder == folder else { return }
+                self.springOpen?(folder) { [weak self] in
+                    guard let self, self.sequence == sequence else { return }
+                    self.springSequence = sequence
+                    self.folder = nil
+                    self.highlight.path = nil
+                    self.displayedAction = "Move into " + folder.lastPathComponent
+                    self.updateMessage()
+                }
             }
             RunLoop.main.add(springTimer!,forMode:.common)
         }
@@ -754,10 +757,12 @@ private final class DropArea: NSView {
     private let linkedCount = NSTextField(labelWithString: "")
     private let empty = NSStackView()
     private let setupModeButton = PanelButton()
-    private let moveNotice = NSStackView()
+    private let moveNotice = NoticeSurface()
     private let moveMessage = NSTextField(labelWithString: "")
     private let undoMove = PanelButton()
     private var noticeBatch: UUID?
+    private var noticeNote: UUID?
+    private var removedWatch: AnyCancellable?
     private var noticeTimer: Timer?
     private let scroll = NSScrollView()
     private let listTopInset: CGFloat = 4
@@ -794,6 +799,7 @@ private final class DropArea: NSView {
     private let cardDropHighlight = CardDropHighlight()
     private let cardVideo = SahurPlayer()
     private var renderedCards: [ModuleCard]?
+    private var renderedDoubled: [ModuleCard] = []
     private var renderedTheme: ModuleTheme?
     private var renderedExpanded = false
     /// Where the panel sits while it fills a display. This is never saved, so the module keeps its place on the desktop.
@@ -840,6 +846,7 @@ private final class DropArea: NSView {
     var onLeaveKeyboard: (() -> Void)?
     var onRename: (() -> Void)?
     var onDelete: (() -> Void)?
+    var onBringBack: ((UUID) -> Void)?
     var transferMenu: (([URL]) -> NSMenu?)?
     var savedThemesMenu: (() -> NSMenu?)?
     var onSaveTheme: ((ModuleBackground?, ModuleBackground.Color?) -> Void)?
@@ -1045,13 +1052,14 @@ private final class DropArea: NSView {
         configureScroll(gridScroll, showing: grid)
 
         dropArea.accent = accent
-        dropArea.springOpen = { [weak self] url in
+        dropArea.springOpen = { [weak self] url, opened in
             guard let self, let parent = self.browsedFolder(),
                   parent.url.path == url.deletingLastPathComponent().path,
-                  (try? LinkedFolder(url:url).contents()) != nil else { return false }
-            self.folderTrail.append(url.lastPathComponent)
-            self.refreshFolder()
-            return true
+                  LinkedFolder.browsingChild(named: url.lastPathComponent, in: parent.url) != nil else { return }
+            let trail = self.folderTrail + [url.lastPathComponent]
+            self.refreshFolder(trail: trail) { [weak self] in
+                if self?.folderTrail == trail { opened() }
+            }
         }
         dropArea.folderAt = { [weak self] in self?.folderTarget(at: $0, sources: $1) }
         dropArea.onDrop = { [weak self] in self?.receiveDrop($0, folderTarget: $1) ?? false }
@@ -1401,14 +1409,16 @@ private final class DropArea: NSView {
         if scratchpad.isHidden { scratchpad.endColorEditing() }
         if next?.contains(.sahur) != true { cardVideo.close() }
         if !showCards { cardSession.pause() }
-        if renderedCards != next || renderedTheme != theme || renderedExpanded != isFullScreen {
+        let doubled: [ModuleCard] = module.cardSidebar?.doubled ?? []
+        if renderedCards != next || renderedDoubled != doubled || renderedTheme != theme || renderedExpanded != isFullScreen {
             renderedCards = next
+            renderedDoubled = doubled
             renderedExpanded = isFullScreen
             renderedTheme = theme
             cardsView.rootView = ModuleCardsView(cards: next ?? [], session: cardSession, move: { [weak self] card, offset in
                 self?.updateCardSidebar { $0.move(card, by: offset) }
             }, remove: { [weak self] card in
-                self?.updateCardSidebar { $0.cards.removeAll { $0 == card } }
+                self?.updateCardSidebar { $0.remove(card) }
             }, playVideo: { [weak self] video in
                 guard let self, let screen = panel.screen else { return }
                 cardVideo.show(video, below: panel.frame, screen: screen)
@@ -1417,7 +1427,9 @@ private final class DropArea: NSView {
                 self?.panel.makeFirstResponder(nil)
             }, showMenu: { [weak self] in
                 self?.showCardMenu($0)
-            }, standalone: module.isCardOnly, theme: theme, expanded: isFullScreen)
+            }, standalone: module.isCardOnly, theme: theme, expanded: isFullScreen, doubled: doubled, toggleDouble: { [weak self] card in
+                self?.updateCardSidebar { $0.toggleDouble(card) }
+            })
         }
     }
 
@@ -1435,6 +1447,14 @@ private final class DropArea: NSView {
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        if module.isCardOnly {
+            let double = makeMenuItem("Double Size", action: #selector(toggleDoubleCard(_:)), value: card.rawValue)
+            double.state = module.cardSidebar?.doubled.contains(card) == true ? .on : .off
+            double.isEnabled = cards.count > 1
+                && CardGrid.columns(in: cardsView.bounds.width, spacing: 8, zoom: Readability.shared.cardScale) > 1
+            menu.addItem(double)
+            menu.addItem(.separator())
+        }
         menu.addItem(makeMenuItem("Remove Card", action: #selector(removeCard(_:)), value: card.rawValue))
         let area = slot.convert(slot.bounds, to: cardsView)
         menu.popUp(positioning: nil, at: NSPoint(x: area.minX + 24, y: cardsView.isFlipped ? area.minY + 30 : area.maxY - 30), in: cardsView)
@@ -1442,6 +1462,11 @@ private final class DropArea: NSView {
 
     private func menuCard(_ sender: NSMenuItem) -> ModuleCard? {
         (sender.representedObject as? String).flatMap(ModuleCard.init(rawValue:))
+    }
+
+    @objc private func toggleDoubleCard(_ sender: NSMenuItem) {
+        guard let card = menuCard(sender) else { return }
+        updateCardSidebar { $0.toggleDouble(card) }
     }
 
     @objc private func moveCard(_ sender: NSMenuItem) {
@@ -1524,6 +1549,32 @@ private final class DropArea: NSView {
         precondition(cardsView.isHidden && renderedCards == nil)
     }
 
+    /// Enlarges a card on the real layout and drops another beside it.
+    private func checkDoubleSize(_ cards: [ModuleCard], lay: (CGFloat) -> Void, point: (Int, CGFloat, CGFloat) -> NSPoint) {
+        func frames() -> [CGRect] { cardsView.visibleSlots.sorted { $0.index < $1.index }.map(\.frame) }
+        updateCardSidebar { $0.cards = cards; $0.toggleDouble(.calculator) }
+        lay(760)
+        var shown = frames()
+        precondition(shown.count == 3 && shown.allSatisfy { cardsView.bounds.insetBy(dx: -1, dy: -1).contains($0) })
+        precondition(abs(shown[0].width - 2 * shown[1].width - 8) < 1 && abs(shown[0].height - 2 * shown[1].height - 8) < 1)
+        precondition(abs(shown[1].minX - shown[2].minX) < 1 && abs(shown[2].maxY - shown[0].maxY) < 1)
+        // Dropping on the lower small card goes by that card, not the large one beside it.
+        precondition(surface.cardDragged?(.calculator, point(2, 0.9, 0.5), true) == true)
+        precondition(abs(cardDropHighlight.frame.height - shown[2].height) < 1)
+        surface.cardDragEnded?()
+        precondition(surface.cardDropped?(.weather, point(2, 0.1, 0.5), false) == true)
+        precondition(module.cardSidebar?.cards == [.calculator, .worldClock, .weather, .life])
+        updateCardSidebar { $0.remove(.weather) }
+        // Two columns give the large card the full width, and one column has no room for it.
+        lay(520)
+        shown = frames()
+        precondition(abs(shown[0].width - 2 * shown[1].width - 8) < 1 && shown[1].minY > shown[0].maxY)
+        lay(244)
+        shown = frames()
+        precondition(abs(shown[0].width - shown[1].width) < 1 && abs(shown[0].height - shown[1].height) < 4)
+        updateCardSidebar { $0.toggleDouble(.calculator) }
+    }
+
     /// Drops cards on the real card layout, in one column and side by side.
     private func checkCardDrops() {
         let original = module.cardSidebar, size = panel.frame.size
@@ -1564,6 +1615,7 @@ private final class DropArea: NSView {
             precondition(surface.cardDropped?(.weather, point(0, 0.1, 0.1), false) == true)
             precondition(module.cardSidebar?.cards == [.weather, .worldClock, .calculator, .life])
         }
+        checkDoubleSize(start, lay: lay, point: point)
         module.cardSidebar = original
         panel.setFrame(CGRect(origin: panel.frame.origin, size: size), display: false)
         updateScratchpadLayout(for: size)
@@ -1618,7 +1670,8 @@ private final class DropArea: NSView {
         precondition(press(124) && blocks.board.x == x + 1 && !press(124, .command))
         cardSession.calculator.press("7")
         for card in [ModuleCard.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
-                     .golf, .minefield, .beatBox, .diceTray, .moonDial, .honeyRoad, .glimmerBay, .stackReader] {
+                     .golf, .minefield, .beatBox, .diceTray, .moonDial, .honeyRoad, .glimmerBay, .stackReader,
+                     .qrMaker] {
             updateCardSidebar { $0.insert(card) }
         }
         updateCardContents(open: true, visible: true)
@@ -1869,6 +1922,51 @@ private final class DropArea: NSView {
         precondition(sidebarMode.accent == viewPicker.accent)
     }
 
+    /// Follows a disposable linked folder through the background reader.
+    func checkLinkedFolderReading() throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("DesktopModules-\(UUID().uuidString)", isDirectory: true)
+        let child = root.appendingPathComponent("Album", isDirectory: true)
+        try manager.createDirectory(at: child, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: root) }
+        try Data("cover".utf8).write(to: child.appendingPathComponent("Cover.txt"))
+        func names() -> [String] { displayedURLs.map(\.lastPathComponent) }
+        func wait(_ what: String, until done: () -> Bool) {
+            let deadline = Date().addingTimeInterval(10)
+            while !done() {
+                precondition(Date() < deadline, "Timed out: " + what)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+            }
+        }
+
+        setLinkedFolder(FileLink(url: root))
+        precondition(displayedURLs.isEmpty && empty.isHidden && !dropArea.acceptsItems)
+        wait("first reading") { names() == ["Album"] }
+        precondition(dropArea.acceptsItems && linkedCount.stringValue == "1 item")
+
+        try Data("notes".utf8).write(to: root.appendingPathComponent("Notes.txt"))
+        wait("new file") { checkFolder(); return names() == ["Album", "Notes.txt"] }
+
+        openItem(displayedURLs[0])
+        precondition(folderTrail.isEmpty && names() == ["Album", "Notes.txt"])
+        wait("open subfolder") { folderTrail == ["Album"] }
+        precondition(names() == ["Cover.txt"] && !folderBar.isHidden)
+        navigate(toDepth: 0)
+        wait("return to parent") { folderTrail.isEmpty }
+        precondition(selectedItem?.lastPathComponent == "Album")
+
+        refreshFolder(trail: ["Album"])
+        wait("reopen subfolder") { folderTrail == ["Album"] }
+        try manager.removeItem(at: child)
+        wait("removed subfolder") { checkFolder(); return folderTrail.isEmpty && names() == ["Notes.txt"] }
+
+        try manager.removeItem(at: root)
+        wait("missing folder") { checkFolder(); return !dropArea.acceptsItems }
+        precondition(displayedURLs.isEmpty && !empty.isHidden && dropLabel.stringValue == "Linked folder unavailable")
+        setLinkedFolder(nil)
+        precondition(dropArea.acceptsItems && linkedCount.isHidden)
+    }
+
     private func updateScratchpad(_ update: (inout ModuleScratchpad) -> Void) {
         var state = module.scratchpad ?? ModuleScratchpad()
         update(&state)
@@ -1979,9 +2077,27 @@ private final class DropArea: NSView {
         alert.addButton(withTitle:"Cancel")
         alert.addButton(withTitle:"Delete").hasDestructiveAction = true
         guard alert.runModal() == .alertSecondButtonReturn else { return }
+        removeActiveNote()
+    }
+
+    private func removeActiveNote() {
+        let deleted = activeNote
         var others = module.scratchpad?.otherNotes ?? []
         let next = others.isEmpty ? ScratchpadNote() : others.removeFirst()
         presentNote(next,others:others)
+        guard !deleted.text.isEmpty else { return }
+        let item = RemovedItem(removed: Date(), moduleNote: .init(note: deleted, owner: module.id, ownerName: module.name))
+        RecentlyRemoved.shared.add(item)
+        noticeBatch = nil
+        noticeNote = item.id
+        undoMove.isHidden = false
+        undoMove.isEnabled = true
+        presentNotice("Deleted “\(item.title)”")
+    }
+
+    /// Opens a deleted note again and keeps the others beside it.
+    func bringBackNote(_ note: ScratchpadNote) {
+        presentNote(note, others: (activeNote.text.isEmpty ? [] : [activeNote]) + (module.scratchpad?.otherNotes ?? []))
     }
 
     private func noteWindow(_ title:String) -> NSPanel {
@@ -2482,25 +2598,43 @@ private final class DropArea: NSView {
 
     func showSearchResult(_ result: ModuleSearch.Result) {
         let previous = folderTrail
-        folderTrail = result.folderTrail
-        refreshFolder()
+        refreshFolder(trail: result.folderTrail) { [weak self] in self?.reveal(result, returningTo: previous) }
+    }
+
+    private func reveal(_ result: ModuleSearch.Result, returningTo previous: [String]) {
         let resolvedPath = result.url.resolvingSymlinksInPath().path
         let matches: (URL) -> Bool = { $0.path == result.url.path || $0.resolvingSymlinksInPath().path == resolvedPath }
         guard let item = displayedURLs.first(where: matches) else {
             let candidates = module.linkedFolder == nil ? module.files.map(\.url) : (try? browsedFolder()?.contents()) ?? []
             let hidden = module.rules != nil && candidates.contains(where: matches)
-            folderTrail = previous
-            refreshFolder()
+            refreshFolder(trail: previous)
             showError(hidden ? "This item is hidden by the module’s filter" : "The item is no longer in this module",
                       hidden ? "Clear the module’s filter to show this item.\n" + result.url.path : result.url.path)
             return
         }
         if let other = Self.fullScreenModule, other !== self { other.leaveFullScreen(animated: false) }
         selectItem(item, scrollToItem: true)
+        raiseAboveApps()
         panel.orderFrontRegardless()
         refreshCardVisibility()
         panel.makeKey()
         panel.makeFirstResponder(usesListView ? table : grid)
+    }
+
+    /// Modules sit on the desktop, so a found file could stay hidden behind other apps. This lasts until the module loses focus.
+    private func raiseAboveApps() {
+        if !isFullScreen { panel.level = .floating }
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        if panel.level == .floating { panel.level = Self.desktopLevel }
+    }
+
+    func checkSearchReveal() {
+        raiseAboveApps()
+        precondition(panel.level == .floating)
+        windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+        precondition(panel.level == Self.desktopLevel)
     }
 
     private var theme: ModuleTheme? { module.background?.theme }
@@ -2649,70 +2783,84 @@ private final class DropArea: NSView {
         updateIconLayout()
         surface.applyBackground(module.background ?? ModuleBackground())
         applyTheme()
+        title.toolTip = module.linkedFolder?.url.path ?? module.name
+        updateFolderBar()
         if module.linkedFolder != nil {
+            if folderReader.isNew { awaitingFolder = true }
+            // Keep the current items until the folder has been read again.
+            showItems(displayedURLs)
             refreshFolder()
         } else {
-            title.toolTip = module.name
-            updateFolderBar()
+            awaitingFolder = false
             dropArea.acceptsItems = true
-            showItems(module.files.map(\.url))
+            folderReader.reset()
+            showItems(module.visibleItems(module.files.map(\.url)))
         }
     }
 
-    private func refreshListDetails() {
-        guard usesListView, panel.isVisible else { return }
-        let visible = table.rows(in: table.visibleRect)
-        guard visible.length > 0 else { return }
-        for row in visible.location..<NSMaxRange(visible) where displayedURLs.indices.contains(row) {
-            for index in 0..<table.numberOfColumns {
-                let cell = table.view(atColumn: index, row: row, makeIfNecessary: false) as? FileListCell
-                cell?.refresh(displayedURLs[row])
-                (cell?.imageView as? FilePreviewView)?.show(displayedURLs[row], scale: panel.backingScaleFactor)
-            }
-        }
+    private lazy var folderReader = FolderReader(module: { [unowned self] in module }, visible: { [unowned self] in visibleURLs },
+                                                 show: { [unowned self] in show($0) })
+    /// True until a newly linked folder has been read once.
+    private var awaitingFolder = false
+
+    private var visibleURLs: [URL] {
+        guard panel.isVisible else { return [] }
+        let indexes = usesListView ? Array(visibleRows) : grid.indexPathsForVisibleItems().map(\.item)
+        return indexes.compactMap { displayedURLs.indices.contains($0) ? displayedURLs[$0] : nil }
     }
 
-    func refreshFolder() {
+    private var visibleRows: Range<Int> {
+        let rows = table.rows(in: table.visibleRect)
+        return rows.length > 0 ? rows.location..<NSMaxRange(rows) : 0..<0
+    }
+
+    /// Larger previews need more pixels than the ones kept for the desktop.
+    private var thumbnailScale: CGFloat { panel.backingScaleFactor * (isFullScreen ? 1.5 : 1) }
+
+    /// Looks for changes in the background, on a timer.
+    func checkFolder() {
         guard module.acceptsFileContent else { return }
-        refreshListDetails()
-        guard let link = module.linkedFolder else {
-            if module.rules != nil || module.sortColumn != nil { showItems(module.files.map(\.url)) }
-            return
-        }
-        title.toolTip = link.url.path
-        var resolved: (LinkedFolder, [URL])?
-        repeat {
-            if let folder = browsedFolder(), let contents = try? folder.contents() {
-                resolved = (folder, contents)
-                break
-            }
-            if folderTrail.isEmpty { break }
-            folderTrail.removeLast()
-        } while true
-        updateFolderBar()
-        if let (_, contents) = resolved {
-            dropArea.acceptsItems = true
-            showItems(module.orderedFolderItems(contents, subfolder: subfolder))
-            if !usesListView && panel.isVisible {
-                for case let item as ModuleThumbnail in grid.visibleItems() {
-                    guard let path = grid.indexPath(for: item), displayedURLs.indices.contains(path.item) else { continue }
-                    item.show(displayedURLs[path.item], scale: panel.backingScaleFactor)
+        folderReader.check()
+    }
+
+    /// Reads the items again in the background. `then` runs once they are showing.
+    func refreshFolder(trail: [String]? = nil, then: (() -> Void)? = nil) {
+        guard module.acceptsFileContent else { return }
+        folderReader.read(trail: trail, then: then)
+    }
+
+    private func show(_ reading: FolderReading) {
+        let moved = folderTrail != reading.trail
+        folderTrail = reading.trail
+        awaitingFolder = false
+        dropArea.acceptsItems = reading.isAvailable
+        if moved { updateFolderBar() }
+        if let items = reading.items { showItems(items) }
+        showDetails(reading.details)
+    }
+
+    private func showDetails(_ details: [URL: FileDetails]) {
+        guard !details.isEmpty else { return }
+        if usesListView {
+            for row in visibleRows where displayedURLs.indices.contains(row) {
+                guard let file = details[displayedURLs[row]] else { continue }
+                for index in 0..<table.numberOfColumns {
+                    let cell = table.view(atColumn: index, row: row, makeIfNecessary: false) as? FileListCell
+                    cell?.show(file, for: displayedURLs[row])
+                    (cell?.imageView as? FilePreviewView)?.show(displayedURLs[row], details: file, scale: panel.backingScaleFactor)
                 }
             }
         } else {
-            dropArea.acceptsItems = false
-            showItems([])
+            for case let item as ModuleThumbnail in grid.visibleItems() {
+                guard let path = grid.indexPath(for: item), displayedURLs.indices.contains(path.item),
+                      let file = details[displayedURLs[path.item]] else { continue }
+                item.show(displayedURLs[path.item], details: file, scale: thumbnailScale)
+            }
         }
     }
 
     private func browsedFolder() -> LinkedFolder? {
-        guard let root = module.linkedFolder, let linked = try? LinkedFolder(url: root.url) else { return nil }
-        var url = linked.url
-        for name in folderTrail {
-            guard let child = LinkedFolder.browsingChild(named: name, in: url) else { return nil }
-            url = child
-        }
-        return folderTrail.isEmpty ? linked : try? LinkedFolder(url: url)
+        LinkedFolder.browsing(module.linkedFolder, trail: folderTrail)
     }
 
     private func updateFolderBar() {
@@ -2792,22 +2940,22 @@ private final class DropArea: NSView {
     private func navigate(toDepth depth: Int) {
         guard depth >= 0 && depth < folderTrail.count else { return }
         let childName = folderTrail[depth]
-        folderTrail = Array(folderTrail.prefix(depth))
-        refreshFolder()
-        if let child = displayedURLs.first(where: { $0.lastPathComponent == childName }) {
-            selectItem(child, scrollToItem: true)
+        refreshFolder(trail: Array(folderTrail.prefix(depth))) { [weak self] in
+            guard let self else { return }
+            if let child = displayedURLs.first(where: { $0.lastPathComponent == childName }) {
+                selectItem(child, scrollToItem: true)
+            }
+            panel.makeFirstResponder(usesListView ? table : grid)
         }
-        panel.makeFirstResponder(usesListView ? table : grid)
     }
 
-    private func showItems(_ raw: [URL]) {
+    private func showItems(_ urls: [URL]) {
         guard module.acceptsFileContent else { return }
-        let urls = module.visibleItems(raw)
         if module.rules != nil { title.stringValue = module.name + "  •  Filtered" }
         let column = table.headerView as? FileListHeader
         column?.order = module.sortColumn
         column?.descending = module.descending == true
-        let itemCount = urls.count == 1 ? "1 item" : "\(urls.count) items"
+        let itemCount = awaitingFolder ? "…" : urls.count == 1 ? "1 item" : "\(urls.count) items"
         count.stringValue = itemCount
         linkedCount.stringValue = itemCount
         linkedCount.isHidden = module.linkedFolder == nil
@@ -2830,7 +2978,7 @@ private final class DropArea: NSView {
         if isCollapsed {
             for view in [linkedLabel, linkedCount, folderPath, count] as [NSView] { view.isHidden = true }
         }
-        empty.isHidden = !urls.isEmpty
+        empty.isHidden = !urls.isEmpty || awaitingFolder
         if urls.isEmpty { updateEmptyState() }
         if urls != displayedURLs {
             let selection = selectedItems
@@ -2990,15 +3138,15 @@ private final class DropArea: NSView {
         moveNotice.alignment = .centerY
         moveNotice.spacing = 4
         moveNotice.edgeInsets = NSEdgeInsets(top: 2, left: 7, bottom: 2, right: 5)
+        moveNotice.distribution = .fill
         moveNotice.wantsLayer = true
-        moveNotice.layer?.cornerRadius = 7
-        moveNotice.layer?.borderWidth = 1
-        moveNotice.layer?.borderColor = NSColor.separatorColor.cgColor
-        moveNotice.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        moveNotice.cornerRadius = 7
         moveNotice.isHidden = true
         moveNotice.translatesAutoresizingMaskIntoConstraints = false
         moveMessage.lineBreakMode = .byTruncatingTail
         moveMessage.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        moveMessage.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        undoMove.setContentHuggingPriority(.required, for: .horizontal)
         undoMove.title = "Undo"
         undoMove.controlSize = .small
         undoMove.bezelStyle = .rounded
@@ -3007,6 +3155,11 @@ private final class DropArea: NSView {
         moveNotice.addArrangedSubview(moveMessage)
         moveNotice.addArrangedSubview(undoMove)
         dropArea.addSubview(moveNotice)
+        removedWatch = RecentlyRemoved.shared.$items.sink { [weak self] items in
+            guard let self, let id = noticeNote, !items.contains(where: { $0.id == id }) else { return }
+            noticeNote = nil
+            moveNotice.isHidden = true
+        }
         NSLayoutConstraint.activate([
             moveNotice.leadingAnchor.constraint(equalTo: dropArea.leadingAnchor, constant: 5),
             moveNotice.trailingAnchor.constraint(equalTo: dropArea.trailingAnchor, constant: -5),
@@ -3018,16 +3171,21 @@ private final class DropArea: NSView {
         guard count > 0 else { return }
         let itemCount = count == 1 ? "1 item" : "\(count) items"
         let message = "Moved \(itemCount) to \(destination.lastPathComponent.isEmpty ? destination.path : destination.lastPathComponent)"
-        moveMessage.stringValue = message
-        moveMessage.toolTip = message
+        noticeNote = nil
         noticeBatch = batch
         undoMove.isHidden = batch == nil
         undoMove.isEnabled = FileMoveHistory.shared.canUndo
+        presentNotice(message)
+    }
+
+    private func presentNotice(_ message: String) {
+        moveMessage.stringValue = message
+        moveMessage.toolTip = message
         moveNotice.isHidden = false
         NSAccessibility.post(element: moveNotice, notification: .announcementRequested,
                              userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
         noticeTimer?.invalidate()
-        noticeTimer = Timer.scheduledTimer(withTimeInterval: 12, repeats: false) { [weak self] _ in
+        noticeTimer = Timer.scheduledTimer(withTimeInterval: RecentlyRemoved.noticeTime, repeats: false) { [weak self] _ in
             self?.moveNotice.isHidden = true
         }
     }
@@ -3039,6 +3197,7 @@ private final class DropArea: NSView {
     }
 
     @objc private func undoDroppedFiles() {
+        if let id = noticeNote { onBringBack?(id); return }
         guard let batch = noticeBatch, FileMoveHistory.shared.undoBatch == batch else { return }
         onUndoDrop?(batch)
     }
@@ -3158,13 +3317,14 @@ private final class DropArea: NSView {
         let url = displayedURLs[row]
         let cell = FileListCell()
         cell.isSize = tableColumn?.identifier.rawValue == "size"
-        cell.configure(url, color: ink)
+        let details = FileDetails(url)
+        cell.configure(url, details: details, color: ink)
         if cell.isSize { return cell }
         let icon = FilePreviewView()
         icon.imageScaling = .scaleProportionallyUpOrDown
-        icon.show(url, scale: panel.backingScaleFactor)
+        icon.show(url, details: details, scale: panel.backingScaleFactor)
         let iconSize = listIconSize.listIconSize
-        let name = NSTextField(labelWithString: FileManager.default.displayName(atPath: url.path))
+        let name = NSTextField(labelWithString: details.name)
         name.lineBreakMode = .byTruncatingMiddle
         name.font = .systemFont(ofSize: Readability.shared.text(12))
         name.textColor = ink
@@ -3192,11 +3352,14 @@ private final class DropArea: NSView {
     private func openItem(_ url: URL) {
         if let folder = browsedFolder(),
            let child = LinkedFolder.browsingChild(named: url.lastPathComponent, in: folder.url),
-           (try? LinkedFolder.sourceLocation(for: url))?.path == child.path,
-           (try? LinkedFolder(url: child).contents()) != nil {
-            folderTrail.append(url.lastPathComponent)
-            refreshFolder()
-            panel.makeFirstResponder(usesListView ? table : grid)
+           (try? LinkedFolder.sourceLocation(for: url))?.path == child.path {
+            let trail = folderTrail + [url.lastPathComponent]
+            refreshFolder(trail: trail) { [weak self] in
+                guard let self else { return }
+                // A folder that can't be read here may still open in Finder, which can ask for access.
+                if folderTrail == trail { panel.makeFirstResponder(usesListView ? table : grid) }
+                else { open(url, reveal: false) }
+            }
         } else {
             open(url, reveal: false)
         }
@@ -3212,9 +3375,8 @@ private final class DropArea: NSView {
         if let thumbnail = item as? ModuleThumbnail {
             thumbnail.applySize(iconSize)
             thumbnail.applyTheme(theme, accent: module.background?.selectionAccent)
-            // Larger previews need more pixels than the ones kept for the desktop.
-            let detail: CGFloat = isFullScreen ? 1.5 : 1
-            thumbnail.show(displayedURLs[indexPath.item], scale: panel.backingScaleFactor * detail)
+            let url = displayedURLs[indexPath.item]
+            thumbnail.show(url, details: FileDetails(url), scale: thumbnailScale)
         }
         return item
     }
@@ -3240,7 +3402,7 @@ private final class DropArea: NSView {
         let selection = displayedURLs[index]
         guard module.reorderItems(displayedURLs, from: index, before: target, subfolder: subfolder) != nil else { return false }
         update()
-        selectItem(selection, scrollToItem: true)
+        refreshFolder { [weak self] in self?.selectItem(selection, scrollToItem: true) }
         onChange?(module)
         return true
     }
@@ -3384,7 +3546,7 @@ private final class DropArea: NSView {
                 module.moveIconPositions(from: previous, to: next)
             }
             update()
-            selectItem(renamed, scrollToItem: true)
+            refreshFolder { [weak self] in self?.selectItem(renamed, scrollToItem: true) }
             onChange?(module)
         } catch {
             showError("Couldn’t rename “\(name)”", error.localizedDescription)
@@ -3646,8 +3808,8 @@ private final class DropArea: NSView {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
             let item = try FileItemOperations.create(in: parent, name: field.stringValue, directory: directory)
-            if shortcut { addFiles([item]) } else { refreshFolder() }
-            selectItems([item], scrollToItem: true)
+            if shortcut { addFiles([item]) }
+            refreshFolder { [weak self] in self?.selectItems([item], scrollToItem: true) }
         } catch { showError("Couldn’t create item", error.localizedDescription) }
     }
 
@@ -3753,6 +3915,11 @@ private final class DropArea: NSView {
         module.linkOnFirstDrop = nil
         if module.linkedFolder?.url != folder?.url {
             folderTrail.removeAll()
+            folderReader.reset()
+            displayedURLs = []
+            table.reloadData()
+            grid.reloadData()
+            dropArea.acceptsItems = false
             module.folderItemOrder = nil
             module.subfolderItemOrder = nil
         }

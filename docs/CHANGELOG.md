@@ -4,7 +4,7 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
-## Next macOS release
+## macOS 0.20.40
 
 - No text in panels, cards or the Island is smaller than 11 points. The pixel themes keep 10-point text, because their typeface has no size in between. Long names and values can still shrink to fit.
 - **Larger text in modules**, in **Settings → Appearance**, enlarges panel text by about a fifth and cards by about a seventh. It is off by default. The Island keeps its size.
@@ -12,6 +12,27 @@ These notes describe each version at the time it shipped. Settings and available
 - **⌥⌘M** moves the keyboard to a module from any app, then to the next one. The module comes to the front until you press **Esc** or click elsewhere. This replaces **Minimize All** in other apps; turn it off in **Settings → General**.
 - In a module, **Tab** moves through its buttons, column headings, files and cards, with an outline around the current one. **Return** opens or presses it, **Control-Return** opens the menu for a file or card, and the arrow keys turn dials and move levels.
 - Pop-up menus inside a card, such as Sound Mixer’s list of tunes, still need **Keyboard navigation** turned on in System Settings.
+
+## macOS 0.20.39
+
+- **Undo for modules and notes.** Removing a module, or deleting a note in a module or on the Island, shows **Undo** for 12 seconds. After that, **Recently Removed** in the menu bar keeps the last 10 for 30 days. **Clear List** forgets them at once. The list stays on this Mac and isn't part of backups.
+- **Fuller backups.** **Export Layout…** and daily backups now also hold workspaces, Island and card settings, radio stations, rubber stamps, Island notes and saved themes. Restoring one replaces all of that and reopens the app, after saving a recovery copy. Older files still import, and earlier versions can open the new ones but read only the modules. A daily backup is now made even on days when nothing changes.
+- **Double-size cards.** Any card can take the space of four. Choose it from the card's menu, on the Island or in a card module. Everything in the card is enlarged, and the other cards fill in around it. The Island grows to two rows while a page with a double-size card is open, and each page holds one. The Island and each card module remember their own choice. In a module only one column wide, cards keep their usual size until there is room for two. File module sidebars don't change. Earlier versions show these cards at their usual size.
+- **QR Maker** is a new card that turns a link, Wi-Fi login or note into a code to scan with a phone. **Copy picture** copies it as an image. Codes are made on the Mac with no network connection. The link and note are saved. Wi-Fi details are kept only until the app quits.
+- **Find a File** is now a bar with a results list in place of a pop-up menu. Each match shows its module and folder, and names that start with your search come first. Press Return to show a file in its module, ⌘Return to open it or Esc to close. A module that shows a found file stays in front of other apps until you click elsewhere.
+- Turn on **Settings → General → Find a file from any app with ⌃⌥F** to open the bar anywhere. The shortcut starts off.
+- New users see one setup page instead of a welcome message and two empty modules. It picks the folder to show, the Island, two starter cards and a theme, with a small picture of the result. Nothing is created until **Set Up My Desktop**, and linking the folder moves no files. Setup appears only when there is no saved layout.
+- Linked folders are read in the background, so a large folder or a slow drive no longer holds up the app while it is checked.
+
+## Windows preview 0.12.2
+
+- **Open at Sign-In** in the notification-area menu opens Desktop Modules when you sign in. It starts off, and uninstalling removes it.
+- If the saved layout is damaged, the app lists the daily backups when it opens, so you can restore one or start a new layout instead of being unable to open. It keeps a copy of the damaged file. Island settings and saved themes come back from the backup only if their own files are missing or damaged.
+- **Export Layout…** and daily backups now also hold Island settings, its note and tray, and saved themes. Older files still import.
+- Choosing the wrong kind of file to import now shows a message instead of closing the app.
+- New users see one setup page, as on the Mac. It appears only when there are no saved settings.
+- Linked folders are read in the background.
+- These changes pass the automatic checks on Windows but haven't been tried by hand.
 
 ## macOS 0.20.38
 

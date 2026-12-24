@@ -303,11 +303,11 @@ final class ModuleThumbnail: NSCollectionViewItem {
         (view as? ThumbnailFrame)?.ink = accent ?? theme?.accent ?? .controlAccentColor
     }
 
-    func show(_ url: URL, scale: CGFloat) {
+    func show(_ url: URL, details: FileDetails, scale: CGFloat) {
         _ = view
-        filename.stringValue = FileManager.default.displayName(atPath: url.path)
+        if filename.stringValue != details.name { filename.stringValue = details.name }
         view.toolTip = url.path
-        preview.show(url, scale: scale)
+        preview.show(url, details: details, scale: scale)
     }
 }
 
@@ -333,10 +333,9 @@ final class FilePreviewView: NSImageView {
         image = nil
     }
 
-    func show(_ url: URL, scale: CGFloat) {
-        let metadata = try? url.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey, .fileSizeKey])
-        let modified = metadata?.contentModificationDate?.timeIntervalSinceReferenceDate ?? 0
-        let bytes = metadata?.fileSize ?? 0
+    func show(_ url: URL, details: FileDetails, scale: CGFloat) {
+        let modified = details.modified?.timeIntervalSinceReferenceDate ?? 0
+        let bytes = details.bytes ?? 0
         let key = "\(url.absoluteString)|\(scale)|\(modified)|\(bytes)" as NSString
         guard key != thumbnailKey else { return }
         resetPreview()
@@ -346,7 +345,7 @@ final class FilePreviewView: NSImageView {
             return
         }
         image = NSWorkspace.shared.icon(forFile: url.path)
-        guard let metadata, metadata.isDirectory == false else { return }
+        guard details.isDirectory == false else { return }
         let size = CGSize(width: Self.maximumPreviewHeight, height: Self.maximumPreviewHeight)
         let request = QLThumbnailGenerator.Request(fileAt: url, size: size,
                                                     scale: scale, representationTypes: [.thumbnail, .lowQualityThumbnail])

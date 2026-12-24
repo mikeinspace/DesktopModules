@@ -10,11 +10,11 @@
 
 | Download | How to install |
 | --- | --- |
-| [Download for Mac · Apple silicon and Intel](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.38-win-0.12.1/Desktop-Modules-macOS.dmg) | Open the disk image and drag Desktop Modules to Applications. Requires macOS 14 or later. |
-| [Download for Windows 11 · most PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.38-win-0.12.1/Desktop-Modules-win-x64-Setup.exe) | Run the installer, then open Desktop Modules from Start. |
-| [Download for Windows 11 · Arm PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.38-win-0.12.1/Desktop-Modules-win-arm64-Setup.exe) | Choose this installer if Settings → System → About lists an Arm-based processor. |
+| [Download for Mac · Apple silicon and Intel](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.39-win-0.12.2/Desktop-Modules-macOS.dmg) | Open the disk image and drag Desktop Modules to Applications. Requires macOS 14 or later. |
+| [Download for Windows 11 · most PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.39-win-0.12.2/Desktop-Modules-win-x64-Setup.exe) | Run the installer, then open Desktop Modules from Start. |
+| [Download for Windows 11 · Arm PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.39-win-0.12.2/Desktop-Modules-win-arm64-Setup.exe) | Choose this installer if Settings → System → About lists an Arm-based processor. |
 
-Choose **New Module…** from the Mac menu bar or Windows notification area to get started. In macOS 0.20.31 and Windows 0.12.0 or later, previews check for updates daily and offer a link to the official release when a newer compatible build is available. Use **Check for Updates…** or turn off **Automatically Check for Updates** in the menu bar or notification area. Preview installation remains manual; signed Mac builds use Sparkle. These preview builds may show a publisher warning. The Mac build is ad hoc signed. Portable ZIPs are also available on the [releases page](https://github.com/mikeinspace/DesktopModules/releases).
+The first time you open the app, one page sets up your desktop: choose a folder to show, whether to add the Island and cards, and a theme. **Skip Setup** starts with two empty modules instead. Choose **New Module…** from the Mac menu bar or Windows notification area to add more. In macOS 0.20.31 and Windows 0.12.0 or later, previews check for updates daily and offer a link to the official release when a newer compatible build is available. Use **Check for Updates…** or turn off **Automatically Check for Updates** in the menu bar or notification area. Preview installation remains manual; signed Mac builds use Sparkle. These preview builds may show a publisher warning. The Mac build is ad hoc signed. Portable ZIPs are also available on the [releases page](https://github.com/mikeinspace/DesktopModules/releases).
 
 [Desktop panels](#desktop-panels) · [Mac dashboard](#mac-dashboard) · [Windows preview](#windows-preview) · [Build from source](#build) · [Release notes](docs/CHANGELOG.md)
 
@@ -36,7 +36,7 @@ On Mac, the sidebar switches between **Scratchpad** and **Cards**. Drag a card b
 
 ### Standalone card modules on Mac
 
-Choose **New Card Module** from the menu bar and select a card, or choose **Empty Card Module…** to start with a named blank panel. These modules have no file browser or Scratchpad. Click **+** or drag a card from the Island to add more cards; drag a card by its grip to reorder it or copy it to another module, and use its menu to remove it. Resize the panel to arrange cards side by side or in a single column, and scroll to reach additional cards. A card on its own keeps its proportions and grows or shrinks with the panel. Use the module menu to change its theme, rename, lock or stack it with another module. Standalone cards work even without an Island on the desktop and are saved with your layout.
+Choose **New Card Module** from the menu bar and select a card, or choose **Empty Card Module…** to start with a named blank panel. These modules have no file browser or Scratchpad. Click **+** or drag a card from the Island to add more cards; drag a card by its grip to reorder it or copy it to another module, and use its menu to remove it. Resize the panel to arrange cards side by side or in a single column, and scroll to reach additional cards. Choose **Double Size** in a card's menu to enlarge it to the space of four; the other cards fill in around it. It needs a panel wide enough for two columns. A card on its own keeps its proportions and grows or shrinks with the panel. Use the module menu to change its theme, rename, lock or stack it with another module. Standalone cards work even without an Island on the desktop and are saved with your layout.
 
 ![Standalone Daily Tools panel with World Clock, Calculator, Game of Life and Blockfall cards](docs/screenshots/macos-card-module.jpg)
 
@@ -49,7 +49,7 @@ Choose **New Card Module** from the menu bar and select a card, or choose **Empt
 | Change the palette | Choose **••• → Appearance… → Theme**. Choose Walnut, Verde Alpi or Leather for a textured header with fixed-scale grain (macOS 0.20.30 or later), or try Abalone and Petri Dish. macOS 0.20.33 adds Riso, Departures, Aqua, Classic, Workbench and Pocket. The Scratchpad follows the theme unless you choose a custom paper colour. |
 | Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels with slate accents in light mode and silver in dark mode. Choose **Settings → Modules → Theme gallery** to set the default for new panels. |
 | Keep notes handy | Open the scratchpad in the header. Add checklist items, drop in file links or use the colour wheel to change the paper. |
-| Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. |
+| Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. In macOS 0.20.39 or later, turn on **Find a file from any app with ⌃⌥F** in **Settings → General** to open it anywhere. Type a name, move with **↑** and **↓**, then press **Return** to show the file in its module or **⌘Return** to open it. |
 
 **Moving originals.** Once a folder is linked, dropping files into it moves the originals. Check the drop message before releasing. Shortcut panels ask before moving originals into folders. Use Undo to reverse a move. Layout exports preserve references and notes, so back up the linked files separately.
 
@@ -60,9 +60,10 @@ Choose **New Card Module** from the menu bar and select a card, or choose **Empt
 - **Group projects.** Choose **Tab Symbol…** or **Choose Tab Image…** to identify a tab. Use **Collapse All Tabs** to keep the group compact as you switch tabs.
 - **Switch workspaces.** Save a layout in **Workspaces**, then choose **Assign Workspace to App…**. Activating that app recalls the saved layout. The same menu lets you unlink it.
 - **Find recent files.** Choose **Quick Filter → Opened This Week** or **Sort By → Last Opened**. These use filesystem access dates in the current folder or collection. File previews and other apps can change those dates.
-- **Use a background image.** Choose **Appearance… → Background style → Image** and click one of the eight images, or **Choose Image…** for your own (in the next macOS release).
+- **Use a background image.** Choose **Appearance… → Background style → Image** and click one of the eight images, or **Choose Image…** for your own.
 - **Preview a palette.** Choose **Appearance… → Theme → Browse Gallery…** and hover over a swatch. Click to apply it. In **Settings → Modules**, turn on sync to apply shared Island palettes to all panels. This replaces individual panel themes whenever the Island theme changes.
-- **Recover a layout.** Choose **Restore Daily Backup…** to select a local snapshot. The app keeps up to seven rotating snapshots. Back up the original files separately.
+- **Bring something back.** In macOS 0.20.39 or later, removing a module or deleting a note shows **Undo** for 12 seconds. After that, choose **Recently Removed** in the menu bar. It keeps the last 10 for 30 days on this Mac, and **Clear List** forgets them at once.
+- **Recover a layout.** Choose **Restore Daily Backup…** to select a local snapshot. The app keeps up to seven rotating snapshots. From macOS 0.20.39, snapshots and **Export Layout…** also hold workspaces, Island and card settings, radio stations, rubber stamps, Island notes and saved themes. Restoring one of these replaces all of that and reopens the app, after saving a recovery copy. Older files still import. Back up the original files separately.
 
 ### Scratchpad on Mac
 
@@ -76,7 +77,7 @@ Choose **Add Dynamic Island** from the menu bar. Hover to expand it, click to pi
 
 ![Pine Island showing a song in progress, a seven-day Toronto forecast and charge levels for a MacBook, keyboard and mouse](docs/screenshots/macos-island.png)
 
-- **Arrange cards.** Drag a card by its grip. Use the chevron to swap it or choose **Hide this card**. Open **Settings → Cards** to restore cards, give a card two columns or change its theme. At least one card stays visible.
+- **Arrange cards.** Drag a card by its grip. Use the chevron to swap it, choose **Hide this card**, or choose **Double size** to enlarge it to the space of four. Open **Settings → Cards** to restore cards or change a card's theme. The Island grows to two rows while that card's page is open, and each page holds one double-size card. At least one card stays visible.
 - **Choose the size.** Under **Settings → Island**, set **Collapsed width** to Small, Medium or Large. The expanded Island always uses Medium width. Choose one to three rows. Swipe across Home or click the page dots to see more cards.
 - **Position the Island.** Under **Dynamic Island Settings → Display Mode**, choose **Automatic** to adapt to your display. Choose **Island** to float the dashboard or **Notch** to attach it to the top edge. On a MacBook with a fixed camera housing (macOS 0.20.32 or later), Notch mode wraps the chosen theme around the camera, while Island mode rests as a separate black pill beneath it and expands into your chosen theme.
 - **Set the theme.** Open **Settings → Appearance → Island theme**. Choose **macOS** to follow light and dark mode, **macOS Dark** to stay dark, or a palette such as Pine, shown above. You can give the Island and each desktop panel different themes.
@@ -87,14 +88,14 @@ Under **Settings → Island → Live activity**, enable download notices to watc
 
 ### What goes on Home?
 
-Choose from 38 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
+Choose from 39 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
 
 | Group | Available cards |
 | --- | --- |
 | Your day | Calendar, Reminders, Notepad, World Clock, Weather, News |
 | Files and media | Quick Launch, Downloads, Quick Capture, Photo Frame, Playback, Sound Mixer, Pocket Radio, Beat Box, Stack Reader, Selfie Camera |
 | Mac and network | Battery, System Monitor, Internet Monitor |
-| Desk tools | Kitchen Timer, Rubber Stamps, Paint Chips, Moon Dial |
+| Desk tools | Kitchen Timer, Rubber Stamps, Paint Chips, QR Maker, Moon Dial |
 | Numbers | Calculator, Unit Converter, BTC Price, mempool.space, Stock Watchlist |
 | Games and simulations | Boiled Sweets, Blockfall, Pocket Golf, Minefield, Dice Tray, The Honey Road, Glimmer Bay, Game of Life, Tung Tung Tung Sahur, Rare Pepe of the Day |
 
@@ -125,6 +126,7 @@ Choose from 38 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 - **Moon Dial** — Shows the moon's phase and the approximate date of the next full moon, worked out on your Mac. Slide to look up to 15 days ahead or back. The picture is drawn as seen from the northern hemisphere.
 - **The Honey Road** — Take five beehives 100 miles over the mountains before the first frost. Each day, walk, hurry or let the bees feed, and spend oats, honey and blankets on what you meet. The most hives brought to the valley is saved.
 - **Glimmer Bay** — Glims swoop down to steal the harbor's lamps. Move the pointer to steer and click or hold to fire, or use the arrow keys and Space. Clearing a wave wins back a lost lamp. The game pauses when the pointer leaves.
+- **QR Maker** — Choose **Link**, **Wi-Fi** or **Note**, then click the text box to fill it in. Scan the code from the screen, or click **Copy picture** to paste it elsewhere. Codes are made on your Mac. The link and note are saved as plain text. The Wi-Fi name and password are forgotten when the app quits, but anyone who scans that code can read them.
 - **Stack Reader** — Click **Open** to choose a HyperCard 2 stack, then turn its pages, follow buttons that lead to other cards and read its scripts. **Enlarge** opens a window with search. It opens a sample at first and never changes your files. Other scripts and add-ons don't run, and password-protected stacks, HyperCard 1 stacks, disk images and archives can't be opened. Icons appear only if the file kept them when it was copied.
 - **Photo Frame** — Right-click to add photos, pause or resume the slideshow, center a photo or remove it. Hover for navigation and drag a photo to adjust its crop.
 - **Weather and News** — Choose a city for the Open-Meteo forecast. Switch news feeds or enter a custom HTTPS RSS feed. Click a headline to open the story.
@@ -160,7 +162,9 @@ Tools sends a city to Open-Meteo only when you click **Check weather**. Reminder
 
 Clipboard history starts off. **Start history** retains up to 20 text entries in memory and can capture sensitive information. Choose **Stop and clear** or close the Island to erase the list.
 
-Resize a panel from any corner. Turn on **Global Search Shortcut** in the notification-area menu to search your modules from any app with **Ctrl+Alt+F**. **Restore Daily Backup…** opens the saved layout snapshots.
+Resize a panel from any corner. Turn on **Global Search Shortcut** in the notification-area menu to search your modules from any app with **Ctrl+Alt+F**. **Restore Daily Backup…** opens the saved layout snapshots. From Windows 0.12.2, they also hold Island settings, its note and tray, and saved themes.
+
+In Windows 0.12.2 or later, choose **Open at Sign-In** from the notification-area menu to open Desktop Modules when you sign in. If your saved layout is ever damaged, the app lists your daily backups when it opens so you can restore one or start a new layout.
 
 Use **Island At Rest** to show the clock, calendar or battery level. On a desktop without a battery, the battery display shows power status. A running timer or a file drop temporarily takes over the compact display.
 

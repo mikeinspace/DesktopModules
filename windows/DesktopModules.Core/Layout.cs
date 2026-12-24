@@ -64,9 +64,13 @@ public sealed class Module
     {
         if (CardOnly) return [];
         if (Folder is null) return Shortcuts.ToArray();
-        var actual = Directory.EnumerateFileSystemEntries(currentFolder ?? Folder)
-            .Where(path => (File.GetAttributes(path) & FileAttributes.Hidden) == 0)
-            .OrderBy(path => Path.GetFileName(path), StringComparer.CurrentCultureIgnoreCase).ToArray();
+        return Arrange(FolderEntry.List(currentFolder ?? Folder), currentFolder);
+    }
+
+    /// <summary>Puts a folder's listing in the order saved for it.</summary>
+    public string[] Arrange(IEnumerable<FolderEntry> listing, string? currentFolder = null)
+    {
+        string[] actual = listing.Select(entry => entry.Path).ToArray();
         var remaining = actual.ToDictionary(path => Path.GetFileName(path)!, path => path, StringComparer.Ordinal);
         var ordered = OrderFor(currentFolder).Where(remaining.ContainsKey).Select(name => remaining[name]).ToList();
         var listed = ordered.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -178,34 +182,93 @@ public sealed record SavedModuleTheme(string Name, string Color, string? Theme, 
     }
 }
 
-public sealed record LayoutBackup(int Version, string Platform, string Home, string Desktop, List<Module> Modules)
+/// <summary>The dashboard's saved choices, note and tray.</summary>
+public sealed class IslandSettings
 {
+    public static readonly string[] Themes = ["Default", .. ModuleTheme.All.Select(theme => theme.Name)];
+    public string AtRest { get; set; } = "Clock";
+    public string Theme { get; set; } = "Default";
+    public string City { get; set; } = "";
+    public DateTimeOffset? Reminder { get; set; }
+    public string ReminderText { get; set; } = "";
+    public bool SearchShortcut { get; set; }
+    public bool Enabled { get; set; }
+    public string Note { get; set; } = "";
+    public string[] Tray { get; set; } = [];
+
+    /// <summary>Fills in what a damaged or older file leaves out.</summary>
+    public IslandSettings Normalize()
+    {
+        AtRest ??= "Clock";
+        Theme ??= "Default";
+        City ??= "";
+        ReminderText ??= "";
+        Note ??= "";
+        Tray = (Tray ?? []).Where(path => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return this;
+    }
+}
+
+// Island and Themes are null in backups from 0.12.1 and earlier, which hold modules only.
+public sealed record LayoutBackup(int Version, string Platform, string Home, string Desktop, List<Module> Modules,
+    IslandSettings? Island = null, List<SavedModuleTheme>? Themes = null)
+{
+    public IslandSettings? RestoreIsland(string home, string desktop)
+    {
+        if (Island is null) return null;
+        var restored = JsonSerializer.Deserialize<IslandSettings>(JsonSerializer.Serialize(Island))!.Normalize();
+        restored.Tray = restored.Tray.Select(path => Rebase(path, home, desktop)).ToArray();
+        return restored;
+    }
+
+    public List<SavedModuleTheme>? RestoreThemes()
+    {
+        if (Themes is null) return null;
+        if (Themes.Exists(theme => theme is null || string.IsNullOrWhiteSpace(theme.Name) || string.IsNullOrWhiteSpace(theme.Color)))
+            throw new InvalidDataException("The backup contains an invalid saved theme.");
+        return [.. Themes];
+    }
+
+    private string Rebase(string path, string home, string desktop)
+    {
+        if (!Path.IsPathFullyQualified(path)) throw new InvalidDataException("The backup contains an invalid file path.");
+        foreach (var (source, target) in new[] { (Desktop, desktop), (Home, home) })
+        {
+            string relative = Path.GetRelativePath(source, path);
+            if (!Path.IsPathRooted(relative) && relative != ".." &&
+                !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                return Path.GetFullPath(Path.Combine(target, relative));
+        }
+        return Path.GetFullPath(path);
+    }
+
+    private const string Invalid = "Choose a valid Desktop Modules backup exported on Windows.";
+
+    public static LayoutBackup Read(string file)
+    {
+        try { return JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(file)) ?? throw new InvalidDataException(Invalid); }
+        catch (JsonException error) { throw new InvalidDataException(Invalid, error); }
+    }
+
+    /// <summary>Whether every module has the values a panel needs to open.</summary>
+    internal static bool IsUsable(List<Module>? modules) => modules is not null && !modules.Exists(module =>
+            module is null || string.IsNullOrWhiteSpace(module.Name) || string.IsNullOrWhiteSpace(module.Color) || module.Shortcuts is null ||
+            module.Shortcuts.Contains(null!) || module.FolderOrder is null || module.Notes is null || module.IconPositions is null ||
+            module.Width <= 0 || module.Height <= 0 || !double.IsFinite(module.Top) ||
+            !double.IsFinite(module.Left) || !double.IsFinite(module.Width) || !double.IsFinite(module.Height) ||
+            !double.IsFinite(module.NoteHeight) || !double.IsFinite(module.NoteWidth) ||
+            (module.Stack is not null && !module.Stack.HasValidFrame()) ||
+            module.Notes.Exists(line => line?.Runs is null || line.Runs.Exists(run => run?.Text is null))) &&
+        modules.Select(module => module.Id).Distinct().Count() == modules.Count;
+
     public List<Module> Restore(string home, string desktop)
     {
-        if (Version != 1 || Platform != "Windows" || !Path.IsPathFullyQualified(Home) ||
-            !Path.IsPathFullyQualified(Desktop) || Modules is null || Modules.Exists(module =>
-                module is null || string.IsNullOrWhiteSpace(module.Name) || string.IsNullOrWhiteSpace(module.Color) || module.Shortcuts is null ||
-                module.FolderOrder is null || module.Notes is null || module.IconPositions is null ||
-                module.Width <= 0 || module.Height <= 0 || !double.IsFinite(module.Top) ||
-                !double.IsFinite(module.Left) || !double.IsFinite(module.Width) || !double.IsFinite(module.Height) ||
-                !double.IsFinite(module.NoteHeight) || !double.IsFinite(module.NoteWidth) ||
-                (module.Stack is not null && !module.Stack.HasValidFrame()) ||
-                module.Notes.Exists(line => line?.Runs is null || line.Runs.Exists(run => run?.Text is null))) ||
-            Modules.Select(module => module.Id).Distinct().Count() != Modules.Count)
-            throw new InvalidDataException("Choose a valid Desktop Modules backup exported on Windows.");
+        if (Version != 1 || Platform != "Windows" || Home is null || Desktop is null || !Path.IsPathFullyQualified(Home) ||
+            !Path.IsPathFullyQualified(Desktop) || !IsUsable(Modules))
+            throw new InvalidDataException(Invalid);
 
-        string Rebase(string path)
-        {
-            if (!Path.IsPathFullyQualified(path)) throw new InvalidDataException("The backup contains an invalid file path.");
-            foreach (var (source, target) in new[] { (Desktop, desktop), (Home, home) })
-            {
-                string relative = Path.GetRelativePath(source, path);
-                if (!Path.IsPathRooted(relative) && relative != ".." &&
-                    !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                    return Path.GetFullPath(Path.Combine(target, relative));
-            }
-            return Path.GetFullPath(path);
-        }
+        string Rebase(string path) => this.Rebase(path, home, desktop);
         var restored = Modules.Select(module => module.Copy()).ToList();
         foreach (Module module in restored)
         {
@@ -233,12 +296,25 @@ public sealed class LayoutStore(string file)
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
-    public List<Module>? Load() => File.Exists(file)
-        ? JsonSerializer.Deserialize<List<Module>>(File.ReadAllText(file), Options)
-            ?? throw new InvalidDataException("The saved layout is empty.")
-        : null;
+    public List<Module>? Load()
+    {
+        if (!File.Exists(file)) return null;
+        try
+        {
+            var modules = JsonSerializer.Deserialize<List<Module>>(File.ReadAllText(file), Options);
+            return LayoutBackup.IsUsable(modules) ? modules : throw new InvalidDataException("The saved layout is damaged.");
+        }
+        catch (JsonException error) { throw new InvalidDataException("The saved layout is damaged.", error); }
+    }
 
     public void Save(List<Module> modules) => Write(file, modules);
+
+    /// <summary>Replaces a damaged layout, keeping a copy of it beside the new one.</summary>
+    public void ReplaceDamaged(List<Module> modules)
+    {
+        File.Copy(file, Path.Combine(Path.GetDirectoryName(file)!, $"Damaged layout {Guid.NewGuid()}.json"));
+        Save(modules);
+    }
 
     public static void Write<T>(string file, T value)
     {

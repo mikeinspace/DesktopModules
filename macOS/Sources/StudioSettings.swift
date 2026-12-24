@@ -5,6 +5,11 @@ enum CardLayout {
     static var savedWide: Set<Card> {
         Set(Card.available.filter { UserDefaults.standard.bool(forKey: "Wide." + $0.rawValue) })
     }
+    /// Cards enlarged to the space of four on the Island. Each card module keeps its own list.
+    static var savedDoubled: Set<Card> {
+        Set(Card.available.filter { UserDefaults.standard.bool(forKey: doubleKey($0)) })
+    }
+    static func doubleKey(_ card: Card) -> String { "Double." + card.rawValue }
     static func override(_ item: Card) -> IslandTheme? {
         IslandTheme(rawValue: UserDefaults.standard.string(forKey: "Surface." + item.rawValue) ?? "")
     }
@@ -17,6 +22,89 @@ enum CardLayout {
             return cursor
         }
     }
+
+    /// The cells a card covers, counted from the top left of the page.
+    struct Place: Equatable {
+        var column: Int
+        var row: Int
+        var columns = 1
+        var rows = 1
+        var center: CGPoint { CGPoint(x: CGFloat(column) + CGFloat(columns) / 2, y: CGFloat(row) + CGFloat(rows) / 2) }
+    }
+
+    /// A page with a double-size card always has room for its two rows.
+    static func rows(_ page: [Card], rows: Int, doubled: Set<Card>) -> Int {
+        max(page.contains(where: doubled.contains) ? 2 : 1, rows)
+    }
+
+    /// Where each card of a page goes, or nil if they don't all fit. A page holds one double-size card,
+    /// placed by how many cards come before it, and the others fill the cells around it in order.
+    static func places(_ page: [Card], rows: Int, wide: Set<Card>, doubled: Set<Card>) -> [Place]? {
+        let columns = Card.columns
+        let height: Int = Self.rows(page, rows: rows, doubled: doubled)
+        let large: [Int] = page.indices.filter { doubled.contains(page[$0]) }
+        guard let first = large.first else {
+            let result: [Place] = zip(page, slots(page, wide: wide)).map { card, slot in
+                Place(column: slot % columns, row: slot / columns, columns: wide.contains(card) ? 2 : 1)
+            }
+            return result.allSatisfy { $0.row < height } ? result : nil
+        }
+        guard large.count == 1 else { return nil }
+        let double = Place(column: first % columns == 0 ? 0 : columns - 2, row: min(first / columns, height - 2), columns: 2, rows: 2)
+        var free = Set(0..<(columns * height))
+        for row in 0..<2 {
+            for column in 0..<2 { free.remove((double.row + row) * columns + double.column + column) }
+        }
+        var result: [Place] = []
+        for card in page {
+            if doubled.contains(card) { result.append(double); continue }
+            let span = wide.contains(card) ? 2 : 1
+            let fits = free.sorted().first { cell in
+                span == 1 || (cell % columns < columns - 1 && free.contains(cell + 1))
+            }
+            guard let cell = fits else { return nil }
+            for taken in cell..<(cell + span) { free.remove(taken) }
+            result.append(Place(column: cell % columns, row: cell / columns, columns: span))
+        }
+        return result
+    }
+
+    static func pages(_ cards: [Card], rows: Int, wide: Set<Card>, doubled: Set<Card>) -> [[Card]] {
+        guard cards.contains(where: doubled.contains) else { return pages(cards, rows: rows, wide: wide) }
+        var pages: [[Card]] = [[]]
+        for card in cards {
+            let page: [Card] = pages[pages.count - 1] + [card]
+            if page.count == 1 || places(page, rows: rows, wide: wide, doubled: doubled) != nil {
+                pages[pages.count - 1] = page
+            } else {
+                pages.append([card])
+            }
+        }
+        return pages
+    }
+
+    /// The position in the page that brings a dragged card closest to where it is held.
+    static func destination(_ cards: [Card], from index: Int, delta: CGSize, rows: Int, wide: Set<Card>, doubled: Set<Card>,
+                            cardWidth: CGFloat = IslandWidth.medium.card) -> Int {
+        guard cards.contains(where: doubled.contains) else {
+            return destination(cards, from: index, delta: delta, wide: wide, cardWidth: cardWidth)
+        }
+        guard cards.indices.contains(index),
+              let start = places(cards, rows: rows, wide: wide, doubled: doubled)?[index].center else { return index }
+        let x: CGFloat = start.x + delta.width / (cardWidth + Card.cardSpacing)
+        let y: CGFloat = start.y + delta.height / (Card.cardHeight + Card.cardSpacing)
+        var best = index
+        var nearest: CGFloat = hypot(x - start.x, y - start.y)
+        // Several positions can share a place. Starting from the card's own avoids changing the order for nothing.
+        for target in cards.indices.sorted(by: { abs($0 - index) < abs($1 - index) }) {
+            let moved = Card.moving(cards, from: index, to: target)
+            guard let center = places(moved, rows: rows, wide: wide, doubled: doubled)?[target].center else { continue }
+            let distance: CGFloat = hypot(x - center.x, y - center.y)
+            if distance < nearest - 0.01 { best = target; nearest = distance }
+        }
+        return best
+    }
+
     static func pages(_ cards: [Card], rows: Int, wide: Set<Card>) -> [[Card]] {
         var pages: [[Card]] = [[]]
         var used = 0
