@@ -1521,6 +1521,7 @@ private struct SteadySource: RandomNumberGenerator {
     defaults.set(false, forKey: ModuleShortcut.preference)
     precondition(!ModuleShortcut.isOn(in: defaults))
     precondition(ColumnRow.widths([30, 20, 20], in: 120, sizing: .natural) == [40, 40, 40])
+    precondition(ColumnRow.widths([42, 30, 30], in: 120, sizing: .natural) == [40, 40, 40])
     precondition(ColumnRow.widths([50, 20, 20], in: 120, sizing: .natural) == [60, 30, 30])
     precondition(ColumnRow.widths([50, 20, 20], in: 120, sizing: .equal) == [40, 40, 40])
     precondition(ColumnRow.widths([80, 40, 40], in: 120, sizing: .natural) == [40, 40, 40] && ColumnRow.widths([], in: 9, sizing: .equal).isEmpty)

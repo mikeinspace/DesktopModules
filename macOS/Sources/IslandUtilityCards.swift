@@ -346,15 +346,17 @@ struct IslandWorldClockCard: View {
         if craft == .departures {
             FlapWorldClock(cities: cities.map { ($0.name, $0.zone) }, now: now)
         } else {
-            // Every city shows its sun or moon, or none does.
+            // Every city shows its sun or moon, or none does, and the times share one size.
             ViewThatFits(in: .horizontal) {
                 dials(symbols: true)
                 dials(symbols: false)
+                dials(symbols: false, timeSize: 11)
+                dials(symbols: false, timeSize: 11, shrinks: true)
             }
         }
     }
 
-    private func dials(symbols: Bool) -> some View {
+    private func dials(symbols: Bool, timeSize: CGFloat = 13, shrinks: Bool = false) -> some View {
         ColumnRow(spacing: 5) {
             ForEach(0..<3) { i in
                 let city = cities[i]
@@ -367,9 +369,9 @@ struct IslandWorldClockCard: View {
                         .frame(maxWidth: 54, maxHeight: 54)
                         .accessibilityHidden(true)
                     Text(readout)
-                        .cardFont(size: 13, weight: .medium, design: .rounded).monospacedDigit()
+                        .cardFont(size: timeSize, weight: .medium, design: .rounded).monospacedDigit()
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(shrinks ? 0.7 : 1)
                     Group {
                         if symbols {
                             // Closer than a Label, so the symbols fit at the usual card width.

@@ -112,7 +112,8 @@ struct ColumnRow: Layout {
     enum Sizing {
         /// All columns as wide as the widest one needs.
         case equal
-        /// Equal where that fits. Otherwise each column takes what it needs and an equal share of what is left.
+        /// Equal where neighbors keep clear of each other, even if a label is a little wider than its column.
+        /// Otherwise each column takes what it needs and an equal share of what is left.
         case natural
     }
 
@@ -121,11 +122,14 @@ struct ColumnRow: Layout {
 
     /// Column widths for a row this wide, without the spacing. `needs` holds the width each column asks for.
     static func widths(_ needs: [CGFloat], in total: CGFloat, sizing: Sizing) -> [CGFloat] {
-        guard let widest = needs.max() else { return [] }
+        guard let first = needs.first, let last = needs.last else { return [] }
         let count = CGFloat(needs.count)
         let share: CGFloat = max(0, total / count)
         let sum: CGFloat = needs.reduce(0, +)
-        if sizing == .equal || widest <= share || sum > total { return needs.map { _ in share } }
+        // Labels are centered, so a wide one can use the room that a narrow neighbor leaves.
+        let clear: Bool = zip(needs, needs.dropFirst()).allSatisfy { ($0 + $1) / 2 <= share }
+        let inside: Bool = max(first, last) <= share + 3
+        if sizing == .equal || (clear && inside) || sum > total { return needs.map { _ in share } }
         let extra: CGFloat = (total - sum) / count
         return needs.map { $0 + extra }
     }

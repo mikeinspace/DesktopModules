@@ -332,7 +332,7 @@ struct IslandWeatherView: View {
                 today(forecast, symbol: 1)
                 today(forecast, symbol: 0.7)
                 today(forecast, symbol: 0.7, short: true)
-                today(forecast, symbol: 0.6, short: true, temperatureSize: 24)
+                today(forecast, symbol: 0.5, short: true, temperatureSize: 22)
                 today(forecast, symbol: nil, short: true)
             }
             // Two-letter days keep the text at full size where whole names don't fit.
