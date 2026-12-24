@@ -184,10 +184,12 @@ func runSelfTest() throws {
     precondition(ModuleTheme.leather.cardShade == 0.30 && ModuleTheme.damascusSteel.cardShade > ModuleTheme.crushedVelvet.cardShade)
     precondition(IslandTheme.goldLeaf.scheme(system: .dark) == .light && !IslandTheme.leather.hasBusyMaterial && !IslandTheme.riso.hasBusyMaterial)
     for style in IslandRestStyle.allCases {
-        var rest = IslandRestContent.example(style)
-        precondition(!rest.usesPlate)
-        rest.plate = IslandTheme.goldLeaf.usesRestPlate
-        precondition(rest.usesPlate == ![.clock, .calendar].contains(style))
+        precondition(IslandTheme.goldLeaf.usesRestPlate(for: style) == ![.clock, .calendar].contains(style))
+        precondition(style.needsTightSpacing(small: true, notch: false, plate: false, stale: true) == (style == .weather))
+        precondition(!style.needsTightSpacing(small: false, notch: true, plate: true, stale: true))
+        let plain: CGFloat = style.visualization || style == .mempool ? 0 : 12
+        precondition(style.sideInset(small: true, notch: true, plate: false) == plain && style.sideInset(small: false, notch: false, plate: true) == 0)
+        precondition(!IslandTheme.honey.usesRestPlate(for: style) && !IslandTheme.damascusSteel.usesRestPlate(for: style))
     }
     let crafted: [ModuleTheme] = [.riso, .departures, .aqua, .classic, .workbench, .pocket]
     precondition(ModuleTheme.allCases.filter { $0.craft != nil } == crafted)

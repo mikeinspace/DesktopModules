@@ -23,6 +23,17 @@ enum IslandRestStyle: String, CaseIterable {
         default: true
         }
     }
+    /// Extra room at each end. A notch's shoulders and the plate's rim take more of it.
+    func sideInset(small: Bool, notch: Bool, plate: Bool) -> CGFloat {
+        let rimmed: Bool = notch && plate
+        if self == .mempool || self == .led { return rimmed ? 4 : 0 }
+        guard small && !visualization else { return 0 }
+        return rimmed ? (self == .bitcoin ? 20 : 16) : 12
+    }
+    /// The plate's rim in a small notch, or the mark on an old forecast, leaves too little room for the usual gaps.
+    func needsTightSpacing(small: Bool, notch: Bool, plate: Bool, stale: Bool) -> Bool {
+        small && (notch && plate || self == .weather && stale)
+    }
     static let key = "IslandAtRest"
     static var saved: Self {
         Self(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .calendar
@@ -71,8 +82,9 @@ struct IslandRestContent: View {
     let quoteStale: Bool
     let batteries: [IslandBattery]
     var accent: Color = IslandColors.accent
-    /// Gold is as bright as the status colors, so those styles sit on a dark plate set into it.
+    /// Set where a dark `IslandRestPlate` lies behind this content.
     var plate = false
+    var tight = false
 
     var place: IslandWeather.Place?
     var sample = false
@@ -143,17 +155,9 @@ struct IslandRestContent: View {
         }
     }
 
-    var usesPlate: Bool { plate && style != .clock && style != .calendar }
-
     @ViewBuilder var body: some View {
-        if usesPlate {
-            content
-                .background {
-                    Capsule().fill(CardArtwork.color(0x1d130a))
-                        .padding(.vertical, 5)
-                        .padding(.horizontal, style.visualization ? 6 : 0)
-                }
-                .environment(\.colorScheme, .dark)
+        if plate {
+            content.environment(\.colorScheme, .dark)
         } else {
             content
         }
@@ -192,18 +196,19 @@ struct IslandRestContent: View {
                     clock
                 }
             case .weather:
-                HStack(spacing: 10) {
+                HStack(spacing: tight ? 6 : 10) {
                     clock
                     divider
                     if let weather {
                         let night = weather.isDay == 0
                         let symbol = night && weather.code <= 1 ? "moon.stars" :
                             night && weather.code == 2 ? "cloud.moon" : IslandWeatherView.condition(weather.code).icon
-                        HStack(spacing: 5) {
+                        HStack(spacing: tight ? 3 : 5) {
                             WeatherSymbol(name: symbol, pixel: 1.5).cardFont(size: 17)
                             Text(IslandWeatherView.degrees(weather.temperature)).cardFont(size: 15, weight: .semibold)
                             if weatherStale { staleIcon }
                         }
+                        .layoutPriority(tight ? 1 : 0)
                     } else {
                         Text(city == nil ? "Set city" : "—°").cardFont(size: 11).quietText()
                     }
@@ -212,11 +217,11 @@ struct IslandRestContent: View {
                 HStack(spacing: 7) {
                     BitcoinLogo()
                     if let quote {
-                        Text(price).cardFont(size: 14, weight: .semibold, design: .rounded).monospacedDigit()
+                        Text(price).cardFont(size: 14, weight: .semibold, design: .rounded).monospacedDigit().layoutPriority(1)
                         if stale { staleIcon }
                         if quote.series.count > 1 {
                             IslandBitcoinCard.sparkline(quote.series, color: stale ? .gray : IslandBitcoinCard.changeColor(quote.change, craft))
-                                .frame(width: stale ? 38 : 50, height: 18)
+                                .frame(minWidth: stale ? 20 : 34, maxWidth: stale ? 38 : 50).frame(height: 18)
                         }
                     } else {
                         Text("BTC/CAD —").cardFont(size: 11)
@@ -226,7 +231,7 @@ struct IslandRestContent: View {
                 if batteries.isEmpty {
                     clock
                 } else {
-                    HStack(spacing: batteries.count > 2 ? 12 : 9) {
+                    HStack(spacing: batteries.count > 2 ? 12 : (tight ? 7 : 9)) {
                         ForEach(batteries.prefix(4)) { device in
                             let color = craft == .pocket ? ThemeCraft.signal(craft, good: device.percent > 20 || device.charging) : device.accent
                             ZStack {
@@ -259,7 +264,7 @@ struct IslandRestContent: View {
     }
 
     private var staleIcon: some View {
-        Image(systemName: "clock.arrow.circlepath").foregroundStyle(usesPlate ? .white : accent).font(.system(size: 10))
+        Image(systemName: "clock.arrow.circlepath").foregroundStyle(plate ? .white : accent).font(.system(size: 10))
     }
 
     static func example(_ style: IslandRestStyle) -> Self {
@@ -274,6 +279,23 @@ struct IslandRestContent: View {
     }
 }
 
+/// Gold is as bright as the status colors, so readouts that use them sit on a dark plate with a gold rim.
+struct IslandRestPlate: View {
+    static let rim: CGFloat = 3
+    let outline: IslandOutline
+
+    var body: some View {
+        CardArtwork.color(0x1d130a)
+            .mask {
+                // Half of the stroke falls inside the shape.
+                outline.fill(.white)
+                    .overlay { outline.stroke(.black, lineWidth: Self.rim * 2).blendMode(.destinationOut) }
+                    .compositingGroup()
+            }
+            .allowsHitTesting(false)
+    }
+}
+
 struct IslandThemePreview: View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage(IslandWidth.Mode.collapsed.rawValue) private var width = IslandWidth.saved(.collapsed)
@@ -285,10 +307,15 @@ struct IslandThemePreview: View {
     var body: some View {
         var example = IslandRestContent.example(style)
         example.accent = theme.accent ?? IslandOptions.color(accent)
-        example.plate = theme.usesRestPlate
+        example.plate = theme.usesRestPlate(for: style)
+        example.tight = style.needsTightSpacing(small: width == .small, notch: notch, plate: example.plate, stale: false)
         return example
+            .padding(.horizontal, style.sideInset(small: width == .small, notch: notch, plate: example.plate))
             .frame(width: width.compact, height: 40)
-            .background { IslandSurface(theme: theme, notch: notch) }
+            .background {
+                IslandSurface(theme: theme, notch: notch)
+                if theme.usesRestPlate(for: style) { IslandRestPlate(outline: IslandOutline(notch: notch, expanded: false)) }
+            }
             .clipShape(IslandOutline(notch: notch, expanded: false))
             .foregroundStyle(theme.craft?.ink ?? .primary)
             .environment(\.themeCraft, theme.craft)

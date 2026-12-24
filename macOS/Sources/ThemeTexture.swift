@@ -42,6 +42,9 @@ extension ModuleTheme {
     /// Materials with a strong pattern, where the Island's pages without cards get a sheet to sit on.
     var hasBusyMaterial: Bool { self == .goldLeaf || self == .crushedVelvet || self == .damascusSteel }
 
+    /// How much white lies over a light material behind a card.
+    var cardVeil: Double { self == .goldLeaf ? 0.65 : 0.55 }
+
     /// How far a dark material is quieted behind a card so small text stays readable.
     var cardShade: Double {
         switch self {
