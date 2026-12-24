@@ -64,6 +64,9 @@ internal sealed class App : Application
                     panel.Close();
                     model.ListView = !model.ListView;
                 }
+                var setup = new FirstRunWindow();
+                setup.Measure(new Size(900, 700));
+                setup.Close();
                 foreach (bool standalone in new[] { true, false })
                 {
                     var cardModule = new Module { Name = "Cards", CardOnly = standalone, ShowsCards = true,
@@ -101,9 +104,13 @@ internal sealed class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        bool firstRun;
+        FirstRunChoice? setup;
         try
         {
-            _modules = _store.Load() ??
+            firstRun = FirstRunChoice.IsNeeded(Settings);
+            setup = firstRun ? FirstRunWindow.Ask() : null;
+            _modules = _store.Load() ?? setup?.Modules() ??
                 [new Module { Name = "Projects", LinkOnFirstDrop = true }, new Module { Name = "Reference", Top = 310, Color = "#F4D1BB", LinkOnFirstDrop = true }];
             _canSave = true;
         }
@@ -145,9 +152,21 @@ internal sealed class App : Application
                     .Where(path => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path))
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             }
+            if (setup is not null)
+            {
+                _islandSettings.Theme = setup.Theme;
+                _islandSettings.Enabled = setup.Island;
+            }
             if (_islandSettings.SearchShortcut) SetSearchShortcut(true);
             if (_islandSettings.Enabled) ShowIsland();
         }, "Couldn’t restore the Island");
+        if (firstRun)
+        {
+            // Saving either answer keeps setup from appearing again.
+            SaveIsland();
+            SaveNow();
+            _tray?.ShowBalloonTip(8000, "Desktop Modules", "Right-click this icon to add modules, cards and the Island.", Forms.ToolTipIcon.None);
+        }
         _refresh.Start();
         _updates.Start();
     }

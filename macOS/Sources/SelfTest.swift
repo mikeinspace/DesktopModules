@@ -34,6 +34,7 @@ func runSelfTest() throws {
     try testStudioFeatures(in:folder,file:file)
     let storage = ModuleStorage(file: fixture.appendingPathComponent("config/layout.json"))
     precondition(try! storage.load() == nil)
+    try testFirstRun(folder: folder, storage: ModuleStorage(file: fixture.appendingPathComponent("first/layout.json")))
 
     let frame = CGRect(x: 100, y: 200, width: 300, height: 250)
     var module = DesktopModule(name: "Notes", frame: frame, color: 0)
@@ -1998,4 +1999,34 @@ private func checkStackActions() {
     try data.write(to: copy)
     reader.show(try StackFile(contentsOf: copy), title: "Copied stack", path: copy.path, card: 4004)
     precondition(reader.index == 3 && reader.recents == [copy.path] && StackReader(defaults: preferences).recents == [copy.path])
+}
+
+@MainActor
+private func testFirstRun(folder: URL, storage: ModuleStorage) throws {
+    let area = CGRect(x: 0, y: 0, width: 1024, height: 743)
+    var choice = FirstRunChoice(folder: folder)
+    let usual = choice.modules(in: area)
+    precondition(usual.count == 2 && usual[1].kind == .dynamicIsland)
+    precondition(usual[0].linkedFolder?.url.resolvingSymlinksInPath().path == folder.path && usual[0].linkOnFirstDrop == nil && usual[0].files.isEmpty)
+    precondition(usual[0].name == "Work" && usual[0].background?.theme == .deepOcean)
+    choice.desktop = .files
+    precondition(choice.modules(in: area).map(\.kind) == [nil])
+    choice.desktop = .everything
+    choice.theme = .walnut
+    let all = choice.modules(in: area)
+    precondition(all.count == 3 && all[1].isCardOnly && all[1].cardSidebar?.cards == FirstRunChoice.cards)
+    precondition(all[1].background?.theme == .walnut && !all[0].frame.intersects(all[1].frame))
+    precondition(all.prefix(2).allSatisfy { area.contains($0.frame) })
+    // Setup counts as done once anything is saved, even an empty layout.
+    try storage.save(all)
+    precondition(try! storage.load()?.map(\.id) == all.map(\.id))
+    try storage.save([])
+    precondition(try! storage.load()?.isEmpty == true)
+    let suite = "FirstRun-\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    choice.saveTheme(in: defaults)
+    precondition(defaults.string(forKey: "NewTheme") == "Walnut" && defaults.string(forKey: IslandTheme.key) == "Walnut")
+    // The Island must know every theme on offer.
+    precondition(FirstRunChoice.themes.allSatisfy { IslandTheme(rawValue: $0.rawValue) != nil })
 }

@@ -71,6 +71,7 @@ Paths below are relative to `macOS/Sources/`.
   - `StackReader.swift`: draws pages, one shared open stack, the card and its window. `macOS/PondStack.py` writes the original sample, `Resources/PondNotes.stack`. Don't bundle anyone else's stacks or HyperCard's icons.
   - `CardPrompt.swift`: the small form for text that doesn't fit in a card.
   - `SahurPlayer.swift`: the floating TikTok player panel and its web embed.
+  - `FirstRunSetup.swift`: the one-page setup for new users, the modules it creates and the menu bar tip after it. It runs only when `ModuleStorage.load()` finds no layout.
   - `SelfTest.swift`: the `--self-test` suite, which uses temporary files and isolated preferences.
 
 ### Windows source map
@@ -81,6 +82,7 @@ Paths below are relative to `macOS/Sources/`.
 - `PreviewUpdateChecker.cs` coordinates periodic/manual checks and the browser release offer. The core parser validates the architecture-specific installer.
 - Version in `windows/DesktopModules/DesktopModules.csproj`. Installer definition: `windows/Installer.iss` (Inno Setup, per-user installation in LocalAppData, no admin elevation required).
 - `windows/DesktopModules/Prompt.cs` provides the file search, text entry, module appearance and color picker dialogs.
+- `windows/DesktopModules/FirstRunWindow.cs` is the one-page setup for new users. `DesktopModules.Core/FirstRun.cs` decides when it is needed (no saved settings files) and builds its modules.
 - `windows/DesktopModules/ModuleScroll.xaml` defines the shared scroll bar styles and the view-switch button template.
 - `windows/DesktopModules.Tests/Program.cs` runs the core library checks against a temporary folder.
 
