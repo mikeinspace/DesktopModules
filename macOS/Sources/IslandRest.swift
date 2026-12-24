@@ -23,6 +23,13 @@ enum IslandRestStyle: String, CaseIterable {
         default: true
         }
     }
+    /// Extra room at each end. A notch's shoulders and the plate's rim take more of it.
+    func sideInset(small: Bool, notch: Bool, plate: Bool) -> CGFloat {
+        let rimmed: Bool = notch && plate
+        if self == .mempool || self == .led { return rimmed ? 4 : 0 }
+        guard small && !visualization else { return 0 }
+        return rimmed ? 22 : 12
+    }
     static let key = "IslandAtRest"
     static var saved: Self {
         Self(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .calendar
@@ -204,11 +211,11 @@ struct IslandRestContent: View {
                 HStack(spacing: 7) {
                     BitcoinLogo()
                     if let quote {
-                        Text(price).cardFont(size: 14, weight: .semibold, design: .rounded).monospacedDigit()
+                        Text(price).cardFont(size: 14, weight: .semibold, design: .rounded).monospacedDigit().layoutPriority(1)
                         if stale { staleIcon }
                         if quote.series.count > 1 {
                             IslandBitcoinCard.sparkline(quote.series, color: stale ? .gray : IslandBitcoinCard.changeColor(quote.change, craft))
-                                .frame(width: stale ? 38 : 50, height: 18)
+                                .frame(minWidth: 34, maxWidth: stale ? 38 : 50).frame(height: 18)
                         }
                     } else {
                         Text("BTC/CAD —").cardFont(size: 11)
@@ -296,6 +303,7 @@ struct IslandThemePreview: View {
         example.accent = theme.accent ?? IslandOptions.color(accent)
         example.plate = theme.usesRestPlate(for: style)
         return example
+            .padding(.horizontal, style.sideInset(small: width == .small, notch: notch, plate: example.plate))
             .frame(width: width.compact, height: 40)
             .background {
                 IslandSurface(theme: theme, notch: notch)

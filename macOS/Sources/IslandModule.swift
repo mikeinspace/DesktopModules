@@ -1087,7 +1087,7 @@ private struct IslandModuleView: View {
                     .foregroundStyle(showsRestPlate ? .white : theme.craft?.ink ?? .primary)
                 } else if !drop && !focus {
                     idle
-                        .padding(.horizontal, state.collapsedWidth == .small && !style.visualization && style != .mempool ? 12 : 0)
+                        .padding(.horizontal, style.sideInset(small: state.collapsedWidth == .small, notch: state.notch, plate: showsRestPlate))
                         .frame(maxWidth:.infinity)
                 } else {
                     Text(headline).lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()

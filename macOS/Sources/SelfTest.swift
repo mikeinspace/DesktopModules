@@ -185,6 +185,8 @@ func runSelfTest() throws {
     precondition(IslandTheme.goldLeaf.scheme(system: .dark) == .light && !IslandTheme.leather.hasBusyMaterial && !IslandTheme.riso.hasBusyMaterial)
     for style in IslandRestStyle.allCases {
         precondition(IslandTheme.goldLeaf.usesRestPlate(for: style) == ![.clock, .calendar].contains(style))
+        let plain: CGFloat = style.visualization || style == .mempool ? 0 : 12
+        precondition(style.sideInset(small: true, notch: true, plate: false) == plain && style.sideInset(small: false, notch: false, plate: true) == 0)
         precondition(!IslandTheme.honey.usesRestPlate(for: style) && !IslandTheme.damascusSteel.usesRestPlate(for: style))
     }
     let crafted: [ModuleTheme] = [.riso, .departures, .aqua, .classic, .workbench, .pocket]
