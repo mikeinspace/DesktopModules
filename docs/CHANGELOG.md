@@ -15,6 +15,11 @@ These notes describe each version at the time it shipped. Settings and available
 - The Island and each card module remember their own choice. In a module only one column wide, cards keep their usual size until there is room for two. File module sidebars don't change.
 - Earlier versions show these cards at their usual size.
 
+## Unreleased
+
+- **macOS and Windows:** new users see one setup page instead of a text box and two empty modules. It picks the folder to show, the Island, two starter cards and a theme, with a small picture of the result. Nothing is created until **Set Up My Desktop**, and linking the folder moves no files. **Skip Setup** starts with the two empty modules as before.
+- Setup appears only when the app has no saved layout. Existing layouts and settings don't change.
+
 ## macOS 0.20.38
 
 - Eight new cards for the Island and desktop modules. Existing layouts keep their cards, and earlier versions skip the new ones.

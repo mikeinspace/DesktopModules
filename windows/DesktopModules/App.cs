@@ -67,6 +67,9 @@ internal sealed class App : Application
                     panel.Close();
                     model.ListView = !model.ListView;
                 }
+                var setup = new FirstRunWindow();
+                setup.Measure(new Size(900, 700));
+                setup.Close();
                 foreach (bool standalone in new[] { true, false })
                 {
                     var cardModule = new Module { Name = "Cards", CardOnly = standalone, ShowsCards = true,
@@ -106,9 +109,13 @@ internal sealed class App : Application
     {
         base.OnStartup(e);
         LayoutRecovery? recovery = null;
+        bool firstRun;
+        FirstRunChoice? setup;
         try
         {
-            try { _modules = _store.Load() ?? StarterLayout(); }
+            firstRun = FirstRunChoice.IsNeeded(Settings);
+            setup = firstRun ? FirstRunWindow.Ask() : null;
+            try { _modules = _store.Load() ?? setup?.Modules() ?? StarterLayout(); }
             catch (InvalidDataException)
             {
                 var backups = LayoutRecovery.Find(Path.Combine(Settings, "Recovery"), Home, Desktop);
@@ -162,9 +169,21 @@ internal sealed class App : Application
         SyncStackWindows();
         TryAction(() =>
         {
+            if (setup is not null)
+            {
+                _islandSettings.Theme = setup.Theme;
+                _islandSettings.Enabled = setup.Island;
+            }
             if (_islandSettings.SearchShortcut) SetSearchShortcut(true);
             if (_islandSettings.Enabled) ShowIsland();
         }, "Couldn’t restore the Island");
+        if (firstRun)
+        {
+            // Saving either answer keeps setup from appearing again.
+            SaveIsland();
+            SaveNow();
+            _tray?.ShowBalloonTip(8000, "Desktop Modules", "Right-click this icon to add modules, cards and the Island.", Forms.ToolTipIcon.None);
+        }
         _refresh.Start();
         _updates.Start();
     }

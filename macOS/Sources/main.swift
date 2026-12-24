@@ -151,10 +151,15 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                 modules = saved
             } else {
                 firstRun = true
-                modules = [
-                    DesktopModule(name: "Projects", frame: newFrame(at: 0), color: 0, linkOnFirstDrop: true),
-                    DesktopModule(name: "Reference", frame: newFrame(at: 1), color: 1, linkOnFirstDrop: true)
-                ]
+                if let choice = FirstRunSetup.run() {
+                    choice.saveTheme(in: .standard)
+                    modules = choice.modules(in: NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1024, height: 768))
+                } else {
+                    modules = [
+                        DesktopModule(name: "Projects", frame: newFrame(at: 0), color: 0, linkOnFirstDrop: true),
+                        DesktopModule(name: "Reference", frame: newFrame(at: 1), color: 1, linkOnFirstDrop: true)
+                    ]
+                }
                 save()
             }
         } catch {
@@ -189,7 +194,12 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         saveDailyBackup()
         RecentlyRemoved.shared.prune()
         NotificationCenter.default.addObserver(self,selector:#selector(dayChanged),name:.NSCalendarDayChanged,object:nil)
-        if firstRun { welcome() }
+        if firstRun {
+            // The menu bar places its items after launch.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                if let button = self?.statusItem?.button { FirstRunTip.show(from: button) }
+            }
+        }
         folderRefreshTimer = Timer.scheduledTimer(timeInterval: 2, target: self,
                                                   selector: #selector(checkLinkedFolders), userInfo: nil, repeats: true)
         folderRefreshTimer?.tolerance = 0.35
@@ -599,15 +609,6 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         picker.prompt = "Review Backup"
         guard picker.runModal() == .OK, let url = picker.url else { return }
         importLayoutFile(url)
-    }
-
-    private func welcome() {
-        let alert = NSAlert()
-        alert.messageText = "Welcome to Desktop Modules"
-        alert.informativeText = "Drop a folder onto a panel to browse it. Later drops move files into that folder. Choose Use Shortcuts to leave files where they are.\n\nDrag panels to align them, or hold Option to move freely. The menu bar lets you add panels and the Island."
-        alert.addButton(withTitle:"Get Started")
-        alert.addButton(withTitle:"Choose a Theme")
-        if alert.runModal() == .alertSecondButtonReturn { settingsNavigation.section = 5; showSettings() }
     }
 
     private let workspacesMenu = NSMenu()

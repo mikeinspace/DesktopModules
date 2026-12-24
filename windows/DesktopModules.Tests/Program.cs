@@ -118,6 +118,21 @@ try
     catch (ArgumentException) { }
     try { Module.FolderForDrop([Path.Combine(outside, "missing.txt")]); throw new InvalidOperationException("Missing item accepted"); }
     catch (FileNotFoundException) { }
+    string fresh = Directory.CreateDirectory(Path.Combine(fixture, "Fresh settings")).FullName;
+    Check(FirstRunChoice.IsNeeded(fresh));
+    foreach (string saved in new[] { "layout.json", "island.json", "themes.json", "updates.json" })
+    {
+        string existing = Path.Combine(fresh, saved);
+        File.WriteAllText(existing, "{}");
+        Check(!FirstRunChoice.IsNeeded(fresh));
+        File.Delete(existing);
+    }
+    Module firstPanel = new FirstRunChoice(folder).Modules().Single();
+    Check(firstPanel.Folder == folder && firstPanel.Name == Path.GetFileName(folder));
+    Check(!firstPanel.LinkOnFirstDrop && firstPanel.Theme == "Deep Ocean" && firstPanel.GradientStrength == 100);
+    List<Module> chosen = new FirstRunChoice(folder, "Honey", Cards: true).Modules();
+    Check(chosen.Count == 2 && chosen[1].CardOnly && chosen[1].Cards.SequenceEqual(FirstRunChoice.CardNames));
+    Check(chosen.All(module => module.Theme == "Honey") && chosen[1].Top >= chosen[0].Top + chosen[0].Height);
     var pending = new Module { LinkOnFirstDrop = true };
     var pendingBackup = new LayoutBackup(1, "Windows", fixture, desktop, [pending]);
     Check(pendingBackup.Restore(fixture, desktop).Single().LinkOnFirstDrop);

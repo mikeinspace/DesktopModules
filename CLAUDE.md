@@ -75,6 +75,7 @@ Paths below are relative to `macOS/Sources/`.
   - `QRMaker.swift`: the codes, one shared maker and the card. Wi-Fi details stay in memory; never save the password. The self-test reads finished pictures back.
   - `CardPrompt.swift`: the small form for text that doesn't fit in a card.
   - `SahurPlayer.swift`: the floating TikTok player panel and its web embed.
+  - `FirstRunSetup.swift`: the one-page setup for new users, the modules it creates and the menu bar tip after it. It runs only when `ModuleStorage.load()` finds no layout.
   - `SelfTest.swift`: the `--self-test` suite, which uses temporary files and isolated preferences.
 
 ### Windows source map
@@ -87,6 +88,7 @@ Paths below are relative to `macOS/Sources/`.
 - `windows/DesktopModules/Prompt.cs` provides the file search, text entry, damaged-layout recovery, module appearance and color picker dialogs.
 - `windows/DesktopModules/SignInStartup.cs` turns **Open at Sign-In** on or off through the current user's Run key. `Installer.iss` removes that value on uninstall.
 - `windows/DesktopModules.Core/LayoutRecovery.cs` lists the readable daily backups when `LayoutStore.Load` finds a damaged layout. A copy of the damaged file is always kept.
+- `windows/DesktopModules/FirstRunWindow.cs` is the one-page setup for new users. `DesktopModules.Core/FirstRun.cs` decides when it is needed (no saved settings files) and builds its modules.
 - `windows/DesktopModules/ModuleScroll.xaml` defines the shared scroll bar styles and the view-switch button template.
 - `windows/DesktopModules.Tests/Program.cs` runs the core library checks against a temporary folder.
 
