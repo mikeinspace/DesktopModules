@@ -491,7 +491,7 @@ internal sealed class App : Application
         _preview.Show();
     }
 
-    internal async Task Receive(Module module, string[] paths, string? currentFolder)
+    internal async Task Receive(Module module, string[] paths, string? currentFolder, Guid? from = null)
     {
         if (_busy || module.CardOnly) return;
         if (module.Folder is null)
@@ -516,13 +516,16 @@ internal sealed class App : Application
             return;
         }
         if (currentFolder is null) return;
-        await MoveIntoFolder(module, currentFolder, paths);
+        await MoveIntoFolder(module, currentFolder, paths, DragSource(from));
     }
 
-    internal async Task DropIntoFolder(Module module, string folder, string[] paths)
+    /// <summary>The module a drag began in. Its shortcuts go when the originals move.</summary>
+    private Module? DragSource(Guid? id) => id is null ? null : _modules.FirstOrDefault(module => module.Id == id);
+
+    internal async Task DropIntoFolder(Module module, string folder, string[] paths, Guid? from = null)
     {
         if (_busy || module.CardOnly || !Directory.Exists(folder)) return;
-        await MoveIntoFolder(module, folder, paths, module.Folder is null ? module : null);
+        await MoveIntoFolder(module, folder, paths, DragSource(from) ?? module);
     }
 
     private async Task MoveIntoFolder(Module? target, string folder, string[] paths, Module? source = null)
@@ -539,7 +542,7 @@ internal sealed class App : Application
             });
             if (source is not null)
             {
-                RemoveTransferredShortcuts(source, result.moved);
+                source.RemoveShortcuts(result.moved);
                 QueueSave();
             }
             if (target is not null && _windows.TryGetValue(target.Id, out ModuleWindow? window))
@@ -570,21 +573,13 @@ internal sealed class App : Application
         if (target is { Folder: null })
         {
             target.AddShortcuts(paths);
-            RemoveTransferredShortcuts(source, paths);
+            source.RemoveShortcuts(paths);
             _windows[target.Id].RefreshFiles(true);
             _windows[source.Id].RefreshFiles(true);
             QueueSave();
             return;
         }
         await MoveIntoFolder(target, target?.Folder ?? Desktop, paths, source);
-    }
-
-    private static void RemoveTransferredShortcuts(Module source, IEnumerable<string> paths)
-    {
-        if (source.Folder is not null) return;
-        var moved = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        source.Shortcuts.RemoveAll(moved.Contains);
-        foreach (string path in moved) source.IconPositions.Remove(path);
     }
 
     internal IEnumerable<SavedModuleTheme> SavedThemes => _themes.OrderBy(theme => theme.Name, StringComparer.CurrentCultureIgnoreCase);

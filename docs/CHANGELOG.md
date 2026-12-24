@@ -4,6 +4,23 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.43 and Windows 0.12.3
+
+macOS:
+
+- Moving files from a shortcut module with **Move files to** removes their shortcuts even if the files had been moved or renamed in Finder since they were added.
+- A linked folder that holds two names differing only in how an accent is stored no longer crashes the app.
+- A Quick Capture taken from a desktop module while the Island is hidden goes to the Tray without opening and pinning the Island.
+- Turning off audio levels just as they start now always stops the capture.
+- Changing the live scores team no longer lets a late error for the old team clear the new score.
+- A card removed with the keyboard menu no longer returns at Double Size.
+
+Windows:
+
+- Dragging several selected files now moves all of them. Before, pressing the mouse button kept only the file under the pointer.
+- Dragging a file from a shortcut module into a linked folder removes its shortcut, which used to stay behind and point to nothing.
+- In a case-sensitive folder, files whose names differ only by case are all listed.
+
 ## macOS 0.20.42
 
 - Photo Frame's buttons no longer stay on the photo when a pinned Island is hidden with the pointer on it and then shown again.

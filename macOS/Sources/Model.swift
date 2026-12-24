@@ -163,9 +163,26 @@ struct DesktopModule: Codable, Identifiable {
 
     func orderedFolderItems(_ urls: [URL], subfolder: String = "") -> [URL] {
         guard let folderItemOrder = itemOrder(in: subfolder) else { return urls }
-        var remaining = Dictionary(uniqueKeysWithValues: urls.map { ($0.lastPathComponent, $0) })
-        let ordered = folderItemOrder.compactMap { remaining.removeValue(forKey: $0) }
+        // Some volumes hold two names that Swift treats as equal, such as composed and decomposed accents.
+        var remaining = Dictionary(grouping: urls, by: \.lastPathComponent)
+        let ordered = folderItemOrder.flatMap { remaining.removeValue(forKey: $0) ?? [] }
         return ordered + urls.filter { remaining[$0.lastPathComponent] != nil }
+    }
+
+    /// Where each shortcut's original is now. Read it before a move, because a shortcut can't be matched by path afterwards.
+    func shortcutPaths() -> [UUID: String] {
+        guard linkedFolder == nil else { return [:] }
+        return Dictionary(files.map { ($0.id, Self.location($0.url)) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The path a move reports, with any symbolic link in its folder resolved.
+    private static func location(_ url: URL) -> String {
+        ((try? LinkedFolder.sourceLocation(for: url)) ?? url.standardizedFileURL).path
+    }
+
+    func files(removing moved: [URL], recorded: [UUID: String]) -> [FileLink] {
+        let paths = Set(moved.map(Self.location))
+        return files.filter { file in recorded[file.id].map { !paths.contains($0) } ?? true }
     }
 
     mutating func reorderItems(_ urls: [URL], from source: Int, before target: Int, subfolder: String = "") -> Int? {

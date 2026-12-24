@@ -2374,7 +2374,10 @@ final class IslandModuleController: NSObject {
     @objc private func capturing(_ note:Notification) { panel.alphaValue = note.object as? Bool == true ? 0 : 1 }
 
     @objc private func receiveCapture(_ note:Notification) {
-        if let url = note.object as? URL { addFiles([url]); showPage(.tray) }
+        guard let url = note.object as? URL else { return }
+        addFiles([url])
+        // A desktop module can take the capture while the Island is hidden; leave it closed.
+        if state.presented { showPage(.tray) }
     }
 
     private func addFiles(_ urls: [URL]) {
@@ -2387,7 +2390,7 @@ final class IslandModuleController: NSObject {
         }
         state.dropTargeted = false
         state.dropConfirmation = added == 0 ? "Already in Tray" : added == 1 ? "1 item added" : "\(added) items added"
-        if state.expanded { showPage(.tray, pin: false) }
+        if state.presented && state.expanded { showPage(.tray, pin: false) }
         dropTask?.cancel()
         dropTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(4))

@@ -1002,24 +1002,24 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
               let source = modules.first(where: { $0.id == transfer.from }),
               let target = modules.first(where: { $0.id == transfer.to }),
               source.acceptsFileContent, target.acceptsFileContent else { return }
+        let shortcuts = source.shortcutPaths()
         if let folder = target.linkedFolder {
             FileMoveHistory.shared.move(transfer.urls, into: folder) { [weak self] error, failures, moved, batch in
                 self?.panels[target.id]?.showMoveNotice(count: moved.count, destination: folder.url, batch: batch)
-                self?.removeTransferredShortcuts(moved, from: source.id)
+                self?.removeTransferredShortcuts(moved, from: source.id, recorded: shortcuts)
                 self?.refreshLinkedFolders()
                 let details = ([error].compactMap { $0 } + failures).joined(separator: "\n")
                 if !details.isEmpty { self?.showError("Some items couldn’t be moved", details) }
             }
         } else {
             panels[target.id]?.receiveShortcuts(transfer.urls)
-            removeTransferredShortcuts(transfer.urls, from: source.id)
+            removeTransferredShortcuts(transfer.urls, from: source.id, recorded: shortcuts)
         }
     }
 
-    private func removeTransferredShortcuts(_ urls: [URL], from id: UUID) {
+    private func removeTransferredShortcuts(_ urls: [URL], from id: UUID, recorded: [UUID: String]) {
         guard !urls.isEmpty, let source = modules.first(where: { $0.id == id }), source.linkedFolder == nil else { return }
-        let paths = Set(urls.map(\.path))
-        panels[id]?.replaceShortcuts(source.files.filter { !paths.contains($0.path) && !paths.contains($0.url.path) })
+        panels[id]?.replaceShortcuts(source.files(removing: urls, recorded: recorded))
     }
 
     private func saveTheme(background: ModuleBackground?, noteColor: ModuleBackground.Color?) {

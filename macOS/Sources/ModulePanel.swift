@@ -1480,7 +1480,7 @@ private final class DropArea: NSView {
 
     @objc private func removeCard(_ sender: NSMenuItem) {
         guard let card = menuCard(sender) else { return }
-        updateCardSidebar { $0.cards.removeAll { $0 == card } }
+        updateCardSidebar { $0.remove(card) }
     }
 
     /// A running game takes its keys unless the file list or a text field has focus.
@@ -1543,6 +1543,7 @@ private final class DropArea: NSView {
         updateCardSidebar { $0.insert(.worldClock) }
         precondition(module.cardSidebar?.cards == originalCards + [.worldClock])
         checkCardDrops()
+        checkCardRemoval()
         precondition(!receiveDrop([URL(fileURLWithPath: "/tmp/card-panel-test")], folderTarget: nil))
         updateCardContents(open: true, visible: true)
         precondition(renderedCards == module.cardSidebar?.cards)
@@ -1616,6 +1617,18 @@ private final class DropArea: NSView {
         updateCardSidebar { $0 = original ?? ModuleCardSidebar() }
         panel.setFrame(frame, display: false)
         settle()
+    }
+
+    /// Removing a card from the keyboard menu forgets its Double Size, as the pointer menu does.
+    private func checkCardRemoval() {
+        let original = module.cardSidebar
+        updateCardSidebar { $0 = ModuleCardSidebar(); $0.insert(.calculator); $0.toggleDouble(.calculator) }
+        precondition(module.cardSidebar?.doubled == [.calculator])
+        let item = NSMenuItem()
+        item.representedObject = ModuleCard.calculator.rawValue
+        removeCard(item)
+        precondition(module.cardSidebar?.cards.isEmpty == true && module.cardSidebar?.doubled.isEmpty == true)
+        updateCardSidebar { $0 = original ?? ModuleCardSidebar() }
     }
 
     /// Drops cards on the real card layout, in one column and side by side.
@@ -3316,12 +3329,10 @@ private final class DropArea: NSView {
     }
 
     private func moveDroppedItems(_ urls: [URL], into folder: LinkedFolder, destination: FileLink) -> Bool {
-        let shortcuts = module.linkedFolder == nil ? module.files.map { ($0.id, $0.url.standardizedFileURL.path) } : []
+        let shortcuts = module.shortcutPaths()
         FileMoveHistory.shared.move(urls, into: destination) { [weak self] folderError, failures, moved, batch in
             if let self, self.module.linkedFolder == nil {
-                let paths = Set(moved.map { $0.standardizedFileURL.path })
-                let ids = Set(shortcuts.filter { paths.contains($0.1) }.map { $0.0 })
-                self.replaceShortcuts(self.module.files.filter { !ids.contains($0.id) })
+                self.replaceShortcuts(self.module.files(removing: moved, recorded: shortcuts))
             } else { self?.refreshFolder() }
             self?.showMoveNotice(count: moved.count, destination: folder.url, batch: batch)
             if let folderError {

@@ -55,6 +55,18 @@ try
     Check(browser.Items(assets).SequenceEqual([logo, cover]));
     Check(browser.FolderOrder.SequenceEqual(["Assets"]));
 
+    // Names that differ only by case are separate files in a case-sensitive folder.
+    var cased = new Module { Folder = folder, FolderOrder = ["B.txt", "a.txt"] };
+    string[] casedNames = [.. new[] { "A.txt", "a.txt", "B.txt" }.Select(name => Path.Combine(folder, name))];
+    Check(cased.Arrange(casedNames.Select(path => new FolderEntry(path, false, 0, null)))
+        .SequenceEqual([casedNames[2], casedNames[1], casedNames[0]]));
+    var origin = new Module { Shortcuts = [first, second], IconPositions = { [first] = new(1, 2) } };
+    origin.RemoveShortcuts([first.ToUpperInvariant()]);
+    Check(origin.Shortcuts.SequenceEqual([second]));
+    var linkedOrigin = new Module { Folder = folder, Shortcuts = [first] };
+    linkedOrigin.RemoveShortcuts([first]);
+    Check(linkedOrigin.Shortcuts.Count == 1);
+
     // Folder readings: an old date stands in for a folder that hasn't changed lately.
     var now = DateTime.UtcNow;
     Directory.SetLastWriteTimeUtc(assets, now.AddMinutes(-10));

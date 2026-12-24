@@ -1245,6 +1245,22 @@ private func testItemControls(in fixture: URL, storage: ModuleStorage, module: D
     let later = directory.appendingPathComponent("Third.txt")
     precondition(restored[0].orderedFolderItems([renamed, second, later]) == [second, renamed, later])
     precondition(restored[1].files.map(\.id) == shortcuts.files.map(\.id))
+    // Swift treats these two accents as one name, but some volumes hold both.
+    let accents = ["Caf\u{e9}.txt", "Cafe\u{301}.txt"].map { directory.appendingPathComponent($0) }
+    precondition(restored[0].orderedFolderItems(accents + [second]) == [second] + accents)
+    // A shortcut whose original moved in Finder still goes when a transfer moves that original.
+    let transferFolder = directory.appendingPathComponent("Transfer check")
+    try FileManager.default.createDirectory(at: transferFolder, withIntermediateDirectories: true)
+    let beforeMove = transferFolder.appendingPathComponent("Before.txt")
+    let afterMove = transferFolder.appendingPathComponent("After.txt")
+    try Data("transfer".utf8).write(to: beforeMove)
+    var transferSource = DesktopModule(name: "Transfer", frame: .zero, color: 0)
+    transferSource.files = [FileLink(url: beforeMove), FileLink(url: second)]
+    try FileManager.default.moveItem(at: beforeMove, to: afterMove)
+    let transferPaths = transferSource.shortcutPaths()
+    let transferred = try LinkedFolder.sourceLocation(for: afterMove)
+    try FileManager.default.removeItem(at: transferFolder)
+    precondition(transferSource.files(removing: [transferred], recorded: transferPaths).map(\.id) == [transferSource.files[1].id])
 
     let targetDesktop = fixture.appendingPathComponent("New Desktop")
     var portable = linked

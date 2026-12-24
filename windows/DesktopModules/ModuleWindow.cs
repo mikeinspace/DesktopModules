@@ -603,6 +603,17 @@ internal sealed class ModuleWindow : Window
             ListBoxItem? item = ItemAt(e.GetPosition(_files));
             _dragPath = item?.Tag as string;
             _dragOffset = item is null ? default : e.GetPosition(item);
+            _pressedInSelection = null;
+            if (item is null || !KeepsSelection(item, e.ClickCount, Keyboard.Modifiers)) return;
+            // The list would select only this item now, so a drag could never carry the others.
+            _pressedInSelection = item;
+            item.Focus();
+            e.Handled = true;
+        };
+        _files.PreviewMouseLeftButtonUp += (_, _) =>
+        {
+            if (_pressedInSelection is ListBoxItem pressed && _files.Items.Contains(pressed)) SelectOnly(pressed);
+            _pressedInSelection = null;
         };
         _files.PreviewMouseMove += (_, e) =>
         {
@@ -617,6 +628,7 @@ internal sealed class ModuleWindow : Window
             string[] selection = _files.SelectedItems.OfType<ListBoxItem>().Select(item => (string)item.Tag).ToArray();
             data.SetData(DataFormats.FileDrop, selection.Contains(path, StringComparer.OrdinalIgnoreCase) ? selection : [path]);
             _dragging = true;
+            _pressedInSelection = null;
             try { DragDrop.DoDragDrop(_files, data, DragDropEffects.Move | DragDropEffects.Link); }
             finally { _dragging = false; _dragStart = null; _dragPath = null; }
         };
@@ -658,7 +670,7 @@ internal sealed class ModuleWindow : Window
                     e.Effects = DragDropEffects.None;
                     return;
                 }
-                await _app.DropIntoFolder(_module, subfolder, paths);
+                await _app.DropIntoFolder(_module, subfolder, paths, DragOrigin(e));
                 return;
             }
             if (IsOwnDrag(e))
@@ -690,10 +702,22 @@ internal sealed class ModuleWindow : Window
             e.Effects = _fileDropReady && !_app.IsMoving ? SafeExternalEffect(e.AllowedEffects) : DragDropEffects.None;
             if (e.Effects != DragDropEffects.None)
             {
-                await _app.Receive(_module, paths, ResolveBrowsedFolder());
+                await _app.Receive(_module, paths, ResolveBrowsedFolder(), DragOrigin(e));
                 ReadFiles();
             }
         };
+    }
+
+    private ListBoxItem? _pressedInSelection;
+
+    /// <summary>A plain press on one of several selected items may begin a drag of them all.</summary>
+    private bool KeepsSelection(ListBoxItem item, int clicks, ModifierKeys modifiers) =>
+        clicks == 1 && modifiers == ModifierKeys.None && item.IsSelected && _files.SelectedItems.Count > 1;
+
+    private void SelectOnly(ListBoxItem item)
+    {
+        _files.SelectedItems.Clear();
+        item.IsSelected = true;
     }
 
     private ListBoxItem? _folderHighlight;
@@ -718,6 +742,9 @@ internal sealed class ModuleWindow : Window
         if (item is not null) item.Effect = new System.Windows.Media.Effects.DropShadowEffect
             { Color = Accent.Color, BlurRadius = 8, ShadowDepth = 0, Opacity = 1 };
     }
+
+    private static Guid? DragOrigin(DragEventArgs e) =>
+        Guid.TryParse(e.Data.GetData(ReorderFormat) as string, out Guid id) ? id : null;
 
     private bool IsOwnDrag(DragEventArgs e) => Equals(e.Data.GetData(ReorderFormat), _module.Id.ToString());
 
@@ -1181,6 +1208,16 @@ internal sealed class ModuleWindow : Window
             Wait("open subfolder", () => Lists("Cover.txt") && window._folderTrail.SequenceEqual(["Album"]));
             window.NavigateToDepth(0);
             Wait("return to parent", () => Lists("Album", "Notes.txt") && window._folderTrail.Count == 0);
+            ListBoxItem[] rows = window._files.Items.OfType<ListBoxItem>().ToArray();
+            if (rows.Length != 2 || window.KeepsSelection(rows[0], 1, ModifierKeys.None))
+                throw new InvalidOperationException("An unselected item shouldn't hold the selection.");
+            window._files.SelectAll();
+            if (!window.KeepsSelection(rows[0], 1, ModifierKeys.None) || window.KeepsSelection(rows[0], 1, ModifierKeys.Control) ||
+                window.KeepsSelection(rows[0], 2, ModifierKeys.None))
+                throw new InvalidOperationException("Pressing a selected item should keep the others for a drag.");
+            window.SelectOnly(rows[0]);
+            if (window._files.SelectedItems.Count != 1 || window.KeepsSelection(rows[0], 1, ModifierKeys.None))
+                throw new InvalidOperationException("A click should select one item.");
             Directory.Delete(root, true);
             Wait("missing folder", () => { window.CheckFiles(); return !window._fileDropReady && Lists(); });
             window.AllowClose = true;

@@ -73,7 +73,8 @@ public sealed class Module
         string[] actual = listing.Select(entry => entry.Path).ToArray();
         var remaining = actual.ToDictionary(path => Path.GetFileName(path)!, path => path, StringComparer.Ordinal);
         var ordered = OrderFor(currentFolder).Where(remaining.ContainsKey).Select(name => remaining[name]).ToList();
-        var listed = ordered.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // A case-sensitive folder can hold two names that differ only by case.
+        var listed = ordered.ToHashSet(StringComparer.Ordinal);
         ordered.AddRange(actual.Where(path => !listed.Contains(path)));
         return ordered.ToArray();
     }
@@ -100,6 +101,15 @@ public sealed class Module
             destination = folder;
         }
         return destination ?? throw new ArgumentException("Drop a file or folder to link its location.");
+    }
+
+    /// <summary>Drops the shortcuts to originals that have moved elsewhere. A linked folder has none.</summary>
+    public void RemoveShortcuts(IEnumerable<string> paths)
+    {
+        if (Folder is not null) return;
+        var removed = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Shortcuts.RemoveAll(removed.Contains);
+        foreach (string path in removed) IconPositions.Remove(path);
     }
 
     public void AddShortcuts(IEnumerable<string> paths)

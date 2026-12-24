@@ -172,7 +172,11 @@ final class LiveMeter: NSObject, ObservableObject, SCStreamOutput, SCStreamDeleg
                 try capture.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
                 stream = capture
                 try await capture.startCapture()
-                guard token == generation else { return }
+                guard token == generation else {
+                    // Turned off while starting: the earlier stop came too soon to count.
+                    capture.stopCapture(completionHandler: nil)
+                    return
+                }
                 status = "Measuring audio levels"
             } catch {
                 guard token == generation else { return }
@@ -362,6 +366,7 @@ struct LiveNotice: Equatable {
                         score = board.line(team: team)
                         sportsStatus = score ?? "No live game for " + team
                     } catch {
+                        guard key == sportsKey else { return }
                         score = nil
                         sportsStatus = "Scoreboard unavailable"
                     }
