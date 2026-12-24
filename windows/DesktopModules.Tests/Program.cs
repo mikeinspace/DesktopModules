@@ -31,8 +31,9 @@ try
     string created = ModuleItems.Create(fixture, "Created", true);
     string note = ModuleItems.Create(created, "Note", false);
     File.WriteAllText(note, "keep");
-    Check(note.EndsWith("Note.txt") && ModuleItems.Details(note).Size == "4 B");
-    Check(ModuleItems.Details(created).Size == "—");
+    Check(note.EndsWith("Note.txt") && ModuleItems.Details(FolderEntry.For(note)).Size == "4 B");
+    Check(ModuleItems.Details(FolderEntry.For(created)).Size == "—");
+    Check(ModuleItems.Details(FolderEntry.For(Path.Combine(created, "Missing"))) == ("—", "—"));
     try { ModuleItems.Create(created, "Note.txt", false); Check(false); } catch (IOException) { }
     try { ModuleItems.Create(created, "../escape", true); Check(false); } catch (ArgumentException) { }
     Check(File.ReadAllText(note) == "keep");
@@ -53,6 +54,50 @@ try
     browser.Reorder(browser.Items(assets), logo, cover, false, assets);
     Check(browser.Items(assets).SequenceEqual([logo, cover]));
     Check(browser.FolderOrder.SequenceEqual(["Assets"]));
+
+    // Folder readings: an old date stands in for a folder that hasn't changed lately.
+    var now = DateTime.UtcNow;
+    Directory.SetLastWriteTimeUtc(assets, now.AddMinutes(-10));
+    FolderReading full = FolderReading.Read(folder, ["Assets"], [], null, now);
+    Check(full.Folder == assets && full.Entries!.Select(entry => entry.Path).SequenceEqual([cover, logo]));
+    Check(full.Entries![0] is { IsFolder: false, Bytes: 5 } && browser.Arrange(full.Entries, assets).SequenceEqual([logo, cover]));
+    FolderReading quiet = FolderReading.Read(folder, ["Assets"], [cover], full.Stamp, now.AddSeconds(1));
+    Check(quiet.Entries is null && quiet.Folder == assets && quiet.Details[cover].Bytes == 5);
+    Check(FolderReading.Read(folder, [], [], full.Stamp, now.AddSeconds(1)).Entries!.Single() is { IsFolder: true, Bytes: null });
+    Check(FolderReading.Read(folder, ["Assets"], [], full.Stamp, now.AddSeconds(60)).Entries is not null);
+    Directory.SetLastWriteTimeUtc(assets, now.AddMinutes(-9));
+    Check(FolderReading.Read(folder, ["Assets"], [], full.Stamp, now.AddSeconds(1)).Entries is not null);
+    // A folder that changed moments ago is listed again, because its date may be too coarse to show a second change.
+    Directory.SetLastWriteTimeUtc(assets, now);
+    FolderReading fresh = FolderReading.Read(folder, ["Assets"], [], null, now);
+    Check(FolderReading.Read(folder, ["Assets"], [], fresh.Stamp, now.AddSeconds(1)).Entries is not null);
+    FolderReading fallback = FolderReading.Read(folder, ["Assets", "Missing"], []);
+    Check(fallback.Trail.SequenceEqual(["Assets"]) && fallback.Problem is not null && fallback.Entries!.Length == 2);
+    FolderReading missing = FolderReading.Read(Path.Combine(folder, "Missing"), [], []);
+    Check(missing.Folder is null && missing.Entries!.Length == 0 && missing.Stamp is null);
+
+    // The reader keeps one reading at a time, and a new trail replaces the old one.
+    var deliveries = new System.Collections.Concurrent.BlockingCollection<Action>();
+    void Deliver() { Check(deliveries.TryTake(out Action? next, 10_000)); next!(); }
+    var shown = new List<string>();
+    var finished = new List<string>();
+    var reader = new FolderReader(() => folder, () => [], reading => shown.Add(string.Join("/", reading.Trail)), deliveries.Add);
+    reader.Read(then: _ => finished.Add("first"));
+    reader.Check();
+    reader.Read(then: _ => finished.Add("second"));
+    Deliver();
+    Check(shown.Count == 1 && finished.Count == 0);
+    Deliver();
+    Check(shown.Count == 2 && finished.SequenceEqual(["first", "second"]) && deliveries.Count == 0);
+    reader.Read(then: _ => finished.Add("replaced"));
+    reader.Read(["Assets"], _ => finished.Add("assets"));
+    Deliver();
+    Deliver();
+    Check(shown.SequenceEqual(["", "", "Assets"]) && finished.SequenceEqual(["first", "second", "assets"]));
+    reader.Read();
+    reader.Reset();
+    Deliver();
+    Check(shown.Count == 3);
     var searchResult = FolderSearch.Find(folder, "Logo").Single();
     Check(searchResult.Path == logo && searchResult.Trail.SequenceEqual(["Assets"]));
     Check(FolderSearch.Find(folder, "").All(result => result.Trail.Length == 0));

@@ -80,6 +80,7 @@ internal sealed class App : Application
                     panel.AllowClose = true;
                     panel.Close();
                 }
+                ModuleWindow.CheckLinkedFolder(testApp);
                 testApp.Shutdown();
             }
             catch (Exception error)
@@ -131,7 +132,7 @@ internal sealed class App : Application
                 if (!File.Exists(slot) || File.GetLastWriteTime(slot).Date != DateTime.Today) LayoutStore.Write(slot,Snapshot());
             },"Couldn’t create the daily backup");
         _save.Tick += (_, _) => SaveNow();
-        _refresh.Tick += (_, _) => RefreshDesktop();
+        _refresh.Tick += (_, _) => RefreshDesktop(checkOnly: true);
         CreateTray();
         ModuleStacks.Normalize(_modules);
         foreach (Module module in _modules)
@@ -277,13 +278,14 @@ internal sealed class App : Application
     private void SaveIsland() =>
         TryAction(() => LayoutStore.Write(IslandFile, _islandSettings), "Couldn’t save the Island", _island);
 
-    private void RefreshDesktop()
+    private void RefreshDesktop(bool checkOnly = false)
     {
         if (!_visible) return;
         bool desktop = WindowsShell.DesktopHasFocus();
         foreach (ModuleWindow window in _windows.Values.Where(window => window.IsVisible))
         {
-            window.RefreshFiles();
+            if (checkOnly) window.CheckFiles();
+            else window.ReadFiles();
             if (desktop && !_activatedDesktop) WindowsShell.SendBehindApps(window, restore: true);
         }
         _activatedDesktop = desktop;

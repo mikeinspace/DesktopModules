@@ -64,9 +64,13 @@ public sealed class Module
     {
         if (CardOnly) return [];
         if (Folder is null) return Shortcuts.ToArray();
-        var actual = Directory.EnumerateFileSystemEntries(currentFolder ?? Folder)
-            .Where(path => (File.GetAttributes(path) & FileAttributes.Hidden) == 0)
-            .OrderBy(path => Path.GetFileName(path), StringComparer.CurrentCultureIgnoreCase).ToArray();
+        return Arrange(FolderEntry.List(currentFolder ?? Folder), currentFolder);
+    }
+
+    /// <summary>Puts a folder's listing in the order saved for it.</summary>
+    public string[] Arrange(IEnumerable<FolderEntry> listing, string? currentFolder = null)
+    {
+        string[] actual = listing.Select(entry => entry.Path).ToArray();
         var remaining = actual.ToDictionary(path => Path.GetFileName(path)!, path => path, StringComparer.Ordinal);
         var ordered = OrderFor(currentFolder).Where(remaining.ContainsKey).Select(name => remaining[name]).ToList();
         var listed = ordered.ToHashSet(StringComparer.OrdinalIgnoreCase);

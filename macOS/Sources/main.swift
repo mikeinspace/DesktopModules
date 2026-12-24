@@ -191,14 +191,19 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         NotificationCenter.default.addObserver(self,selector:#selector(dayChanged),name:.NSCalendarDayChanged,object:nil)
         if firstRun { welcome() }
         folderRefreshTimer = Timer.scheduledTimer(timeInterval: 2, target: self,
-                                                  selector: #selector(refreshLinkedFolders), userInfo: nil, repeats: true)
+                                                  selector: #selector(checkLinkedFolders), userInfo: nil, repeats: true)
         folderRefreshTimer?.tolerance = 0.35
         #if !canImport(Sparkle)
         previewUpdates.start()
         #endif
     }
 
-    @objc private func refreshLinkedFolders() {
+    @objc private func checkLinkedFolders() {
+        guard modulesVisible else { return }
+        for controller in panels.values where controller.panel.isVisible { controller.checkFolder() }
+    }
+
+    private func refreshLinkedFolders() {
         guard modulesVisible else { return }
         for controller in panels.values where controller.panel.isVisible { controller.refreshFolder() }
     }
@@ -1131,8 +1136,9 @@ try MainActor.assumeIsolated {
                                                                 color: 0, files: []))
         files.checkScratchpadSnap()
         files.checkFullScreen()
+        try files.checkLinkedFolderReading()
         files.panel.close()
-        print("Passed standalone card panel layout, visibility, sidebar width and full-screen checks.")
+        print("Passed standalone card panel layout, visibility, sidebar width, full-screen and linked folder checks.")
     } else {
         let application = NSApplication.shared
         let delegate = DesktopModulesApp()
