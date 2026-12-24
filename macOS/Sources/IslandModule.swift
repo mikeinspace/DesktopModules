@@ -35,6 +35,7 @@ enum IslandTheme: String, CaseIterable {
     var usesPanelStyle: Bool {
         isMac || self == .pine || self == .wisteria || self == .merlot || self == .honey || [.walnut, .verdeAlpi, .leather, .abalone, .petriDish].contains(self) || hasBusyMaterial || craft != nil
     }
+    var usesRestPlate: Bool { self == .goldLeaf }
     var hasBusyMaterial: Bool { ModuleTheme(rawValue: rawValue)?.hasBusyMaterial == true }
 
     func scheme(system: ColorScheme) -> ColorScheme {
@@ -1046,7 +1047,8 @@ private struct IslandModuleView: View {
         let idle = IslandRestContent(style: style, date: state.now, weather: weather.forecast?.current,
                                      city: weather.place?.name, weatherStale: weather.unavailable,
                                      quote: bitcoin.tickerQuote, quoteStale: bitcoin.tickerStale,
-                                     batteries: state.batteries, accent: idleAccent, place: weather.place)
+                                     batteries: state.batteries, accent: idleAccent,
+                                     plate: theme.usesRestPlate && !detachedCameraRest, place: weather.place)
         return Button(action: openCompact) {
             Group {
                 if let notice=live.notice, !drop {
@@ -1172,7 +1174,7 @@ private struct IslandModuleView: View {
             IslandClipboardView(clipboard: clipboard, horizontalInset: pageInset, paste: paste)
                 .background { pageSheet }
         case .camera:
-            selfieCamera(horizontalInset: 0)
+            selfieCamera(horizontalInset: pageInset - state.dashboardHorizontalInset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, state.dashboardHorizontalInset)
                 .padding(.top, IslandDashboardModule.dashboardInset)

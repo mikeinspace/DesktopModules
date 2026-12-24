@@ -183,6 +183,12 @@ func runSelfTest() throws {
     }
     precondition(ModuleTheme.leather.cardShade == 0.30 && ModuleTheme.damascusSteel.cardShade > ModuleTheme.crushedVelvet.cardShade)
     precondition(IslandTheme.goldLeaf.scheme(system: .dark) == .light && !IslandTheme.leather.hasBusyMaterial && !IslandTheme.riso.hasBusyMaterial)
+    for style in IslandRestStyle.allCases {
+        var rest = IslandRestContent.example(style)
+        precondition(!rest.usesPlate)
+        rest.plate = IslandTheme.goldLeaf.usesRestPlate
+        precondition(rest.usesPlate == ![.clock, .calendar].contains(style))
+    }
     let crafted: [ModuleTheme] = [.riso, .departures, .aqua, .classic, .workbench, .pocket]
     precondition(ModuleTheme.allCases.filter { $0.craft != nil } == crafted)
     for palette in crafted {

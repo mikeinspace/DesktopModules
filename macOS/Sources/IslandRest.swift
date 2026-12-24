@@ -71,6 +71,8 @@ struct IslandRestContent: View {
     let quoteStale: Bool
     let batteries: [IslandBattery]
     var accent: Color = IslandColors.accent
+    /// Gold is as bright as the status colors, so those styles sit on a dark plate set into it.
+    var plate = false
 
     var place: IslandWeather.Place?
     var sample = false
@@ -141,7 +143,23 @@ struct IslandRestContent: View {
         }
     }
 
-    var body: some View {
+    var usesPlate: Bool { plate && style != .clock && style != .calendar }
+
+    @ViewBuilder var body: some View {
+        if usesPlate {
+            content
+                .background {
+                    Capsule().fill(CardArtwork.color(0x1d130a))
+                        .padding(.vertical, 5)
+                        .padding(.horizontal, style.visualization ? 6 : 0)
+                }
+                .environment(\.colorScheme, .dark)
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         Group {
             switch style {
             case .mempool:
@@ -241,7 +259,7 @@ struct IslandRestContent: View {
     }
 
     private var staleIcon: some View {
-        Image(systemName: "clock.arrow.circlepath").foregroundStyle(accent).font(.system(size: 10))
+        Image(systemName: "clock.arrow.circlepath").foregroundStyle(usesPlate ? .white : accent).font(.system(size: 10))
     }
 
     static func example(_ style: IslandRestStyle) -> Self {
@@ -267,6 +285,7 @@ struct IslandThemePreview: View {
     var body: some View {
         var example = IslandRestContent.example(style)
         example.accent = theme.accent ?? IslandOptions.color(accent)
+        example.plate = theme.usesRestPlate
         return example
             .frame(width: width.compact, height: 40)
             .background { IslandSurface(theme: theme, notch: notch) }
