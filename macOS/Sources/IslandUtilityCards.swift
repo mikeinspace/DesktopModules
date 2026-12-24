@@ -372,14 +372,13 @@ struct IslandWorldClockCard: View {
                         .minimumScaleFactor(0.7)
                     Group {
                         if symbols {
-                            Label {
-                                Text(city.name).lineLimit(1)
-                            } icon: {
+                            // Closer than a Label, so the symbols fit at the usual card width.
+                            HStack(spacing: 3) {
                                 Image(systemName: daytime ? "sun.max" : "moon")
                                     .foregroundStyle(craft?.isRetro == true ? craft!.secondaryInk : daytime ? .yellow : Color(red: 0.73, green: 0.80, blue: 1))
+                                Text(city.name).lineLimit(1)
                             }
                             .fixedSize()
-                            .padding(.horizontal, 2)
                         } else {
                             // The dial's own color already tells day from night.
                             Text(city.name).lineLimit(1).minimumScaleFactor(0.7)

@@ -332,6 +332,7 @@ struct IslandWeatherView: View {
                 today(forecast, symbol: 1)
                 today(forecast, symbol: 0.7)
                 today(forecast, symbol: 0.7, short: true)
+                today(forecast, symbol: 0.6, short: true, temperatureSize: 24)
                 today(forecast, symbol: nil, short: true)
             }
             // Two-letter days keep the text at full size where whole names don't fit.
@@ -371,7 +372,7 @@ struct IslandWeatherView: View {
     }
 
     /// `symbol` scales the condition symbol. Without one, the days below still show it.
-    private func today(_ forecast: IslandWeather.Forecast, symbol: CGFloat?, short: Bool = false) -> some View {
+    private func today(_ forecast: IslandWeather.Forecast, symbol: CGFloat?, short: Bool = false, temperatureSize: CGFloat = 28) -> some View {
         let current = Self.condition(forecast.current.code)
         let days = forecast.daily.days
         return HStack(alignment: .center, spacing: short ? 4 : 6) {
@@ -382,7 +383,7 @@ struct IslandWeatherView: View {
                 WeatherSymbol(name: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars" : current.icon, pixel: symbol < 1 ? 2 : 2.5)
                     .font(.system(size: 30 * symbol)).accessibilityLabel(current.name).help(current.name)
             }
-            temperature(forecast.current.temperature)
+            temperature(forecast.current.temperature, size: temperatureSize)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(Self.degrees(forecast.current.temperature)) Celsius")
             Spacer(minLength: 0)
@@ -422,7 +423,7 @@ struct IslandWeatherView: View {
         return Text(short ? "\(top) / \(bottom)" : "H: \(top)  L: \(bottom)").accessibilityLabel("High \(top), low \(bottom)")
     }
 
-    @ViewBuilder private func temperature(_ value: Double) -> some View {
+    @ViewBuilder private func temperature(_ value: Double, size: CGFloat) -> some View {
         if craft == .departures {
             let digits = String(Self.degrees(value).dropLast())
             HStack(alignment: .top, spacing: 1) {
@@ -430,7 +431,7 @@ struct IslandWeatherView: View {
                 Text("°").cardFont(size: 18, weight: .bold).foregroundStyle(CardArtwork.color(ThemeCraft.signal))
             }.fixedSize()
         } else {
-            Text(Self.degrees(value)).cardFont(size: 28, weight: .semibold, design: .rounded)
+            Text(Self.degrees(value)).cardFont(size: size, weight: .semibold, design: .rounded)
         }
     }
 

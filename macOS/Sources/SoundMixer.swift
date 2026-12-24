@@ -356,7 +356,7 @@ private struct MixerFader: View {
             Text(name).font(.system(size: textSize, weight: .medium)).foregroundStyle(CardArtwork.color(0xe9e6df))
                 .lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1)
                 .fixedSize(horizontal: !shrinks, vertical: false)
-                .padding(.horizontal, textSize < 10 ? 1 : 1.5)
+                .padding(.horizontal, 1)
         }
         .frame(maxWidth: .infinity)
         .keyAdjustable { step in
