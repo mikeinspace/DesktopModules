@@ -37,6 +37,7 @@ extension ModuleTheme {
 
     /// Panel headers hold a title and controls, so some themes draw a separate strip there.
     var panelTexture: NSImage? { Self.strips[self] ?? headerTexture }
+    var drawsTitleStrip: Bool { Self.strips[self] != nil }
     private static let strips: [ModuleTheme: NSImage] = {
         let crafts: [ThemeCraft] = [.riso, .aqua, .classic, .workbench, .pocket]
         return Dictionary(uniqueKeysWithValues: crafts.compactMap { craft in

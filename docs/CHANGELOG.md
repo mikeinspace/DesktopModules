@@ -4,6 +4,11 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Unreleased (macOS)
+
+- Cards always keep their proportions, however many are in a module and whatever its shape. They grow together as far as the module has room, and any space left over stays empty. When there are too many to fit, they keep their usual size and scroll. **Larger text in modules** enlarges the cards that scroll; cards that already fill the room stay as they are. Cards in a file module's sidebar shrink in proportion when the module is narrow.
+- In full screen on a MacBook with a camera notch, the module's background now fills the strip on both sides of the notch when the menu bar is hidden. The header, files and cards stay below the notch. The Aqua, Classic, Workbench, Pocket and Riso title bars also stay below it.
+
 ## macOS 0.20.40
 
 - No text in panels, cards or the Island is smaller than 11 points. The pixel themes keep 10-point text, because their typeface has no size in between. Long names and values can still shrink to fit.

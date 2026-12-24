@@ -178,21 +178,25 @@ struct CardFit: Equatable {
     let columns: Int
     let scale: CGFloat
 
-    /// The arrangement with the largest cards that all fit. Too many cards for that scroll at their usual size.
-    static func grid(_ count: Int, in size: CGSize, inset: CGFloat) -> CardFit {
-        grid(spans: Array(repeating: 1, count: count), in: size, inset: inset)
+    /// The arrangement with the largest cards that all fit. Too many cards for that scroll at their usual size,
+    /// or smaller where the width has no room for one that size. Larger text raises the usual size.
+    static func grid(_ count: Int, in size: CGSize, inset: CGFloat, usual: CGFloat = 1) -> CardFit {
+        grid(spans: Array(repeating: 1, count: count), in: size, inset: inset, usual: usual)
     }
 
     /// Double-size cards span two columns and two rows.
-    static func grid(spans: [Int], in size: CGSize, inset: CGFloat) -> CardFit {
+    static func grid(spans: [Int], in size: CGSize, inset: CGFloat, usual: CGFloat = 1) -> CardFit {
         let fewest: Int = spans.max() ?? 1
-        let cells: Int = spans.reduce(0) { $0 + $1 * $1 }
-        var best = CardFit(columns: max(fewest, Int((size.width + spacing) / (card.width + spacing))), scale: 1)
-        for columns in fewest...max(fewest, cells) {
+        let cells: Int = max(fewest, spans.reduce(0) { $0 + $1 * $1 })
+        func widest(_ columns: Int) -> CGFloat {
+            (size.width - CGFloat(columns - 1) * spacing) / CGFloat(columns) / card.width
+        }
+        let across: Int = min(cells, max(fewest, Int((size.width + spacing) / (card.width * usual + spacing))))
+        var best = CardFit(columns: across, scale: max(0.1, min(usual, widest(across))))
+        for columns in fewest...cells {
             let rows: Int = CardGrid.places(spans, columns: columns).map { $0.row + $0.rows }.max() ?? 1
-            let width = (size.width - CGFloat(columns - 1) * spacing) / CGFloat(columns) / card.width
             let height = (size.height - 2 * inset - CGFloat(rows - 1) * spacing) / CGFloat(rows) / card.height
-            let scale = min(largest, width, height)
+            let scale = min(largest, widest(columns), height)
             if scale > best.scale { best = CardFit(columns: columns, scale: scale) }
         }
         return best
@@ -207,8 +211,9 @@ struct CardFit: Equatable {
         return CardFit(columns: 1, scale: max(0.1, min(largest, size.width / card.width, height)))
     }
 
+    /// A file module's sidebar, which scrolls.
     static func column(in size: CGSize) -> CardFit {
-        CardFit(columns: 1, scale: max(1, size.width / card.width))
+        CardFit(columns: 1, scale: max(0.1, size.width / card.width))
     }
 }
 
@@ -337,6 +342,7 @@ enum LayerSharpness {
 
 final class ModuleCardsHost: NSHostingView<ModuleCardsView> {
     private var sharpened = false
+    private var matchesAgain = false
     private var lastScroll: TimeInterval = 0
 
     /// The cards that are at least partly in view, with their frames in this view.
@@ -371,6 +377,15 @@ final class ModuleCardsHost: NSHostingView<ModuleCardsView> {
         // Once cards are back at their usual size, continue until every layer has returned to the window's own scale.
         let magnified: Bool = LayerSharpness.match(layer, in: layer, backing: backing)
         sharpened = scales || magnified
+        guard scales, !matchesAgain else { return }
+        // Some cards only get their layers after this layout.
+        matchesAgain = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.matchesAgain = false
+            guard let layer = self.layer, let backing: CGFloat = self.window?.backingScaleFactor else { return }
+            _ = LayerSharpness.match(layer, in: layer, backing: backing)
+        }
     }
 }
 
@@ -404,15 +419,11 @@ struct ModuleCardsView: View {
     var showMenu: (ModuleCard) -> Void = { _ in }
     var standalone = false
     var theme: ModuleTheme?
-    /// Full screen magnifies each card to use the room, keeping its own proportions.
     var expanded = false
     var doubled: [ModuleCard] = []
     var toggleDouble: (ModuleCard) -> Void = { _ in }
-    /// A card alone in its module keeps its proportions at any size, rather than stretching to the module's width.
     private var single: Bool { standalone && cards.count == 1 }
-    /// Double size needs other cards to stand beside. A card on its own already fills its module.
-    private var mixesSizes: Bool { standalone && !single && cards.contains(where: doubled.contains) }
-    var scalesCards: Bool { !cards.isEmpty && (expanded || single || mixesSizes || Readability.shared.cardScale > 1) }
+    var scalesCards: Bool { !cards.isEmpty }
     @ObservedObject var keyboard: KeyboardNavigation
     @ObservedObject private var readability = Readability.shared
     @ObservedObject private var readings = DesktopCardReadings.shared
@@ -458,15 +469,23 @@ struct ModuleCardsView: View {
         .task(id: cards) { await refreshReadings() }
     }
 
+    /// Cards grow and shrink in proportion. Room they can't use stays empty.
+    private func fit(_ spans: [Int], in size: CGSize) -> CardFit {
+        if single { return .single(in: size, inset: Self.listInset) }
+        // Scroll bars that are always visible take their width from the list.
+        let bar: CGFloat = NSScroller.preferredScrollerStyle == .legacy
+            ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+        let room = CGSize(width: max(1, size.width - bar), height: size.height)
+        return standalone ? .grid(spans: spans, in: room, inset: Self.listInset, usual: readability.cardScale) : .column(in: room)
+    }
+
     private func cardList(in size: CGSize) -> some View {
-        let zoom: CGFloat = readability.cardScale
-        let spans: [Int] = cards.map { mixesSizes && doubled.contains($0) ? 2 : 1 }
-        let fit: CardFit? = single ? .single(in: size, inset: Self.listInset)
-            : cards.isEmpty || !expanded ? nil
-            : standalone ? .grid(spans: spans, in: size, inset: Self.listInset) : .column(in: size)
-        let grid: CardGrid? = mixesSizes ? cardGrid(spans, fit: fit, in: size.width) : nil
-        // Double size has nothing to show for itself in a single column.
-        let roomy: Bool = standalone && !single && CardGrid.columns(in: size.width, spacing: 8, zoom: zoom) > 1
+        // Double size needs other cards to stand beside, and has nothing to show for itself in a single column.
+        let roomy: Bool = standalone && !single && CardGrid.columns(in: size.width, spacing: CardFit.spacing, zoom: readability.cardScale) > 1
+        let spans: [Int] = cards.map { roomy && doubled.contains($0) ? 2 : 1 }
+        let fit: CardFit = fit(spans, in: size)
+        let spacing: CGFloat = standalone || expanded ? CardFit.spacing : 6
+        let mixesSizes: Bool = spans.contains(2)
         return ScrollView {
             VStack(spacing: 6) {
                 if cards.isEmpty {
@@ -475,13 +494,14 @@ struct ModuleCardsView: View {
                         .font(.system(size: 11)).multilineTextAlignment(.center)
                         .quietText().padding(8)
                 }
-                if let grid {
-                    grid { gridCards(grid, fit: fit, roomy: roomy) }
+                if mixesSizes {
+                    let grid = CardGrid(spans: spans, columns: fit.columns, width: CardFit.card.width * fit.scale, spacing: spacing)
+                    grid { gridCards(grid, scale: fit.scale, roomy: roomy) }
                 } else {
-                    LazyVGrid(columns: columns(fit), alignment: fit == nil ? .leading : .center, spacing: fit != nil ? CardFit.spacing : standalone ? 8 : 6) {
+                    LazyVGrid(columns: columns(fit), spacing: spacing) {
                         ForEach(Array(cards.enumerated()), id: \.element) { index, card in
-                            ScaledCard(scale: fit?.scale ?? zoom) {
-                                magnified(cardView(card, index: index, roomy: roomy), by: fit?.scale ?? zoom)
+                            ScaledCard(scale: fit.scale) {
+                                magnified(cardView(card, index: index, roomy: roomy), by: fit.scale)
                             }
                             .background { CardSlot(card: card) }
                         }
@@ -495,24 +515,9 @@ struct ModuleCardsView: View {
         }
     }
 
-    private func cardGrid(_ spans: [Int], fit: CardFit?, in width: CGFloat) -> CardGrid {
-        if let fit {
-            return CardGrid(spans: spans, columns: fit.columns, width: CardFit.card.width * fit.scale, spacing: CardFit.spacing)
-        }
-        // Scroll bars that are always visible take their width from the list.
-        let bar: CGFloat = NSScroller.preferredScrollerStyle == .legacy
-            ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
-        let room: CGFloat = max(1, width - bar)
-        let spacing: CGFloat = 8
-        let columns: Int = CardGrid.columns(in: room, spacing: spacing, zoom: readability.cardScale)
-        let card: CGFloat = (room - CGFloat(columns - 1) * spacing) / CGFloat(columns)
-        return CardGrid(spans: spans, columns: columns, width: card, spacing: spacing)
-    }
-
-    private func gridCards(_ grid: CardGrid, fit: CardFit?, roomy: Bool) -> some View {
+    private func gridCards(_ grid: CardGrid, scale usual: CGFloat, roomy: Bool) -> some View {
         ForEach(Array(cards.enumerated()), id: \.element) { index, card in
-            let double: Bool = grid.columns > 1 && doubled.contains(card)
-            let usual: CGFloat = fit?.scale ?? readability.cardScale
+            let double: Bool = doubled.contains(card)
             let enlargement: CGFloat = double ? (2 * grid.width + grid.spacing) / grid.width : 1
             let scale: CGFloat = usual * enlargement
             ScaledCard(scale: scale, fillsHeight: double) {
@@ -522,20 +527,15 @@ struct ModuleCardsView: View {
         }
     }
 
-    private func magnified<Card: View>(_ card: Card, by scale: CGFloat?) -> some View {
+    private func magnified<Card: View>(_ card: Card, by scale: CGFloat) -> some View {
         // Symbols that arrive as images are chosen for this scale. ModuleCardsHost sharpens the rest.
-        card.transformEnvironment(\.displayScale) { (display: inout CGFloat) in display *= max(1, scale ?? 1) }
-            .scaleEffect(scale ?? 1, anchor: .topLeading)
+        card.transformEnvironment(\.displayScale) { (display: inout CGFloat) in display *= max(1, scale) }
+            .scaleEffect(scale, anchor: .topLeading)
     }
 
-    private func columns(_ fit: CardFit?) -> [GridItem] {
-        if let fit {
-            let item = GridItem(.fixed(CardFit.card.width * fit.scale), spacing: CardFit.spacing, alignment: .top)
-            return Array(repeating: item, count: fit.columns)
-        }
-        return standalone
-            ? [GridItem(.adaptive(minimum: IslandWidth.small.card * readability.cardScale), spacing: 8, alignment: .top)]
-            : [GridItem(.flexible(minimum: 0), spacing: 6, alignment: .top)]
+    private func columns(_ fit: CardFit) -> [GridItem] {
+        let item = GridItem(.fixed(CardFit.card.width * fit.scale), spacing: CardFit.spacing, alignment: .top)
+        return Array(repeating: item, count: fit.columns)
     }
 
     private func refreshReadings() async {
