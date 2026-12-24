@@ -16,9 +16,7 @@ struct CardSurface {
     /// Follows a desktop panel's theme. Panels without an Island equivalent use the Default look.
     init(_ card: IslandDashboardModule, panel: ModuleTheme?, custom: IslandTheme?) {
         let match: IslandTheme = panel.flatMap { IslandTheme(rawValue: $0.rawValue) } ?? .standard
-        // A craft colors only the cards it redraws.
-        let applies: Bool = match.craft == nil || (custom == nil && !card.keepsOwnArtwork)
-        self.init(card, theme: applies ? match : .standard, custom: custom)
+        self.init(card, theme: match, custom: custom)
     }
 
     var cardTheme: IslandTheme { custom ?? theme }

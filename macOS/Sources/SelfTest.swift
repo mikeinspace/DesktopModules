@@ -656,7 +656,7 @@ private func testCardSurfaces() {
             let surface = desktop(card, palette)
             precondition(surface.themed == (match?.usesPanelStyle == true && !card.keepsOwnArtwork))
             precondition(surface.craft == (card.keepsOwnArtwork ? nil : palette.craft))
-            guard let match, palette.craft == nil else { continue }
+            guard let match else { continue }
             let island = CardSurface(card, theme: match, custom: nil)
             for system in [ColorScheme.light, .dark] {
                 precondition(surface.scheme(system: system) == island.scheme(system: system))
@@ -688,7 +688,7 @@ private func testCardSurfaces() {
     precondition(desktop(.weather, .walnut, .riso).craft == .riso && desktop(.weather, .riso, .walnut).craft == nil)
     precondition(desktop(.weather, .riso, .walnut).cardTheme == .walnut && desktop(.weather, nil, .honey).scheme(system: .dark) == .light)
     precondition(!desktop(.photos, .walnut).themed && !desktop(.photos, .vaporwave, .walnut).themed)
-    precondition(desktop(.life, .riso, .riso).craft == nil && desktop(.life, .riso).theme == .standard)
+    precondition(desktop(.life, .riso, .riso).craft == nil && desktop(.life, .riso).cardTheme.craft == .riso)
     // Night has its own sky.
     let night = IslandWeather.Forecast.Current(isDay: 0, time: "", temperature: 0, code: 0)
     precondition(IslandWeatherView.sky(night) != IslandWeatherView.sky(nil))

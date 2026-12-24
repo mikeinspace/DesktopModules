@@ -1558,7 +1558,7 @@ private final class DropArea: NSView {
     private func checkDoubleSize(_ cards: [ModuleCard], lay: (CGFloat) -> Void, point: (Int, CGFloat, CGFloat) -> NSPoint) {
         func frames() -> [CGRect] { cardsView.visibleSlots.sorted { $0.index < $1.index }.map(\.frame) }
         updateCardSidebar { $0.cards = cards; $0.toggleDouble(.calculator) }
-        lay(760)
+        lay(860)
         var shown = frames()
         precondition(shown.count == 3 && shown.allSatisfy { cardsView.bounds.insetBy(dx: -1, dy: -1).contains($0) })
         precondition(abs(shown[0].width - 2 * shown[1].width - CardFit.spacing) < 1 && abs(shown[0].height - 2 * shown[1].height - CardFit.spacing) < 1)
@@ -1650,7 +1650,7 @@ private final class DropArea: NSView {
             return cardsView.convert(CGPoint(x: frame.minX + frame.width * x, y: frame.minY + frame.height * y), to: nil)
         }
         let start: [ModuleCard] = [.calculator, .worldClock, .life]
-        for width in [CGFloat(244), CGFloat(520)] {
+        for width in [CGFloat(244), CGFloat(600)] {
             let across = width > 400
             updateCardSidebar { $0.cards = start }
             lay(width)

@@ -51,8 +51,8 @@ enum ThemeCraft {
 
 extension View {
     /// Ink for a themed surface, with a matching supporting color.
-    @ViewBuilder func craftInk(_ craft: ThemeCraft?, otherwise: Color? = nil) -> some View {
-        if let craft, craft.isRetro { foregroundStyle(craft.ink, craft.secondaryInk) } else { foregroundStyle(otherwise ?? craft?.ink ?? .primary) }
+    @ViewBuilder func craftInk(_ craft: ThemeCraft?) -> some View {
+        if let craft, craft.isRetro { foregroundStyle(craft.ink, craft.secondaryInk) } else { foregroundStyle(craft?.ink ?? .primary) }
     }
 }
 

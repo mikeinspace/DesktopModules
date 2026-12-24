@@ -244,8 +244,11 @@ struct CardGrid: Layout {
 
     private func rowHeights(_ places: [CardLayout.Place], _ subviews: Subviews) -> [CGFloat] {
         var heights: [CGFloat] = Array(repeating: 0, count: places.map { $0.row + $0.rows }.max() ?? 0)
+        // As on the Island, a double-size card is as tall as two cards and the space between them.
+        let double: CGFloat = 2 * width * CardFit.card.height / CardFit.card.width + spacing
         let natural: [CGFloat] = zip(places, subviews).map { place, view in
-            view.sizeThatFits(ProposedViewSize(width: span(place.columns), height: nil)).height
+            let height: CGFloat = view.sizeThatFits(ProposedViewSize(width: span(place.columns), height: nil)).height
+            return place.rows == 2 ? max(height, double) : height
         }
         for (place, height) in zip(places, natural) where place.rows == 1 {
             heights[place.row] = max(heights[place.row], height)
@@ -563,8 +566,7 @@ struct ModuleCardsView: View {
         let surface = surface(card)
         let craft: ThemeCraft? = surface.craft
         let highlight: Color = surface.theme.accent ?? IslandColors.accent
-        let accent: Color = keepsCraftArtwork(card) ? highlight
-            : surface.accent(system: readings.systemScheme, highlight: highlight)
+        let accent: Color = surface.accent(system: readings.systemScheme, highlight: highlight)
         let scheme: ColorScheme = surface.scheme(system: readings.systemScheme)
         let font: Font? = craft?.isPixel == true ? PixelFont.font(13, bold: false) : nil
         return cardBody(card, index: index, roomy: roomy, enlargement: enlargement)
@@ -585,8 +587,7 @@ struct ModuleCardsView: View {
         let contentHeight: CGFloat = CardFit.card.height - headerHeight
         let showsHeader: Bool = !resting && (card != .photos || showsPhotoControls)
         let surface = surface(card)
-        let ink: Color? = keepsCraftArtwork(card) ? headerInk(card) : nil
-        return cardContent(card, resting: resting, corner: corner)
+        return cardContent(card, resting: resting, corner: IslandDashboardModule.cardRadius / enlargement)
             .frame(minHeight: contentHeight, idealHeight: contentHeight, maxHeight: .infinity)
             .padding(.top, headerHeight)
             .frame(maxWidth: .infinity)
@@ -596,14 +597,14 @@ struct ModuleCardsView: View {
                     .allowsHitTesting(showsHeader)
                     .accessibilityHidden(!showsHeader)
             }
-            .craftInk(surface.craft, otherwise: ink)
+            .craftInk(surface.craft)
             .background { background(card) }
             .background { if card == .playback { playbackHoverArea } }
             .clipShape(RoundedRectangle(cornerRadius: corner))
             // The same lit edge as a card on the Island.
             .overlay {
                 GeometryReader { area in
-                    CardEdge(craft: surface.craft, radius: radius(card), top: edge(card), bottom: 0.04)
+                    CardEdge(craft: surface.cardTheme.craft, radius: radius(card), top: surface.edge(system: readings.systemScheme), bottom: 0.04)
                         .frame(width: area.size.width * enlargement, height: area.size.height * enlargement)
                         .scaleEffect(1 / enlargement, anchor: .topLeading)
                 }
@@ -712,40 +713,23 @@ struct ModuleCardsView: View {
         CardSurface(card, panel: theme, custom: CardLayout.override(card))
     }
 
-    /// Artwork a craft leaves alone sits on the same dark card in each of those themes.
-    private func keepsCraftArtwork(_ card: ModuleCard) -> Bool {
-        theme?.craft != nil && card.keepsOwnArtwork && CardLayout.override(card) == nil
+    /// A craft sets the corners and edge of every card, also those that keep their own artwork.
+    private func radius(_ card: ModuleCard) -> CGFloat {
+        surface(card).cardTheme.craft?.cardRadius ?? IslandDashboardModule.cardRadius
     }
 
-    private func radius(_ card: ModuleCard) -> CGFloat { surface(card).craft?.cardRadius ?? IslandDashboardModule.cardRadius }
+    private func headerInk(_ card: ModuleCard) -> Color { surface(card).headerInk(system: readings.systemScheme) }
 
-    private func edge(_ card: ModuleCard) -> Double {
+    private func background(_ card: ModuleCard) -> some View {
         let surface = surface(card)
-        if surface.craft != nil || keepsCraftArtwork(card) { return 0.18 }
-        return surface.edge(system: readings.systemScheme)
-    }
-
-    private func headerInk(_ card: ModuleCard) -> Color {
-        if keepsCraftArtwork(card) { return CardArtwork.ink(card) ?? .white }
-        return surface(card).headerInk(system: readings.systemScheme)
-    }
-
-    @ViewBuilder private func background(_ card: ModuleCard) -> some View {
-        let surface = surface(card)
-        if let craft = surface.craft {
-            craft.card
-        } else if keepsCraftArtwork(card) {
-            CardArtwork.surface(card, fallback: Color(white: 0.16))
-        } else {
-            let color: Color = surface.background(weather: weather.forecast?.current)
-            CardSurfaceFill(surface: surface, system: readings.systemScheme, background: color, playback: readings.playback)
-                .background {
-                    // The panel behind may not suit a macOS surface chosen for one card.
-                    if let custom = surface.custom, surface.themed, custom.isMac, custom != surface.theme {
-                        Color(nsColor: MacGlassView.columnFill)
-                    }
+        let color: Color = surface.background(weather: weather.forecast?.current)
+        return CardSurfaceFill(surface: surface, system: readings.systemScheme, background: color, playback: readings.playback)
+            .background {
+                // The panel behind may not suit a macOS surface chosen for one card.
+                if let custom = surface.custom, surface.themed, custom.isMac, custom != surface.theme {
+                    Color(nsColor: MacGlassView.columnFill)
                 }
-        }
+            }
     }
 }
 
@@ -768,7 +752,7 @@ private struct SidebarCardContent: View {
                 IslandWeatherView(weather: readings.weather, native: themed, activateEditor: activate)
             case .battery:
                 if readings.batteries.isEmpty {
-                    Text("No battery data").font(.system(size: 11)).quietText()
+                    Label("No battery data", systemImage: "battery.0").font(.system(size: 11)).quietText()
                 } else if themed {
                     MacBatteryGauges(batteries: readings.batteries)
                 } else {
