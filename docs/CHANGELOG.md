@@ -13,7 +13,7 @@ These notes describe each version at the time it shipped. Settings and available
 - Find a File takes typing the first time it opens after launch. Before, the first opening ignored the keyboard.
 - Tab scrolls a module's cards to show the control it reaches, and goes on to cards further down the list.
 - Double Size works in modules about 418 to 476 points wide when **Larger text in modules** is on.
-- Sound Mixer's faders are evenly spaced for every tune. Internet Monitor is readable in the Classic, Workbench and Pocket themes. BTC Price and Stock Watchlist no longer cut off or wrap their short labels.
+- Sound Mixer's faders are evenly spaced for every tune. Internet Monitor is readable in the Classic, Workbench and Pocket themes. BTC Price, Stock Watchlist and mempool.space no longer cut off or wrap their short labels.
 
 ## macOS 0.20.40
 

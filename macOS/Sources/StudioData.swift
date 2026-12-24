@@ -63,7 +63,10 @@ struct StockCard: View {
             HStack {
                 Button(action: edit) { Label(list.isEmpty ? "Choose stocks" : "Edit", systemImage: "plus.circle") }.fixedSize()
                 Spacer()
-                Text("May be delayed").cardFont(size: 11).quietText().lineLimit(1)
+                ViewThatFits(in: .horizontal) {
+                    Text("May be delayed").fixedSize()
+                    Text("Delayed").fixedSize()
+                }.cardFont(size: 11).quietText().help("Prices may be delayed")
             }
             GeometryReader { viewport in
                 ScrollView {

@@ -218,7 +218,7 @@ private struct MempoolTile: View {
           VStack(spacing: 3) {
             Text(title).font(.system(size: 11, weight: .medium))
             Text(value).font(.system(size: 11, weight: .bold, design: .rounded))
-          }.lineLimit(1).minimumScaleFactor(0.68).padding(.horizontal, 4)
+          }.lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 2)
         }.padding(.top, 5).padding(.trailing, 6)
     }.frame(height: 49).contentShape(Rectangle())
   }
