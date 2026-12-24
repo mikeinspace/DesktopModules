@@ -42,6 +42,8 @@ internal sealed class App : Application
     private IslandWindow? _island;
     private IslandSettings _islandSettings = new();
 
+    private bool _testing;
+
     internal bool Exiting { get; private set; }
     internal bool IsMoving => _busy;
 
@@ -52,7 +54,7 @@ internal sealed class App : Application
         {
             try
             {
-                var testApp = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                var testApp = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown, _testing = true };
                 IslandWindow.TestTools();
                 SignInStartup.Test();
                 Prompt.TestRecovery();
@@ -108,6 +110,8 @@ internal sealed class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Startup also runs when a check lets the interface thread work. It must not open or save anyone's real layout.
+        if (_testing) return;
         LayoutRecovery? recovery = null;
         bool firstRun;
         FirstRunChoice? setup;
