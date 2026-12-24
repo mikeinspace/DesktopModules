@@ -1586,6 +1586,38 @@ private final class DropArea: NSView {
         updateCardSidebar { $0.toggleDouble(.calculator) }
     }
 
+    /// Tab goes on to the next card only once it is loaded, even in a module too short to show its edge.
+    func checkShortCardList() {
+        let original = module.cardSidebar, frame = panel.frame
+        updateCardSidebar { $0.cards = [.calculator, .worldClock, .life] }
+        panel.setFrame(CGRect(origin: frame.origin, size: CGSize(width: 244, height: 160)), display: false)
+        updateScratchpadLayout(for: panel.frame.size)
+        updateCardContents(open: true, visible: true)
+        func settle() {
+            surface.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        }
+        settle()
+        func loaded() -> [ModuleCard] { CardSlotView.all(in: cardsView).map(\.card) }
+        precondition(!loaded().contains(.life))
+        for (card, next) in [(ModuleCard.calculator, ModuleCard.worldClock), (.worldClock, .life)] {
+            guard let slot = CardSlotView.all(in: cardsView).first(where: { $0.card == card }),
+                  let scroll = slot.enclosingScrollView, let document = scroll.documentView else {
+                preconditionFailure("\(card.rawValue) is not loaded")
+            }
+            let place: CGRect = slot.convert(slot.bounds, to: document)
+            let control = FocusRevealView(frame: CGRect(x: place.midX - 10, y: place.midY - 10, width: 20, height: 20))
+            document.addSubview(control)
+            settle()
+            precondition(loaded().contains(next))
+            precondition(scroll.contentView.bounds.contains(control.frame))
+            control.removeFromSuperview()
+        }
+        updateCardSidebar { $0 = original ?? ModuleCardSidebar() }
+        panel.setFrame(frame, display: false)
+        settle()
+    }
+
     /// Drops cards on the real card layout, in one column and side by side.
     private func checkCardDrops() {
         let original = module.cardSidebar, size = panel.frame.size

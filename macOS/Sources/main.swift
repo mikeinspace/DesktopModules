@@ -1197,6 +1197,8 @@ try MainActor.assumeIsolated {
                                              color: 0, initialCard: .calculator)
         let controller = ModulePanelController(module: module)
         controller.checkStandaloneCardLayout()
+        controller.checkShortCardList()
+        PhotoHoverArea.TrackingView.checkHiddenWindow()
         controller.checkFullScreen()
         controller.checkReadability()
         controller.panel.close()
