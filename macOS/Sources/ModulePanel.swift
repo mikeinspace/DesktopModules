@@ -2227,10 +2227,27 @@ private final class DropArea: NSView {
         }
         if let other = Self.fullScreenModule, other !== self { other.leaveFullScreen(animated: false) }
         selectItem(item, scrollToItem: true)
+        raiseAboveApps()
         panel.orderFrontRegardless()
         refreshCardVisibility()
         panel.makeKey()
         panel.makeFirstResponder(usesListView ? table : grid)
+    }
+
+    /// Modules sit on the desktop, so a found file could stay hidden behind other apps. This lasts until the module loses focus.
+    private func raiseAboveApps() {
+        if !isFullScreen { panel.level = .floating }
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        if panel.level == .floating { panel.level = Self.desktopLevel }
+    }
+
+    func checkSearchReveal() {
+        raiseAboveApps()
+        precondition(panel.level == .floating)
+        windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+        precondition(panel.level == Self.desktopLevel)
     }
 
     private var theme: ModuleTheme? { module.background?.theme }

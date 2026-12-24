@@ -4,6 +4,12 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Next macOS release
+
+- **Find a File** is now a bar with a results list in place of a pop-up menu. Each match shows its module and folder, and names that start with your search come first. Press Return to show a file in its module, ⌘Return to open it or Esc to close.
+- Turn on **Settings → General → Find a file from any app with ⌃⌥F** to open the bar anywhere. The shortcut starts off.
+- A module that shows a found file stays in front of other apps until you click elsewhere.
+
 ## macOS 0.20.38
 
 - Eight new cards for the Island and desktop modules. Existing layouts keep their cards, and earlier versions skip the new ones.

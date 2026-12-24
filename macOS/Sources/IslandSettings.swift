@@ -50,11 +50,17 @@ enum IslandOptions {
 }
 
 @MainActor
-final class IslandShortcut {
+final class GlobalShortcut {
+    private let id: UInt32
+    private let key: Int
+    private let modifiers: Int
     private var hotkey: EventHotKeyRef?
     private var handler: EventHandlerRef?
     var toggle: () -> Void = {}
-    init() {
+    init(id: UInt32, key: Int, modifiers: Int) {
+        self.id = id
+        self.key = key
+        self.modifiers = modifiers
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
             guard let context, let event else { return OSStatus(eventNotHandledErr) }
@@ -62,15 +68,20 @@ final class IslandShortcut {
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
             guard id.signature == 0x444D4953 else { return OSStatus(eventNotHandledErr) }
-            MainActor.assumeIsolated { Unmanaged<IslandShortcut>.fromOpaque(context).takeUnretainedValue().toggle() }
-            return noErr
+            let pressed = id.id
+            return MainActor.assumeIsolated {
+                let shortcut = Unmanaged<GlobalShortcut>.fromOpaque(context).takeUnretainedValue()
+                guard shortcut.id == pressed else { return OSStatus(eventNotHandledErr) }
+                shortcut.toggle()
+                return noErr
+            }
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &handler)
     }
     func enable(_ enabled: Bool) -> Bool {
         if let hotkey { UnregisterEventHotKey(hotkey); self.hotkey = nil }
         guard enabled else { return true }
-        return handler != nil && RegisterEventHotKey(UInt32(kVK_ANSI_I), UInt32(cmdKey | optionKey),
-            EventHotKeyID(signature: 0x444D4953, id: 1), GetApplicationEventTarget(), 0, &hotkey) == noErr
+        return handler != nil && RegisterEventHotKey(UInt32(key), UInt32(modifiers),
+            EventHotKeyID(signature: 0x444D4953, id: id), GetApplicationEventTarget(), 0, &hotkey) == noErr
     }
     deinit {
         if let hotkey { UnregisterEventHotKey(hotkey) }
@@ -88,7 +99,8 @@ final class SettingsNavigation: ObservableObject {
 struct IslandSettings: View {
     @ObservedObject var navigation: SettingsNavigation
     @ObservedObject var clipboard: IslandClipboard
-    let shortcut: IslandShortcut
+    let shortcut: GlobalShortcut
+    let finderShortcut: GlobalShortcut
     let changed: () -> Void
     #if canImport(Sparkle)
     let updater: SPUStandardUpdaterController
@@ -110,6 +122,7 @@ struct IslandSettings: View {
     @AppStorage("IslandMotion") var motion = true
     @AppStorage("IslandOpacity") var opacity = 1.0
     @AppStorage("IslandShortcut") var hotkey = false
+    @AppStorage("FinderShortcut") var finderHotkey = false
     @AppStorage("RotateNews") var rotate = false
     @AppStorage("SelfieDelay") var delay = false
     @AppStorage("ClipLimit") var limit = 50
@@ -182,6 +195,9 @@ struct IslandSettings: View {
             }
             Toggle("Toggle the Island with ⌥⌘I", isOn: $hotkey).onChange(of: hotkey) {
                 if !shortcut.enable(hotkey) { hotkey = false; issue = "This shortcut is unavailable." }
+            }
+            Toggle("Find a file from any app with ⌃⌥F", isOn: $finderHotkey).onChange(of: finderHotkey) {
+                if !finderShortcut.enable(finderHotkey) { finderHotkey = false; issue = "This shortcut is unavailable." }
             }
             if !issue.isEmpty { Text(issue).foregroundStyle(.secondary) }
             Section("When the Island has keyboard focus") {

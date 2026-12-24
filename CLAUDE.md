@@ -69,6 +69,7 @@ Paths below are relative to `macOS/Sources/`.
   - `GameKit.swift`: synthesized notes, the shared game sound switch and `Path(drawing:)` for fixed artwork.
   - `StackFile.swift`: the read-only HyperCard 2 stack parser, picture unpacking and `StackAction`, which follows only scripts that move between cards. Every offset comes from an untrusted file, so keep every read checked.
   - `StackReader.swift`: draws pages, one shared open stack, the card and its window. `macOS/PondStack.py` writes the original sample, `Resources/PondNotes.stack`. Don't bundle anyone else's stacks or HyperCard's icons.
+  - `FileFinder.swift`: the Find a File bar, its keyboard handling and results list. `ModuleSearch.swift` does the searching and ranking.
   - `CardPrompt.swift`: the small form for text that doesn't fit in a card.
   - `SahurPlayer.swift`: the floating TikTok player panel and its web embed.
   - `SelfTest.swift`: the `--self-test` suite, which uses temporary files and isolated preferences.
