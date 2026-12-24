@@ -1621,6 +1621,24 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(SlideshowStep.at(220, deadline: 120, active: false) == .wait)
     precondition(SlideshowStep.at(220, deadline: 120, active: true) == .advance)
     precondition(SlideshowStep.at(50, deadline: 120, active: true) == .start)
+    // A false exit over a button must not hide the photo's controls, and the real one still must.
+    let photoHover = PhotoHoverArea.TrackingView()
+    var pointerOnPhoto = true
+    var hoverChanges: [Bool] = []
+    photoHover.pointerInside = { pointerOnPhoto }
+    photoHover.changed = { hoverChanges.append($0) }
+    photoHover.refresh()
+    for _ in 0..<5 {
+        photoHover.refresh(exited: true)
+        photoHover.refresh()
+    }
+    precondition(hoverChanges == [true])
+    photoHover.refresh(exited: true)
+    pointerOnPhoto = false
+    RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+    precondition(hoverChanges == [true, false])
+    photoHover.refresh(exited: true)
+    precondition(hoverChanges == [true, false])
     let portrait = PhotoCrop(image: CGSize(width: 100, height: 200), frame: CGSize(width: 100, height: 100))
     let top = portrait.position(from: .zero, drag: CGSize(width: 70, height: 500))
     precondition(portrait.offset(top) == CGSize(width: 0, height: 50))

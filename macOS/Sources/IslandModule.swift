@@ -1263,7 +1263,7 @@ private struct IslandModuleView: View {
                         cardSurface(module)
                     }
                     .overlay(alignment: .top) {
-                        let visible = !hidePlaybackHeader && (module != .photos || photoHovered || chooser == module || dragging)
+                        let visible = !hidePlaybackHeader && (module != .photos || showsPhotoControls || chooser == module || dragging)
                         cardHeader(module, index: index)
                             .opacity(visible ? 1 : 0)
                             .allowsHitTesting(visible)
@@ -1344,6 +1344,9 @@ private struct IslandModuleView: View {
     private func headerInk(_ module: IslandDashboardModule) -> Color {
         cardRules(module).headerInk(system: systemScheme)
     }
+
+    /// The header lies over the photo and can take the pointer from it, so follow the whole card as well.
+    private var showsPhotoControls: Bool { photoHovered || hovering == .photos }
 
     private func cardHeader(_ module: IslandDashboardModule, index: Int) -> some View {
         let ink = headerInk(module)
@@ -1539,7 +1542,7 @@ private struct IslandModuleView: View {
                 }
         case .photos:
             FileShelf(module: .photos, now: state.now, keepOpen: keepOpen, interaction: interactionChanged,
-                      photoHovered: photoHovered)
+                      photoHovered: showsPhotoControls)
                 .background(PhotoHoverArea(inside: $photoHovered))
                 .onDisappear { photoHovered = false }
         case .calendar, .monitor, .launch, .downloads, .stocks, .packages, .convert, .capture, .habits, .internet:
