@@ -4,6 +4,17 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.41
+
+- Cards always keep their proportions, however many are in a module and whatever its shape. They grow together as far as the module has room, and any space left over stays empty. When there are too many to fit, they keep their usual size and scroll. **Larger text in modules** enlarges the cards that scroll; cards that already fill the room stay as they are. Cards in a file module's sidebar shrink in proportion when the module is narrow.
+- In full screen on a MacBook with a camera notch, the module's background now fills the strip on both sides of the notch when the menu bar is hidden. The header, files and cards stay below the notch. The Aqua, Classic, Workbench, Pocket and Riso title bars also stay below it.
+- The expanded Island's corners now follow its cards, so the border between them is even. The corner radius slider is gone.
+- Photo Frame no longer flickers when the pointer is over its menu arrow at double size, so its buttons can be clicked.
+- Find a File takes typing the first time it opens after launch. Before, the first opening ignored the keyboard.
+- Tab scrolls a module's cards to show the control it reaches, and goes on to cards further down the list.
+- Double Size works in modules about 418 to 476 points wide when **Larger text in modules** is on.
+- Sound Mixer's faders are evenly spaced for every tune. Internet Monitor is readable in the Classic, Workbench and Pocket themes. BTC Price, Stock Watchlist and mempool.space no longer cut off or wrap their short labels.
+
 ## macOS 0.20.40
 
 - No text in panels, cards or the Island is smaller than 11 points. The pixel themes keep 10-point text, because their typeface has no size in between. Long names and values can still shrink to fit.

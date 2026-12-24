@@ -108,6 +108,7 @@ final class WiFiName: NSObject, ObservableObject, CLLocationManagerDelegate {
 
 struct InternetCard: View {
   @Environment(\.macAccent) private var macAccent
+  @Environment(\.themeCraft) private var craft
   @StateObject private var wifi = WiFiName()
   @AppStorage("ShowWiFiName") private var showName = true
   @State private var connection = "Checking…"
@@ -181,7 +182,13 @@ struct InternetCard: View {
   }
 
   private func lane(_ down: Bool) -> some View {
-    let tint = macAccent == nil ? CardArtwork.color(down ? 0x63ecff : 0xffb181) : (down ? Color.blue : .orange)
+    let tint: Color
+    if let craft, craft.isPixel {
+      // Blue and orange fade into the pixel themes' own backgrounds.
+      tint = craft.ink
+    } else {
+      tint = macAccent == nil ? CardArtwork.color(down ? 0x63ecff : 0xffb181) : (down ? Color.blue : .orange)
+    }
     let values = history.map { down ? $0.down : $0.up }
     let index =
       cursor.map { Int(($0 * Double(max(0, values.count - 1))).rounded()) } ?? (values.count - 1)

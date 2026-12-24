@@ -64,7 +64,7 @@ struct IslandSurface: View {
     let theme: IslandTheme
     let notch: Bool
     var expanded = false
-    var corner = StudioSettings.defaultCornerRadius
+    var corner = IslandOutline.corner(around: nil)
     @Environment(\.accessibilityReduceTransparency) private var opaque
 
     var body: some View {
@@ -751,9 +751,15 @@ enum IslandPlacement {
 struct IslandOutline: Shape {
     let notch: Bool
     var expansion: CGFloat
+    /// The expanded radius. The collapsed shape keeps its own.
     var corner: CGFloat
 
-    init(notch: Bool, expanded: Bool, corner: CGFloat = StudioSettings.defaultCornerRadius) {
+    /// Follows the theme's cards, so the border between them stays even around each corner.
+    static func corner(around craft: ThemeCraft?) -> CGFloat {
+        (craft?.cardRadius ?? IslandDashboardModule.cardRadius) + IslandDashboardModule.dashboardInset
+    }
+
+    init(notch: Bool, expanded: Bool, corner: CGFloat = IslandOutline.corner(around: nil)) {
         self.notch = notch
         self.expansion = expanded ? 1 : 0
         self.corner = corner
@@ -765,7 +771,7 @@ struct IslandOutline: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        let compact = min(corner, notch ? 17 : 20)
+        let compact: CGFloat = notch ? 17 : 20
         let current = compact + (corner - compact) * expansion
         guard notch else {
             return RoundedRectangle(cornerRadius: current, style: .continuous).path(in: rect)
@@ -856,7 +862,6 @@ private struct IslandModuleView: View {
     @AppStorage("IslandMotion") private var motion = true
     @AppStorage("IslandAccent") private var accentName = "Orange"
     @AppStorage(IslandTheme.key) private var selectedTheme = IslandTheme.standard
-    @AppStorage("StudioCorner") private var corner = StudioSettings.defaultCornerRadius
     @ObservedObject private var live = IslandLive.shared
     @ObservedObject private var readability = Readability.shared
     @AppStorage("ShowTransfer") private var showTransfer=true
@@ -935,7 +940,7 @@ private struct IslandModuleView: View {
         if detachedCameraRest {
             Color.black
         } else {
-            IslandSurface(theme: theme, notch: state.notch, expanded: state.expanded, corner: corner)
+            IslandSurface(theme: theme, notch: state.notch, expanded: state.expanded, corner: outline.corner)
                 .overlay {
                     // A subdued Vaporwave surface distinguishes the
                     // floating dashboard from the top-attached notch.
@@ -1188,8 +1193,7 @@ private struct IslandModuleView: View {
     }
 
     private func cardRadius(_ craft: ThemeCraft?) -> CGFloat {
-        if let radius = craft?.cardRadius { return radius }
-        return min(IslandDashboardModule.cardRadius, CGFloat(corner))
+        craft?.cardRadius ?? IslandDashboardModule.cardRadius
     }
 
     private var playbackRadius: CGFloat { headerCraft(.playback)?.cardRadius ?? IslandDashboardModule.cardRadius }
@@ -1200,8 +1204,7 @@ private struct IslandModuleView: View {
     /// Riso and Departures have a busy material, so pages without cards get a card of their own.
     @ViewBuilder private var pageSheet: some View {
         if let craft = theme.craft {
-            // Rounder than a card, because its corners sit closer to the Island's edge.
-            let radius: CGFloat = craft.isPixel ? 12 : cardRadius(craft)
+            let radius: CGFloat = cardRadius(craft)
             RoundedRectangle(cornerRadius: radius).fill(craft.card)
                 .overlay { CraftCardEdge(craft: craft, radius: radius) }
                 .padding(.horizontal, state.dashboardHorizontalInset)
@@ -1260,7 +1263,7 @@ private struct IslandModuleView: View {
                         cardSurface(module)
                     }
                     .overlay(alignment: .top) {
-                        let visible = !hidePlaybackHeader && (module != .photos || photoHovered || chooser == module || dragging)
+                        let visible = !hidePlaybackHeader && (module != .photos || showsPhotoControls || chooser == module || dragging)
                         cardHeader(module, index: index)
                             .opacity(visible ? 1 : 0)
                             .allowsHitTesting(visible)
@@ -1341,6 +1344,9 @@ private struct IslandModuleView: View {
     private func headerInk(_ module: IslandDashboardModule) -> Color {
         cardRules(module).headerInk(system: systemScheme)
     }
+
+    /// The header lies over the photo and can take the pointer from it, so follow the whole card as well.
+    private var showsPhotoControls: Bool { photoHovered || hovering == .photos }
 
     private func cardHeader(_ module: IslandDashboardModule, index: Int) -> some View {
         let ink = headerInk(module)
@@ -1464,7 +1470,7 @@ private struct IslandModuleView: View {
             .overlay {
                 IslandCardDragGrip(card: module,
                     cardSize: cardSize(module),
-                    radius: min(IslandDashboardModule.cardRadius, corner),
+                    radius: IslandDashboardModule.cardRadius,
                     began: { nativeCardDragging = true; interactionChanged(true) },
                     moved: { delta in
                         cardDrag = delta.map { CardDrag(module: module, translation: $0) }
@@ -1536,7 +1542,7 @@ private struct IslandModuleView: View {
                 }
         case .photos:
             FileShelf(module: .photos, now: state.now, keepOpen: keepOpen, interaction: interactionChanged,
-                      photoHovered: photoHovered)
+                      photoHovered: showsPhotoControls)
                 .background(PhotoHoverArea(inside: $photoHovered))
                 .onDisappear { photoHovered = false }
         case .calendar, .monitor, .launch, .downloads, .stocks, .packages, .convert, .capture, .habits, .internet:
@@ -1602,7 +1608,7 @@ private struct IslandModuleView: View {
         IslandPlaybackView(playback: playback, interactionChanged: interactionChanged, sourceOpened: {
             if state.expanded && !state.pinned { toggle() }
         }, cassetteRadius: state.page == .playback ? IslandDashboardModule.cardRadius
-            : min(IslandDashboardModule.cardRadius, corner) / cardScale(.playback),
+            : IslandDashboardModule.cardRadius / cardScale(.playback),
            cassetteAtRest: cassetteAtRest, playbackInteraction: $playbackInteraction) {
             artwork(width: 56, height: 56)
         }
@@ -1724,7 +1730,7 @@ private struct IslandModuleView: View {
     }
 
     private var outline: IslandOutline {
-        IslandOutline(notch: state.notch, expanded: state.expanded, corner:corner)
+        IslandOutline(notch: state.notch, expanded: state.expanded, corner: IslandOutline.corner(around: theme.craft))
     }
 
     private var showsCompactTrack: Bool {

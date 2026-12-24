@@ -109,6 +109,8 @@ final class FileFinder: NSObject, ObservableObject, NSWindowDelegate, NSTextFiel
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.onOpen = { [weak self] in self?.act(.open) }
         panel.contentView = NSHostingView(rootView: FileFinderView(finder: self))
+        // The field joins the bar when it is laid out. Until then it can't take the keyboard.
+        panel.contentView?.layoutSubtreeIfNeeded()
         return panel
     }
 
@@ -206,6 +208,9 @@ final class FileFinder: NSObject, ObservableObject, NSWindowDelegate, NSTextFiel
             while finder.searching, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
             precondition(!finder.searching)
         }
+        // The field can take the keyboard the first time the bar opens.
+        let bar = finder.makePanel()
+        precondition(finder.field.window === bar && bar.makeFirstResponder(finder.field))
         finder.begin([.init(moduleID: UUID(), module: "Weather", folder: folder, shortcuts: [])])
         settle()
         precondition(finder.results.count == 4 && finder.status == "4 matches")

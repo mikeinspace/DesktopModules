@@ -179,6 +179,7 @@ func runSelfTest() throws {
         }
     }
     precondition(ModuleTheme.riso.panelTexture !== ModuleTheme.riso.headerTexture)
+    precondition(ModuleTheme.riso.drawsTitleStrip && !ModuleTheme.walnut.drawsTitleStrip && !ModuleTheme.pine.drawsTitleStrip)
     // Saved layouts hold these names.
     precondition(crafted.map(\.rawValue) == ["Riso", "Departures", "Aqua", "Classic", "Workbench", "Pocket"])
     // The pixel typeface ships in the app and only appears at sizes that keep its pixels square.
@@ -380,6 +381,16 @@ func runSelfTest() throws {
     let bounds = CGRect(x: 0, y: 0, width: 340, height: 140)
     precondition(outline.path(in: bounds) != IslandOutline(notch: true, expanded: false, corner: 30).path(in: bounds))
     precondition(outline.path(in: bounds) != IslandOutline(notch: true, expanded: true, corner: 30).path(in: bounds))
+    // The expanded corners follow the theme's cards, and the collapsed ones never change.
+    precondition(IslandOutline.corner(around: nil) == 26)
+    for craft in IslandTheme.allCases.compactMap(\.craft) {
+        let corner: CGFloat = IslandOutline.corner(around: craft)
+        precondition(corner == (craft.cardRadius ?? 16) + 10)
+        for notch in [true, false] {
+            precondition(IslandOutline(notch: notch, expanded: false, corner: corner).path(in: bounds)
+                         == IslandOutline(notch: notch, expanded: false).path(in: bounds))
+        }
+    }
     precondition(IslandPage.status.nextTab(forward: false) == .camera)
     precondition(IslandPage.camera.nextTab(forward: true) == .status)
     precondition(IslandPage.clipboard.nextTab(forward: true) == .camera)
@@ -773,6 +784,17 @@ private func testModuleStacks(in fixture: URL) throws {
         }
     }
     precondition(CardFit.grid(200, in: laptop, inset: 5).scale == 1)
+    // At a module's own size too. The width sets the scale, then the height, then cards scroll with room beside them.
+    precondition(CardFit.grid(2, in: CGSize(width: 336, height: 900), inset: 5) == CardFit(columns: 1, scale: 1.5))
+    precondition(CardFit.grid(2, in: CGSize(width: 900, height: 238), inset: 5) == CardFit(columns: 2, scale: 1.5))
+    precondition(CardFit.grid(3, in: CGSize(width: 388, height: 300), inset: 5) == CardFit(columns: 1, scale: 1))
+    precondition(CardFit.grid(3, in: CGSize(width: 168, height: 300), inset: 5) == CardFit(columns: 1, scale: 0.75))
+    precondition(CardFit.grid(2, in: CGSize(width: 1400, height: 90), inset: 5) == CardFit(columns: 2, scale: 1))
+    precondition(CardFit.grid(3, in: .zero, inset: 5).scale > 0)
+    // Larger text raises the size that cards scroll at, but not past the module's width.
+    precondition(CardFit.grid(200, in: laptop, inset: 5, usual: 1.15).scale == 1.15)
+    precondition(CardFit.grid(3, in: CGSize(width: 388, height: 300), inset: 5, usual: 1.15) == CardFit(columns: 1, scale: 1.15))
+    precondition(CardFit.grid(3, in: CGSize(width: 168, height: 300), inset: 5, usual: 1.15) == CardFit(columns: 1, scale: 0.75))
     // A double-size card and two others fill three columns and two rows.
     precondition(CardFit.grid(spans: [2, 1, 1], in: laptop, inset: 5).columns == 3)
     let around = CardGrid.places([1, 2, 1, 1], columns: 3)
@@ -788,12 +810,22 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(ModuleIconSize.standard.enlarged(for: 900).percentage == 140)
     precondition(ModuleIconSize(160).enlarged(for: 1440).percentage == ModuleIconSize.largest)
     precondition(CardFit.column(in: CGSize(width: 448, height: 500)) == CardFit(columns: 1, scale: 2))
+    precondition(CardFit.column(in: CGSize(width: 168, height: 500)).scale == 0.75)
     let display = CGRect(x: -1512, y: 0, width: 1512, height: 982)
     let belowMenu = CGRect(x: -1512, y: 60, width: 1512, height: 884)
     MainActor.assumeIsolated {
         precondition(ModulePanelController.fullScreenArea(screen: display, visible: belowMenu, cameraInset: 0) == display)
         let belowCamera = ModulePanelController.fullScreenArea(screen: display, visible: belowMenu, cameraInset: 32)
         precondition(belowCamera == CGRect(x: -1512, y: 0, width: 1512, height: 944))
+        precondition(ModulePanelController.cameraStrip(screen: display, visible: belowMenu, cameraInset: 32) == 0)
+        precondition(ModulePanelController.cameraStrip(screen: display, visible: display, cameraInset: 0) == 0)
+        // With the menu bar hidden the background reaches the top and the content stays below the camera.
+        // The visible area may stop at the camera or run past it.
+        for top: CGFloat in [950, 982] {
+            let visible = CGRect(x: -1512, y: 0, width: 1512, height: top)
+            precondition(ModulePanelController.fullScreenArea(screen: display, visible: visible, cameraInset: 32) == display)
+            precondition(ModulePanelController.cameraStrip(screen: display, visible: visible, cameraInset: 32) == 32)
+        }
     }
 
     // Card-only modules are ordinary desktop panels for layout and stack
@@ -1589,6 +1621,31 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(SlideshowStep.at(220, deadline: 120, active: false) == .wait)
     precondition(SlideshowStep.at(220, deadline: 120, active: true) == .advance)
     precondition(SlideshowStep.at(50, deadline: 120, active: true) == .start)
+    // A false exit over a button must not hide the photo's controls, and the real one still must.
+    let photoHover = PhotoHoverArea.TrackingView()
+    var pointerOnPhoto = true
+    var hoverChanges: [Bool] = []
+    photoHover.pointerInside = { pointerOnPhoto }
+    photoHover.changed = { hoverChanges.append($0) }
+    photoHover.refresh()
+    for _ in 0..<5 {
+        photoHover.refresh(exited: true)
+        photoHover.refresh()
+    }
+    precondition(hoverChanges == [true])
+    photoHover.refresh(exited: true)
+    pointerOnPhoto = false
+    RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+    precondition(hoverChanges == [true, false])
+    photoHover.refresh(exited: true)
+    precondition(hoverChanges == [true, false])
+    // Removing the photo under the pointer hides its controls too.
+    pointerOnPhoto = true
+    photoHover.refresh()
+    photoHover.viewDidMoveToWindow()
+    precondition(!photoHover.inside)
+    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    precondition(hoverChanges == [true, false, true, false])
     let portrait = PhotoCrop(image: CGSize(width: 100, height: 200), frame: CGSize(width: 100, height: 100))
     let top = portrait.position(from: .zero, drag: CGSize(width: 70, height: 500))
     precondition(portrait.offset(top) == CGSize(width: 0, height: 50))
