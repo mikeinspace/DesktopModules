@@ -49,7 +49,7 @@ Choose **New Card Module** from the menu bar and select a card, or choose **Empt
 | Change the palette | Choose **••• → Appearance… → Theme**. Choose Walnut, Verde Alpi or Leather for a textured header with fixed-scale grain (macOS 0.20.30 or later), or try Abalone and Petri Dish. macOS 0.20.33 adds Riso, Departures, Aqua, Classic, Workbench and Pocket. The Scratchpad follows the theme unless you choose a custom paper colour. |
 | Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels with slate accents in light mode and silver in dark mode. Choose **Settings → Modules → Theme gallery** to set the default for new panels. |
 | Keep notes handy | Open the scratchpad in the header. Add checklist items, drop in file links or use the colour wheel to change the paper. |
-| Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. In the next macOS release, turn on **Find a file from any app with ⌃⌥F** in **Settings → General** to open it anywhere. Type a name, move with **↑** and **↓**, then press **Return** to show the file in its module or **⌘Return** to open it. |
+| Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. In macOS 0.20.39 or later, turn on **Find a file from any app with ⌃⌥F** in **Settings → General** to open it anywhere. Type a name, move with **↑** and **↓**, then press **Return** to show the file in its module or **⌘Return** to open it. |
 
 **Moving originals.** Once a folder is linked, dropping files into it moves the originals. Check the drop message before releasing. Shortcut panels ask before moving originals into folders. Use Undo to reverse a move. Layout exports preserve references and notes, so back up the linked files separately.
 
@@ -62,8 +62,8 @@ Choose **New Card Module** from the menu bar and select a card, or choose **Empt
 - **Find recent files.** Choose **Quick Filter → Opened This Week** or **Sort By → Last Opened**. These use filesystem access dates in the current folder or collection. File previews and other apps can change those dates.
 - **Use a background image.** Choose **Appearance… → Background style → Image** and click one of the eight images, or **Choose Image…** for your own.
 - **Preview a palette.** Choose **Appearance… → Theme → Browse Gallery…** and hover over a swatch. Click to apply it. In **Settings → Modules**, turn on sync to apply shared Island palettes to all panels. This replaces individual panel themes whenever the Island theme changes.
-- **Bring something back.** In the next macOS release, removing a module or deleting a note shows **Undo** for 12 seconds. After that, choose **Recently Removed** in the menu bar. It keeps the last 10 for 30 days on this Mac, and **Clear List** forgets them at once.
-- **Recover a layout.** Choose **Restore Daily Backup…** to select a local snapshot. The app keeps up to seven rotating snapshots. From the next macOS release, snapshots and **Export Layout…** also hold workspaces, Island and card settings, radio stations, rubber stamps, Island notes and saved themes. Restoring one of these replaces all of that and reopens the app, after saving a recovery copy. Older files still import. Back up the original files separately.
+- **Bring something back.** In macOS 0.20.39 or later, removing a module or deleting a note shows **Undo** for 12 seconds. After that, choose **Recently Removed** in the menu bar. It keeps the last 10 for 30 days on this Mac, and **Clear List** forgets them at once.
+- **Recover a layout.** Choose **Restore Daily Backup…** to select a local snapshot. The app keeps up to seven rotating snapshots. From macOS 0.20.39, snapshots and **Export Layout…** also hold workspaces, Island and card settings, radio stations, rubber stamps, Island notes and saved themes. Restoring one of these replaces all of that and reopens the app, after saving a recovery copy. Older files still import. Back up the original files separately.
 
 ### Scratchpad on Mac
 
@@ -161,9 +161,9 @@ Tools sends a city to Open-Meteo only when you click **Check weather**. Reminder
 
 Clipboard history starts off. **Start history** retains up to 20 text entries in memory and can capture sensitive information. Choose **Stop and clear** or close the Island to erase the list.
 
-Resize a panel from any corner. Turn on **Global Search Shortcut** in the notification-area menu to search your modules from any app with **Ctrl+Alt+F**. **Restore Daily Backup…** opens the saved layout snapshots. From the next Windows release, they also hold Island settings, its note and tray, and saved themes.
+Resize a panel from any corner. Turn on **Global Search Shortcut** in the notification-area menu to search your modules from any app with **Ctrl+Alt+F**. **Restore Daily Backup…** opens the saved layout snapshots. From Windows 0.12.2, they also hold Island settings, its note and tray, and saved themes.
 
-In Windows previews after 0.12.1, choose **Open at Sign-In** from the notification-area menu to open Desktop Modules when you sign in. If your saved layout is ever damaged, the app lists your daily backups when it opens so you can restore one or start a new layout.
+In Windows 0.12.2 or later, choose **Open at Sign-In** from the notification-area menu to open Desktop Modules when you sign in. If your saved layout is ever damaged, the app lists your daily backups when it opens so you can restore one or start a new layout.
 
 Use **Island At Rest** to show the clock, calendar or battery level. On a desktop without a battery, the battery display shows power status. A running timer or a file drop temporarily takes over the compact display.
 
