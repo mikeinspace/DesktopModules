@@ -178,6 +178,7 @@ func runSelfTest() throws {
         }
     }
     precondition(ModuleTheme.riso.panelTexture !== ModuleTheme.riso.headerTexture)
+    precondition(ModuleTheme.riso.drawsTitleStrip && !ModuleTheme.walnut.drawsTitleStrip && !ModuleTheme.pine.drawsTitleStrip)
     // Saved layouts hold these names.
     precondition(crafted.map(\.rawValue) == ["Riso", "Departures", "Aqua", "Classic", "Workbench", "Pocket"])
     // The pixel typeface ships in the app and only appears at sizes that keep its pixels square.
@@ -772,6 +773,13 @@ private func testModuleStacks(in fixture: URL) throws {
         }
     }
     precondition(CardFit.grid(200, in: laptop, inset: 5).scale == 1)
+    // At a module's own size too. The width sets the scale, then the height, then cards scroll with room beside them.
+    precondition(CardFit.grid(2, in: CGSize(width: 336, height: 900), inset: 5) == CardFit(columns: 1, scale: 1.5))
+    precondition(CardFit.grid(2, in: CGSize(width: 900, height: 238), inset: 5) == CardFit(columns: 2, scale: 1.5))
+    precondition(CardFit.grid(3, in: CGSize(width: 388, height: 300), inset: 5) == CardFit(columns: 1, scale: 1))
+    precondition(CardFit.grid(3, in: CGSize(width: 168, height: 300), inset: 5) == CardFit(columns: 1, scale: 0.75))
+    precondition(CardFit.grid(2, in: CGSize(width: 1400, height: 90), inset: 5) == CardFit(columns: 2, scale: 1))
+    precondition(CardFit.grid(3, in: .zero, inset: 5).scale > 0)
     // A double-size card and two others fill three columns and two rows.
     precondition(CardFit.grid(spans: [2, 1, 1], in: laptop, inset: 5).columns == 3)
     let around = CardGrid.places([1, 2, 1, 1], columns: 3)
@@ -787,12 +795,22 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(ModuleIconSize.standard.enlarged(for: 900).percentage == 140)
     precondition(ModuleIconSize(160).enlarged(for: 1440).percentage == ModuleIconSize.largest)
     precondition(CardFit.column(in: CGSize(width: 448, height: 500)) == CardFit(columns: 1, scale: 2))
+    precondition(CardFit.column(in: CGSize(width: 168, height: 500)).scale == 0.75)
     let display = CGRect(x: -1512, y: 0, width: 1512, height: 982)
     let belowMenu = CGRect(x: -1512, y: 60, width: 1512, height: 884)
     MainActor.assumeIsolated {
         precondition(ModulePanelController.fullScreenArea(screen: display, visible: belowMenu, cameraInset: 0) == display)
         let belowCamera = ModulePanelController.fullScreenArea(screen: display, visible: belowMenu, cameraInset: 32)
         precondition(belowCamera == CGRect(x: -1512, y: 0, width: 1512, height: 944))
+        precondition(ModulePanelController.cameraStrip(screen: display, visible: belowMenu, cameraInset: 32) == 0)
+        precondition(ModulePanelController.cameraStrip(screen: display, visible: display, cameraInset: 0) == 0)
+        // With the menu bar hidden the background reaches the top and the content stays below the camera.
+        // The visible area may stop at the camera or run past it.
+        for top: CGFloat in [950, 982] {
+            let visible = CGRect(x: -1512, y: 0, width: 1512, height: top)
+            precondition(ModulePanelController.fullScreenArea(screen: display, visible: visible, cameraInset: 32) == display)
+            precondition(ModulePanelController.cameraStrip(screen: display, visible: visible, cameraInset: 32) == 32)
+        }
     }
 
     // Card-only modules are ordinary desktop panels for layout and stack

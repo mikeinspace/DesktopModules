@@ -4,6 +4,11 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Unreleased (macOS)
+
+- Cards always keep their proportions, however many are in a module and whatever its shape. They grow together as far as the module has room, and any space left over stays empty. When there are too many to fit, they keep their usual size and scroll. Cards in a file module's sidebar shrink in proportion when the module is narrow.
+- In full screen on a MacBook with a camera notch, the module's background now fills the strip on both sides of the notch when the menu bar is hidden. The header, files and cards stay below the notch. The Aqua, Classic, Workbench, Pocket and Riso title bars also stay below it.
+
 ## macOS 0.20.39
 
 - **Undo for modules and notes.** Removing a module, or deleting a note in a module or on the Island, shows **Undo** for 12 seconds. After that, **Recently Removed** in the menu bar keeps the last 10 for 30 days. **Clear List** forgets them at once. The list stays on this Mac and isn't part of backups.

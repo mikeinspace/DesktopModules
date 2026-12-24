@@ -9,6 +9,7 @@ final class ModuleSurface: NSView {
     private let pattern = CAShapeLayer()
     private let photo = CALayer()
     private let headerTexture = CALayer()
+    private let cameraTexture = CALayer()
     private var veneerTiles: [CALayer] = []
     private static let bandEdge: CGFloat = 2
     /// How far a textured theme's title band reaches down from the top of the panel.
@@ -52,6 +53,8 @@ final class ModuleSurface: NSView {
 
     /// A panel that fills the display has square corners.
     var fillsScreen = false { didSet { if oldValue != fillsScreen { needsDisplay = true } } }
+    /// The height beside a camera housing. The background covers it and nothing else is placed there.
+    var topInset: CGFloat = 0 { didSet { if oldValue != topInset { needsDisplay = true } } }
     var onResize: ((CGSize) -> Void)?
     override func layout() {
         super.layout()
@@ -113,6 +116,7 @@ final class ModuleSurface: NSView {
             backdrop.addSublayer(pattern)
             backdrop.addSublayer(photo)
             backdrop.addSublayer(headerTexture)
+            backdrop.addSublayer(cameraTexture)
             photo.contentsGravity = .resizeAspectFill
             photo.opacity = 0.48
             backdrop.allowsGroupOpacity = true
@@ -125,8 +129,11 @@ final class ModuleSurface: NSView {
         pattern.frame = backdrop.bounds
         photo.frame = backdrop.bounds
         let headerHeight = min(Self.bandHeight, backdrop.bounds.height)
-        headerTexture.frame = CGRect(x: 0, y: backdrop.bounds.height - headerHeight,
-                                     width: backdrop.bounds.width, height: headerHeight)
+        // A veneer runs on up past the camera. A drawn title strip keeps its height and stays below it.
+        let slab = background.theme?.usesSlabTexture == true
+        let rise = slab && background.theme?.drawsTitleStrip == false ? topInset : 0
+        headerTexture.frame = CGRect(x: 0, y: backdrop.bounds.height - topInset - headerHeight,
+                                     width: backdrop.bounds.width, height: headerHeight + rise)
         if background.theme?.usesSlabTexture == true, let veneer = background.theme?.panelTexture {
             headerTexture.backgroundColor = nil
             headerTexture.contents = nil
@@ -152,6 +159,12 @@ final class ModuleSurface: NSView {
             headerTexture.contents = nil
             headerTexture.backgroundColor = background.theme?.headerTexture.map { NSColor(patternImage: $0).cgColor }
         }
+        // A repeating pattern is as tall as the band, so its reflection meets it without a seam.
+        cameraTexture.isHidden = topInset == 0 || slab
+        cameraTexture.backgroundColor = cameraTexture.isHidden ? nil : headerTexture.backgroundColor
+        cameraTexture.bounds = headerTexture.bounds
+        cameraTexture.position = CGPoint(x: headerTexture.frame.midX, y: headerTexture.frame.maxY + headerTexture.bounds.height / 2)
+        cameraTexture.setAffineTransform(CGAffineTransform(scaleX: 1, y: -1))
         if background.theme?.usesSlabTexture == true, let tabStrip, let opening = Self.bandOpening(for: tabStrip) {
             let origin = tabStrip.convert(.zero as CGPoint, to: self)
             let shift = CGAffineTransform(translationX: origin.x - headerTexture.frame.minX,
