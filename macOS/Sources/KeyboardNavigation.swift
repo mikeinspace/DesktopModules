@@ -113,6 +113,43 @@ private struct FocusOutline: View {
     }
 }
 
+/// Scrolls the lists around a control just far enough to show it when it gets the focus.
+private struct FocusReveal: NSViewRepresentable {
+    func makeNSView(context: Context) -> FocusRevealView { FocusRevealView() }
+    func updateNSView(_ view: FocusRevealView, context: Context) {}
+}
+
+final class FocusRevealView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // The view has its place after this layout.
+        if window != nil { DispatchQueue.main.async { [weak self] in self?.reveal() } }
+    }
+
+    func reveal() {
+        guard window != nil else { return }
+        var scroll = enclosingScrollView
+        while let current = scroll {
+            if let document = current.documentView {
+                let control: CGRect = convert(bounds, to: document)
+                // Bring in the whole card and the edge of the next one. A card out of view isn't loaded, so Tab can't go on to it.
+                let card: CGRect? = CardSlotView.all(in: document).map { $0.convert($0.bounds, to: document) }
+                    .first { $0.contains(CGPoint(x: control.midX, y: control.midY)) }
+                if let card {
+                    let above: CGFloat = document.isFlipped ? 5 : 30
+                    document.scrollToVisible(CGRect(x: card.minX, y: card.minY - above, width: card.width, height: card.height + 35))
+                }
+                document.scrollToVisible(control.insetBy(dx: 0, dy: -8))
+            }
+            scroll = current.superview?.enclosingScrollView
+        }
+        // Tab goes on to cards that this brought in only once they are part of the window's order.
+        DispatchQueue.main.async { [weak self] in self?.window?.recalculateKeyViewLoop() }
+    }
+}
+
 /// Makes a control in a card a Tab stop while its panel is used from the keyboard.
 private struct KeyStop: ViewModifier {
     @Environment(\.keyboardNavigation) private var keyboard
@@ -126,7 +163,7 @@ private struct KeyStop: ViewModifier {
             .focusable(keyboard && enabled, interactions: .edit)
             .focused($focused)
             .focusEffectDisabled()
-            .overlay { if keyboard && focused { FocusOutline() } }
+            .overlay { if keyboard && focused { FocusOutline().background { FocusReveal() } } }
             .onKeyPress(phases: [.down, .repeat]) { handle($0) }
     }
 

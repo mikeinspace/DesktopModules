@@ -216,7 +216,7 @@ struct IslandBitcoinCard: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 3) {
-                Text(stale ? "Last available price" : "Price may be delayed").quietText(stale ? islandAccent : nil)
+                Text(stale ? "Last available price" : "May be delayed").quietText(stale ? islandAccent : nil)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Link("Yahoo Finance", destination: URL(string: "https://finance.yahoo.com/quote/BTC-CAD/")!)

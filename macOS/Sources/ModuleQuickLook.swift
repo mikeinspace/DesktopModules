@@ -15,12 +15,20 @@ final class DesktopPanel: NSPanel, QLPreviewPanelDataSource, QLPreviewPanelDeleg
     var onEscape: (() -> Bool)?
     /// Tab shows focus outlines and a click hides them again.
     var onKeyboardNavigation: ((Bool) -> Void)?
+    /// The focus moved from the cards or files to one of the panel's own buttons.
+    var onButtonFocus: (() -> Void)?
     var keyboardNavigating = false {
         didSet { if oldValue != keyboardNavigating { onKeyboardNavigation?(keyboardNavigating) } }
     }
 
     override var canBecomeKey: Bool { !KeyboardReturn.isUnderway }
     override var canBecomeMain: Bool { false }
+
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let accepted = super.makeFirstResponder(responder)
+        if accepted, keyboardNavigating, responder is KeyStopButton { onButtonFocus?() }
+        return accepted
+    }
 
     override func sendEvent(_ event: NSEvent) {
         let flags = event.heldModifiers

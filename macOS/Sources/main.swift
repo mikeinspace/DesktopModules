@@ -1191,6 +1191,8 @@ try MainActor.assumeIsolated {
         try runSelfTest()
     } else if CommandLine.arguments.contains("--card-panel-ui-test") {
         _ = NSApplication.shared
+        // The checks measure the usual text size, whatever is chosen in Settings.
+        Readability.shared.preview(larger: false, strong: false)
         let module = DesktopModule.cardPanel(name: "Test Cards", frame: CGRect(x: 100, y: 100, width: 244, height: 210),
                                              color: 0, initialCard: .calculator)
         let controller = ModulePanelController(module: module)

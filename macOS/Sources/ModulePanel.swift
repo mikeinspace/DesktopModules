@@ -888,6 +888,8 @@ private final class DropArea: NSView {
             return true
         }
         panel.onKeyboardNavigation = { [weak self] in self?.cardSession.keyboard.active = $0 }
+        // The next Tab into the cards starts from the first one again.
+        panel.onButtonFocus = { [weak self] in self?.cardsView.scrollToFirstCard() }
         panel.autorecalculatesKeyViewLoop = true
         buildContent()
         NotificationCenter.default.addObserver(self, selector: #selector(fitFullScreen),
@@ -1453,7 +1455,7 @@ private final class DropArea: NSView {
             let double = makeMenuItem("Double Size", action: #selector(toggleDoubleCard(_:)), value: card.rawValue)
             double.state = module.cardSidebar?.doubled.contains(card) == true ? .on : .off
             double.isEnabled = cards.count > 1
-                && CardGrid.columns(in: cardsView.bounds.width, spacing: CardFit.spacing, zoom: Readability.shared.cardScale) > 1
+                && CardGrid.columns(in: cardsView.bounds.width, spacing: CardFit.spacing) > 1
             menu.addItem(double)
             menu.addItem(.separator())
         }
@@ -1571,6 +1573,13 @@ private final class DropArea: NSView {
         lay(520)
         shown = frames()
         precondition(abs(shown[0].width - 2 * shown[1].width - CardFit.spacing) < 1 && shown[1].minY > shown[0].maxY)
+        // Larger text doesn't take the double size away where two columns still fit.
+        for larger in [true, false] {
+            Readability.shared.preview(larger: larger, strong: false)
+            lay(440)
+            shown = frames()
+            precondition(abs(shown[0].width - 2 * shown[1].width - CardFit.spacing) < 1)
+        }
         lay(244)
         shown = frames()
         precondition(abs(shown[0].width - shown[1].width) < 1 && abs(shown[0].height - shown[1].height) < 4)

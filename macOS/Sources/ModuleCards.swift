@@ -224,9 +224,8 @@ struct CardGrid: Layout {
     let width: CGFloat
     let spacing: CGFloat
 
-    /// Larger text needs wider cards, so fewer fit.
-    static func columns(in width: CGFloat, spacing: CGFloat, zoom: CGFloat = 1) -> Int {
-        max(1, Int((width + spacing) / (IslandWidth.small.card * zoom + spacing)))
+    static func columns(in width: CGFloat, spacing: CGFloat) -> Int {
+        max(1, Int((width + spacing) / (IslandWidth.small.card + spacing)))
     }
 
     /// Each card takes the first space it fits, so smaller cards fill in around larger ones.
@@ -352,6 +351,12 @@ final class ModuleCardsHost: NSHostingView<ModuleCardsView> {
             guard frame.intersects(bounds), let index = rootView.cards.firstIndex(of: slot.card) else { return nil }
             return (index, frame)
         }
+    }
+
+    func scrollToFirstCard() {
+        guard let scroll = CardSlotView.all(in: self).first?.enclosingScrollView, let document = scroll.documentView else { return }
+        let top: CGFloat = document.isFlipped ? 0 : document.bounds.maxY - 1
+        document.scrollToVisible(CGRect(x: 0, y: top, width: 1, height: 1))
     }
 
     /// Scrolls while a card is held near the top or bottom edge, so it can reach cards out of view.
@@ -481,7 +486,7 @@ struct ModuleCardsView: View {
 
     private func cardList(in size: CGSize) -> some View {
         // Double size needs other cards to stand beside, and has nothing to show for itself in a single column.
-        let roomy: Bool = standalone && !single && CardGrid.columns(in: size.width, spacing: CardFit.spacing, zoom: readability.cardScale) > 1
+        let roomy: Bool = standalone && !single && CardGrid.columns(in: size.width, spacing: CardFit.spacing) > 1
         let spans: [Int] = cards.map { roomy && doubled.contains($0) ? 2 : 1 }
         let fit: CardFit = fit(spans, in: size)
         let spacing: CGFloat = standalone || expanded ? CardFit.spacing : 6

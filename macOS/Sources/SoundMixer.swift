@@ -211,14 +211,14 @@ struct SoundMixerCard: View {
     var body: some View {
         GeometryReader { proxy in
             let narrow: Bool = proxy.size.width < 203
-            HStack(spacing: narrow ? 4 : 7) {
+            HStack(spacing: narrow ? 4 : 6) {
                 faders
                 VStack(spacing: 4) {
                     needle
                     tuneMenu
                     playButton(narrow: narrow)
                 }
-                .frame(width: narrow ? 40 : 50)
+                .frame(width: narrow ? 40 : 46)
             }
             .padding(.horizontal, narrow ? 7 : 9)
         }
@@ -356,7 +356,6 @@ private struct MixerFader: View {
             Text(name).font(.system(size: textSize, weight: .medium)).foregroundStyle(CardArtwork.color(0xe9e6df))
                 .lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1)
                 .fixedSize(horizontal: !shrinks, vertical: false)
-                .padding(.horizontal, 1)
         }
         .frame(maxWidth: .infinity)
         .keyAdjustable { step in

@@ -38,7 +38,15 @@ struct PhotoHoverArea: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if window == nil { stopWatching() }
+            guard window == nil else { return }
+            stopWatching()
+            guard inside else { return }
+            inside = false
+            // Not during the view update that removes this view. The pointer may be back by then.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !self.inside else { return }
+                self.changed?(false)
+            }
         }
 
         private var containsPointer: Bool {

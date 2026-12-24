@@ -1639,6 +1639,13 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(hoverChanges == [true, false])
     photoHover.refresh(exited: true)
     precondition(hoverChanges == [true, false])
+    // Removing the photo under the pointer hides its controls too.
+    pointerOnPhoto = true
+    photoHover.refresh()
+    photoHover.viewDidMoveToWindow()
+    precondition(!photoHover.inside)
+    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    precondition(hoverChanges == [true, false, true, false])
     let portrait = PhotoCrop(image: CGSize(width: 100, height: 200), frame: CGSize(width: 100, height: 100))
     let top = portrait.position(from: .zero, drag: CGSize(width: 70, height: 500))
     precondition(portrait.offset(top) == CGSize(width: 0, height: 50))
