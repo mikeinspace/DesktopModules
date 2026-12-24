@@ -11,6 +11,7 @@ These notes describe each version at the time it shipped. Settings and available
 - Cards on Crushed Velvet and Damascus Steel darken the pattern more than on Leather, and in all three themes the Tray, Clipboard, Camera and Focus pages sit on a plain sheet, so small text stays readable.
 - On a Gold Leaf Island at rest, readouts with their own colors, such as Battery and Weather, sit on a dark plate set into the gold.
 - The Camera page keeps its controls clear of the sheet's edge in themes that draw one.
+- Cards in modules now match the Island's: the same shape, margins, header and corners. Text, artwork and controls sit where they do on the Island, a photo fills its whole card with the header showing under the pointer, and album covers are as large as on the Island.
 
 These themes are on the Mac only. A layout that uses one doesn't open in older versions of the app.
 

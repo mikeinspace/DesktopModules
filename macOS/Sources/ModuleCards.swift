@@ -171,8 +171,8 @@ final class ModuleCardSession: ObservableObject {
 
 /// How far cards can scale, and in how many columns, when they keep their own proportions.
 struct CardFit: Equatable {
-    /// A card with its header and padding at the size it is drawn for.
-    static let card = CGSize(width: IslandWidth.medium.card, height: 152)
+    /// The size every card is drawn for, on the Island and in modules.
+    static let card = CGSize(width: IslandWidth.medium.card, height: IslandDashboardModule.cardHeight)
     static let spacing: CGFloat = 10
     static let largest: CGFloat = 5
     let columns: Int
@@ -202,12 +202,9 @@ struct CardFit: Equatable {
         return best
     }
 
-    /// The tallest card in any theme, without the room to spare that the grid leaves. Most cards are 146.
-    static let tallest: CGFloat = 149
-
     /// One card in a module of any shape. It also shrinks, so the whole card stays in view.
     static func single(in size: CGSize, inset: CGFloat) -> CardFit {
-        let height = (size.height - 2 * inset) / tallest
+        let height = (size.height - 2 * inset) / card.height
         return CardFit(columns: 1, scale: max(0.1, min(largest, size.width / card.width, height)))
     }
 
@@ -438,6 +435,7 @@ struct ModuleCardsView: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var playbackHovered = false
+    @State private var photoHovered = false
     @State private var playbackInteraction = false
 
     init(cards: [ModuleCard], session: ModuleCardSession, move: @escaping (ModuleCard, Int) -> Void,
@@ -460,10 +458,12 @@ struct ModuleCardsView: View {
         keyboard = session.keyboard
     }
 
+    /// Without a pointer, nothing would bring back a header that hides at rest.
+    private var keepsHeaders: Bool { voiceOver || keyboard.active || NSApp.isFullKeyboardAccessEnabled }
+
     /// As on the Island, the cassette fills the card until the pointer reaches it.
-    private var cassetteAtRest: Bool {
-        cassetteMode && !playbackHovered && !playbackInteraction && !voiceOver && !keyboard.active && !NSApp.isFullKeyboardAccessEnabled
-    }
+    private var cassetteAtRest: Bool { cassetteMode && !playbackHovered && !playbackInteraction && !keepsHeaders }
+    private var showsPhotoControls: Bool { photoHovered || keepsHeaders }
 
     var body: some View {
         GeometryReader { area in
@@ -576,68 +576,65 @@ struct ModuleCardsView: View {
             .font(font)
     }
 
+    /// The Island's card: the same size, with the header over the top and the content filling the rest.
     /// A double-size card is magnified by its enlargement, so its corners and edge are drawn that much finer to match the others.
     private func cardBody(_ card: ModuleCard, index: Int, roomy: Bool, enlargement: CGFloat) -> some View {
         let corner: CGFloat = radius(card) / enlargement
         let resting: Bool = card == .playback && cassetteAtRest
+        let headerHeight: CGFloat = card == .photos || resting ? 0 : IslandDashboardModule.headerHeight
+        let contentHeight: CGFloat = CardFit.card.height - headerHeight
+        let showsHeader: Bool = !resting && (card != .photos || showsPhotoControls)
         let surface = surface(card)
         let ink: Color? = keepsCraftArtwork(card) ? headerInk(card) : nil
-        return VStack(alignment: .leading, spacing: 4) {
-            cardHeader(card, index: index, roomy: roomy)
-                .opacity(resting ? 0 : 1)
-                .allowsHitTesting(!resting)
-                .accessibilityHidden(resting)
-            cardContent(card, resting: resting, corner: corner)
-                .frame(height: IslandDashboardModule.cardHeight - IslandDashboardModule.headerHeight)
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, maxHeight: enlargement > 1 ? .infinity : nil, alignment: .topLeading)
-        .craftInk(surface.craft, otherwise: ink)
-        .background { background(card) }
-        .overlay { if resting { playbackView(atRest: true, corner: corner) } }
-        .background { if card == .playback { playbackHoverArea } }
-        .clipShape(RoundedRectangle(cornerRadius: corner))
-        // The same lit edge as a card on the Island.
-        .overlay {
-            GeometryReader { area in
-                CardEdge(craft: surface.craft, radius: radius(card), top: edge(card), bottom: 0.04)
-                    .frame(width: area.size.width * enlargement, height: area.size.height * enlargement)
-                    .scaleEffect(1 / enlargement, anchor: .topLeading)
+        return cardContent(card, resting: resting, corner: corner)
+            .frame(minHeight: contentHeight, idealHeight: contentHeight, maxHeight: .infinity)
+            .padding(.top, headerHeight)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .top) {
+                cardHeader(card, index: index, roomy: roomy)
+                    .opacity(showsHeader ? 1 : 0)
+                    .allowsHitTesting(showsHeader)
+                    .accessibilityHidden(!showsHeader)
             }
-            .allowsHitTesting(false)
-        }
-        .onKeyPress(phases: .down) { event in
-            guard keyboard.active, event.key == .return, event.modifiers.contains(.control) else { return .ignored }
-            showMenu(card)
-            return .handled
-        }
+            .craftInk(surface.craft, otherwise: ink)
+            .background { background(card) }
+            .background { if card == .playback { playbackHoverArea } }
+            .clipShape(RoundedRectangle(cornerRadius: corner))
+            // The same lit edge as a card on the Island.
+            .overlay {
+                GeometryReader { area in
+                    CardEdge(craft: surface.craft, radius: radius(card), top: edge(card), bottom: 0.04)
+                        .frame(width: area.size.width * enlargement, height: area.size.height * enlargement)
+                        .scaleEffect(1 / enlargement, anchor: .topLeading)
+                }
+                .allowsHitTesting(false)
+            }
+            .onKeyPress(phases: .down) { event in
+                guard keyboard.active, event.key == .return, event.modifiers.contains(.control) else { return .ignored }
+                showMenu(card)
+                return .handled
+            }
     }
 
     @ViewBuilder private func cardContent(_ card: ModuleCard, resting: Bool, corner: CGFloat) -> some View {
-        if resting {
-            Color.clear
-        } else if card == .playback {
-            playbackView(atRest: false, corner: corner)
+        if card == .playback {
+            playbackView(atRest: resting, corner: corner)
         } else {
             let themed: Bool = surface(card).themed
             TimelineView(.periodic(from: .now, by: 1)) { tick in
                 SidebarCardContent(card: card, now: tick.date, session: session, themed: themed,
+                                   photoHovered: card == .photos && showsPhotoControls,
                                    playVideo: playVideo, focusGame: focusGame)
             }
-            // The clouds run to the edge of the card, and full artwork needs the room in a narrow panel.
-            .padding(.horizontal, card == .weather && !themed ? -8 : Self.roomy.contains(card) ? -6 : 0)
+            .background { if card == .photos { PhotoHoverArea(inside: $photoHovered).onDisappear { photoHovered = false } } }
         }
     }
-
-    private static let roomy: Set<ModuleCard> = [.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
-                                                .golf, .minefield, .beatBox, .diceTray, .moonDial,
-                                                .honeyRoad, .glimmerBay, .stackReader, .qrMaker]
 
     private func playbackView(atRest: Bool, corner: CGFloat) -> some View {
         IslandPlaybackView(playback: readings.playback, interactionChanged: { _ in }, sourceOpened: {},
                            cassetteRadius: corner, cassetteAtRest: atRest,
                            playbackInteraction: $playbackInteraction) {
-            IslandCover(playback: readings.playback).frame(width: 44, height: 44)
+            IslandCover(playback: readings.playback).frame(width: 56, height: 56)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -655,9 +652,9 @@ struct ModuleCardsView: View {
         let craft: ThemeCraft? = surface.craft
         let ink: Color = headerInk(card)
         let font: Font = craft?.headerFont ?? .system(size: 13, weight: .semibold, design: surface.headerDesign)
-        return HStack {
+        return HStack(spacing: 0) {
             cardGrip(card, ink: ink)
-            Text(card.rawValue).font(font).lineLimit(1)
+            Text(card.rawValue).font(font).lineLimit(1).minimumScaleFactor(0.82)
                 .foregroundStyle(ink).layoutPriority(1)
                 .keyStop { showMenu(card) }
                 .accessibilityAddTraits(.isHeader)
@@ -676,22 +673,36 @@ struct ModuleCardsView: View {
             } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(size: IslandDashboardModule.gripSize, weight: .semibold))
+                    .foregroundStyle(ink.opacity(card == .photos ? 0.92 : 0.48))
+                    .frame(width: IslandDashboardModule.headerHeight, height: IslandDashboardModule.headerHeight)
+                    .contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton)
+            // The borderless style adds space of its own around the label.
+            .menuStyle(.button)
+            .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .tint(ink.opacity(0.60))
             .accessibilityLabel("\(card.rawValue) card options")
         }
-        .padding(.horizontal, 4)
+        .frame(height: IslandDashboardModule.headerHeight)
+        .offset(y: ((craft?.headerBand ?? IslandDashboardModule.headerHeight) - IslandDashboardModule.headerHeight) / 2)
+        .background(alignment: .top) {
+            if card == .photos {
+                LinearGradient(colors: [.black.opacity(0.68), .clear], startPoint: .top, endPoint: .bottom)
+                    .allowsHitTesting(false)
+            } else if let craft {
+                CraftHeaderBand(craft: craft).frame(height: craft.headerBand).allowsHitTesting(false)
+            }
+        }
     }
 
     /// The Island's grip. The card's menu offers the same moves to VoiceOver.
     private func cardGrip(_ card: ModuleCard, ink: Color) -> some View {
         IslandGripDots()
-            .fill(ink.opacity(0.5))
+            .fill(ink.opacity(card == .photos ? 0.9 : card == .notepad ? 0.52 : 0.48))
             .frame(width: IslandDashboardModule.gripSize, height: IslandDashboardModule.gripSize)
-            .overlay { IslandCardDragGrip(card: card, radius: radius(card)).padding(-7) }
+            .padding(IslandDashboardModule.gripInset)
+            .overlay { IslandCardDragGrip(card: card, radius: radius(card)) }
             .help("Drag to reorder or copy to another module")
             .accessibilityHidden(true)
     }
@@ -706,7 +717,7 @@ struct ModuleCardsView: View {
         theme?.craft != nil && card.keepsOwnArtwork && CardLayout.override(card) == nil
     }
 
-    private func radius(_ card: ModuleCard) -> CGFloat { surface(card).craft?.cardRadius ?? 12 }
+    private func radius(_ card: ModuleCard) -> CGFloat { surface(card).craft?.cardRadius ?? IslandDashboardModule.cardRadius }
 
     private func edge(_ card: ModuleCard) -> Double {
         let surface = surface(card)
@@ -722,7 +733,7 @@ struct ModuleCardsView: View {
     @ViewBuilder private func background(_ card: ModuleCard) -> some View {
         let surface = surface(card)
         if let craft = surface.craft {
-            craft.card.overlay(alignment: .top) { CraftHeaderBand(craft: craft).frame(height: craft.headerBand + 1) }
+            craft.card
         } else if keepsCraftArtwork(card) {
             CardArtwork.surface(card, fallback: Color(white: 0.16))
         } else {
@@ -743,10 +754,10 @@ private struct SidebarCardContent: View {
     let now: Date
     let session: ModuleCardSession
     let themed: Bool
+    let photoHovered: Bool
     let playVideo: (String) -> Void
     let focusGame: () -> Void
     @ObservedObject private var readings = DesktopCardReadings.shared
-    @State private var photoHovered = false
 
     private func activate() { NSApp.activate() }
 
@@ -774,7 +785,6 @@ private struct SidebarCardContent: View {
                 SidebarCameraCard(activate: activate)
             case .photos:
                 FileShelf(module: .photos, now: now, keepOpen: activate, interaction: { _ in }, photoHovered: photoHovered)
-                    .background(PhotoHoverArea(inside: $photoHovered))
             case .calendar, .monitor, .launch, .reminders, .downloads, .stocks, .packages, .convert, .capture, .habits, .internet:
                 UtilityCard(module: card, now: now, keepOpen: activate, interaction: { _ in })
             case .rarePepe: RarePepeCard(date: now)

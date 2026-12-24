@@ -1655,10 +1655,10 @@ private final class DropArea: NSView {
             updateCardSidebar { $0.cards = start }
             lay(width)
             precondition(cardsView.visibleSlots.count == 3)
-            // Every card is a magnified copy of its usual shape, whatever the module's shape.
+            // Every card is a magnified copy of the Island's, whatever the module's shape.
             for frame in cardsView.visibleSlots.map(\.frame) {
                 let shape = frame.height / frame.width * CardFit.card.width
-                precondition((145...CardFit.tallest + 1).contains(shape))
+                precondition(abs(shape - IslandDashboardModule.cardHeight) < 1)
             }
             // A card dropped beside itself stays put and shows no marker.
             precondition(surface.cardDragged?(.calculator, point(0, 0.5, 0.5), true) == false)
