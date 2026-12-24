@@ -255,7 +255,7 @@ struct IslandSelfieCameraCard: View {
                         } icon: {
                             Circle().fill(.green).frame(width: 5, height: 5)
                         }
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .padding(.horizontal, 6).padding(.vertical, 4)
                         .background(.black.opacity(0.72), in: Capsule())
                         .padding(6)
@@ -263,7 +263,7 @@ struct IslandSelfieCameraCard: View {
                     .overlay(alignment: .topTrailing) {
                         if let message = camera.message {
                             Text(message)
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(.system(size: 11, weight: .semibold))
                                 .padding(.horizontal, 6).padding(.vertical, 4)
                                 .background(.black.opacity(0.72), in: Capsule())
                                 .padding(6)
@@ -297,7 +297,7 @@ struct IslandSelfieCameraCard: View {
                             .accessibilityLabel("Turn off camera")
                         }
                         .font(.system(size: 13, weight: .semibold))
-                        .buttonStyle(.plain)
+                        .buttonStyle(.card)
                         .padding(3)
                         .background(.black.opacity(0.72), in: Capsule())
                         .padding(6)
@@ -309,7 +309,7 @@ struct IslandSelfieCameraCard: View {
                         Text("Starting camera…").font(.system(size: 11))
                         Button("Cancel") { camera.turnOff() }.controlSize(.small)
                     } else {
-                        Image(systemName: "video.slash").font(.system(size: 21)).foregroundStyle(.secondary)
+                        Image(systemName: "video.slash").font(.system(size: 21)).quietText()
                         Text("Camera off").font(.system(size: 12, weight: .semibold))
                         Button("Turn On Camera") {
                             guard presented else { return }
@@ -318,7 +318,7 @@ struct IslandSelfieCameraCard: View {
                         }
                         .controlSize(.small)
                         if let message = camera.message {
-                            Text(message).font(.system(size: 10)).foregroundStyle(.secondary)
+                            Text(message).font(.system(size: 11)).quietText()
                                 .multilineTextAlignment(.center)
                         }
                     }

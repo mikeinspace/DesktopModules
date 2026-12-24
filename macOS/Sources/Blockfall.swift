@@ -203,7 +203,7 @@ struct BlockfallCard: View {
           metric("SCORE", board.score)
           metric("LINES", board.lines)
           metric("LEVEL", board.level)
-        }.frame(width: 52)
+        }.frame(width: 54)
       }
       VStack(spacing: 3) {
         playfield
@@ -217,8 +217,7 @@ struct BlockfallCard: View {
           metric("LINES", board.lines)
         }
         HStack(spacing: 4) {
-          Text("NEXT").font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundStyle(
-            .secondary)
+          Text("NEXT").font(.system(size: 11, weight: .bold, design: .monospaced)).quietText()
           Canvas { context, size in
             for cell in board.next.shape {
               let rect = CGRect(x: cell.x * 4, y: cell.y * 4, width: 3, height: 3)
@@ -231,14 +230,14 @@ struct BlockfallCard: View {
           HStack(spacing: 3) {
             Image(systemName: session.running ? "pause.fill" : "play.fill").font(.system(size: 9))
             Text(session.running ? "Pause" : board.over ? "Retry" : "Play").font(
-              .system(size: 10, weight: .bold))
+              .system(size: 11, weight: .bold))
           }.frame(maxWidth: .infinity, minHeight: 20).foregroundStyle(CardArtwork.color(0x14182f))
             .background(mint, in: RoundedRectangle(cornerRadius: 6))
         }.help("Play or pause • P pauses")
-      }.frame(width: wide ? 100 : 51)
+      }.frame(width: wide ? 100 : 58)
     }
     .padding(.horizontal, 9).padding(.bottom, 8)
-    .buttonStyle(.plain)
+    .buttonStyle(.card)
     .onDisappear { session.pause() }
     .task(id: session.running) {
       while session.running && !Task.isCancelled {
@@ -258,8 +257,7 @@ struct BlockfallCard: View {
   }
   private func metric(_ name: String, _ value: Int) -> some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text(name).font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundStyle(
-        .secondary)
+      Text(name).font(.system(size: 11, weight: .bold, design: .monospaced)).quietText()
       Text(value.formatted()).font(.system(size: 13, weight: .bold, design: .rounded))
         .lineLimit(1).minimumScaleFactor(0.65).monospacedDigit()
     }
@@ -332,7 +330,7 @@ struct BlockfallCard: View {
           VStack(spacing: 2) {
             Text(game.over ? "Game over" : session.started ? "Paused" : "Fill a strip of 10")
               .foregroundStyle(mint).fontWeight(.bold)
-            Text("Best " + session.best.formatted()).font(.caption2)
+            Text("Best " + session.best.formatted()).font(.system(size: 11))
           }.font(.system(size: 11, design: .rounded)).padding(5)
             .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 6))
         }

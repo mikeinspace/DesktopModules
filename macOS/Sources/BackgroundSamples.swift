@@ -101,7 +101,7 @@ struct BackgroundSampleGrid: View {
                             RoundedRectangle(cornerRadius: 9).strokeBorder(Color.accentColor, lineWidth: 2).padding(-3.5)
                         }
                     }
-                Text(name).font(.system(size: 10)).lineLimit(1).frame(height: 14)
+                Text(name).font(.system(size: 11)).lineLimit(1).frame(height: 14)
             }
             .contentShape(Rectangle())
         }

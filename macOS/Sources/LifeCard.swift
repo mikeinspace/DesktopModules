@@ -159,9 +159,9 @@ struct LifeCard: View {
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .help("Starter patterns").accessibilityLabel("Starter patterns")
                 Spacer(minLength: 1)
-                Text("Gen \(session.generation)").font(.system(size: 10, design: .monospaced))
+                Text("Gen \(session.generation)").font(.system(size: 11, design: .monospaced))
                     .lineLimit(1).minimumScaleFactor(0.7)
-            }.buttonStyle(.plain).font(.system(size: 12))
+            }.buttonStyle(.card).font(.system(size: 12))
         }
         .padding(.horizontal, 10).padding(.bottom, 7)
         .onChange(of: wide, initial: true) { session.resize(wide) }

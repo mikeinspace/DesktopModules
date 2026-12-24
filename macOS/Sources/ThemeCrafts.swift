@@ -515,7 +515,7 @@ struct FlapClock: View {
             Text(":").font(.system(size: size.font * 0.8, weight: .bold))
             FlapText(text: clock.minute, size: size)
             if !clock.period.isEmpty {
-                Text(clock.period).font(.system(size: max(9, size.font * 0.36), weight: .bold)).padding(.leading, 2)
+                Text(clock.period).font(.system(size: max(Readability.smallest, size.font * 0.36), weight: .bold)).padding(.leading, 2)
             }
         }
         .foregroundStyle(CardArtwork.color(ThemeCraft.cream))

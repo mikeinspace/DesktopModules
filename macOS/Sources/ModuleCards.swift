@@ -151,6 +151,7 @@ final class DesktopCardReadings: ObservableObject {
 /// Games and sums that outlive the card views, which are removed whenever a panel is hidden.
 @MainActor
 final class ModuleCardSession: ObservableObject {
+    let keyboard = KeyboardNavigation()
     let blocks = BlockSession()
     let life = LifeSession()
     let sweets = SweetSession()
@@ -178,20 +179,20 @@ struct CardFit: Equatable {
     let scale: CGFloat
 
     /// The arrangement with the largest cards that all fit. Too many cards for that scroll at their usual size,
-    /// or smaller where the width has no room for one that size.
-    static func grid(_ count: Int, in size: CGSize, inset: CGFloat) -> CardFit {
-        grid(spans: Array(repeating: 1, count: count), in: size, inset: inset)
+    /// or smaller where the width has no room for one that size. Larger text raises the usual size.
+    static func grid(_ count: Int, in size: CGSize, inset: CGFloat, usual: CGFloat = 1) -> CardFit {
+        grid(spans: Array(repeating: 1, count: count), in: size, inset: inset, usual: usual)
     }
 
     /// Double-size cards span two columns and two rows.
-    static func grid(spans: [Int], in size: CGSize, inset: CGFloat) -> CardFit {
+    static func grid(spans: [Int], in size: CGSize, inset: CGFloat, usual: CGFloat = 1) -> CardFit {
         let fewest: Int = spans.max() ?? 1
         let cells: Int = max(fewest, spans.reduce(0) { $0 + $1 * $1 })
         func widest(_ columns: Int) -> CGFloat {
             (size.width - CGFloat(columns - 1) * spacing) / CGFloat(columns) / card.width
         }
-        let usual: Int = min(cells, max(fewest, Int((size.width + spacing) / (card.width + spacing))))
-        var best = CardFit(columns: usual, scale: max(0.1, min(1, widest(usual))))
+        let across: Int = min(cells, max(fewest, Int((size.width + spacing) / (card.width * usual + spacing))))
+        var best = CardFit(columns: across, scale: max(0.1, min(usual, widest(across))))
         for columns in fewest...cells {
             let rows: Int = CardGrid.places(spans, columns: columns).map { $0.row + $0.rows }.max() ?? 1
             let height = (size.height - 2 * inset - CGFloat(rows - 1) * spacing) / CGFloat(rows) / card.height
@@ -223,8 +224,9 @@ struct CardGrid: Layout {
     let width: CGFloat
     let spacing: CGFloat
 
-    static func columns(in width: CGFloat, spacing: CGFloat) -> Int {
-        max(1, Int((width + spacing) / (IslandWidth.small.card + spacing)))
+    /// Larger text needs wider cards, so fewer fit.
+    static func columns(in width: CGFloat, spacing: CGFloat, zoom: CGFloat = 1) -> Int {
+        max(1, Int((width + spacing) / (IslandWidth.small.card * zoom + spacing)))
     }
 
     /// Each card takes the first space it fits, so smaller cards fill in around larger ones.
@@ -414,6 +416,7 @@ struct ModuleCardsView: View {
     let remove: (ModuleCard) -> Void
     var playVideo: (String) -> Void = { _ in }
     var focusGame: () -> Void = {}
+    var showMenu: (ModuleCard) -> Void = { _ in }
     var standalone = false
     var theme: ModuleTheme?
     var expanded = false
@@ -421,6 +424,8 @@ struct ModuleCardsView: View {
     var toggleDouble: (ModuleCard) -> Void = { _ in }
     private var single: Bool { standalone && cards.count == 1 }
     var scalesCards: Bool { !cards.isEmpty }
+    @ObservedObject var keyboard: KeyboardNavigation
+    @ObservedObject private var readability = Readability.shared
     @ObservedObject private var readings = DesktopCardReadings.shared
     @ObservedObject private var weather = DesktopCardReadings.shared.weather
     @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
@@ -430,15 +435,37 @@ struct ModuleCardsView: View {
     @State private var playbackHovered = false
     @State private var playbackInteraction = false
 
+    init(cards: [ModuleCard], session: ModuleCardSession, move: @escaping (ModuleCard, Int) -> Void,
+         remove: @escaping (ModuleCard) -> Void, playVideo: @escaping (String) -> Void = { _ in },
+         focusGame: @escaping () -> Void = {}, showMenu: @escaping (ModuleCard) -> Void = { _ in },
+         standalone: Bool = false, theme: ModuleTheme? = nil, expanded: Bool = false,
+         doubled: [ModuleCard] = [], toggleDouble: @escaping (ModuleCard) -> Void = { _ in }) {
+        self.cards = cards
+        self.session = session
+        self.move = move
+        self.remove = remove
+        self.playVideo = playVideo
+        self.focusGame = focusGame
+        self.showMenu = showMenu
+        self.standalone = standalone
+        self.theme = theme
+        self.expanded = expanded
+        self.doubled = doubled
+        self.toggleDouble = toggleDouble
+        keyboard = session.keyboard
+    }
+
     /// As on the Island, the cassette fills the card until the pointer reaches it.
     private var cassetteAtRest: Bool {
-        cassetteMode && !playbackHovered && !playbackInteraction && !voiceOver && !NSApp.isFullKeyboardAccessEnabled
+        cassetteMode && !playbackHovered && !playbackInteraction && !voiceOver && !keyboard.active && !NSApp.isFullKeyboardAccessEnabled
     }
 
     var body: some View {
         GeometryReader { area in
             cardList(in: area.size)
         }
+        .environment(\.strongContrast, readability.strong)
+        .environment(\.keyboardNavigation, keyboard.active)
         .task(id: cards) { await refreshReadings() }
     }
 
@@ -449,12 +476,12 @@ struct ModuleCardsView: View {
         let bar: CGFloat = NSScroller.preferredScrollerStyle == .legacy
             ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
         let room = CGSize(width: max(1, size.width - bar), height: size.height)
-        return standalone ? .grid(spans: spans, in: room, inset: Self.listInset) : .column(in: room)
+        return standalone ? .grid(spans: spans, in: room, inset: Self.listInset, usual: readability.cardScale) : .column(in: room)
     }
 
     private func cardList(in size: CGSize) -> some View {
         // Double size needs other cards to stand beside, and has nothing to show for itself in a single column.
-        let roomy: Bool = standalone && !single && CardGrid.columns(in: size.width, spacing: CardFit.spacing) > 1
+        let roomy: Bool = standalone && !single && CardGrid.columns(in: size.width, spacing: CardFit.spacing, zoom: readability.cardScale) > 1
         let spans: [Int] = cards.map { roomy && doubled.contains($0) ? 2 : 1 }
         let fit: CardFit = fit(spans, in: size)
         let spacing: CGFloat = standalone || expanded ? CardFit.spacing : 6
@@ -464,8 +491,8 @@ struct ModuleCardsView: View {
                 if cards.isEmpty {
                     Text(standalone ? "Drag a card here from the Island or click + to add one." :
                          "Drag a card here from the Island.")
-                        .font(.caption).multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary).padding(8)
+                        .font(.system(size: 11)).multilineTextAlignment(.center)
+                        .quietText().padding(8)
                 }
                 if mixesSizes {
                     let grid = CardGrid(spans: spans, columns: fit.columns, width: CardFit.card.width * fit.scale, spacing: spacing)
@@ -574,6 +601,11 @@ struct ModuleCardsView: View {
             }
             .allowsHitTesting(false)
         }
+        .onKeyPress(phases: .down) { event in
+            guard keyboard.active, event.key == .return, event.modifiers.contains(.control) else { return .ignored }
+            showMenu(card)
+            return .handled
+        }
     }
 
     @ViewBuilder private func cardContent(_ card: ModuleCard, resting: Bool, corner: CGFloat) -> some View {
@@ -622,6 +654,7 @@ struct ModuleCardsView: View {
             cardGrip(card, ink: ink)
             Text(card.rawValue).font(font).lineLimit(1)
                 .foregroundStyle(ink).layoutPriority(1)
+                .keyStop { showMenu(card) }
                 .accessibilityAddTraits(.isHeader)
             CraftHeaderRule(craft: craft)
             if card == .playback { CassetteToggle(ink: ink) }
@@ -719,7 +752,7 @@ private struct SidebarCardContent: View {
                 IslandWeatherView(weather: readings.weather, native: themed, activateEditor: activate)
             case .battery:
                 if readings.batteries.isEmpty {
-                    Text("No battery data").font(.caption).foregroundStyle(.secondary)
+                    Text("No battery data").font(.system(size: 11)).quietText()
                 } else if themed {
                     MacBatteryGauges(batteries: readings.batteries)
                 } else {

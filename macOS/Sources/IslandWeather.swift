@@ -210,35 +210,9 @@ struct IslandWeatherView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             if !native || editing || weather.forecast == nil {
-                HStack {
-                    if let city = weather.place?.name {
-                        Text(city).cardFont(size: 13, weight: .semibold).lineLimit(1)
-                    }
-                    Spacer(minLength: 2)
-                    if weather.forecast != nil && !editing {
-                        Link(destination: URL(string: "https://open-meteo.com/")!) {
-                            Text(weather.unavailable ? "Last forecast" : "Open-Meteo")
-                                .help(weather.forecast?.current.time.replacingOccurrences(of: "T", with: " ") ?? "")
-                        }
-                            .buttonStyle(.plain)
-                            .cardFont(size: 8)
-                            .foregroundStyle(.secondary)
-                            .fixedSize()
-                    }
-                    Button(editing ? "Done" : "Change City") {
-                        if editing {
-                            editing = false
-                        } else {
-                            openCityEditor()
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .cardFont(.caption2.weight(.medium), size: 10)
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(.black.opacity(0.17), in: Capsule())
-                    .fixedSize()
+                ViewThatFits(in: .horizontal) {
+                    titleRow(short: false)
+                    titleRow(short: true)
                 }
             }
             if editing {
@@ -257,18 +231,18 @@ struct IslandWeatherView: View {
                                 weather.select(place)
                                 editing = false
                             } label: {
-                                Text(place.label).cardFont(.caption2, size: 10).lineLimit(1)
+                                Text(place.label).cardFont(size: 11).lineLimit(1)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.card)
                         }
-                        if let searchStatus { Text(searchStatus).cardFont(.caption2, size: 10).foregroundStyle(.secondary) }
+                        if let searchStatus { Text(searchStatus).cardFont(size: 11).quietText() }
                         if weather.place != nil {
                             Button("Clear city") {
                                 weather.select(nil)
                                 editing = false
                             }
-                            .buttonStyle(.plain).cardFont(.caption2, size: 10).foregroundStyle(.secondary)
+                            .buttonStyle(.card).cardFont(size: 11).quietText()
                         }
                     }
                 }
@@ -278,9 +252,9 @@ struct IslandWeatherView: View {
                 Spacer(minLength: 0)
                 if weather.place == nil {
                     Text("Choose a city for local weather.")
-                        .cardFont(.caption, size: 10).foregroundStyle(.secondary)
+                        .cardFont(size: 11).quietText()
                 } else if weather.unavailable {
-                    Text("Weather unavailable").cardFont(.caption2, size: 10).foregroundStyle(.secondary)
+                    Text("Weather unavailable").cardFont(size: 11).quietText()
                 } else {
                     ProgressView().controlSize(.small).accessibilityLabel("Loading weather")
                 }
@@ -309,6 +283,40 @@ struct IslandWeatherView: View {
         .clipped()
     }
 
+    /// In a narrow module the button keeps only its symbol, so the city and the forecast's source still fit.
+    private func titleRow(short: Bool) -> some View {
+        HStack {
+            if let city = weather.place?.name {
+                Text(city).cardFont(size: 13, weight: .semibold).lineLimit(1)
+            }
+            Spacer(minLength: 2)
+            if weather.forecast != nil && !editing {
+                Link(destination: URL(string: "https://open-meteo.com/")!) {
+                    Text(weather.unavailable ? "Last forecast" : "Open-Meteo")
+                        .help(weather.forecast?.current.time.replacingOccurrences(of: "T", with: " ") ?? "")
+                }
+                .buttonStyle(.card)
+                .cardFont(size: 11)
+                .quietText()
+                .fixedSize()
+            }
+            Button {
+                if editing { editing = false } else { openCityEditor() }
+            } label: {
+                if short && !editing { Image(systemName: "pencil") } else { Text(editing ? "Done" : "Change City") }
+            }
+            .buttonStyle(.card)
+            .cardFont(size: 11, weight: .medium)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(.black.opacity(0.17), in: Capsule())
+            .fixedSize()
+            .help(editing ? "Done" : "Change City")
+            .accessibilityLabel(editing ? "Done" : "Change City")
+        }
+    }
+
     private func openCityEditor() {
         activateEditor()
         query = weather.place?.name ?? ""
@@ -318,76 +326,104 @@ struct IslandWeatherView: View {
     }
 
     private func conditions(_ forecast: IslandWeather.Forecast) -> some View {
-        let current = Self.condition(forecast.current.code)
         let days = forecast.daily.days
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .center, spacing: 6) {
-                if native, craft == .riso {
-                    RisoWeatherArt(code: forecast.current.code, night: forecast.current.isDay == 0)
-                        .frame(width: 58, height: 42).accessibilityElement().accessibilityLabel(current.name).help(current.name)
-                } else if native {
-                    WeatherSymbol(name: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars" : current.icon, pixel: 2.5)
-                        .font(.system(size: 30)).accessibilityLabel(current.name).help(current.name)
-                }
-                temperature(forecast.current.temperature)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(Self.degrees(forecast.current.temperature)) Celsius")
-                Spacer(minLength: 0)
-                if native {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Button(action: openCityEditor) {
-                            HStack(spacing: 3) {
-                                Text(weather.place?.name ?? "Change City").lineLimit(1)
-                                Image(systemName: "chevron.down").font(.system(size: 8))
-                            }
-                        }.buttonStyle(.plain).cardFont(size: 13, weight: .semibold).help("Change City")
-                        if let today = days.first, let high = today.high, let low = today.low {
-                            Text("H: \(Self.degrees(high))  L: \(Self.degrees(low))").cardFont(.caption2, size: 10).foregroundStyle(.secondary)
-                        }
-                        Link(weather.unavailable ? "Last forecast" : "Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
-                            .cardFont(size: 8).foregroundStyle(.secondary)
-                    }
-                } else {
-                    Image(systemName: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars.fill" : current.icon).font(.system(size: 19, weight: .medium))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(current.name).cardFont(.caption2.weight(.medium), size: 10).lineLimit(1)
-                        if let today = days.first, let high = today.high, let low = today.low {
-                            Text("H: \(Self.degrees(high))  L: \(Self.degrees(low))").cardFont(.caption2, size: 10)
-                        }
-                    }
-                    // This text crosses the cloud photo.
-                    .shadow(color: .black.opacity(0.55), radius: 2)
-                }
+            ViewThatFits(in: .horizontal) {
+                today(forecast, symbol: 1)
+                today(forecast, symbol: 0.7)
+                today(forecast, symbol: 0.7, short: true)
+                today(forecast, symbol: 0.5, short: true, temperatureSize: 22)
+                today(forecast, symbol: nil, short: true)
             }
-            HStack(spacing: 2) {
-                ForEach(days) { day in
-                    let title = weekday(day.id)
-                    let outlook = day.code.map(Self.condition)
-                    let high = day.high.map(Self.degrees)
-                    let low = day.low.map(Self.degrees)
-                    VStack(spacing: 2) {
-                        Text(title).lineLimit(1).minimumScaleFactor(0.7)
-                        Group {
-                            if native, let outlook { WeatherSymbol(name: outlook.icon) }
-                            else { Image(systemName: outlook?.icon ?? "minus") }
-                        }
-                        // Symbols differ in height; a fixed row keeps the days level.
-                        .frame(height: 13)
-                        Text(high ?? "—").lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .cardFont(size: 9, weight: .medium)
-                    .monospacedDigit()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(title), \(outlook?.name ?? "Conditions unavailable"), high \(high ?? "unavailable"), low \(low ?? "unavailable")")
-                    .help("\(title)  H: \(high ?? "—")  L: \(low ?? "—")")
-                }
+            // Two-letter days keep the text at full size where whole names don't fit.
+            ViewThatFits(in: .horizontal) {
+                dayRow(days, short: false, shrinks: false)
+                dayRow(days, short: true, shrinks: false)
+                dayRow(days, short: true, shrinks: true)
             }
         }
     }
 
-    @ViewBuilder private func temperature(_ value: Double) -> some View {
+    private func dayRow(_ days: [IslandWeather.Forecast.Daily.Day], short: Bool, shrinks: Bool) -> some View {
+        ColumnRow(sizing: .natural, spacing: 2) {
+            ForEach(days) { day in
+                let title = weekday(day.id)
+                let outlook = day.code.map(Self.condition)
+                let high = day.high.map(Self.degrees)
+                let low = day.low.map(Self.degrees)
+                VStack(spacing: 2) {
+                    Text(short ? String(title.prefix(2)) : title).lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1).fixedSize(horizontal: !shrinks, vertical: false)
+                    Group {
+                        if native, let outlook { WeatherSymbol(name: outlook.icon) }
+                        else { Image(systemName: outlook?.icon ?? "minus") }
+                    }
+                    // Symbols differ in height; a fixed row keeps the days level.
+                    .frame(height: 13)
+                    Text(high ?? "—").lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1).fixedSize(horizontal: !shrinks, vertical: false)
+                }
+                .cardFont(size: 11, weight: .medium)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(title), \(outlook?.name ?? "Conditions unavailable"), high \(high ?? "unavailable"), low \(low ?? "unavailable")")
+                .help("\(title)  H: \(high ?? "—")  L: \(low ?? "—")")
+            }
+        }
+    }
+
+    /// `symbol` scales the condition symbol. Without one, the days below still show it.
+    private func today(_ forecast: IslandWeather.Forecast, symbol: CGFloat?, short: Bool = false, temperatureSize: CGFloat = 28) -> some View {
+        let current = Self.condition(forecast.current.code)
+        let days = forecast.daily.days
+        return HStack(alignment: .center, spacing: short ? 4 : 6) {
+            if let symbol, native, craft == .riso {
+                RisoWeatherArt(code: forecast.current.code, night: forecast.current.isDay == 0)
+                    .frame(width: 58 * symbol, height: 42 * symbol).accessibilityElement().accessibilityLabel(current.name).help(current.name)
+            } else if let symbol, native {
+                WeatherSymbol(name: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars" : current.icon, pixel: symbol < 1 ? 2 : 2.5)
+                    .font(.system(size: 30 * symbol)).accessibilityLabel(current.name).help(current.name)
+            }
+            temperature(forecast.current.temperature, size: temperatureSize)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(Self.degrees(forecast.current.temperature)) Celsius")
+            Spacer(minLength: 0)
+            if native {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Button(action: openCityEditor) {
+                        HStack(spacing: 3) {
+                            Text(weather.place?.name ?? "Change City").lineLimit(1)
+                            Image(systemName: "chevron.down").font(.system(size: 8))
+                        }
+                    }.buttonStyle(.card).cardFont(size: 13, weight: .semibold).help("Change City")
+                    if let today = days.first, let high = today.high, let low = today.low {
+                        range(high: high, low: low, short: short).cardFont(size: 11).quietText()
+                    }
+                    Link(weather.unavailable ? "Last forecast" : "Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
+                        .cardFont(size: 11).quietText()
+                }
+            } else {
+                if let symbol {
+                    Image(systemName: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars.fill" : current.icon).font(.system(size: 19 * symbol, weight: .medium))
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(current.name).cardFont(size: 11, weight: .medium).lineLimit(1)
+                    if let today = days.first, let high = today.high, let low = today.low {
+                        range(high: high, low: low, short: short).cardFont(size: 11)
+                    }
+                }
+                // This text crosses the cloud photo.
+                .shadow(color: .black.opacity(0.55), radius: 2)
+            }
+        }
+    }
+
+    private func range(high: Double, low: Double, short: Bool) -> some View {
+        let top = Self.degrees(high), bottom = Self.degrees(low)
+        return Text(short ? "\(top) / \(bottom)" : "H: \(top)  L: \(bottom)").accessibilityLabel("High \(top), low \(bottom)")
+    }
+
+    @ViewBuilder private func temperature(_ value: Double, size: CGFloat) -> some View {
         if craft == .departures {
             let digits = String(Self.degrees(value).dropLast())
             HStack(alignment: .top, spacing: 1) {
@@ -395,7 +431,7 @@ struct IslandWeatherView: View {
                 Text("°").cardFont(size: 18, weight: .bold).foregroundStyle(CardArtwork.color(ThemeCraft.signal))
             }.fixedSize()
         } else {
-            Text(Self.degrees(value)).cardFont(size: 28, weight: .semibold, design: .rounded)
+            Text(Self.degrees(value)).cardFont(size: size, weight: .semibold, design: .rounded)
         }
     }
 

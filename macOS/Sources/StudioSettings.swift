@@ -245,7 +245,7 @@ struct StudioAppearance: View {
             ColorPicker("Start", selection: color($start), supportsOpacity: false)
             ColorPicker("End", selection: color($end), supportsOpacity: false)
             ColorPicker("Accent", selection: color($accent), supportsOpacity: false)
-            Text("Choose Custom for the Island or an individual card. Dark backgrounds work best.").font(.caption)
+            Text("Choose Custom for the Island or an individual card. Dark backgrounds work best.").font(.system(size: 11))
         }
         Toggle("Use a different theme at night", isOn: $automatic)
         if automatic {
@@ -284,7 +284,7 @@ struct StudioNotchSettings: View {
             if rotate {
                 Stepper("Every \(seconds) seconds", value: $seconds, in: 5...300, step: 5)
                 ForEach(IslandRestStyle.allCases, id: \.self) { style in CycleOption(style: style) }
-                Text("Audio Spectrum and Oscilloscope use system audio capture when displayed.").font(.caption)
+                Text("Audio Spectrum and Oscilloscope use system audio capture when displayed.").font(.system(size: 11))
             }
         }
         Section("Live activity") {
@@ -299,7 +299,7 @@ struct StudioNotchSettings: View {
             if systemPlayback {
                 Toggle("Show front YouTube tab title", isOn: $youtubeTitle)
                 if youtubeTitle {
-                    Text("Uses Safari or Chrome Automation to check the front tab while the browser outputs audio. A background tab may be the one playing.").font(.caption)
+                    Text("Uses Safari or Chrome Automation to check the front tab while the browser outputs audio. A background tab may be the one playing.").font(.system(size: 11))
                 }
             }
             Toggle("Live system audio spectrum during playback", isOn: $visual)
@@ -307,11 +307,11 @@ struct StudioNotchSettings: View {
                 VStack(alignment: .leading, spacing: 5) {
                     if meter.needsAccess {
                         Text("Live audio needs Screen & System Audio Recording access for this copy of Desktop Modules. If it’s already listed, remove the old entry, add this app again and relaunch.")
-                            .font(.caption)
+                            .font(.system(size: 11))
                         Button("Request Recording Access…") { meter.requestAccess() }
                     } else {
                         Text(meter.status.isEmpty ? "Live audio levels are processed on this Mac." : meter.status)
-                            .font(.caption)
+                            .font(.system(size: 11))
                     }
                 }
                 .onAppear { meter.refreshAccess() }
@@ -328,7 +328,7 @@ struct StudioNotchSettings: View {
                     ) { Text($0.split(separator: "/").last!.uppercased()).tag($0) }
                 }
                 TextField("Team abbreviation", text: $team)
-                Text("ESPN • " + live.sportsStatus).font(.caption)
+                Text("ESPN • " + live.sportsStatus).font(.system(size: 11))
             }
         }
     }

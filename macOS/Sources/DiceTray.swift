@@ -70,7 +70,7 @@ struct DiceTrayCard: View {
             tray
             VStack(alignment: .leading, spacing: 5) {
                 VStack(alignment: .leading, spacing: -2) {
-                    Text("Total").font(.system(size: 9, weight: .medium))
+                    Text("Total").font(.system(size: 11, weight: .medium))
                     Text("\(session.total)").font(.system(size: 25, weight: .bold)).foregroundStyle(.white)
                         .monospacedDigit().lineLimit(1)
                 }
@@ -81,7 +81,7 @@ struct DiceTrayCard: View {
                     countButton("plus", "One more die", enabled: session.dice.count < DiceSession.most) { session.add() }
                 }
                 Button { session.roll() } label: {
-                    Text("Roll").font(.system(size: 10, weight: .bold)).frame(maxWidth: .infinity, minHeight: 21)
+                    Text("Roll").font(.system(size: 11, weight: .bold)).frame(maxWidth: .infinity, minHeight: 21)
                         .foregroundStyle(CardArtwork.color(0x4b2a18))
                         .background(cream, in: RoundedRectangle(cornerRadius: 6))
                 }
@@ -90,7 +90,7 @@ struct DiceTrayCard: View {
             .frame(width: 46)
         }
         .foregroundStyle(cream)
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .padding(.horizontal, 9).padding(.bottom, 8)
         .onChange(of: motion && !reducedMotion, initial: true) { session.animated = motion && !reducedMotion }
     }

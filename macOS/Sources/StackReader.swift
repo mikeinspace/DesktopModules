@@ -504,7 +504,7 @@ final class StackReader: ObservableObject {
 /// The current page with its buttons, and any text or note above it.
 private struct StackPageView: View {
     @ObservedObject var reader: StackReader
-    var textSize: CGFloat = 9
+    var textSize: CGFloat = Readability.smallest
 
     private var shape: CGSize { reader.page?.size ?? CGSize(width: 512, height: 342) }
 
@@ -518,7 +518,7 @@ private struct StackPageView: View {
                     let scale = proxy.size.width / page.size.width
                     ForEach(page.spots) { spot in
                         Button { reader.press(spot) } label: { Color.clear.contentShape(Rectangle()) }
-                            .buttonStyle(.plain).accessibilityLabel(spot.name)
+                            .buttonStyle(.card).accessibilityLabel(spot.name)
                             .frame(width: spot.frame.width * scale, height: spot.frame.height * scale)
                             .offset(x: spot.frame.minX * scale, y: spot.frame.minY * scale)
                     }
@@ -559,7 +559,7 @@ private struct StackPageView: View {
                 Image(systemName: "xmark.circle.fill").font(.system(size: textSize + 3)).foregroundStyle(CardArtwork.color(0xf5c56b))
                     .padding(4).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).help("Back to the page").accessibilityLabel("Close")
+            .buttonStyle(.card).help("Back to the page").accessibilityLabel("Close")
         }
     }
 }
@@ -574,14 +574,14 @@ struct StackReaderCard: View {
             StackPageView(reader: reader).frame(maxWidth: .infinity, maxHeight: .infinity)
             controls.frame(width: 46)
         }
-        .foregroundStyle(ink).buttonStyle(.plain)
+        .foregroundStyle(ink).buttonStyle(.card)
         .padding(.horizontal, 9).padding(.bottom, 8)
         .onAppear { reader.wake() }
     }
 
     private var controls: some View {
         VStack(spacing: 4) {
-            Text(reader.count > 0 ? "\(reader.index + 1) of \(reader.count)" : " ").font(.system(size: 9.5, weight: .semibold))
+            Text(reader.count > 0 ? "\(reader.index + 1) of \(reader.count)" : " ").font(.system(size: 11, weight: .semibold))
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).frame(height: 12)
             HStack(spacing: 4) {
                 Button { reader.step(-1) } label: { key { Image(systemName: "chevron.left") } }.accessibilityLabel("Previous card")
@@ -592,7 +592,7 @@ struct StackReaderCard: View {
             key { Text("Open") }.accessibilityHidden(true)
                 .overlay {
                     Menu { stacks } label: { Color.clear.contentShape(Rectangle()) }
-                        .menuStyle(.button).menuIndicator(.hidden)
+                        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                         .accessibilityLabel("Open a stack").help("Open a HyperCard stack")
                 }
             Button { reader.toggleScripts() } label: { key(pressed: reader.overlay == .scripts) { Text("Script") } }
@@ -619,7 +619,7 @@ struct StackReaderCard: View {
     }
 
     private func key<Label: View>(pressed: Bool = false, @ViewBuilder _ label: () -> Label) -> some View {
-        label().font(.system(size: 9.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+        label().font(.system(size: 11, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, maxHeight: 20)
             .background {
                 RoundedRectangle(cornerRadius: 5).fill(CardArtwork.color(pressed ? 0xf5c56b : 0xfbfaf4))

@@ -167,14 +167,14 @@ struct IslandBitcoinCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 4) {
-                Text("BTC/CAD").foregroundStyle(.secondary)
+                Text("BTC/CAD").quietText()
                 Spacer()
                 ForEach(IslandBitcoin.Span.allCases, id: \.self) { range in
                     Button(range.rawValue) { point = nil; bitcoin.select(range) }
-                        .buttonStyle(.plain).frame(width: 24, height: 16)
-                        .foregroundStyle(range == bitcoin.span ? islandAccent : .secondary)
+                        .buttonStyle(.card).frame(width: 24, height: 16)
+                        .quietText(range == bitcoin.span ? islandAccent : nil)
                 }
-            }.cardFont(size: 10, weight: .semibold)
+            }.cardFont(size: 11, weight: .semibold)
             if let quote = bitcoin.quote {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(Self.price(point.flatMap { quote.series.indices.contains($0) ? quote.series[$0] : nil } ?? quote.price))
@@ -184,7 +184,7 @@ struct IslandBitcoinCard: View {
                         .minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
                     if let point, quote.times.indices.contains(point), let date = quote.times[point] {
-                        Text(date, format: .dateTime.month().day().hour().minute()).cardFont(size: 9)
+                        Text(date, format: .dateTime.month().day().hour().minute()).cardFont(size: 11)
                     } else if let change = quote.change {
                         Text(change.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))) + "%")
                             .cardFont(size: 11, weight: .semibold)
@@ -212,17 +212,17 @@ struct IslandBitcoinCard: View {
                 }
             } else {
                 Text(bitcoin.unavailable ? "Price unavailable" : "Loading price…")
-                    .cardFont(.caption, size: 10).foregroundStyle(.secondary)
+                    .cardFont(size: 11).quietText()
             }
             Spacer(minLength: 0)
             HStack(spacing: 3) {
-                Text(stale ? "Last available price" : "Price may be delayed").foregroundStyle(stale ? islandAccent : Color.secondary)
+                Text(stale ? "Last available price" : "Price may be delayed").quietText(stale ? islandAccent : nil)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Link("Yahoo Finance", destination: URL(string: "https://finance.yahoo.com/quote/BTC-CAD/")!)
-                    .buttonStyle(.plain).fixedSize()
+                    .buttonStyle(.card).fixedSize()
             }
-            .cardFont(size: 8).foregroundStyle(.secondary)
+            .cardFont(size: 11).quietText()
         }
         .padding(.horizontal, 12)
         .padding(.top, 2)

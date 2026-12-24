@@ -56,7 +56,7 @@ struct SoundStrip: View {
   var body: some View {
     if !sample && meter.needsAccess {
       if atRest {
-        Image(systemName: "lock.fill").foregroundStyle(.secondary)
+        Image(systemName: "lock.fill").quietText()
           .frame(maxWidth: .infinity)
           .help("Enable recording access in Island settings for live audio.")
       } else {

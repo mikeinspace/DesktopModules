@@ -183,7 +183,7 @@ struct RarePepeCard: View {
                 .overlay(Circle().strokeBorder(Self.gold.opacity(0.28), lineWidth: 0.5))
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .accessibilityLabel(liked ? "Remove from favourites" : "Add to favourites")
         .help("Toggle favourite. Right-click to browse favourites.")
         .contextMenu {
@@ -220,7 +220,7 @@ struct RarePepeCard: View {
                         .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(date.formatted(.dateTime.month(.abbreviated).day()).uppercased())
-                        .font(.system(size: 9, weight: .bold)).tracking(1.1).foregroundStyle(Self.gold)
+                        .font(.system(size: 11, weight: .bold)).tracking(1.1).foregroundStyle(Self.gold)
                     Text(card.name).font(.system(size: 18, weight: .bold, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.56).padding(.top, 4)
                     Text("Series \(card.series)  ·  Card \(card.number)")
@@ -231,19 +231,19 @@ struct RarePepeCard: View {
                     HStack(spacing: small ? 5 : 8) {
                         Link(destination: card.url) {
                             HStack(spacing: small ? 3 : 4) {
-                                Text("View card").font(.system(size: small ? 10 : 11, weight: .semibold, design: .rounded))
+                                Text("View card").font(.system(size: 11, weight: .semibold, design: .rounded))
                                     .lineLimit(1).minimumScaleFactor(0.85)
                                 Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .bold))
                             }.padding(.horizontal, 5).frame(maxWidth: .infinity).frame(height: 24)
                             .foregroundStyle(Color(red: 0.07, green: 0.14, blue: 0.09))
                             .background(Self.gold, in: Capsule())
-                        }.buttonStyle(.plain).help("View " + card.name + " on pepe.wtf")
+                        }.buttonStyle(.card).help("View " + card.name + " on pepe.wtf")
                         favouriteButton(card)
                     }.frame(maxWidth: 132)
                 }.frame(maxWidth: wide ? 175 : .infinity, alignment: .leading).frame(height: 92)
                 if wide, let artist = card.artist {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("ARTIST").font(.system(size: 9, weight: .bold)).tracking(1).foregroundStyle(Self.gold)
+                        Text("ARTIST").font(.system(size: 11, weight: .bold)).tracking(1).foregroundStyle(Self.gold)
                         Text(artist).font(.system(size: 13, weight: .semibold, design: .rounded))
                     }
                 }

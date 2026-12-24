@@ -181,7 +181,7 @@ struct SahurCard: View {
                 if muted { Self.knock?.stop(); stopMusic() }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .font(.system(size: 11, weight: .semibold, design: .rounded))
         .foregroundStyle(.white)
         .onChange(of: presented) { if !presented { stopMusic() } }

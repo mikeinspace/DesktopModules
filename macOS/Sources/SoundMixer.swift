@@ -210,32 +210,44 @@ struct SoundMixerCard: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let narrow: Bool = proxy.size.width < 185
-            HStack(spacing: narrow ? 5 : 7) {
+            let narrow: Bool = proxy.size.width < 203
+            HStack(spacing: narrow ? 4 : 7) {
                 faders
                 VStack(spacing: 4) {
                     needle
                     tuneMenu
                     playButton(narrow: narrow)
                 }
-                .frame(width: narrow ? 42 : 56)
+                .frame(width: narrow ? 40 : 50)
             }
+            .padding(.horizontal, narrow ? 7 : 9)
         }
-        .padding(.horizontal, 9).padding(.bottom, 8)
+        .padding(.bottom, 8)
     }
 
+    /// The names share one size, the largest at which all of them fit.
     private var faders: some View {
-        HStack(spacing: 0) {
+        ViewThatFits(in: .horizontal) {
+            faderRow(textSize: 11, shrinks: false)
+            faderRow(textSize: 10, shrinks: false)
+            faderRow(textSize: 9.5, shrinks: false)
+            faderRow(textSize: 8.5, shrinks: false)
+            faderRow(textSize: 8.5, shrinks: true)
+        }
+        .padding(.vertical, 4).padding(.horizontal, 2)
+        .background(CardArtwork.color(0x1b1d1f), in: RoundedRectangle(cornerRadius: 7))
+        .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.black.opacity(0.5), lineWidth: 1) }
+    }
+
+    private func faderRow(textSize: CGFloat, shrinks: Bool) -> some View {
+        ColumnRow(sizing: .natural) {
             ForEach(Array(mixer.tune.stems.enumerated()), id: \.offset) { channel, stem in
-                MixerFader(name: stem, level: mixer.levels[channel], set: { mixer.set(channel, to: $0) }) { active in
+                MixerFader(name: stem, textSize: textSize, shrinks: shrinks, level: mixer.levels[channel], set: { mixer.set(channel, to: $0) }) { active in
                     interaction(active)
                     if !active { mixer.saveLevels() }
                 }
             }
         }
-        .padding(.vertical, 4)
-        .background(CardArtwork.color(0x1b1d1f), in: RoundedRectangle(cornerRadius: 7))
-        .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.black.opacity(0.5), lineWidth: 1) }
     }
 
     private var needle: some View {
@@ -267,13 +279,13 @@ struct SoundMixerCard: View {
         Button { mixer.toggle() } label: {
             HStack(spacing: 3) {
                 Image(systemName: mixer.playing ? "stop.fill" : "play.fill").font(.system(size: 9))
-                if !narrow { Text(mixer.playing ? "Stop" : "Play").font(.system(size: 10, weight: .bold)) }
+                if !narrow { Text(mixer.playing ? "Stop" : "Play").font(.system(size: 11, weight: .bold)) }
             }
             .frame(maxWidth: .infinity, minHeight: 21)
             .foregroundStyle(CardArtwork.color(0x1b1d1f))
             .background(CardArtwork.color(mixer.playing ? 0xffb454 : 0xe9e6df), in: RoundedRectangle(cornerRadius: 6))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .accessibilityLabel(mixer.playing ? "Stop" : "Play")
         .help("Keeps playing when the card is out of sight. You can also stop it from the menu bar.")
     }
@@ -315,6 +327,8 @@ private struct MixerNeedle: View {
 
 private struct MixerFader: View {
     let name: String
+    let textSize: CGFloat
+    let shrinks: Bool
     let level: Double
     let set: (Double) -> Void
     let active: (Bool) -> Void
@@ -339,10 +353,16 @@ private struct MixerFader: View {
                     active(false)
                 })
             }
-            Text(name).font(.system(size: 9, weight: .medium)).foregroundStyle(CardArtwork.color(0xe9e6df))
-                .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 1)
+            Text(name).font(.system(size: textSize, weight: .medium)).foregroundStyle(CardArtwork.color(0xe9e6df))
+                .lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1)
+                .fixedSize(horizontal: !shrinks, vertical: false)
+                .padding(.horizontal, 1)
         }
         .frame(maxWidth: .infinity)
+        .keyAdjustable { step in
+            set(level + Double(step) * 0.1)
+            active(false)
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name) level")
         .accessibilityValue("\(Int((level * 100).rounded())) percent")

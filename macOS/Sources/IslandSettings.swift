@@ -89,6 +89,11 @@ final class GlobalShortcut {
     }
 }
 
+enum ModuleShortcut {
+    static let preference = "ModuleShortcut"
+    static func isOn(in defaults: UserDefaults = .standard) -> Bool { defaults.object(forKey: preference) as? Bool ?? true }
+}
+
 @MainActor
 final class SettingsNavigation: ObservableObject {
     @Published var section = 0
@@ -101,6 +106,7 @@ struct IslandSettings: View {
     @ObservedObject var clipboard: IslandClipboard
     let shortcut: GlobalShortcut
     let finderShortcut: GlobalShortcut
+    let moduleShortcut: GlobalShortcut
     let changed: () -> Void
     #if canImport(Sparkle)
     let updater: SPUStandardUpdaterController
@@ -123,6 +129,8 @@ struct IslandSettings: View {
     @AppStorage("IslandOpacity") var opacity = 1.0
     @AppStorage("IslandShortcut") var hotkey = false
     @AppStorage("FinderShortcut") var finderHotkey = false
+    @AppStorage(ModuleShortcut.preference) var moduleHotkey = true
+    @AppStorage(Readability.largerKey) var largerText = false
     @AppStorage("RotateNews") var rotate = false
     @AppStorage("SelfieDelay") var delay = false
     @AppStorage("ClipLimit") var limit = 50
@@ -199,7 +207,21 @@ struct IslandSettings: View {
             Toggle("Find a file from any app with ⌃⌥F", isOn: $finderHotkey).onChange(of: finderHotkey) {
                 if !finderShortcut.enable(finderHotkey) { finderHotkey = false; issue = "This shortcut is unavailable." }
             }
+            Toggle("Jump to modules with ⌥⌘M", isOn: $moduleHotkey).onChange(of: moduleHotkey) {
+                if !moduleShortcut.enable(moduleHotkey) { moduleHotkey = false; issue = "This shortcut is unavailable." }
+            }
+            if moduleHotkey {
+                Text("While this is on, ⌥⌘M no longer minimizes every window in other apps.").foregroundStyle(.secondary)
+            }
             if !issue.isEmpty { Text(issue).foregroundStyle(.secondary) }
+            Section("When a module has keyboard focus") {
+                LabeledContent("Next module", value: "⌥⌘M")
+                LabeledContent("Next or previous control", value: "Tab   ⇧Tab")
+                LabeledContent("Turn a dial or move a level", value: "←   →")
+                LabeledContent("Open a file or press a button", value: "Return")
+                LabeledContent("Menu for a file or card", value: "⌃Return")
+                LabeledContent("Go back to the previous app", value: "Esc")
+            }
             Section("When the Island has keyboard focus") {
                 LabeledContent("Home, Tray, Clipboard, Camera", value: "⌘1 – ⌘4")
                 LabeledContent("Previous or next card page", value: "←   →")
@@ -233,6 +255,10 @@ struct IslandSettings: View {
             } else if islandTheme.isMac {
                 Text(islandTheme == .macOSDark ? "Always dark with silver accents." :
                         "Uses slate in light mode and silver in dark mode.").foregroundStyle(.secondary)
+            }
+            Section("Reading") {
+                Toggle("Larger text in modules", isOn: $largerText).onChange(of: largerText) { changed() }
+                Text("Text grows by about a fifth and cards by about a seventh. The Island keeps its size. For stronger outlines and text, turn on Increase Contrast in System Settings → Accessibility → Display.").foregroundStyle(.secondary)
             }
             StudioAppearance(changed:changed)
             Slider(value: $opacity, in: 0.8...1) { Text("Island opacity") }
@@ -288,7 +314,7 @@ struct IslandSettings: View {
         Form {
             Section("Home • visibility and order") {
                 Text("Turn off a card to remove it from Home and the card picker. Keep at least one card on.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
                 ForEach(order) { item in
                     HStack {
                         Toggle(item.rawValue, isOn: Binding(get: { visible.contains(item) }, set: { value in
@@ -332,7 +358,7 @@ struct IslandSettings: View {
             Toggle("Include copied images and screenshots", isOn: $images)
             Stepper("Keep \(limit) recent clips", value: $limit, in: 10...200, step: 10).onChange(of: limit) { clipboard.trim() }
             TextField("Excluded apps", text: $excluded, prompt: Text("Mail, Safari, com.example.app"))
-            Text("Images up to 16 MB each, 64 MB total. Pins count toward the limit.").font(.caption).foregroundStyle(.secondary)
+            Text("Images up to 16 MB each, 64 MB total. Pins count toward the limit.").font(.system(size: 11)).foregroundStyle(.secondary)
             Text("Separate app names or bundle identifiers with commas. Exclusions use the active app at capture time. History and pinned clips stay in memory until cleared or you quit.").foregroundStyle(.secondary)
             Button("Clear All Clips", role: .destructive) { clipboard.clear() }
         }
@@ -342,14 +368,14 @@ struct IslandSettings: View {
         Form {
             Section("Window layout") {
                 Toggle("Snap to panels and screen edges", isOn: Binding(get:{ !disableSnapping },set:{ disableSnapping = !$0 }))
-                Text("Hold Option while moving or resizing to bypass snapping.").font(.caption)
+                Text("Hold Option while moving or resizing to bypass snapping.").font(.system(size: 11))
                 Stepper("Corner radius · \(panelRadius) pt",value:$panelRadius,in:0...32).onChange(of:panelRadius) { changed() }
                 Toggle("Remember positions for each display setup",isOn:$rememberDisplays).onChange(of:rememberDisplays) { changed() }
                 Toggle("Move completed tasks to the bottom",isOn:$sortCompleted)
             }
             Section("Theme gallery") {
                 Toggle("Sync all panels to the Island theme",isOn:$syncAppearance).onChange(of:syncAppearance) { changed() }
-                Text("Sync replaces individual panel themes when you choose a shared palette. Custom paper colours are kept.").font(.caption)
+                Text("Sync replaces individual panel themes when you choose a shared palette. Custom paper colours are kept.").font(.system(size: 11))
                 LazyVGrid(columns:[GridItem(.adaptive(minimum:106))],spacing:12) {
                     ForEach(ModuleTheme.allCases,id:\.rawValue) { palette in
                         Button {
@@ -363,7 +389,7 @@ struct IslandSettings: View {
                                     Image(systemName:theme == palette.rawValue ? "checkmark.circle.fill" : "square.grid.2x2")
                                 }.padding(10).foregroundStyle(Color(nsColor:palette.accent))
                                 .background(LinearGradient(colors:([palette.color]+palette.gradientStops).map{Color(nsColor:$0.appKitColor)},startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:9))
-                                Text(palette.rawValue).font(.caption)
+                                Text(palette.rawValue).font(.system(size: 11))
                             }
                         }.buttonStyle(.plain).disabled(syncAppearance && IslandTheme(rawValue:palette.rawValue) == nil)
                     }

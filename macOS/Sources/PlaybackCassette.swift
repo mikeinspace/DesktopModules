@@ -165,7 +165,7 @@ struct CassetteToggle: View {
                 .frame(width: 24, height: 19)
                 .background(cassetteMode ? PlaybackCassette.amber : .clear, in: Capsule())
                 .contentShape(Rectangle())
-        }.buttonStyle(.plain)
+        }.buttonStyle(.card)
             .help(cassetteMode ? "Use standard playback appearance" : "Use cassette appearance")
             .accessibilityLabel("Cassette appearance")
             .accessibilityValue(cassetteMode ? "On" : "Off")

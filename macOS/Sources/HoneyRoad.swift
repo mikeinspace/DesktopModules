@@ -246,7 +246,7 @@ struct HoneyRoadCard: View {
                 .accessibilityElement().accessibilityLabel("Mile \(trail.mile) of \(Trail.length), day \(trail.day)")
             stores
             Text(session.rolling ? "On the road…" : trail.line)
-                .font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.white)
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity, alignment: .leading).frame(height: 12)
             choices.frame(height: 21)
         }
@@ -256,7 +256,7 @@ struct HoneyRoadCard: View {
     }
 
     private var badge: some View {
-        Text("Day \(min(trail.day, Trail.lastDay)) of \(Trail.lastDay)").font(.system(size: 8, weight: .bold)).monospacedDigit()
+        Text("Day \(min(trail.day, Trail.lastDay)) of \(Trail.lastDay)").font(.system(size: 11, weight: .bold)).monospacedDigit()
             .foregroundStyle(.white).padding(.horizontal, 4).padding(.vertical, 1)
             .background(CardArtwork.color(0x2a1430).opacity(0.7), in: RoundedRectangle(cornerRadius: 4))
             .padding(.leading, 5).padding(.top, 11).accessibilityHidden(true)
@@ -303,8 +303,8 @@ struct HoneyRoadCard: View {
 
     private func store(_ name: String, _ count: Int) -> some View {
         HStack(spacing: 2) {
-            Text(name).font(.system(size: 9, weight: .medium))
-            Text("\(count)").font(.system(size: 9.5, weight: .bold)).monospacedDigit().foregroundStyle(CardArtwork.color(0xffc95c))
+            Text(name).font(.system(size: 11, weight: .medium))
+            Text("\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(CardArtwork.color(0xffc95c))
         }
         .lineLimit(1).minimumScaleFactor(0.65)
         .accessibilityElement(children: .combine)
@@ -329,12 +329,12 @@ struct HoneyRoadCard: View {
 
     private func choice(_ title: String, help: String = "", action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 9.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.65)
+            Text(title).font(.system(size: 11, weight: .bold)).lineLimit(1).minimumScaleFactor(0.65)
                 .padding(.horizontal, 3).frame(maxWidth: .infinity, maxHeight: .infinity)
                 .foregroundStyle(CardArtwork.color(0x43204a))
                 .background(cream, in: RoundedRectangle(cornerRadius: 6))
         }
-        .buttonStyle(.plain).help(help)
+        .buttonStyle(.card).help(help)
     }
 }
 

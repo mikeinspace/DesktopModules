@@ -284,7 +284,7 @@ struct GlimmerBayCard: View {
                 Text("Best \(session.best)").opacity(0.85)
                 GameSoundButton()
             }
-            .font(.system(size: 10, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            .font(.system(size: 11, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             .foregroundStyle(CardArtwork.color(0xd3ecff)).frame(height: 13)
         }
         .padding(.horizontal, 9).padding(.bottom, 7)
@@ -294,7 +294,7 @@ struct GlimmerBayCard: View {
     private var invitation: some View {
         VStack(spacing: 3) {
             if session.mode == .over {
-                Text("The bay went dark").font(.system(size: 9.5, weight: .bold)).foregroundStyle(.white)
+                Text("The bay went dark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(CardArtwork.color(0x0b2145), in: RoundedRectangle(cornerRadius: 5))
             }
@@ -307,7 +307,7 @@ struct GlimmerBayCard: View {
                     .frame(width: 72, height: 22)
                     .background(CardArtwork.color(0xffd36b), in: RoundedRectangle(cornerRadius: 6))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.card)
         }
     }
 }

@@ -161,7 +161,7 @@ struct InternetCard: View {
           .padding(.horizontal, 7).frame(height: 20)
           .background(.primary.opacity(0.11), in: Capsule())
         }
-        .buttonStyle(.plain).fixedSize().disabled(testing || offline)
+        .buttonStyle(.card).fixedSize().disabled(testing || offline)
         .help("Measure an HTTPS request to Apple. Click again to retest.")
       }.cardFont(size: 11, weight: .semibold, design: .rounded).frame(height: 20)
       HStack(spacing: 6) {
@@ -194,12 +194,12 @@ struct InternetCard: View {
         Image(systemName: down ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
         Text(age > 0 ? "\(age)s ago" : label)
       }
-      .cardFont(size: 10, weight: .semibold, design: .rounded)
+      .cardFont(size: 11, weight: .semibold, design: .rounded)
       .foregroundStyle(tint).padding(.horizontal, 6)
       HStack(alignment: .firstTextBaseline, spacing: 3) {
         Text(speed?.amount ?? "—").cardFont(size: 18, weight: .bold, design: .rounded)
-        Text(speed?.unit ?? "B/s").cardFont(size: 10, weight: .medium)
-          .foregroundStyle(.primary.opacity(0.8))
+        Text(speed?.unit ?? "B/s").cardFont(size: 11, weight: .medium)
+          .fadedText(0.8)
       }.lineLimit(1).minimumScaleFactor(0.75).monospacedDigit().padding(.horizontal, 6)
       GeometryReader { proxy in
         TrafficPlot(values: values, tint: tint, selected: index)

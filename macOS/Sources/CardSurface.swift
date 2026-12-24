@@ -157,7 +157,7 @@ struct IslandBatteryReadings: View {
                     .frame(width: prominent ? 39 : 20)
                 VStack(alignment: .leading, spacing: prominent ? 4 : 1) {
                     Text(battery.cardName)
-                        .font(.system(size: prominent ? 14 : 10, weight: .medium))
+                        .font(.system(size: prominent ? 14 : 11, weight: .medium))
                         .lineLimit(prominent ? 2 : 1)
                         .minimumScaleFactor(0.85)
                     HStack(spacing: prominent ? 7 : 4) {
