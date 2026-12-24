@@ -88,14 +88,14 @@ Under **Settings → Island → Live activity**, enable download notices to watc
 
 ### What goes on Home?
 
-Choose from 38 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
+Choose from 39 cards. The footer also opens Tray, Clipboard, Selfie Camera and Focus.
 
 | Group | Available cards |
 | --- | --- |
 | Your day | Calendar, Reminders, Notepad, World Clock, Weather, News |
 | Files and media | Quick Launch, Downloads, Quick Capture, Photo Frame, Playback, Sound Mixer, Pocket Radio, Beat Box, Stack Reader, Selfie Camera |
 | Mac and network | Battery, System Monitor, Internet Monitor |
-| Desk tools | Kitchen Timer, Rubber Stamps, Paint Chips, Moon Dial |
+| Desk tools | Kitchen Timer, Rubber Stamps, Paint Chips, QR Maker, Moon Dial |
 | Numbers | Calculator, Unit Converter, BTC Price, mempool.space, Stock Watchlist |
 | Games and simulations | Boiled Sweets, Blockfall, Pocket Golf, Minefield, Dice Tray, The Honey Road, Glimmer Bay, Game of Life, Tung Tung Tung Sahur, Rare Pepe of the Day |
 
@@ -125,6 +125,7 @@ Choose from 38 cards. The footer also opens Tray, Clipboard, Selfie Camera and F
 - **Moon Dial** — Shows the moon's phase and the approximate date of the next full moon, worked out on your Mac. Slide to look up to 15 days ahead or back. The picture is drawn as seen from the northern hemisphere.
 - **The Honey Road** — Take five beehives 100 miles over the mountains before the first frost. Each day, walk, hurry or let the bees feed, and spend oats, honey and blankets on what you meet. The most hives brought to the valley is saved.
 - **Glimmer Bay** — Glims swoop down to steal the harbor's lamps. Move the pointer to steer and click or hold to fire, or use the arrow keys and Space. Clearing a wave wins back a lost lamp. The game pauses when the pointer leaves.
+- **QR Maker** — Choose **Link**, **Wi-Fi** or **Note**, then click the text box to fill it in. Scan the code from the screen, or click **Copy picture** to paste it elsewhere. Codes are made on your Mac. The link and note are saved as plain text. The Wi-Fi name and password are forgotten when the app quits, but anyone who scans that code can read them.
 - **Stack Reader** — Click **Open** to choose a HyperCard 2 stack, then turn its pages, follow buttons that lead to other cards and read its scripts. **Enlarge** opens a window with search. It opens a sample at first and never changes your files. Other scripts and add-ons don't run, and password-protected stacks, HyperCard 1 stacks, disk images and archives can't be opened. Icons appear only if the file kept them when it was copied.
 - **Photo Frame** — Right-click to add photos, pause or resume the slideshow, center a photo or remove it. Hover for navigation and drag a photo to adjust its crop.
 - **Weather and News** — Choose a city for the Open-Meteo forecast. Switch news feeds or enter a custom HTTPS RSS feed. Click a headline to open the story.

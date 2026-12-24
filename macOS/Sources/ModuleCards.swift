@@ -435,7 +435,7 @@ struct ModuleCardsView: View {
 
     private static let roomy: Set<ModuleCard> = [.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
                                                 .golf, .minefield, .beatBox, .diceTray, .moonDial,
-                                                .honeyRoad, .glimmerBay, .stackReader]
+                                                .honeyRoad, .glimmerBay, .stackReader, .qrMaker]
 
     private func playbackView(atRest: Bool) -> some View {
         IslandPlaybackView(playback: readings.playback, interactionChanged: { _ in }, sourceOpened: {},
@@ -601,6 +601,7 @@ private struct SidebarCardContent: View {
                     focusGame()
                 })
             case .stackReader: StackReaderCard()
+            case .qrMaker: QRMakerCard()
             case .wordClues: IslandWordCluesCard(day: IslandWordPuzzle.day(for: now), activateEditor: activate)
             }
         }

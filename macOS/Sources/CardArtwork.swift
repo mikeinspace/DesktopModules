@@ -37,6 +37,7 @@ enum CardArtwork {
         case .honeyRoad: color(0xffe3b8)
         case .glimmerBay: color(0xd3ecff)
         case .stackReader: color(0x1d2f2b)
+        case .qrMaker: color(0xf0fffb)
         default: nil
         }
     }
@@ -175,6 +176,7 @@ enum CardArtwork {
         case .honeyRoad: color(0x43204a)
         case .glimmerBay: color(0x0b2145)
         case .stackReader: color(0xc3d2ca)
+        case .qrMaker: color(0x0f6e63)
         default: fallback
         }
     }

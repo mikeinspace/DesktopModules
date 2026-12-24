@@ -1475,7 +1475,8 @@ private final class DropArea: NSView {
         precondition(press(124) && blocks.board.x == x + 1 && !press(124, .command))
         cardSession.calculator.press("7")
         for card in [ModuleCard.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
-                     .golf, .minefield, .beatBox, .diceTray, .moonDial, .honeyRoad, .glimmerBay, .stackReader] {
+                     .golf, .minefield, .beatBox, .diceTray, .moonDial, .honeyRoad, .glimmerBay, .stackReader,
+                     .qrMaker] {
             updateCardSidebar { $0.insert(card) }
         }
         updateCardContents(open: true, visible: true)
