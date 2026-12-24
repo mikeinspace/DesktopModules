@@ -230,7 +230,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     private func leaveKeyboardNavigation(_ controller: ModulePanelController?) {
         controller?.endKeyboardNavigation()
-        if let app = appBeforeModules, app != .current, !app.isTerminated { app.activate() }
+        // These panels take the keyboard without activating this app, so the other app is usually still in front.
+        if let app = appBeforeModules, app != .current, !app.isTerminated,
+           app != NSWorkspace.shared.frontmostApplication { app.activate() }
         appBeforeModules = nil
     }
 

@@ -34,6 +34,26 @@ extension NSEvent {
     var heldModifiers: NSEvent.ModifierFlags { modifierFlags.intersection([.control, .shift, .command, .option]) }
 }
 
+/// Hands the keyboard back to another app. Hiding the key panel makes AppKit offer the keyboard to the
+/// app's other panels, so for a moment none of them takes it.
+@MainActor
+enum KeyboardReturn {
+    private(set) static var isUnderway = false
+    private static var turn = 0
+
+    static func begin() {
+        isUnderway = true
+        turn += 1
+        let current = turn
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if turn == current { isUnderway = false } }
+    }
+
+    static func cancel() {
+        turn += 1
+        isUnderway = false
+    }
+}
+
 extension NSView {
     /// Clicking a control leaves the keyboard where it was, as it always has in these panels.
     var takesKeyboardFocus: Bool {

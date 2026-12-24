@@ -19,7 +19,7 @@ final class DesktopPanel: NSPanel, QLPreviewPanelDataSource, QLPreviewPanelDeleg
         didSet { if oldValue != keyboardNavigating { onKeyboardNavigation?(keyboardNavigating) } }
     }
 
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { !KeyboardReturn.isUnderway }
     override var canBecomeMain: Bool { false }
 
     override func sendEvent(_ event: NSEvent) {

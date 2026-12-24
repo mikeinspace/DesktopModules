@@ -1713,6 +1713,19 @@ private final class DropArea: NSView {
         precondition(usesListView != list)
         press(KeyCode.returnKey, viewPicker)
         precondition(usesListView == list)
+        // Arriving by shortcut selects a file even when the file list already has the focus.
+        let shown = displayedURLs
+        showItems([Bundle.main.bundleURL])
+        focusFiles()
+        table.deselectAll(nil)
+        grid.deselectAll(nil)
+        focusFirstStop()
+        precondition(isCollapsed || (usesListView ? table.selectedRow == 0 : grid.selectionIndexPaths == [IndexPath(item: 0, section: 0)]))
+        showItems(shown)
+        KeyboardReturn.begin()
+        precondition(!panel.canBecomeKey)
+        KeyboardReturn.cancel()
+        precondition(panel.canBecomeKey)
         panel.keyboardNavigating = false
         precondition(!cardSession.keyboard.active)
     }
@@ -2288,11 +2301,18 @@ private final class DropArea: NSView {
 
     /// Brings the module in front of other windows and gives it the keyboard, until it is left or loses the focus.
     func beginKeyboardNavigation() {
+        KeyboardReturn.cancel()
         if !isFullScreen { panel.level = .floating }
         panel.orderFrontRegardless()
         refreshCardVisibility()
         panel.makeKey()
         panel.keyboardNavigating = true
+        focusFirstStop()
+    }
+
+    private func focusFirstStop() {
+        // The files are often focused already, and they select the first one only on gaining the focus.
+        panel.makeFirstResponder(nil)
         if module.acceptsFileContent, !isCollapsed, !displayedURLs.isEmpty {
             focusFiles()
         } else {
@@ -2307,6 +2327,7 @@ private final class DropArea: NSView {
         panel.makeFirstResponder(nil)
         settleOnDesktop()
         guard panel.isKeyWindow, !isFullScreen else { return }
+        KeyboardReturn.begin()
         panel.orderOut(nil)
         panel.orderFrontRegardless()
     }

@@ -1788,7 +1788,7 @@ private final class IslandModulePanel: NSPanel {
     var onKey: ((NSEvent) -> Bool)?
     var onEscape: (() -> Void)?
     var onScroll: ((NSEvent) -> Bool)?
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { !KeyboardReturn.isUnderway }
 
     override func sendEvent(_ event: NSEvent) {
         // Take keyboard focus on the click itself, before the hosting view handles it.
