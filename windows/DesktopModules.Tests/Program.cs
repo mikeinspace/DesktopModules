@@ -118,13 +118,13 @@ try
     catch (ArgumentException) { }
     try { Module.FolderForDrop([Path.Combine(outside, "missing.txt")]); throw new InvalidOperationException("Missing item accepted"); }
     catch (FileNotFoundException) { }
-    string fresh = Directory.CreateDirectory(Path.Combine(fixture, "Fresh settings")).FullName;
-    Check(FirstRunChoice.IsNeeded(fresh));
+    string newSettings = Directory.CreateDirectory(Path.Combine(fixture, "Fresh settings")).FullName;
+    Check(FirstRunChoice.IsNeeded(newSettings));
     foreach (string saved in new[] { "layout.json", "island.json", "themes.json", "updates.json" })
     {
-        string existing = Path.Combine(fresh, saved);
+        string existing = Path.Combine(newSettings, saved);
         File.WriteAllText(existing, "{}");
-        Check(!FirstRunChoice.IsNeeded(fresh));
+        Check(!FirstRunChoice.IsNeeded(newSettings));
         File.Delete(existing);
     }
     Module firstPanel = new FirstRunChoice(folder).Modules().Single();

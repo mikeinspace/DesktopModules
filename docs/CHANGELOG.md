@@ -20,6 +20,12 @@ These notes describe each version at the time it shipped. Settings and available
 - **macOS and Windows:** new users see one setup page instead of a text box and two empty modules. It picks the folder to show, the Island, two starter cards and a theme, with a small picture of the result. Nothing is created until **Set Up My Desktop**, and linking the folder moves no files. **Skip Setup** starts with the two empty modules as before.
 - Setup appears only when the app has no saved layout. Existing layouts and settings don't change.
 
+## Next macOS release
+
+- **Find a File** is now a bar with a results list in place of a pop-up menu. Each match shows its module and folder, and names that start with your search come first. Press Return to show a file in its module, ⌘Return to open it or Esc to close.
+- Turn on **Settings → General → Find a file from any app with ⌃⌥F** to open the bar anywhere. The shortcut starts off.
+- A module that shows a found file stays in front of other apps until you click elsewhere.
+
 ## macOS 0.20.38
 
 - Eight new cards for the Island and desktop modules. Existing layouts keep their cards, and earlier versions skip the new ones.

@@ -1057,6 +1057,10 @@ private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: D
     precondition(results[0].url.lastPathComponent == "captions.txt")
     precondition(ModuleSearch.find(in: [source], matching: "").allSatisfy { $0.folderTrail.isEmpty })
     precondition(ModuleSearch.find(in: [source], matching: "captions", cancelled: { true }).isEmpty)
+    let shortcuts = ["A plan.txt", "Plan b.txt", "plan.txt"].map { desktop.appendingPathComponent($0) }
+    let ranked = ModuleSearch.find(in: [.init(moduleID: module.id, module: "Work", folder: nil, shortcuts: shortcuts)], matching: "plan")
+    precondition(ranked.count == 3 && ranked.last?.url.lastPathComponent == "A plan.txt" && ranked[0].place == "Work")
+    precondition(results[0].place == module.name + " › Photos")
     var ordering = linkedModule
     ordering.setItemOrder(["Notes.txt"], in: "")
     ordering.setItemOrder(["captions.txt"], in: "Photos")

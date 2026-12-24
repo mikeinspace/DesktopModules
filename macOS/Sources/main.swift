@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import SwiftUI
 #if canImport(Sparkle)
@@ -19,7 +20,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private let storage = ModuleStorage()
     private var modules: [DesktopModule] = []
     private var panels: [UUID: ModulePanelController] = [:]
-    private let shortcut = IslandShortcut()
+    private let shortcut = GlobalShortcut(id: 1, key: kVK_ANSI_I, modifiers: cmdKey | optionKey)
+    private let finderShortcut = GlobalShortcut(id: 2, key: kVK_ANSI_F, modifiers: controlKey | optionKey)
+    private lazy var finder = FileFinder(show: { [weak self] in self?.showInModule($0) }, open: { [weak self] in self?.openFound($0) })
     private var settingsWindow: NSWindow?
     private let settingsNavigation = SettingsNavigation()
 
@@ -71,9 +74,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                 }
             }
             #if canImport(Sparkle)
-            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, changed: apply, updater: updater)
+            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, finderShortcut: finderShortcut, changed: apply, updater: updater)
             #else
-            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, changed: apply)
+            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, finderShortcut: finderShortcut, changed: apply)
             #endif
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "Desktop Modules Settings"
@@ -141,6 +144,14 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         }
         if !shortcut.enable(UserDefaults.standard.bool(forKey: "IslandShortcut")) {
             UserDefaults.standard.set(false, forKey: "IslandShortcut")
+        }
+        finderShortcut.toggle = { [weak self] in
+            // An open alert or file dialog keeps the keyboard.
+            guard let self, NSApp.modalWindow == nil else { return }
+            if finder.isShown { finder.close() } else { findFile() }
+        }
+        if !finderShortcut.enable(UserDefaults.standard.bool(forKey: "FinderShortcut")) {
+            UserDefaults.standard.set(false, forKey: "FinderShortcut")
         }
         do { themes = try JSONDecoder().decode([SavedModuleTheme].self, from: Data(contentsOf: themeFile)) }
         catch let error as CocoaError where error.code == .fileReadNoSuchFile {}
@@ -1009,9 +1020,19 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     @objc private func findFile() {
         let sources = modules.filter(\.acceptsFileContent).map {
             ModuleSearch.Source(moduleID: $0.id, module: $0.name, folder: $0.linkedFolder?.url,
-                                shortcuts: $0.linkedFolder == nil ? $0.files.map(\.url) : [])
+                                shortcuts: $0.linkedFolder == nil ? $0.files.map(\.url) : [],
+                                tint: $0.background?.selectionAccent ?? .secondaryLabelColor)
         }
-        guard let result = ModuleSearch(sources: sources).pick() else { return }
+        finder.present(sources)
+    }
+
+    private func openFound(_ result: ModuleSearch.Result) {
+        if !NSWorkspace.shared.open(result.url) {
+            showError("Couldn’t open “\(result.url.lastPathComponent)”", result.url.path)
+        }
+    }
+
+    private func showInModule(_ result: ModuleSearch.Result) {
         revealModules()
         selectStackTab(result.moduleID)
         panels[result.moduleID]?.showSearchResult(result)
@@ -1138,8 +1159,10 @@ try MainActor.assumeIsolated {
         files.checkScratchpadSnap()
         files.checkFullScreen()
         try files.checkLinkedFolderReading()
+        files.checkSearchReveal()
         files.panel.close()
-        print("Passed standalone card panel layout, visibility, sidebar width, full-screen and linked folder checks.")
+        try FileFinder.check()
+        print("Passed standalone card panel layout, visibility, sidebar width, full-screen, linked folder and file finder checks.")
     } else {
         let application = NSApplication.shared
         let delegate = DesktopModulesApp()

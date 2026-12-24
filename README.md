@@ -49,7 +49,7 @@ Choose **New Card Module** from the menu bar and select a card, or choose **Empt
 | Change the palette | Choose **••• → Appearance… → Theme**. Choose Walnut, Verde Alpi or Leather for a textured header with fixed-scale grain (macOS 0.20.30 or later), or try Abalone and Petri Dish. macOS 0.20.33 adds Riso, Departures, Aqua, Classic, Workbench and Pocket. The Scratchpad follows the theme unless you choose a custom paper colour. |
 | Follow the Mac’s appearance | Open **••• → Appearance… → Theme** and select **macOS** for frosted panels with slate accents in light mode and silver in dark mode. Choose **Settings → Modules → Theme gallery** to set the default for new panels. |
 | Keep notes handy | Open the scratchpad in the header. Add checklist items, drop in file links or use the colour wheel to change the paper. |
-| Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. |
+| Find a file | Open **Find a File** from the menu bar or system tray. Choose **Show in Module** to reveal a search result. In the next macOS release, turn on **Find a file from any app with ⌃⌥F** in **Settings → General** to open it anywhere. Type a name, move with **↑** and **↓**, then press **Return** to show the file in its module or **⌘Return** to open it. |
 
 **Moving originals.** Once a folder is linked, dropping files into it moves the originals. Check the drop message before releasing. Shortcut panels ask before moving originals into folders. Use Undo to reverse a move. Layout exports preserve references and notes, so back up the linked files separately.
 
