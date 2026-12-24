@@ -104,7 +104,7 @@ Paths below are relative to `macOS/Sources/`.
 
 ## 2. Design and interaction rules
 
-**Goal:** compact, polished native utility panels, not a generic dashboard. Respect the owner's reference mockup and the existing interaction model; use actual app renders with sample data to assess proportions. See the public screenshots in `docs/screenshots/` (especially `macos-notch.png`, `macos-island.png`, `macos-card-module.jpg`, `macos-card-sidebar.jpg`) and recent changelog. Do not add decorative labels, padding, bevels, or chrome without a reason.
+**Goal:** compact, polished native utility panels, not a generic dashboard. Respect the owner's reference mockup and the existing interaction model; use actual app renders with sample data to assess proportions. See the public screenshots in `docs/screenshots/` (especially `macos-notch.png`, `macos-island.png`, `macos-card-module.png`, `macos-card-sidebar.png`) and recent changelog. Do not add decorative labels, padding, bevels, or chrome without a reason.
 
 ### Island / Notch
 
