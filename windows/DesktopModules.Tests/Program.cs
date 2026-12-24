@@ -139,7 +139,18 @@ try
     Check(imported.PositionLocked && imported.Folder == Path.Combine(newDesktop, "Projects"));
     Check(imported.Notes[0].Runs[1].Path == Path.Combine(newDesktop, "One.txt"));
     Check(imported.IconPositions.ContainsKey(Path.Combine(newDesktop, "One.txt")));
+    // Backups from 0.12.1 and earlier hold modules only.
+    Check(decoded.RestoreIsland(fixture, newDesktop) is null && decoded.RestoreThemes() is null);
     var preset = SavedModuleTheme.Capture("My theme", imported);
+    var fullBackup = new LayoutBackup(1, "Windows", fixture, desktop, [layout],
+        new IslandSettings { Theme = "Pine", City = "Toronto", Note = "Call the framer", Enabled = true, Tray = [Path.Combine(desktop, "One.txt")] },
+        [preset]);
+    LayoutStore.Write(file, fullBackup);
+    var full = System.Text.Json.JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(file))!;
+    var island = full.RestoreIsland(fixture, newDesktop)!;
+    Check(island.Theme == "Pine" && island.City == "Toronto" && island.Note == "Call the framer" && island.Enabled);
+    Check(island.Tray.SequenceEqual([Path.Combine(newDesktop, "One.txt")]) && full.Island!.Tray[0] == Path.Combine(desktop, "One.txt"));
+    Check(full.RestoreThemes()!.Single().Name == "My theme" && full.Restore(fixture, newDesktop).Count == 1);
     var appearanceOnly = new Module { NoteWidth = 240, PositionLocked = true };
     preset.ApplyTo(appearanceOnly);
     Check(appearanceOnly.NoteColor == imported.NoteColor && appearanceOnly.BackgroundImage!.SequenceEqual(layout.BackgroundImage));

@@ -113,6 +113,17 @@ internal sealed class App : Application
             Shutdown(1);
             return;
         }
+        // The backup includes the themes and the Island, so read them first.
+        TryAction(() =>
+        {
+            if (File.Exists(ThemeFile))
+                _themes = JsonSerializer.Deserialize<List<SavedModuleTheme>>(File.ReadAllText(ThemeFile)) ?? [];
+        }, "Couldn’t load saved themes");
+        TryAction(() =>
+        {
+            if (File.Exists(IslandFile))
+                _islandSettings = (JsonSerializer.Deserialize<IslandSettings>(File.ReadAllText(IslandFile)) ?? new()).Normalize();
+        }, "Couldn’t restore the Island");
         if (File.Exists(Path.Combine(Settings,"layout.json")))
             TryAction(() =>
             {
@@ -120,11 +131,6 @@ internal sealed class App : Application
                 if (!File.Exists(slot) || File.GetLastWriteTime(slot).Date != DateTime.Today) LayoutStore.Write(slot,Snapshot());
             },"Couldn’t create the daily backup");
         _save.Tick += (_, _) => SaveNow();
-        TryAction(() =>
-        {
-            if (File.Exists(ThemeFile))
-                _themes = JsonSerializer.Deserialize<List<SavedModuleTheme>>(File.ReadAllText(ThemeFile)) ?? [];
-        }, "Couldn’t load saved themes");
         _refresh.Tick += (_, _) => RefreshDesktop();
         CreateTray();
         ModuleStacks.Normalize(_modules);
@@ -137,14 +143,6 @@ internal sealed class App : Application
         SyncStackWindows();
         TryAction(() =>
         {
-            if (File.Exists(IslandFile))
-            {
-                _islandSettings = JsonSerializer.Deserialize<IslandSettings>(File.ReadAllText(IslandFile)) ?? new();
-                _islandSettings.Note ??= "";
-                _islandSettings.Tray = (_islandSettings.Tray ?? [])
-                    .Where(path => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path))
-                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            }
             if (_islandSettings.SearchShortcut) SetSearchShortcut(true);
             if (_islandSettings.Enabled) ShowIsland();
         }, "Couldn’t restore the Island");
@@ -615,7 +613,7 @@ internal sealed class App : Application
         }
     }
 
-    private LayoutBackup Snapshot() => new(1, "Windows", Home, Desktop, _modules);
+    private LayoutBackup Snapshot() => new(1, "Windows", Home, Desktop, _modules, _islandSettings, _themes);
 
     private void ExportLayout()
     {
@@ -636,7 +634,12 @@ internal sealed class App : Application
             ?? throw new InvalidDataException("The backup is empty.");
         List<Module> restored = backup.Restore(Home, Desktop);
         ModuleStacks.Normalize(restored);
-        if (MessageBox.Show("Replace the current layout? Desktop Modules will save a recovery copy first.", "Import Layout",
+        IslandSettings? island = backup.RestoreIsland(Home, Desktop);
+        List<SavedModuleTheme>? themes = backup.RestoreThemes();
+        string question = island is null && themes is null
+            ? "Replace the current layout? Desktop Modules will save a recovery copy first."
+            : "Replace the current layout? This also replaces your Island settings, note and tray, and your saved themes. Desktop Modules will save a recovery copy first.";
+        if (MessageBox.Show(question, "Import Layout",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes || _busy) return;
         LayoutStore.Write(Path.Combine(Settings, $"Layout before import {Guid.NewGuid()}.json"), Snapshot());
         _store.Save(restored);
@@ -646,6 +649,20 @@ internal sealed class App : Application
         _modules = restored;
         foreach (Module module in _modules) AddWindow(module);
         SyncStackWindows();
+        if (themes is not null)
+        {
+            LayoutStore.Write(ThemeFile, themes);
+            _themes = themes;
+        }
+        if (island is not null)
+        {
+            // Closing the Island saves its note, so it goes before the imported settings arrive.
+            _island?.Close();
+            _islandSettings = island;
+            SaveIsland();
+            SetSearchShortcut(island.SearchShortcut);
+            if (island.Enabled) ShowIsland();
+        }
     }
 
     internal async Task UndoMoves(Guid? batch = null)

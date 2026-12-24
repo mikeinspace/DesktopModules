@@ -184,6 +184,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         applyDesign()
         NotificationCenter.default.addObserver(self,selector:#selector(screensChanged),name:NSApplication.didChangeScreenParametersNotification,object:nil)
         NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(frontAppChanged(_:)),name:NSWorkspace.didActivateApplicationNotification,object:nil)
+        saveDailyBackup()
+        NotificationCenter.default.addObserver(self,selector:#selector(dayChanged),name:.NSCalendarDayChanged,object:nil)
         if firstRun { welcome() }
         folderRefreshTimer = Timer.scheduledTimer(timeInterval: 2, target: self,
                                                   selector: #selector(refreshLinkedFolders), userInfo: nil, repeats: true)
@@ -513,6 +515,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     private var pendingSave: DispatchWorkItem?
     private var lastCheckpoint = -1
+    private var reopening = false
     private var displayKey = ""
     private var themeSync = ThemeSync()
     private var remembered: Bool { UserDefaults.standard.bool(forKey:"RememberDisplays") }
@@ -661,14 +664,26 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         save()
     }
 
+    // Settings change without a layout save, so the backup can't wait for one.
+    @objc nonisolated private func dayChanged() {
+        Task { @MainActor [weak self] in self?.saveDailyBackup() }
+    }
+
+    private func saveDailyBackup() {
+        let today = Int(Date().timeIntervalSince1970 / 86400)
+        guard today != lastCheckpoint else { return }
+        do {
+            try storage.checkpoint(settings: BackupSettings().capture(), themes: themes)
+            lastCheckpoint = today
+        } catch { NSLog("Could not save daily layout backup: %@",error.localizedDescription) }
+    }
+
     private func save() {
         pendingSave?.cancel()
         pendingSave = nil
-        let today = Int(Date().timeIntervalSince1970 / 86400)
-        if today != lastCheckpoint {
-            do { try storage.checkpoint(); lastCheckpoint = today }
-            catch { NSLog("Could not save daily layout backup: %@",error.localizedDescription) }
-        }
+        // An imported layout is waiting on disk for the app to reopen.
+        guard !reopening else { return }
+        saveDailyBackup()
         if remembered, !displayKey.isEmpty, displayKey == displaySignature,
            let data = try? JSONEncoder().encode(modules.filter { $0.kind == nil }.map(WorkspacePlacement.init)) {
             UserDefaults.standard.set(data,forKey:displayKey)
@@ -874,11 +889,14 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             return
         }
         let updated = themes + [SavedModuleTheme(name: name, background: background, noteColor: noteColor)]
-        do {
-            try FileManager.default.createDirectory(at: themeFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(updated).write(to: themeFile, options: .atomic)
-            themes = updated
-        } catch { showError("Couldn’t save theme", error.localizedDescription) }
+        do { try storeThemes(updated) }
+        catch { showError("Couldn’t save theme", error.localizedDescription) }
+    }
+
+    private func storeThemes(_ updated: [SavedModuleTheme]) throws {
+        try FileManager.default.createDirectory(at: themeFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(updated).write(to: themeFile, options: .atomic)
+        themes = updated
     }
 
     private struct ThemeChoice {
@@ -926,7 +944,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private func writeBackup(to url: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(LayoutBackup(modules: modules)).write(to: url, options: .atomic)
+        let backup = try LayoutBackup(modules: modules, settings: BackupSettings().capture(), themes: themes)
+        try encoder.encode(backup).write(to: url, options: .atomic)
     }
 
     @objc private func importLayout() {
@@ -943,16 +962,25 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         do {
             let backup = try JSONDecoder().decode(LayoutBackup.self, from: Data(contentsOf: url))
             var restored = try backup.restored()
+            let settings: [String: Any]? = try backup.restoredSettings()
             ModuleStacks.normalize(&restored)
             let alert = NSAlert()
             alert.messageText = "Replace the current layout?"
-            alert.informativeText = "Desktop Modules will save a recovery copy of the current modules and scratchpads before importing."
+            alert.informativeText = settings == nil
+                ? "Desktop Modules will save a recovery copy of the current modules and scratchpads before importing."
+                : "This also replaces your workspaces, Island and card settings, radio stations, rubber stamps, Island notes and saved themes. Desktop Modules will save a recovery copy of everything first, then reopen."
             alert.addButton(withTitle: "Cancel")
             alert.addButton(withTitle: "Import Layout")
             guard alert.runModal() == .alertSecondButtonReturn, !FileMoveHistory.shared.isMoving else { return }
             try FileManager.default.createDirectory(at: storage.file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try writeBackup(to: storage.file.deletingLastPathComponent().appendingPathComponent("Layout before import \(UUID().uuidString).json"))
+            if let saved = backup.themes { try storeThemes(saved) }
             try storage.save(restored)
+            if let settings {
+                BackupSettings().restore(settings)
+                reopen()
+                return
+            }
             let oldPanels = Array(panels.values)
             panels.removeAll()
             for panel in oldPanels {
@@ -968,6 +996,19 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             for module in modules { installPanel(module) }
             syncStackWindows()
         } catch { showError("Couldn’t import this layout", error.localizedDescription) }
+    }
+
+    /// Starts again, because cards read their settings once and would save the old ones over an import.
+    private func reopen() {
+        reopening = true
+        let opener = Process()
+        opener.executableURL = URL(fileURLWithPath: "/bin/sh")
+        // Waits for this copy to quit, so two never share the layout or the Island's shortcut.
+        opener.arguments = ["-c", "while kill -0 \"$0\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$1\"",
+                            String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
+        do { try opener.run() }
+        catch { showError("Your layout was imported", "Open Desktop Modules again to finish.") }
+        NSApp.terminate(nil)
     }
 
     private func showError(_ message: String, _ details: String) {

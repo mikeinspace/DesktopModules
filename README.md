@@ -62,7 +62,7 @@ Choose **New Card Module** from the menu bar and select a card, or choose **Empt
 - **Find recent files.** Choose **Quick Filter → Opened This Week** or **Sort By → Last Opened**. These use filesystem access dates in the current folder or collection. File previews and other apps can change those dates.
 - **Use a background image.** Choose **Appearance… → Background style → Image** and click one of the eight images, or **Choose Image…** for your own (in the next macOS release).
 - **Preview a palette.** Choose **Appearance… → Theme → Browse Gallery…** and hover over a swatch. Click to apply it. In **Settings → Modules**, turn on sync to apply shared Island palettes to all panels. This replaces individual panel themes whenever the Island theme changes.
-- **Recover a layout.** Choose **Restore Daily Backup…** to select a local snapshot. The app keeps up to seven rotating snapshots. Back up the original files separately.
+- **Recover a layout.** Choose **Restore Daily Backup…** to select a local snapshot. The app keeps up to seven rotating snapshots. From the next macOS release, snapshots and **Export Layout…** also hold workspaces, Island and card settings, radio stations, rubber stamps, Island notes and saved themes. Restoring one of these replaces all of that and reopens the app, after saving a recovery copy. Older files still import. Back up the original files separately.
 
 ### Scratchpad on Mac
 
@@ -159,7 +159,7 @@ Tools sends a city to Open-Meteo only when you click **Check weather**. Reminder
 
 Clipboard history starts off. **Start history** retains up to 20 text entries in memory and can capture sensitive information. Choose **Stop and clear** or close the Island to erase the list.
 
-Resize a panel from any corner. Turn on **Global Search Shortcut** in the notification-area menu to search your modules from any app with **Ctrl+Alt+F**. **Restore Daily Backup…** opens the saved layout snapshots.
+Resize a panel from any corner. Turn on **Global Search Shortcut** in the notification-area menu to search your modules from any app with **Ctrl+Alt+F**. **Restore Daily Backup…** opens the saved layout snapshots. From the next Windows release, they also hold Island settings, its note and tray, and saved themes.
 
 Use **Island At Rest** to show the clock, calendar or battery level. On a desktop without a battery, the battery display shows power status. A running timer or a file drop temporarily takes over the compact display.
 

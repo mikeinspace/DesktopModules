@@ -178,8 +178,67 @@ public sealed record SavedModuleTheme(string Name, string Color, string? Theme, 
     }
 }
 
-public sealed record LayoutBackup(int Version, string Platform, string Home, string Desktop, List<Module> Modules)
+/// <summary>The dashboard's saved choices, note and tray.</summary>
+public sealed class IslandSettings
 {
+    public static readonly string[] Themes = ["Default", .. ModuleTheme.All.Select(theme => theme.Name)];
+    public string AtRest { get; set; } = "Clock";
+    public string Theme { get; set; } = "Default";
+    public string City { get; set; } = "";
+    public DateTimeOffset? Reminder { get; set; }
+    public string ReminderText { get; set; } = "";
+    public bool SearchShortcut { get; set; }
+    public bool Enabled { get; set; }
+    public string Note { get; set; } = "";
+    public string[] Tray { get; set; } = [];
+
+    /// <summary>Fills in what a damaged or older file leaves out.</summary>
+    public IslandSettings Normalize()
+    {
+        AtRest ??= "Clock";
+        Theme ??= "Default";
+        City ??= "";
+        ReminderText ??= "";
+        Note ??= "";
+        Tray = (Tray ?? []).Where(path => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return this;
+    }
+}
+
+// Island and Themes are null in backups from 0.12.1 and earlier, which hold modules only.
+public sealed record LayoutBackup(int Version, string Platform, string Home, string Desktop, List<Module> Modules,
+    IslandSettings? Island = null, List<SavedModuleTheme>? Themes = null)
+{
+    public IslandSettings? RestoreIsland(string home, string desktop)
+    {
+        if (Island is null) return null;
+        var restored = JsonSerializer.Deserialize<IslandSettings>(JsonSerializer.Serialize(Island))!.Normalize();
+        restored.Tray = restored.Tray.Select(path => Rebase(path, home, desktop)).ToArray();
+        return restored;
+    }
+
+    public List<SavedModuleTheme>? RestoreThemes()
+    {
+        if (Themes is null) return null;
+        if (Themes.Exists(theme => theme is null || string.IsNullOrWhiteSpace(theme.Name) || string.IsNullOrWhiteSpace(theme.Color)))
+            throw new InvalidDataException("The backup contains an invalid saved theme.");
+        return [.. Themes];
+    }
+
+    private string Rebase(string path, string home, string desktop)
+    {
+        if (!Path.IsPathFullyQualified(path)) throw new InvalidDataException("The backup contains an invalid file path.");
+        foreach (var (source, target) in new[] { (Desktop, desktop), (Home, home) })
+        {
+            string relative = Path.GetRelativePath(source, path);
+            if (!Path.IsPathRooted(relative) && relative != ".." &&
+                !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                return Path.GetFullPath(Path.Combine(target, relative));
+        }
+        return Path.GetFullPath(path);
+    }
+
     public List<Module> Restore(string home, string desktop)
     {
         if (Version != 1 || Platform != "Windows" || !Path.IsPathFullyQualified(Home) ||
@@ -194,18 +253,7 @@ public sealed record LayoutBackup(int Version, string Platform, string Home, str
             Modules.Select(module => module.Id).Distinct().Count() != Modules.Count)
             throw new InvalidDataException("Choose a valid Desktop Modules backup exported on Windows.");
 
-        string Rebase(string path)
-        {
-            if (!Path.IsPathFullyQualified(path)) throw new InvalidDataException("The backup contains an invalid file path.");
-            foreach (var (source, target) in new[] { (Desktop, desktop), (Home, home) })
-            {
-                string relative = Path.GetRelativePath(source, path);
-                if (!Path.IsPathRooted(relative) && relative != ".." &&
-                    !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                    return Path.GetFullPath(Path.Combine(target, relative));
-            }
-            return Path.GetFullPath(path);
-        }
+        string Rebase(string path) => this.Rebase(path, home, desktop);
         var restored = Modules.Select(module => module.Copy()).ToList();
         foreach (Module module in restored)
         {

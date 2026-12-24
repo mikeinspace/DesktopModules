@@ -38,6 +38,7 @@ Paths below are relative to `macOS/Sources/`.
 - **Updates:** `PreviewUpdates.swift` parses public GitHub preview tags and eligible assets and handles safe manual-download offers. `main.swift` conditionally uses Sparkle for signed builds.
 - **Other source files:**
   - `Model.swift`: file links, desktop modules, layout backups and `ModuleStorage`, which loads and saves layouts.
+  - `BackupSettings.swift`: the preferences that go in exports and daily backups. It takes every saved key except those `belongs` rules out, so exclude any new cache there. An import that holds settings reopens the app, because shared card objects read theirs once.
   - `BackgroundSamples.swift`: the bundled background images, their matching colors and the picker grid. Layouts store a sample's name, so don't rename one.
   - `CardSurface.swift`: how a theme or a card's own surface reaches a card, shared by the Island and desktop modules, plus the colored battery readings.
   - `ModuleCards.swift`: the desktop card sidebar model, shared readings, card views and native card dragging.

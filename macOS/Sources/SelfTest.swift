@@ -32,6 +32,7 @@ func runSelfTest() throws {
     precondition(PreviewVersion("0.01.0") == nil && PreviewVersion("0.9.99")! < PreviewVersion("0.10.0")!)
     testIslandVisualizations()
     try testStudioFeatures(in:folder,file:file)
+    try testBackupSettings(in: fixture)
     let storage = ModuleStorage(file: fixture.appendingPathComponent("config/layout.json"))
     precondition(try! storage.load() == nil)
 
@@ -825,6 +826,72 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(ModuleStacks.detach(archive.id, in: &restored) && restored[2].frame == archive.frame)
     precondition(restored.allSatisfy { $0.stack == nil } && restored[0].frame == studio.frame)
 }
+/// Uses preferences of its own, never the app's.
+private func testBackupSettings(in fixture: URL) throws {
+    let domain = "local.desktopmodules.selftest." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: domain)!
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let preferences = BackupSettings(defaults: defaults, domain: domain)
+    let desktop = fixture.appendingPathComponent("Desktop", isDirectory: true)
+    let module = DesktopModule(name: "Studio", frame: CGRect(x: 20, y: 30, width: 300, height: 220), color: 0)
+    let workspace = try JSONEncoder().encode(["Editing": [WorkspacePlacement(module)]])
+    let station = try JSONEncoder().encode([RadioStation(name: "Test", address: "https://example.com/live.mp3")!])
+    let stamp = try JSONEncoder().encode([RubberStamp(name: "Thanks", text: "Thank you")])
+    let launch = try JSONEncoder().encode([FileLink(url: desktop.appendingPathComponent("Plan.txt"), captureBookmark: false)])
+    let chosen: [String: Any] = ["WorkspaceLayouts": workspace, "WorkspaceApplications": ["com.example.editor": "Editing"],
+                                 "RadioStations": station, "RubberStamps": stamp, "ShelfLaunch": launch,
+                                 "IslandCardRows": 2, "IslandMotion": false, "IslandOpacity": 0.9,
+                                 "HiddenCards": ["Bitcoin"], "IslandNotepadText": "Call the framer",
+                                 "StackReaderPath": desktop.appendingPathComponent("Pond.stack").path]
+    let passing: [String: Any] = ["NSWindow Frame Main": "1 2 3 4", "IslandWeatherLast": Data([1]),
+                                  "IslandBitcoinLast-Day": Data([2]), "PreviewLastUpdateCheck": Date(timeIntervalSince1970: 9)]
+    for (key, value) in chosen.merging(passing, uniquingKeysWith: { $1 }) { defaults.set(value, forKey: key) }
+
+    let theme = SavedModuleTheme(name: "Harbor", background: ModuleBackground(), noteColor: nil)
+    let backup = LayoutBackup(modules: [module], settings: try preferences.capture(), themes: [theme], home: fixture, desktop: desktop)
+    let file = try JSONEncoder().encode(backup)
+    let decoded = try JSONDecoder().decode(LayoutBackup.self, from: file)
+    let settings: [String: Any] = try decoded.restoredSettings(home: fixture, desktop: desktop)!
+    precondition(NSDictionary(dictionary: settings).isEqual(to: chosen))
+    precondition(decoded.themes?.map(\.name) == ["Harbor"])
+
+    // Later choices return to the backup's, and what the backup leaves out stays put.
+    defaults.set(3, forKey: "IslandCardRows")
+    defaults.set("Tomorrow", forKey: "IslandNoteText-1")
+    defaults.set("5 6 7 8", forKey: "NSWindow Frame Main")
+    defaults.removeObject(forKey: "RadioStations")
+    preferences.restore(settings.merging(["NSQuitAlwaysKeepsWindows": true]) { $1 })
+    precondition(defaults.integer(forKey: "IslandCardRows") == 2 && defaults.object(forKey: "IslandNoteText-1") == nil)
+    precondition(defaults.string(forKey: "NSWindow Frame Main") == "5 6 7 8")
+    precondition(defaults.persistentDomain(forName: domain)?["NSQuitAlwaysKeepsWindows"] == nil)
+    precondition(RubberStamp.read(defaults.data(forKey: "RubberStamps")!)[0].text == "Thank you")
+    precondition(defaults.data(forKey: "RadioStations") == station && defaults.object(forKey: "IslandMotion") as? Bool == false)
+
+    // Another Mac has other folders.
+    let newDesktop = fixture.appendingPathComponent("Other Desktop", isDirectory: true)
+    let moved: [String: Any] = try decoded.restoredSettings(home: fixture, desktop: newDesktop)!
+    precondition(moved["StackReaderPath"] as? String == newDesktop.appendingPathComponent("Pond.stack").path)
+    let links = try JSONDecoder().decode([FileLink].self, from: moved["ShelfLaunch"] as! Data)
+    precondition(links.first?.path == newDesktop.appendingPathComponent("Plan.txt").path)
+
+    // Backups from 0.20.38 and earlier hold modules only.
+    var older = try JSONSerialization.jsonObject(with: file) as! [String: Any]
+    older["settings"] = nil
+    older["themes"] = nil
+    let previous = try JSONDecoder().decode(LayoutBackup.self, from: JSONSerialization.data(withJSONObject: older))
+    precondition(try! previous.restored(home: fixture, desktop: desktop).map(\.id) == [module.id])
+    precondition(try! previous.restoredSettings() == nil && previous.themes == nil)
+    let damaged = LayoutBackup(modules: [module], settings: Data([0, 1, 2]), home: fixture, desktop: desktop)
+    precondition((try? damaged.restoredSettings()) == nil)
+
+    let storage = ModuleStorage(file: fixture.appendingPathComponent("backup/layout.json"))
+    try storage.save([module])
+    try storage.checkpoint(settings: try preferences.capture(), themes: [theme])
+    let daily = try FileManager.default.contentsOfDirectory(at: storage.recoveryDirectory, includingPropertiesForKeys: nil)
+    let snapshot = try JSONDecoder().decode(LayoutBackup.self, from: Data(contentsOf: daily[0]))
+    precondition(try! snapshot.restoredSettings()?["IslandNotepadText"] as? String == "Call the framer" && snapshot.themes?.count == 1)
+}
+
 private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: DesktopModule) throws {
     let manager = FileManager.default
     let desktop = fixture.appendingPathComponent("Desktop", isDirectory: true)
