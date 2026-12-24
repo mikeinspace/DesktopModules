@@ -139,7 +139,13 @@ final class FocusRevealView: NSView {
                     .first { $0.contains(CGPoint(x: control.midX, y: control.midY)) }
                 if let card {
                     let above: CGFloat = document.isFlipped ? 5 : 30
-                    document.scrollToVisible(CGRect(x: card.minX, y: card.minY - above, width: card.width, height: card.height + 35))
+                    let wanted = CGRect(x: card.minX, y: card.minY - above, width: card.width, height: card.height + 35)
+                    if wanted.height > current.contentView.bounds.height {
+                        // Too short to show both, so pass over the next card's edge. Once loaded, a card stays loaded.
+                        document.scrollToVisible(CGRect(x: card.minX, y: document.isFlipped ? wanted.maxY - 1 : wanted.minY, width: 1, height: 1))
+                        document.layoutSubtreeIfNeeded()
+                    }
+                    document.scrollToVisible(wanted)
                 }
                 document.scrollToVisible(control.insetBy(dx: 0, dy: -8))
             }

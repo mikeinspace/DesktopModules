@@ -1300,6 +1300,10 @@ private struct IslandModuleView: View {
         .onChange(of: chooser != nil) { _, showing in
             interactionChanged(showing || nativeCardDragging)
         }
+        // Hiding the Island reports no exit, so the card would still look hovered when it returns.
+        .onChange(of: state.presented) { _, shown in
+            if !shown { hovering = nil }
+        }
         .onDisappear {
             if nativeCardDragging || chooser != nil { interactionChanged(false) }
             cardDrag = nil

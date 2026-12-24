@@ -4,6 +4,11 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.42
+
+- Photo Frame's buttons no longer stay on the photo when a pinned Island is hidden with the pointer on it and then shown again.
+- Tab reaches every card in very short modules. Before, it never left the first one.
+
 ## macOS 0.20.41
 
 - Cards always keep their proportions, however many are in a module and whatever its shape. They grow together as far as the module has room, and any space left over stays empty. When there are too many to fit, they keep their usual size and scroll. **Larger text in modules** enlarges the cards that scroll; cards that already fill the room stay as they are. Cards in a file module's sidebar shrink in proportion when the module is narrow.

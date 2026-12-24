@@ -20,6 +20,7 @@ struct PhotoHoverArea: NSViewRepresentable {
         lazy var pointerInside: () -> Bool = { [weak self] in self?.containsPointer == true }
         private(set) var inside = false
         private var watch: Timer?
+        private var visibility: NSKeyValueObservation?
 
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
@@ -38,11 +39,19 @@ struct PhotoHoverArea: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            guard window == nil else { return }
+            // Hiding the window reports no exit, so its controls would still show when it returns.
+            visibility = window?.observe(\.isVisible) { [weak self] window, _ in
+                MainActor.assumeIsolated { if !window.isVisible { self?.leave() } }
+            }
+            if window == nil { leave() }
+        }
+
+        /// The photo went away from under the pointer.
+        private func leave() {
             stopWatching()
             guard inside else { return }
             inside = false
-            // Not during the view update that removes this view. The pointer may be back by then.
+            // Not during the update that removes or hides this view. The pointer may be back by then.
             DispatchQueue.main.async { [weak self] in
                 guard let self, !self.inside else { return }
                 self.changed?(false)
@@ -78,6 +87,29 @@ struct PhotoHoverArea: NSViewRepresentable {
         private func stopWatching() {
             watch?.invalidate()
             watch = nil
+        }
+
+        /// Hides a window under a pointer that never reports leaving, then shows it again.
+        static func checkHiddenWindow() {
+            let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 40, height: 40), styleMask: [.borderless, .nonactivatingPanel],
+                                backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.alphaValue = 0
+            let view = TrackingView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+            var changes: [Bool] = []
+            view.pointerInside = { true }
+            view.changed = { changes.append($0) }
+            panel.contentView?.addSubview(view)
+            panel.orderFrontRegardless()
+            view.refresh()
+            precondition(changes == [true])
+            panel.orderOut(nil)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            precondition(!view.inside && changes == [true, false])
+            panel.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            precondition(!view.inside && changes == [true, false])
+            panel.close()
         }
     }
 }
