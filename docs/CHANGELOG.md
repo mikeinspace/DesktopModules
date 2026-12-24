@@ -10,6 +10,7 @@ These notes describe each version at the time it shipped. Settings and available
 - Like Walnut, Verde Alpi and Leather, their materials keep one scale when a module or the Island changes size.
 - Cards on Crushed Velvet and Damascus Steel darken the pattern more than on Leather, and in all three themes the Tray, Clipboard, Camera and Focus pages sit on a plain sheet, so small text stays readable.
 - On a Gold Leaf Island at rest, readouts with their own colors, such as Battery and Weather, sit on a dark plate with a gold rim.
+- A Small Island at rest shows the temperature when its forecast is out of date. Before, it could shrink to dots.
 - The Camera page keeps its controls clear of the sheet's edge in themes that draw one.
 
 These themes are on the Mac only. A layout that uses one doesn't open in older versions of the app.

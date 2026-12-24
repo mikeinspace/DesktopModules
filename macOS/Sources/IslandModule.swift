@@ -1065,7 +1065,10 @@ private struct IslandModuleView: View {
                                      city: weather.place?.name, weatherStale: weather.unavailable,
                                      quote: bitcoin.tickerQuote, quoteStale: bitcoin.tickerStale,
                                      batteries: state.batteries, accent: idleAccent,
-                                     plate: showsRestPlate, place: weather.place)
+                                     plate: showsRestPlate,
+                                     tight: style.needsTightSpacing(small: state.collapsedWidth == .small, notch: state.notch,
+                                                                    plate: showsRestPlate, stale: weather.unavailable),
+                                     place: weather.place)
         return Button(action: openCompact) {
             Group {
                 if let notice=live.notice, !drop {

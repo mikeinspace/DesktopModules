@@ -28,7 +28,11 @@ enum IslandRestStyle: String, CaseIterable {
         let rimmed: Bool = notch && plate
         if self == .mempool || self == .led { return rimmed ? 4 : 0 }
         guard small && !visualization else { return 0 }
-        return rimmed ? (self == .bitcoin ? 20 : 18) : 12
+        return rimmed ? (self == .bitcoin ? 20 : 16) : 12
+    }
+    /// The plate's rim in a small notch, or the mark on an old forecast, leaves too little room for the usual gaps.
+    func needsTightSpacing(small: Bool, notch: Bool, plate: Bool, stale: Bool) -> Bool {
+        small && (notch && plate || self == .weather && stale)
     }
     static let key = "IslandAtRest"
     static var saved: Self {
@@ -80,6 +84,7 @@ struct IslandRestContent: View {
     var accent: Color = IslandColors.accent
     /// Set where a dark `IslandRestPlate` lies behind this content.
     var plate = false
+    var tight = false
 
     var place: IslandWeather.Place?
     var sample = false
@@ -191,18 +196,19 @@ struct IslandRestContent: View {
                     clock
                 }
             case .weather:
-                HStack(spacing: 10) {
+                HStack(spacing: tight ? 6 : 10) {
                     clock
                     divider
                     if let weather {
                         let night = weather.isDay == 0
                         let symbol = night && weather.code <= 1 ? "moon.stars" :
                             night && weather.code == 2 ? "cloud.moon" : IslandWeatherView.condition(weather.code).icon
-                        HStack(spacing: 5) {
+                        HStack(spacing: tight ? 3 : 5) {
                             WeatherSymbol(name: symbol, pixel: 1.5).cardFont(size: 17)
                             Text(IslandWeatherView.degrees(weather.temperature)).cardFont(size: 15, weight: .semibold)
                             if weatherStale { staleIcon }
                         }
+                        .layoutPriority(tight ? 1 : 0)
                     } else {
                         Text(city == nil ? "Set city" : "—°").cardFont(size: 11).quietText()
                     }
@@ -225,7 +231,7 @@ struct IslandRestContent: View {
                 if batteries.isEmpty {
                     clock
                 } else {
-                    HStack(spacing: batteries.count > 2 ? 12 : 9) {
+                    HStack(spacing: batteries.count > 2 ? 12 : (tight ? 7 : 9)) {
                         ForEach(batteries.prefix(4)) { device in
                             let color = craft == .pocket ? ThemeCraft.signal(craft, good: device.percent > 20 || device.charging) : device.accent
                             ZStack {
@@ -302,6 +308,7 @@ struct IslandThemePreview: View {
         var example = IslandRestContent.example(style)
         example.accent = theme.accent ?? IslandOptions.color(accent)
         example.plate = theme.usesRestPlate(for: style)
+        example.tight = style.needsTightSpacing(small: width == .small, notch: notch, plate: example.plate, stale: false)
         return example
             .padding(.horizontal, style.sideInset(small: width == .small, notch: notch, plate: example.plate))
             .frame(width: width.compact, height: 40)
