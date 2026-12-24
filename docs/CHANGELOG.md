@@ -4,6 +4,13 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Next macOS version
+
+- Any card can be **double size**, taking the space of four cards. Choose it from the card's menu, on the Island or in a card module. Everything in the card is enlarged, and the other cards fill in around it.
+- The Island grows to two rows while a page with a double-size card is open. Each page holds one, so another moves to the next page.
+- The Island and each card module remember their own choice. In a module only one column wide, cards keep their usual size until there is room for two. File module sidebars don't change.
+- Earlier versions show these cards at their usual size.
+
 ## macOS 0.20.38
 
 - Eight new cards for the Island and desktop modules. Existing layouts keep their cards, and earlier versions skip the new ones.

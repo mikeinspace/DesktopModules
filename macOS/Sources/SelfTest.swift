@@ -687,6 +687,18 @@ private func testModuleStacks(in fixture: URL) throws {
     let restoredCards = try JSONDecoder().decode(LayoutBackup.self, from: JSONEncoder().encode(cardBackup))
     precondition(restoredCards.modules.first?.cardSidebar?.cards == [.weather, .battery])
     precondition(restoredCards.modules.first?.cardSidebar?.showsCards == true)
+    cards.toggleDouble(.battery)
+    cards.toggleDouble(.life)
+    precondition(cards.doubled == [.battery])
+    let restoredDouble = try JSONDecoder().decode(ModuleCardSidebar.self, from: JSONEncoder().encode(cards))
+    precondition(restoredDouble == cards)
+    cards.move(.battery, by: -1)
+    cards.insert(.battery, at: 2)
+    precondition(cards.doubled == [.battery])
+    cards.remove(.battery)
+    precondition(cards.cards == [.weather] && cards.doubled.isEmpty)
+    cards.insert(.battery)
+    precondition(cards.doubled.isEmpty)
     var allCards = ModuleCardSidebar()
     for card in IslandDashboardModule.available { allCards.insert(card) }
     let encodedCards = try JSONEncoder().encode(allCards)
@@ -720,9 +732,19 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(CardDropGap(at: CGPoint(x: 440, y: 240), among: rows)?.index == 3)
     precondition(CardDropGap(at: CGPoint(x: 20, y: 600), among: rows)?.index == 3)
     precondition(CardDropGap(at: .zero, among: []) == nil)
+    // Beside a double-size card, the marker goes with the card under the pointer.
+    let mixed: [CardDropGap.Slot] = [(0, CGRect(x: 0, y: 0, width: 456, height: 312)), (1, CGRect(x: 464, y: 0, width: 224, height: 152)),
+                                     (2, CGRect(x: 464, y: 160, width: 224, height: 152))]
+    precondition(CardDropGap(at: CGPoint(x: 500, y: 240), among: mixed)?.index == 2)
+    precondition(CardDropGap(at: CGPoint(x: 670, y: 240), among: mixed)?.index == 3)
+    precondition(CardDropGap(at: CGPoint(x: 500, y: 80), among: mixed)?.marker.height == 152)
+    precondition(CardDropGap(at: CGPoint(x: 20, y: 240), among: mixed)?.index == 0)
     let staleCards = Data(#"{"cards":["Weather","Unknown Future Card","Weather","Word Clues","Pixel Garden","Battery"],"showsCards":true}"#.utf8)
     let recoveredCards = try JSONDecoder().decode(ModuleCardSidebar.self, from: staleCards)
     precondition(recoveredCards.cards == [.weather, .battery] && recoveredCards.showsCards)
+    let staleDouble = Data(#"{"cards":["Weather"],"doubled":["Battery","Weather","Unknown Future Card"]}"#.utf8)
+    let recoveredDouble = try JSONDecoder().decode(ModuleCardSidebar.self, from: staleDouble)
+    precondition(recoveredDouble.doubled == [.weather])
     let legacySidebar = try JSONDecoder().decode(ModuleCardSidebar.self, from: Data("{}".utf8))
     precondition(legacySidebar.cards.isEmpty && !legacySidebar.showsCards)
     precondition(ModuleCardSidebar.displayWidth(in: 204) == 204)
@@ -746,6 +768,11 @@ private func testModuleStacks(in fixture: URL) throws {
         }
     }
     precondition(CardFit.grid(200, in: laptop, inset: 5).scale == 1)
+    // A double-size card and two others fill three columns and two rows.
+    precondition(CardFit.grid(spans: [2, 1, 1], in: laptop, inset: 5).columns == 3)
+    let around = CardGrid.places([1, 2, 1, 1], columns: 3)
+    precondition(around.map(\.column) == [0, 1, 0, 0] && around.map(\.row) == [0, 0, 1, 2])
+    precondition(CardGrid.places([2, 1], columns: 1).map(\.row) == [0, 1])
     // A card alone in a module follows the tighter dimension, so spare width or height never stretches it.
     precondition(CardFit.single(in: laptop, inset: 5) == CardFit.grid(1, in: laptop, inset: 5))
     precondition(CardFit.single(in: CGSize(width: 224, height: 159), inset: 5).scale == 1)
@@ -1361,6 +1388,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
             }
         }
     }
+    checkDoubleSizeCards(cards)
     let start=Date()
     let state=IslandModuleState()
     state.startPomodoro(at:start)
@@ -1998,4 +2026,45 @@ private func checkStackActions() {
     try data.write(to: copy)
     reader.show(try StackFile(contentsOf: copy), title: "Copied stack", path: copy.path, card: 4004)
     precondition(reader.index == 3 && reader.recents == [copy.path] && StackReader(defaults: preferences).recents == [copy.path])
+}
+
+/// One card in the space of four on the Island: every page fits, keeps the saved order and leaves no overlaps.
+private func checkDoubleSizeCards(_ cards: [IslandDashboardModule]) {
+    typealias Place = CardLayout.Place
+    let choices: [Set<IslandDashboardModule>] = [[cards[0]], [cards[1]], [cards[2]], [cards[4], cards[5], cards[11]], Set(cards)]
+    for rows in 1...3 {
+        for doubled in choices {
+            for wide in [Set<IslandDashboardModule>(), [cards[3], cards[4]]] {
+                let pages = CardLayout.pages(cards, rows: rows, wide: wide, doubled: doubled)
+                precondition(pages.flatMap { $0 } == cards)
+                for page in pages {
+                    guard let places = CardLayout.places(page, rows: rows, wide: wide, doubled: doubled) else {
+                        preconditionFailure("A page of cards doesn't fit")
+                    }
+                    let height = CardLayout.rows(page, rows: rows, doubled: doubled)
+                    precondition(height == (page.contains(where: doubled.contains) ? max(2, rows) : rows))
+                    var occupied = Set<Int>()
+                    for (card, place) in zip(page, places) {
+                        precondition((place.columns == 2 && place.rows == 2) == doubled.contains(card))
+                        precondition(place.column + place.columns <= 3 && place.row + place.rows <= height)
+                        for row in place.row..<(place.row + place.rows) {
+                            for column in place.column..<(place.column + place.columns) {
+                                precondition(occupied.insert(row * 3 + column).inserted)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let page: [IslandDashboardModule] = [.weather, .battery, .life]
+    let left = CardLayout.places(page, rows: 1, wide: [], doubled: [.weather])
+    precondition(left == [Place(column: 0, row: 0, columns: 2, rows: 2), Place(column: 2, row: 0), Place(column: 2, row: 1)])
+    let right = CardLayout.places(page, rows: 1, wide: [], doubled: [.life])
+    precondition(right == [Place(column: 0, row: 0), Place(column: 0, row: 1), Place(column: 1, row: 0, columns: 2, rows: 2)])
+    func destination(_ index: Int, _ width: CGFloat, _ height: CGFloat) -> Int {
+        CardLayout.destination(page, from: index, delta: CGSize(width: width, height: height), rows: 1, wide: [], doubled: [.weather])
+    }
+    precondition(destination(0, 0, 0) == 0 && destination(0, 30, 0) == 0 && destination(0, 234, 0) == 1)
+    precondition(destination(1, 0, 150) == 2 && destination(2, 0, -150) == 1 && destination(1, -468, 0) == 0)
 }
