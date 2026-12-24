@@ -780,6 +780,8 @@ private final class DropArea: NSView {
     private let dividerTabs = DividerTabs(frame: .zero)
     private lazy var dividerTabsHeight = dividerTabs.heightAnchor.constraint(equalToConstant: 0)
     private lazy var addTabWidth = addTab.widthAnchor.constraint(equalToConstant: 0)
+    /// Keeps the tabs and header below a camera housing in full screen.
+    private lazy var contentTop = dividerTabs.topAnchor.constraint(equalTo: surface.topAnchor)
     private lazy var headerTop = header.topAnchor.constraint(equalTo: dividerTabs.bottomAnchor, constant: 5)
     private lazy var headerHeight = header.heightAnchor.constraint(equalToConstant: 36)
     private let corners = ModuleCorner.allCases.map { CornerHandle($0) }
@@ -1114,7 +1116,7 @@ private final class DropArea: NSView {
         bodyBottom = body.bottomAnchor.constraint(equalTo:surface.bottomAnchor,constant:module.isCardOnly ? -8 : -footerHeight)
         bodyBottom.priority = .init(999)
         NSLayoutConstraint.activate([
-            dividerTabs.topAnchor.constraint(equalTo: surface.topAnchor),
+            contentTop,
             dividerTabs.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
             dividerTabs.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
             dividerTabsHeight,
@@ -1451,7 +1453,7 @@ private final class DropArea: NSView {
             let double = makeMenuItem("Double Size", action: #selector(toggleDoubleCard(_:)), value: card.rawValue)
             double.state = module.cardSidebar?.doubled.contains(card) == true ? .on : .off
             double.isEnabled = cards.count > 1
-                && CardGrid.columns(in: cardsView.bounds.width, spacing: 8, zoom: Readability.shared.cardScale) > 1
+                && CardGrid.columns(in: cardsView.bounds.width, spacing: CardFit.spacing, zoom: Readability.shared.cardScale) > 1
             menu.addItem(double)
             menu.addItem(.separator())
         }
@@ -1556,7 +1558,7 @@ private final class DropArea: NSView {
         lay(760)
         var shown = frames()
         precondition(shown.count == 3 && shown.allSatisfy { cardsView.bounds.insetBy(dx: -1, dy: -1).contains($0) })
-        precondition(abs(shown[0].width - 2 * shown[1].width - 8) < 1 && abs(shown[0].height - 2 * shown[1].height - 8) < 1)
+        precondition(abs(shown[0].width - 2 * shown[1].width - CardFit.spacing) < 1 && abs(shown[0].height - 2 * shown[1].height - CardFit.spacing) < 1)
         precondition(abs(shown[1].minX - shown[2].minX) < 1 && abs(shown[2].maxY - shown[0].maxY) < 1)
         // Dropping on the lower small card goes by that card, not the large one beside it.
         precondition(surface.cardDragged?(.calculator, point(2, 0.9, 0.5), true) == true)
@@ -1568,7 +1570,7 @@ private final class DropArea: NSView {
         // Two columns give the large card the full width, and one column has no room for it.
         lay(520)
         shown = frames()
-        precondition(abs(shown[0].width - 2 * shown[1].width - 8) < 1 && shown[1].minY > shown[0].maxY)
+        precondition(abs(shown[0].width - 2 * shown[1].width - CardFit.spacing) < 1 && shown[1].minY > shown[0].maxY)
         lay(244)
         shown = frames()
         precondition(abs(shown[0].width - shown[1].width) < 1 && abs(shown[0].height - shown[1].height) < 4)
@@ -1599,6 +1601,11 @@ private final class DropArea: NSView {
             updateCardSidebar { $0.cards = start }
             lay(width)
             precondition(cardsView.visibleSlots.count == 3)
+            // Every card is a magnified copy of its usual shape, whatever the module's shape.
+            for frame in cardsView.visibleSlots.map(\.frame) {
+                let shape = frame.height / frame.width * CardFit.card.width
+                precondition((145...CardFit.tallest + 1).contains(shape))
+            }
             // A card dropped beside itself stays put and shows no marker.
             precondition(surface.cardDragged?(.calculator, point(0, 0.5, 0.5), true) == false)
             let afterSecond = point(1, across ? 0.9 : 0.5, across ? 0.5 : 0.9)
@@ -2322,15 +2329,23 @@ private final class DropArea: NSView {
 
     static func fullScreenSidebar(in width: CGFloat) -> CGFloat { min(480, max(320, (width * 0.28).rounded())) }
 
-    /// The whole display, or the part below the menu bar when a camera housing splits that row.
+    /// The whole display, or the part below the menu bar when that shares its row with a camera housing.
     static func fullScreenArea(screen: CGRect, visible: CGRect, cameraInset: CGFloat) -> CGRect {
-        guard cameraInset > 0 else { return screen }
-        let top = min(visible.maxY, screen.maxY - cameraInset)
-        return CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: top - screen.minY)
+        guard cameraInset > 0, cameraStrip(screen: screen, visible: visible, cameraInset: cameraInset) == 0 else { return screen }
+        return CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: visible.maxY - screen.minY)
+    }
+
+    /// The height beside the camera housing that a module's background fills while the menu bar is hidden.
+    static func cameraStrip(screen: CGRect, visible: CGRect, cameraInset: CGFloat) -> CGFloat {
+        cameraInset > 0 && visible.maxY >= screen.maxY - cameraInset ? cameraInset : 0
     }
 
     private static func fullScreenArea(_ screen: NSScreen) -> CGRect {
         fullScreenArea(screen: screen.frame, visible: screen.visibleFrame, cameraInset: screen.safeAreaInsets.top)
+    }
+
+    private static func cameraStrip(_ screen: NSScreen) -> CGFloat {
+        cameraStrip(screen: screen.frame, visible: screen.visibleFrame, cameraInset: screen.safeAreaInsets.top)
     }
 
     @objc private func toggleFullScreen() {
@@ -2351,7 +2366,7 @@ private final class DropArea: NSView {
             NSApp.presentationOptions = screen.safeAreaInsets.top > 0 ? [.autoHideDock] : [.autoHideDock, .autoHideMenuBar]
             NSApp.activate()
         }
-        showFullScreen(Self.fullScreenArea(screen), animated: previous == nil)
+        showFullScreen(Self.fullScreenArea(screen), below: Self.cameraStrip(screen), animated: previous == nil)
         if panel.isVisible { panel.makeKeyAndOrderFront(nil) }
         onFullScreenChange?()
     }
@@ -2368,13 +2383,15 @@ private final class DropArea: NSView {
         onFullScreenChange?()
     }
 
-    private func showFullScreen(_ area: CGRect?, animated: Bool) {
+    private func showFullScreen(_ area: CGRect?, below strip: CGFloat = 0, animated: Bool) {
         let selection = selectedItems
         // Resizing reports frames along the way. None of them is the module's own.
         updatingStackFrame = true
         fullScreenFrame = area
         let full = area != nil
         surface.fillsScreen = full
+        surface.topInset = strip
+        contentTop.constant = strip
         panel.hasShadow = !full
         // Other windows shouldn't show through a translucent theme.
         panel.backgroundColor = full && theme?.isMac != true ? .windowBackgroundColor : .clear
@@ -2396,8 +2413,8 @@ private final class DropArea: NSView {
     @objc private func fitFullScreen() {
         guard let current = fullScreenFrame else { return }
         guard let screen = panel.screen else { leaveFullScreen(animated: false); return }
-        let area = Self.fullScreenArea(screen)
-        if area != current { showFullScreen(area, animated: false) }
+        let area = Self.fullScreenArea(screen), strip = Self.cameraStrip(screen)
+        if area != current || strip != surface.topInset { showFullScreen(area, below: strip, animated: false) }
     }
 
     private func updateFullScreenButton() {
