@@ -2626,10 +2626,6 @@ private final class DropArea: NSView {
         if !isFullScreen { panel.level = .floating }
     }
 
-    func windowDidResignKey(_ notification: Notification) {
-        if panel.level == .floating { panel.level = Self.desktopLevel }
-    }
-
     func checkSearchReveal() {
         raiseAboveApps()
         precondition(panel.level == .floating)
