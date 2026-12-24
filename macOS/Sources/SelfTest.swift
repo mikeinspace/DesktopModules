@@ -380,6 +380,16 @@ func runSelfTest() throws {
     let bounds = CGRect(x: 0, y: 0, width: 340, height: 140)
     precondition(outline.path(in: bounds) != IslandOutline(notch: true, expanded: false, corner: 30).path(in: bounds))
     precondition(outline.path(in: bounds) != IslandOutline(notch: true, expanded: true, corner: 30).path(in: bounds))
+    // The expanded corners follow the theme's cards, and the collapsed ones never change.
+    precondition(IslandOutline.corner(around: nil) == 26)
+    for craft in IslandTheme.allCases.compactMap(\.craft) {
+        let corner: CGFloat = IslandOutline.corner(around: craft)
+        precondition(corner == (craft.cardRadius ?? 16) + 10)
+        for notch in [true, false] {
+            precondition(IslandOutline(notch: notch, expanded: false, corner: corner).path(in: bounds)
+                         == IslandOutline(notch: notch, expanded: false).path(in: bounds))
+        }
+    }
     precondition(IslandPage.status.nextTab(forward: false) == .camera)
     precondition(IslandPage.camera.nextTab(forward: true) == .status)
     precondition(IslandPage.clipboard.nextTab(forward: true) == .camera)
