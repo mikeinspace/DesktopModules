@@ -25,6 +25,7 @@ internal sealed class App : Application
     private static string ThemeFile => Path.Combine(Settings, "themes.json");
     private readonly PreviewUpdateChecker _updates = new(Path.Combine(Settings, "updates.json"));
     private readonly LayoutStore _store = new(Path.Combine(Settings, "layout.json"));
+    private readonly SignInStartup _signIn = new();
     private readonly FileMoves _moves = new(WindowsShell.Identity);
     private readonly Dictionary<Guid, ModuleWindow> _windows = [];
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -41,6 +42,8 @@ internal sealed class App : Application
     private IslandWindow? _island;
     private IslandSettings _islandSettings = new();
 
+    private bool _testing;
+
     internal bool Exiting { get; private set; }
     internal bool IsMoving => _busy;
 
@@ -51,8 +54,10 @@ internal sealed class App : Application
         {
             try
             {
-                var testApp = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                var testApp = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown, _testing = true };
                 IslandWindow.TestTools();
+                SignInStartup.Test();
+                Prompt.TestRecovery();
                 var model = new Module { Name = "Preview", NotesOpen = true, Width = 660, Height = 340 };
                 foreach (string name in new[] { "Honey", "Pine" })
                 {
@@ -64,6 +69,9 @@ internal sealed class App : Application
                     panel.Close();
                     model.ListView = !model.ListView;
                 }
+                var setup = new FirstRunWindow();
+                setup.Measure(new Size(900, 700));
+                setup.Close();
                 foreach (bool standalone in new[] { true, false })
                 {
                     var cardModule = new Module { Name = "Cards", CardOnly = standalone, ShowsCards = true,
@@ -80,6 +88,7 @@ internal sealed class App : Application
                     panel.AllowClose = true;
                     panel.Close();
                 }
+                ModuleWindow.CheckLinkedFolder(testApp);
                 testApp.Shutdown();
             }
             catch (Exception error)
@@ -101,31 +110,58 @@ internal sealed class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Startup also runs when a check lets the interface thread work. It must not open or save anyone's real layout.
+        if (_testing) return;
+        LayoutRecovery? recovery = null;
+        bool firstRun;
+        FirstRunChoice? setup;
         try
         {
-            _modules = _store.Load() ??
-                [new Module { Name = "Projects", LinkOnFirstDrop = true }, new Module { Name = "Reference", Top = 310, Color = "#F4D1BB", LinkOnFirstDrop = true }];
+            firstRun = FirstRunChoice.IsNeeded(Settings);
+            setup = firstRun ? FirstRunWindow.Ask() : null;
+            try { _modules = _store.Load() ?? setup?.Modules() ?? StarterLayout(); }
+            catch (InvalidDataException)
+            {
+                var backups = LayoutRecovery.Find(Path.Combine(Settings, "Recovery"), Home, Desktop);
+                recovery = Prompt.RecoverLayout(backups, StarterLayout());
+                if (recovery is null)
+                {
+                    Shutdown();
+                    return;
+                }
+                _store.ReplaceDamaged(recovery.Modules);
+                _modules = recovery.Modules;
+            }
             _canSave = true;
         }
-        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show($"Desktop Modules couldn’t read its saved layout.\n\n{error.Message}", "Desktop Modules");
+            MessageBox.Show($"Desktop Modules couldn’t open its saved layout.\n\n{error.Message}", "Desktop Modules");
             Shutdown(1);
             return;
         }
-        if (File.Exists(Path.Combine(Settings,"layout.json")))
+        if (recovery is not null)
+            TryAction(() => recovery.FillIn(ThemeFile, IslandFile), "Couldn’t restore the Island and saved themes");
+        // The backup includes the themes and the Island, so read them first.
+        TryAction(() =>
+        {
+            if (File.Exists(ThemeFile))
+                _themes = JsonSerializer.Deserialize<List<SavedModuleTheme>>(File.ReadAllText(ThemeFile)) ?? [];
+        }, "Couldn’t load saved themes");
+        TryAction(() =>
+        {
+            if (File.Exists(IslandFile))
+                _islandSettings = (JsonSerializer.Deserialize<IslandSettings>(File.ReadAllText(IslandFile)) ?? new()).Normalize();
+        }, "Couldn’t restore the Island");
+        // Skip the launch that recovers, so the replacement doesn't take the place of a backup that might still be needed.
+        if (recovery is null && File.Exists(Path.Combine(Settings,"layout.json")))
             TryAction(() =>
             {
                 string slot = Path.Combine(Settings,"Recovery",$"Layout-{DateTime.Today.DayOfWeek}.json");
                 if (!File.Exists(slot) || File.GetLastWriteTime(slot).Date != DateTime.Today) LayoutStore.Write(slot,Snapshot());
             },"Couldn’t create the daily backup");
         _save.Tick += (_, _) => SaveNow();
-        TryAction(() =>
-        {
-            if (File.Exists(ThemeFile))
-                _themes = JsonSerializer.Deserialize<List<SavedModuleTheme>>(File.ReadAllText(ThemeFile)) ?? [];
-        }, "Couldn’t load saved themes");
-        _refresh.Tick += (_, _) => RefreshDesktop();
+        _refresh.Tick += (_, _) => RefreshDesktop(checkOnly: true);
         CreateTray();
         ModuleStacks.Normalize(_modules);
         foreach (Module module in _modules)
@@ -137,19 +173,36 @@ internal sealed class App : Application
         SyncStackWindows();
         TryAction(() =>
         {
-            if (File.Exists(IslandFile))
+            if (setup is not null)
             {
-                _islandSettings = JsonSerializer.Deserialize<IslandSettings>(File.ReadAllText(IslandFile)) ?? new();
-                _islandSettings.Note ??= "";
-                _islandSettings.Tray = (_islandSettings.Tray ?? [])
-                    .Where(path => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path))
-                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                _islandSettings.Theme = setup.Theme;
+                _islandSettings.Enabled = setup.Island;
             }
             if (_islandSettings.SearchShortcut) SetSearchShortcut(true);
             if (_islandSettings.Enabled) ShowIsland();
         }, "Couldn’t restore the Island");
+        if (firstRun)
+        {
+            // Saving either answer keeps setup from appearing again.
+            SaveIsland();
+            SaveNow();
+            _tray?.ShowBalloonTip(8000, "Desktop Modules", "Right-click this icon to add modules, cards and the Island.", Forms.ToolTipIcon.None);
+        }
         _refresh.Start();
         _updates.Start();
+    }
+
+    private static List<Module> StarterLayout() =>
+        [new Module { Name = "Projects", LinkOnFirstDrop = true }, new Module { Name = "Reference", Top = 310, Color = "#F4D1BB", LinkOnFirstDrop = true }];
+
+    private void ToggleSignIn()
+    {
+        bool enable = !_signIn.Enabled;
+        _signIn.Set(enable);
+        if (enable && _signIn.Blocked && MessageBox.Show(
+                "Windows is set to keep Desktop Modules from opening at sign-in. Open Startup settings to turn it on?",
+                "Desktop Modules", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            WindowsShell.Open("ms-settings:startupapps");
     }
 
     private void CreateTray()
@@ -221,6 +274,9 @@ internal sealed class App : Application
         menu.Items.Add(rest);
         menu.Items.Add(new Forms.ToolStripSeparator());
         var undo = menu.Items.Add("Undo Last File Move", null, async (_, _) => await UndoMoves());
+        var signIn = new Forms.ToolStripMenuItem("Open at Sign-In");
+        signIn.Click += (_, _) => TryAction(ToggleSignIn, "Couldn’t change the sign-in setting");
+        menu.Items.Add(signIn);
         menu.Items.Add("Create Desktop Shortcut", null, (_, _) =>
             TryAction(CreateDesktopShortcut, "Couldn’t create desktop shortcut"));
         menu.Items.Add("Export Layout…", null, (_, _) => TryAction(ExportLayout, "Couldn’t export layout"));
@@ -231,6 +287,7 @@ internal sealed class App : Application
         menu.Opening += (_, _) =>
         {
             searchKey.Checked = _searchHost != null;
+            signIn.Checked = _signIn.Enabled;
             visibility.Text = _visible ? "Hide Modules" : "Show Modules";
             undo.Enabled = !_busy && _moves.CanUndo;
             restore.Enabled = _windows.Count > 0;
@@ -279,13 +336,14 @@ internal sealed class App : Application
     private void SaveIsland() =>
         TryAction(() => LayoutStore.Write(IslandFile, _islandSettings), "Couldn’t save the Island", _island);
 
-    private void RefreshDesktop()
+    private void RefreshDesktop(bool checkOnly = false)
     {
         if (!_visible) return;
         bool desktop = WindowsShell.DesktopHasFocus();
         foreach (ModuleWindow window in _windows.Values.Where(window => window.IsVisible))
         {
-            window.RefreshFiles();
+            if (checkOnly) window.CheckFiles();
+            else window.ReadFiles();
             if (desktop && !_activatedDesktop) WindowsShell.SendBehindApps(window, restore: true);
         }
         _activatedDesktop = desktop;
@@ -615,7 +673,7 @@ internal sealed class App : Application
         }
     }
 
-    private LayoutBackup Snapshot() => new(1, "Windows", Home, Desktop, _modules);
+    private LayoutBackup Snapshot() => new(1, "Windows", Home, Desktop, _modules, _islandSettings, _themes);
 
     private void ExportLayout()
     {
@@ -632,11 +690,15 @@ internal sealed class App : Application
         var picker = new Microsoft.Win32.OpenFileDialog { Filter = "Desktop Modules layout (*.json)|*.json" };
         if (recovery) picker.InitialDirectory = Path.Combine(Settings,"Recovery");
         if (picker.ShowDialog() != true) return;
-        var backup = JsonSerializer.Deserialize<LayoutBackup>(File.ReadAllText(picker.FileName))
-            ?? throw new InvalidDataException("The backup is empty.");
+        LayoutBackup backup = LayoutBackup.Read(picker.FileName);
         List<Module> restored = backup.Restore(Home, Desktop);
         ModuleStacks.Normalize(restored);
-        if (MessageBox.Show("Replace the current layout? Desktop Modules will save a recovery copy first.", "Import Layout",
+        IslandSettings? island = backup.RestoreIsland(Home, Desktop);
+        List<SavedModuleTheme>? themes = backup.RestoreThemes();
+        string question = island is null && themes is null
+            ? "Replace the current layout? Desktop Modules will save a recovery copy first."
+            : "Replace the current layout? This also replaces your Island settings, note and tray, and your saved themes. Desktop Modules will save a recovery copy first.";
+        if (MessageBox.Show(question, "Import Layout",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes || _busy) return;
         LayoutStore.Write(Path.Combine(Settings, $"Layout before import {Guid.NewGuid()}.json"), Snapshot());
         _store.Save(restored);
@@ -646,6 +708,20 @@ internal sealed class App : Application
         _modules = restored;
         foreach (Module module in _modules) AddWindow(module);
         SyncStackWindows();
+        if (themes is not null)
+        {
+            LayoutStore.Write(ThemeFile, themes);
+            _themes = themes;
+        }
+        if (island is not null)
+        {
+            // Closing the Island saves its note, so it goes before the imported settings arrive.
+            _island?.Close();
+            _islandSettings = island;
+            SaveIsland();
+            SetSearchShortcut(island.SearchShortcut);
+            if (island.Enabled) ShowIsland();
+        }
     }
 
     internal async Task UndoMoves(Guid? batch = null)
@@ -713,7 +789,7 @@ internal sealed class App : Application
     {
         try { action(); }
         catch (OperationCanceledException) { }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException or JsonException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException or JsonException or InvalidDataException)
         {
             if (owner is { IsVisible: true }) MessageBox.Show(owner, error.Message, title);
             else MessageBox.Show(error.Message, title);

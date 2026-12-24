@@ -344,6 +344,7 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case honeyRoad = "The Honey Road"
     case glimmerBay = "Glimmer Bay"
     case stackReader = "Stack Reader"
+    case qrMaker = "QR Maker"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -516,7 +517,13 @@ final class IslandModuleState: ObservableObject {
     }
     @Published fileprivate var swipeForward: Bool?
     @Published var wide = CardLayout.savedWide
-    private var pages: [[IslandDashboardModule]] { CardLayout.pages(dashboardSelection, rows:dashboardRows, wide:wide) }
+    @Published var doubled = CardLayout.savedDoubled
+    private var pages: [[IslandDashboardModule]] {
+        CardLayout.pages(dashboardSelection, rows: dashboardRows, wide: wide, doubled: doubled)
+    }
+    /// The page on show grows to two rows for a double-size card, whatever the row setting.
+    fileprivate var pageRows: Int { CardLayout.rows(dashboardModules, rows: dashboardRows, doubled: doubled) }
+    fileprivate var magnifiesCards: Bool { expanded && page == .status && dashboardModules.contains(where: doubled.contains) }
     fileprivate var dashboardGroupCount: Int { pages.count }
     fileprivate var dashboardGroupStart: Int { pages.prefix(min(dashboardGroup,pages.count - 1)).reduce(0){ $0 + $1.count } }
     fileprivate var dashboardModules: [IslandDashboardModule] { pages[min(dashboardGroup,pages.count - 1)] }
@@ -537,7 +544,7 @@ final class IslandModuleState: ObservableObject {
         expandedWidth.grid + 2 * dashboardHorizontalInset
     }
     fileprivate var dashboardContentHeight: CGFloat {
-        IslandDashboardModule.gridHeight(rows: dashboardRows)
+        IslandDashboardModule.gridHeight(rows: pageRows)
             + 2 * IslandDashboardModule.dashboardInset
     }
     @Published var now = Date()
@@ -886,6 +893,7 @@ private struct IslandModuleView: View {
     let interactionChanged: (Bool) -> Void
     let select: (IslandPage) -> Void
     let changeModules: ([IslandDashboardModule]) -> Void
+    let toggleDoubleSize: (IslandDashboardModule) -> Void
     let removeFile: (FileLink) -> Void
 
     private var islandContents: some View {
@@ -1223,18 +1231,18 @@ private struct IslandModuleView: View {
     private var dashboardCards: some View {
         let modules = state.dashboardModules
         let preview = previewModules(modules)
-        let slots = CardLayout.slots(modules,wide:state.wide)
-        let next = CardLayout.slots(preview,wide:state.wide)
+        let places: [CardLayout.Place] = cardPlaces(modules)
+        let next: [CardLayout.Place] = cardPlaces(preview)
         let width = state.expandedWidth.card
-        let height = IslandDashboardModule.cardHeight
-        let columns = IslandDashboardModule.columns
         let spacing = IslandDashboardModule.cardSpacing
         return ZStack(alignment: .topLeading) {
             ForEach(Array(modules.enumerated()), id: \.element) { index, module in
                 let dragging = cardDrag?.module == module
                 let previewIndex = preview.firstIndex(of: module) ?? index
-                let slot = dragging ? slots[index] : next[previewIndex]
-                let span: CGFloat = state.wide.contains(module) ? width + spacing : 0
+                let place: CardLayout.Place = dragging ? places[index] : next[previewIndex]
+                let size: CGSize = cardSize(module)
+                let scale: CGFloat = cardScale(module)
+                let height: CGFloat = size.height / scale
                 let surface = cardRules(module)
                 let cardCraft: ThemeCraft? = surface.cardTheme.craft
                 let radius: CGFloat = cardRadius(cardCraft)
@@ -1245,7 +1253,7 @@ private struct IslandModuleView: View {
                 cardStyle(module, dashboardCard(module)
                     .frame(height: height - headerHeight)
                     .padding(.top, headerHeight)
-                    .frame(width: width + span, height: height)
+                    .frame(width: size.width / scale, height: height)
                     .background(alignment: .center) {
                         cardSurface(module)
                     }
@@ -1256,6 +1264,11 @@ private struct IslandModuleView: View {
                             .allowsHitTesting(visible)
                             .accessibilityHidden(!visible)
                     })
+                    // Symbols that arrive as images are chosen for this scale. IslandHostingView sharpens the rest.
+                    .transformEnvironment(\.displayScale) { (display: inout CGFloat) in display *= scale }
+                    .scaleEffect(scale, anchor: .topLeading)
+                    .frame(width: size.width, height: size.height, alignment: .topLeading)
+                    // Corners and edges stay the same on a double-size card.
                     .clipShape(RoundedRectangle(cornerRadius: radius))
                     .overlay { CardEdge(craft: cardCraft, radius: radius, top: edge + lift, bottom: 0.04 + lift / 2) }
                     .onHover { inside in
@@ -1268,14 +1281,14 @@ private struct IslandModuleView: View {
                     // Keep the header, grip and border together as a card moves between rows.
                     .compositingGroup()
                     .opacity(dragging ? 0.35 : 1)
-                    .offset(x: CGFloat(slot % columns) * (width + spacing),
-                            y: CGFloat(slot / columns) * (height + spacing))
+                    .offset(x: CGFloat(place.column) * (width + spacing),
+                            y: CGFloat(place.row) * (IslandDashboardModule.cardHeight + spacing))
                     .zIndex(dragging ? -1 : 0)
-                    .animation(reduceMotion || dragging ? nil : .easeOut(duration: 0.15), value: previewIndex)
+                    .animation(reduceMotion || dragging ? nil : .easeOut(duration: 0.15), value: place)
             }
         }
         .frame(width: state.expandedWidth.grid,
-               height: IslandDashboardModule.gridHeight(rows: state.dashboardRows),
+               height: IslandDashboardModule.gridHeight(rows: state.pageRows),
                alignment: .topLeading)
         .padding(.horizontal, state.dashboardHorizontalInset)
         .padding(.vertical, IslandDashboardModule.dashboardInset)
@@ -1290,6 +1303,29 @@ private struct IslandModuleView: View {
             hovering = nil
             NSCursor.arrow.set()
         }
+    }
+
+    /// A double-size card shows its usual contents, enlarged.
+    private func isWide(_ module: IslandDashboardModule) -> Bool {
+        state.wide.contains(module) && !state.doubled.contains(module)
+    }
+
+    private func cardPlaces(_ modules: [IslandDashboardModule]) -> [CardLayout.Place] {
+        CardLayout.places(modules, rows: state.dashboardRows, wide: state.wide, doubled: state.doubled)
+            ?? modules.indices.map { CardLayout.Place(column: $0 % IslandDashboardModule.columns, row: $0 / IslandDashboardModule.columns) }
+    }
+
+    /// The space a card takes up on the page.
+    private func cardSize(_ module: IslandDashboardModule) -> CGSize {
+        let double = state.doubled.contains(module)
+        let columns: CGFloat = double || state.wide.contains(module) ? 2 : 1
+        return CGSize(width: columns * state.expandedWidth.card + (columns - 1) * IslandDashboardModule.cardSpacing,
+                      height: IslandDashboardModule.gridHeight(rows: double ? 2 : 1))
+    }
+
+    /// A double-size card is laid out at its usual width and magnified to fill its space.
+    private func cardScale(_ module: IslandDashboardModule) -> CGFloat {
+        state.doubled.contains(module) ? cardSize(module).width / state.expandedWidth.card : 1
     }
 
     private func cardRules(_ module: IslandDashboardModule) -> CardSurface {
@@ -1334,6 +1370,21 @@ private struct IslandModuleView: View {
             ), arrowEdge: .bottom) {
                 VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 4) {
+                        let double: Bool = state.doubled.contains(module)
+                        Button {
+                            chooser = nil
+                            DispatchQueue.main.async { toggleDoubleSize(module) }
+                        } label: {
+                            HStack {
+                                Label("Double size", systemImage: "arrow.up.left.and.arrow.down.right")
+                                Spacer()
+                                if double { Image(systemName: "checkmark").accessibilityHidden(true) }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .help(double ? "Return this card to its usual size" : "Enlarge this card to the space of four")
+                        .accessibilityAddTraits(double ? .isSelected : [])
                         Button {
                             chooser = nil
                             DispatchQueue.main.async {
@@ -1409,10 +1460,8 @@ private struct IslandModuleView: View {
             .frame(width: IslandDashboardModule.gripSize, height: IslandDashboardModule.gripSize)
             .padding(IslandDashboardModule.gripInset)
             .overlay {
-                let width = state.expandedWidth.card
                 IslandCardDragGrip(card: module,
-                    cardSize: CGSize(width: state.wide.contains(module) ? width * 2 + IslandDashboardModule.cardSpacing : width,
-                                     height: IslandDashboardModule.cardHeight),
+                    cardSize: cardSize(module),
                     radius: min(IslandDashboardModule.cardRadius, corner),
                     began: { nativeCardDragging = true; interactionChanged(true) },
                     moved: { delta in
@@ -1423,7 +1472,8 @@ private struct IslandModuleView: View {
                         nativeCardDragging = false
                         if let delta {
                             let destination = CardLayout.destination(state.dashboardModules, from: index, delta: delta,
-                                                                      wide: state.wide, cardWidth: state.expandedWidth.card)
+                                                                      rows: state.dashboardRows, wide: state.wide,
+                                                                      doubled: state.doubled, cardWidth: state.expandedWidth.card)
                             moveModule(from: index, to: destination)
                         }
                         interactionChanged(chooser != nil)
@@ -1439,9 +1489,10 @@ private struct IslandModuleView: View {
 
     private func previewModules(_ modules: [IslandDashboardModule]) -> [IslandDashboardModule] {
         guard let cardDrag, let index = modules.firstIndex(of: cardDrag.module) else { return modules }
-        let destination = CardLayout.destination(modules,from:index,delta:cardDrag.translation,wide:state.wide,cardWidth:state.expandedWidth.card)
+        let destination = CardLayout.destination(modules, from: index, delta: cardDrag.translation, rows: state.dashboardRows,
+                                                 wide: state.wide, doubled: state.doubled, cardWidth: state.expandedWidth.card)
         let moved = IslandDashboardModule.moving(modules, from: index, to: destination)
-        return CardLayout.pages(moved,rows:state.dashboardRows,wide:state.wide).count == 1 ? moved : modules
+        return CardLayout.places(moved, rows: state.dashboardRows, wide: state.wide, doubled: state.doubled) != nil ? moved : modules
     }
 
     @ViewBuilder
@@ -1491,24 +1542,25 @@ private struct IslandModuleView: View {
         case .rarePepe: RarePepeCard(date: state.now)
         case .sahur: SahurCard(presented: state.presented, interaction: interactionChanged, playVideo: playSahur)
         case .blockfall:
-            BlockfallCard(session: state.blocks, wide: state.wide.contains(.blockfall), keepOpen: keepOpen)
+            BlockfallCard(session: state.blocks, wide: isWide(.blockfall), keepOpen: keepOpen)
         case .sweets:
-            BoiledSweetsCard(session: state.sweets, wide: state.wide.contains(.sweets), interaction: interactionChanged)
+            BoiledSweetsCard(session: state.sweets, wide: isWide(.sweets), interaction: interactionChanged)
         case .mixer: SoundMixerCard(interaction: interactionChanged)
         case .radio: PocketRadioCard(interaction: interactionChanged)
-        case .paintChips: PaintChipsCard(wide: state.wide.contains(.paintChips), interaction: interactionChanged)
+        case .paintChips: PaintChipsCard(wide: isWide(.paintChips), interaction: interactionChanged)
         case .rubberStamps: RubberStampsCard(interaction: interactionChanged)
         case .kitchenTimer: KitchenTimerCard(now: state.now, interaction: interactionChanged)
         case .golf: PocketGolfCard(session: state.golf, interaction: interactionChanged)
-        case .minefield: MinefieldCard(session: state.mines, wide: state.wide.contains(.minefield))
+        case .minefield: MinefieldCard(session: state.mines, wide: isWide(.minefield))
         case .beatBox: BeatBoxCard(interaction: interactionChanged)
         case .diceTray: DiceTrayCard(session: state.dice)
         case .moonDial: MoonDialCard(now: state.now, interaction: interactionChanged)
         case .honeyRoad: HoneyRoadCard(session: state.trail)
         case .glimmerBay: GlimmerBayCard(session: state.bay, keepOpen: keepOpen)
         case .stackReader: StackReaderCard(interaction: interactionChanged)
+        case .qrMaker: QRMakerCard(interaction: interactionChanged)
         case .life:
-            LifeCard(session: state.life, wide: state.wide.contains(.life))
+            LifeCard(session: state.life, wide: isWide(.life))
         case .wordClues:
             IslandWordCluesCard(day: IslandWordPuzzle.day(for: state.now)) {
                 NSApp.activate()
@@ -1547,7 +1599,8 @@ private struct IslandModuleView: View {
     private var playbackControls: some View {
         IslandPlaybackView(playback: playback, interactionChanged: interactionChanged, sourceOpened: {
             if state.expanded && !state.pinned { toggle() }
-        }, cassetteRadius: state.page == .playback ? IslandDashboardModule.cardRadius : min(IslandDashboardModule.cardRadius, corner),
+        }, cassetteRadius: state.page == .playback ? IslandDashboardModule.cardRadius
+            : min(IslandDashboardModule.cardRadius, corner) / cardScale(.playback),
            cassetteAtRest: cassetteAtRest, playbackInteraction: $playbackInteraction) {
             artwork(width: 56, height: 56)
         }
@@ -1696,6 +1749,17 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
     private var handledSwipe = false
     private var lastScrollTimestamp: TimeInterval = 0
     private var hoverTracking: NSTrackingArea?
+    /// Whether a double-size card is on show, which needs sharper layers.
+    var magnifies: () -> Bool = { false }
+    private var sharpened = false
+
+    override func layout() {
+        super.layout()
+        let scales: Bool = magnifies()
+        guard scales || sharpened, let layer, let backing: CGFloat = window?.backingScaleFactor else { return }
+        let magnified: Bool = LayerSharpness.match(layer, in: layer, backing: backing)
+        sharpened = scales || magnified
+    }
 
     // Hover expansion leaves focus with the current app. Deliver the first click
     // to the SwiftUI control in the non-key Island panel.
@@ -1886,6 +1950,7 @@ final class IslandModuleController: NSObject {
             interactionChanged: { [weak self] in self?.setInteracting($0) },
             select: { [weak self] in self?.showPage($0, pin: false) },
             changeModules: { [weak self] in self?.changeDashboardModules($0) },
+            toggleDoubleSize: { [weak self] in self?.toggleDoubleSize($0) },
             removeFile: { [weak self] in self?.removeFile($0) }))
         NotificationCenter.default.addObserver(self,selector:#selector(capturing(_:)),name:.studioCapturing,object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(receiveCapture(_:)),name:.studioCapture,object:nil)
@@ -1894,6 +1959,7 @@ final class IslandModuleController: NSObject {
         hostingView.onHorizontalSwipe = { [weak self] positiveDelta, overFooter in
             self?.swipe(positiveDelta: positiveDelta, overFooter: overFooter) ?? false
         }
+        hostingView.magnifies = { [weak self] in self?.state.magnifiesCards == true }
         hostingView.onHover = { [weak self] in self?.pointerChanged($0) }
         hostingView.onDropTarget = { [weak self] in self?.setFileDropTarget($0) }
         hostingView.sizingOptions = []
@@ -2019,8 +2085,21 @@ final class IslandModuleController: NSObject {
         state.collapsedWidth = .saved(.collapsed)
         state.dashboardRows = Self.rows()
         state.wide = CardLayout.savedWide
+        state.doubled = CardLayout.savedDoubled
         state.locateCard(first)
         if state.page == .status && !state.dashboardModules.contains(.selfieCamera) { selfie.turnOff() }
+        layoutPanel(animated: true)
+    }
+
+    func toggleDoubleSize(_ card: IslandDashboardModule) {
+        UserDefaults.standard.set(!state.doubled.contains(card), forKey: CardLayout.doubleKey(card))
+        state.swipeForward = nil
+        state.doubled = CardLayout.savedDoubled
+        // Other cards can move to the next page. Stay with the one that changed.
+        if let index = state.dashboardSelection.firstIndex(of: card) { state.locateCard(index) }
+        pauseGames()
+        updateBattery()
+        if !state.dashboardModules.contains(.selfieCamera) { selfie.turnOff() }
         layoutPanel(animated: true)
     }
 
@@ -2112,6 +2191,8 @@ final class IslandModuleController: NSObject {
         state.dashboardGroup = index
         updateBattery()
         if !state.dashboardModules.contains(.selfieCamera) { selfie.turnOff() }
+        // A page with a double-size card can be taller than the others.
+        layoutPanel(animated: true)
     }
 
     private func swipe(positiveDelta: Bool, overFooter: Bool) -> Bool {

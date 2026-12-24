@@ -18,8 +18,10 @@ extension IslandDashboardModule {
 struct ModuleCardSidebar: Codable, Equatable {
     var cards: [ModuleCard] = []
     var showsCards = false
+    /// Cards enlarged to the space of four in a card module.
+    private(set) var doubled: [ModuleCard] = []
 
-    private enum CodingKeys: String, CodingKey { case cards, showsCards }
+    private enum CodingKeys: String, CodingKey { case cards, showsCards, doubled }
 
     init() {}
 
@@ -32,6 +34,8 @@ struct ModuleCardSidebar: Codable, Equatable {
         cards = names.compactMap(ModuleCard.init(rawValue:))
             .filter { ModuleCard.available.contains($0) && seen.insert($0).inserted }
         showsCards = try container.decodeIfPresent(Bool.self, forKey: .showsCards) ?? false
+        let large = try container.decodeIfPresent([String].self, forKey: .doubled) ?? []
+        doubled = cards.filter { large.contains($0.rawValue) }
     }
 
     static func displayWidth(in contentWidth: CGFloat) -> CGFloat {
@@ -55,6 +59,15 @@ struct ModuleCardSidebar: Codable, Equatable {
         guard let index = cards.firstIndex(of: card), cards.indices.contains(index + offset) else { return }
         cards.swapAt(index, index + offset)
     }
+
+    mutating func remove(_ card: ModuleCard) {
+        cards.removeAll { $0 == card }
+        doubled.removeAll { $0 == card }
+    }
+
+    mutating func toggleDouble(_ card: ModuleCard) {
+        if doubled.contains(card) { doubled.removeAll { $0 == card } } else if cards.contains(card) { doubled.append(card) }
+    }
 }
 
 /// Where a dragged card would land among the cards on show. Frames run down from the top.
@@ -67,6 +80,19 @@ struct CardDropGap: Equatable {
         func distance(_ slot: Slot) -> CGFloat { max(slot.frame.minY - point.y, point.y - slot.frame.maxY, 0) }
         guard let nearest = slots.min(by: { distance($0) < distance($1) }) else { return nil }
         let thickness: CGFloat = 3, offset: CGFloat = 4
+        let heights: [CGFloat] = slots.map(\.frame.height)
+        if let tallest = heights.max(), let shortest = heights.min(), tallest > shortest * 1.5 {
+            // Beside a double-size card there are no plain rows, so go by the card under or closest to the pointer.
+            func reach(_ slot: Slot) -> CGFloat {
+                hypot(max(slot.frame.minX - point.x, point.x - slot.frame.maxX, 0), distance(slot))
+            }
+            let slot: Slot = slots.min(by: { reach($0) < reach($1) }) ?? nearest
+            let after: Bool = point.x >= slot.frame.midX
+            let x: CGFloat = after ? slot.frame.maxX + offset : slot.frame.minX - offset
+            index = after ? slot.index + 1 : slot.index
+            marker = CGRect(x: x - thickness / 2, y: slot.frame.minY, width: thickness, height: slot.frame.height)
+            return
+        }
         func sharesRow(_ first: Slot, _ second: Slot) -> Bool { abs(first.frame.minY - second.frame.minY) < 1 }
         let sideBySide = slots.contains { slot in slots.contains { $0.index != slot.index && sharesRow($0, slot) } }
         let line = (sideBySide ? slots.filter { sharesRow($0, nearest) } : slots).sorted { $0.index < $1.index }
@@ -153,9 +179,16 @@ struct CardFit: Equatable {
 
     /// The arrangement with the largest cards that all fit. Too many cards for that scroll at their usual size.
     static func grid(_ count: Int, in size: CGSize, inset: CGFloat) -> CardFit {
-        var best = CardFit(columns: max(1, Int((size.width + spacing) / (card.width + spacing))), scale: 1)
-        for columns in 1...max(1, count) {
-            let rows = (count + columns - 1) / columns
+        grid(spans: Array(repeating: 1, count: count), in: size, inset: inset)
+    }
+
+    /// Double-size cards span two columns and two rows.
+    static func grid(spans: [Int], in size: CGSize, inset: CGFloat) -> CardFit {
+        let fewest: Int = spans.max() ?? 1
+        let cells: Int = spans.reduce(0) { $0 + $1 * $1 }
+        var best = CardFit(columns: max(fewest, Int((size.width + spacing) / (card.width + spacing))), scale: 1)
+        for columns in fewest...max(fewest, cells) {
+            let rows: Int = CardGrid.places(spans, columns: columns).map { $0.row + $0.rows }.max() ?? 1
             let width = (size.width - CGFloat(columns - 1) * spacing) / CGFloat(columns) / card.width
             let height = (size.height - 2 * inset - CGFloat(rows - 1) * spacing) / CGFloat(rows) / card.height
             let scale = min(largest, width, height)
@@ -178,12 +211,86 @@ struct CardFit: Equatable {
     }
 }
 
+/// Lays out cards in equal columns, with double-size cards covering two columns and two rows.
+struct CardGrid: Layout {
+    let spans: [Int]
+    let columns: Int
+    let width: CGFloat
+    let spacing: CGFloat
+
+    static func columns(in width: CGFloat, spacing: CGFloat) -> Int {
+        max(1, Int((width + spacing) / (IslandWidth.small.card + spacing)))
+    }
+
+    /// Each card takes the first space it fits, so smaller cards fill in around larger ones.
+    static func places(_ spans: [Int], columns: Int) -> [CardLayout.Place] {
+        var taken = Set<Int>()
+        return spans.map { wanted in
+            let span = min(wanted, columns)
+            var cell = 0
+            func covered(_ start: Int) -> [Int] {
+                (0..<span).flatMap { row in (0..<span).map { start + row * columns + $0 } }
+            }
+            while cell % columns + span > columns || !taken.isDisjoint(with: covered(cell)) { cell += 1 }
+            taken.formUnion(covered(cell))
+            return CardLayout.Place(column: cell % columns, row: cell / columns, columns: span, rows: span)
+        }
+    }
+
+    private func span(_ count: Int) -> CGFloat { CGFloat(count) * width + CGFloat(count - 1) * spacing }
+
+    private func rowHeights(_ places: [CardLayout.Place], _ subviews: Subviews) -> [CGFloat] {
+        var heights: [CGFloat] = Array(repeating: 0, count: places.map { $0.row + $0.rows }.max() ?? 0)
+        let natural: [CGFloat] = zip(places, subviews).map { place, view in
+            view.sizeThatFits(ProposedViewSize(width: span(place.columns), height: nil)).height
+        }
+        for (place, height) in zip(places, natural) where place.rows == 1 {
+            heights[place.row] = max(heights[place.row], height)
+        }
+        for (place, height) in zip(places, natural) where place.rows == 2 {
+            let missing: CGFloat = height - spacing - heights[place.row] - heights[place.row + 1]
+            guard missing > 0 else { continue }
+            // Fill an empty row first, so a card in the other one doesn't get a gap below it.
+            let halves: CGFloat = (height - spacing) / 2
+            let upper: CGFloat = max(heights[place.row], min(halves, height - spacing - heights[place.row + 1]))
+            heights[place.row] = upper
+            heights[place.row + 1] = max(heights[place.row + 1], height - spacing - upper)
+        }
+        return heights
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let heights: [CGFloat] = rowHeights(Self.places(spans, columns: columns), subviews)
+        let gaps: CGFloat = CGFloat(max(0, heights.count - 1)) * spacing
+        return CGSize(width: span(columns), height: heights.reduce(gaps, +))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let places: [CardLayout.Place] = Self.places(spans, columns: columns)
+        let heights: [CGFloat] = rowHeights(places, subviews)
+        var tops: [CGFloat] = []
+        var top: CGFloat = bounds.minY
+        for height in heights {
+            tops.append(top)
+            top += height + spacing
+        }
+        for (place, view) in zip(places, subviews) {
+            let last: Int = place.row + place.rows - 1
+            let origin = CGPoint(x: bounds.minX + CGFloat(place.column) * (width + spacing), y: tops[place.row])
+            let height: CGFloat = tops[last] + heights[last] - tops[place.row]
+            view.place(at: origin, proposal: ProposedViewSize(width: span(place.columns), height: height))
+        }
+    }
+}
+
 /// Gives a card its usual width to lay out in, and the magnified size to occupy.
 private struct ScaledCard: Layout {
     let scale: CGFloat
+    /// A double-size card is as tall as the two rows beside it.
+    var fillsHeight = false
 
     private func content(_ proposal: ProposedViewSize) -> ProposedViewSize {
-        ProposedViewSize(width: proposal.width.map { $0 / scale }, height: nil)
+        ProposedViewSize(width: proposal.width.map { $0 / scale }, height: fillsHeight ? proposal.height.map { $0 / scale } : nil)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -192,12 +299,40 @@ private struct ScaledCard: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: content(ProposedViewSize(width: bounds.width, height: nil)))
+        subviews.first?.place(at: bounds.origin, proposal: content(ProposedViewSize(bounds.size)))
     }
 }
 
 /// Keeps magnified cards sharp. SwiftUI draws text and symbols for the window's scale and then stretches them,
 /// so each layer that draws itself is given the pixels it covers on screen.
+@MainActor
+enum LayerSharpness {
+    /// Returns whether any layer was drawn for more than the window's scale.
+    static func match(_ layer: CALayer, in root: CALayer, backing: CGFloat) -> Bool {
+        var magnified = false
+        // AppKit's controls already follow the magnification.
+        if !(layer.delegate is NSView), drawsItself(layer) {
+            magnified = layer.contentsScale != backing
+            let origin: CGPoint = layer.convert(CGPoint.zero, to: root)
+            let unit: CGPoint = layer.convert(CGPoint(x: 1, y: 0), to: root)
+            let scale: CGFloat = backing * max(1, hypot(unit.x - origin.x, unit.y - origin.y))
+            if abs(layer.contentsScale - scale) > 0.01 {
+                layer.contentsScale = scale
+                layer.setNeedsDisplay()
+            }
+        }
+        for sublayer in layer.sublayers ?? [] where match(sublayer, in: root, backing: backing) { magnified = true }
+        return magnified
+    }
+
+    /// Redrawing a layer that was handed its contents would only erase them.
+    private static func drawsItself(_ layer: CALayer) -> Bool {
+        [#selector(CALayer.draw(in:)), #selector(CALayer.display)].contains { (selector: Selector) -> Bool in
+            layer.method(for: selector) != CALayer.instanceMethod(for: selector)
+        }
+    }
+}
+
 final class ModuleCardsHost: NSHostingView<ModuleCardsView> {
     private var sharpened = false
     private var lastScroll: TimeInterval = 0
@@ -232,33 +367,8 @@ final class ModuleCardsHost: NSHostingView<ModuleCardsView> {
         let scales: Bool = rootView.scalesCards
         guard scales || sharpened, let layer, let backing: CGFloat = window?.backingScaleFactor else { return }
         // Once cards are back at their usual size, continue until every layer has returned to the window's own scale.
-        let magnified: Bool = sharpen(layer, in: layer, backing: backing)
+        let magnified: Bool = LayerSharpness.match(layer, in: layer, backing: backing)
         sharpened = scales || magnified
-    }
-
-    /// Returns whether any layer was drawn for more than the window's scale.
-    private func sharpen(_ layer: CALayer, in root: CALayer, backing: CGFloat) -> Bool {
-        var magnified = false
-        // AppKit's controls already follow the magnification.
-        if !(layer.delegate is NSView), Self.drawsItself(layer) {
-            magnified = layer.contentsScale != backing
-            let origin: CGPoint = layer.convert(CGPoint.zero, to: root)
-            let unit: CGPoint = layer.convert(CGPoint(x: 1, y: 0), to: root)
-            let scale: CGFloat = backing * max(1, hypot(unit.x - origin.x, unit.y - origin.y))
-            if abs(layer.contentsScale - scale) > 0.01 {
-                layer.contentsScale = scale
-                layer.setNeedsDisplay()
-            }
-        }
-        for sublayer in layer.sublayers ?? [] where sharpen(sublayer, in: root, backing: backing) { magnified = true }
-        return magnified
-    }
-
-    /// Redrawing a layer that was handed its contents would only erase them.
-    private static func drawsItself(_ layer: CALayer) -> Bool {
-        [#selector(CALayer.draw(in:)), #selector(CALayer.display)].contains { (selector: Selector) -> Bool in
-            layer.method(for: selector) != CALayer.instanceMethod(for: selector)
-        }
     }
 }
 
@@ -293,9 +403,13 @@ struct ModuleCardsView: View {
     var theme: ModuleTheme?
     /// Full screen magnifies each card to use the room, keeping its own proportions.
     var expanded = false
+    var doubled: [ModuleCard] = []
+    var toggleDouble: (ModuleCard) -> Void = { _ in }
     /// A card alone in its module keeps its proportions at any size, rather than stretching to the module's width.
     private var single: Bool { standalone && cards.count == 1 }
-    var scalesCards: Bool { !cards.isEmpty && (expanded || single) }
+    /// Double size needs other cards to stand beside. A card on its own already fills its module.
+    private var mixesSizes: Bool { standalone && !single && cards.contains(where: doubled.contains) }
+    var scalesCards: Bool { !cards.isEmpty && (expanded || single || mixesSizes) }
     @ObservedObject private var readings = DesktopCardReadings.shared
     @ObservedObject private var weather = DesktopCardReadings.shared.weather
     @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
@@ -318,9 +432,13 @@ struct ModuleCardsView: View {
     }
 
     private func cardList(in size: CGSize) -> some View {
-        let fit: CardFit? = !scalesCards ? nil
-            : single ? .single(in: size, inset: Self.listInset)
-            : standalone ? .grid(cards.count, in: size, inset: Self.listInset) : .column(in: size)
+        let spans: [Int] = cards.map { mixesSizes && doubled.contains($0) ? 2 : 1 }
+        let fit: CardFit? = single ? .single(in: size, inset: Self.listInset)
+            : cards.isEmpty || !expanded ? nil
+            : standalone ? .grid(spans: spans, in: size, inset: Self.listInset) : .column(in: size)
+        let grid: CardGrid? = mixesSizes ? cardGrid(spans, fit: fit, in: size.width) : nil
+        // Double size has nothing to show for itself in a single column.
+        let roomy: Bool = standalone && !single && CardGrid.columns(in: size.width, spacing: 8) > 1
         return ScrollView {
             VStack(spacing: 6) {
                 if cards.isEmpty {
@@ -329,19 +447,50 @@ struct ModuleCardsView: View {
                         .font(.caption).multilineTextAlignment(.center)
                         .foregroundStyle(.secondary).padding(8)
                 }
-                LazyVGrid(columns: columns(fit), alignment: fit == nil ? .leading : .center, spacing: fit != nil ? CardFit.spacing : standalone ? 8 : 6) {
-                  ForEach(Array(cards.enumerated()), id: \.element) { index, card in
-                    ScaledCard(scale: fit?.scale ?? 1) {
-                        magnified(cardView(card, index: index), by: fit?.scale)
+                if let grid {
+                    grid { gridCards(grid, fit: fit, roomy: roomy) }
+                } else {
+                    LazyVGrid(columns: columns(fit), alignment: fit == nil ? .leading : .center, spacing: fit != nil ? CardFit.spacing : standalone ? 8 : 6) {
+                        ForEach(Array(cards.enumerated()), id: \.element) { index, card in
+                            ScaledCard(scale: fit?.scale ?? 1) {
+                                magnified(cardView(card, index: index, roomy: roomy), by: fit?.scale)
+                            }
+                            .background { CardSlot(card: card) }
+                        }
                     }
-                    .background { CardSlot(card: card) }
-                  }
                 }
             }
             .padding(.vertical, Self.listInset)
             .frame(maxWidth: .infinity, minHeight: expanded && standalone ? size.height : nil)
             // A single card always fits, so rounding must not leave a point to scroll.
             .frame(height: single ? size.height : nil, alignment: .top)
+        }
+    }
+
+    private func cardGrid(_ spans: [Int], fit: CardFit?, in width: CGFloat) -> CardGrid {
+        if let fit {
+            return CardGrid(spans: spans, columns: fit.columns, width: CardFit.card.width * fit.scale, spacing: CardFit.spacing)
+        }
+        // Scroll bars that are always visible take their width from the list.
+        let bar: CGFloat = NSScroller.preferredScrollerStyle == .legacy
+            ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+        let room: CGFloat = max(1, width - bar)
+        let spacing: CGFloat = 8
+        let columns: Int = CardGrid.columns(in: room, spacing: spacing)
+        let card: CGFloat = (room - CGFloat(columns - 1) * spacing) / CGFloat(columns)
+        return CardGrid(spans: spans, columns: columns, width: card, spacing: spacing)
+    }
+
+    private func gridCards(_ grid: CardGrid, fit: CardFit?, roomy: Bool) -> some View {
+        ForEach(Array(cards.enumerated()), id: \.element) { index, card in
+            let double: Bool = grid.columns > 1 && doubled.contains(card)
+            let usual: CGFloat = fit?.scale ?? 1
+            let enlargement: CGFloat = double ? (2 * grid.width + grid.spacing) / grid.width : 1
+            let scale: CGFloat = usual * enlargement
+            ScaledCard(scale: scale, fillsHeight: double) {
+                magnified(cardView(card, index: index, roomy: roomy, enlargement: enlargement), by: scale)
+            }
+            .background { CardSlot(card: card) }
         }
     }
 
@@ -377,7 +526,7 @@ struct ModuleCardsView: View {
     }
 
     // Split up so older compilers can type-check it.
-    private func cardView(_ card: ModuleCard, index: Int) -> some View {
+    private func cardView(_ card: ModuleCard, index: Int, roomy: Bool, enlargement: CGFloat = 1) -> some View {
         let surface = surface(card)
         let craft: ThemeCraft? = surface.craft
         let highlight: Color = surface.theme.accent ?? IslandColors.accent
@@ -385,7 +534,7 @@ struct ModuleCardsView: View {
             : surface.accent(system: readings.systemScheme, highlight: highlight)
         let scheme: ColorScheme = surface.scheme(system: readings.systemScheme)
         let font: Font? = craft?.isPixel == true ? PixelFont.font(13, bold: false) : nil
-        return cardBody(card, index: index)
+        return cardBody(card, index: index, roomy: roomy, enlargement: enlargement)
             .environment(\.themeCraft, craft)
             .environment(\.macAccent, surface.macAccent)
             .environment(\.islandAccent, accent)
@@ -394,34 +543,43 @@ struct ModuleCardsView: View {
             .font(font)
     }
 
-    private func cardBody(_ card: ModuleCard, index: Int) -> some View {
+    /// A double-size card is magnified by its enlargement, so its corners and edge are drawn that much finer to match the others.
+    private func cardBody(_ card: ModuleCard, index: Int, roomy: Bool, enlargement: CGFloat) -> some View {
+        let corner: CGFloat = radius(card) / enlargement
         let resting: Bool = card == .playback && cassetteAtRest
         let surface = surface(card)
         let ink: Color? = keepsCraftArtwork(card) ? headerInk(card) : nil
         return VStack(alignment: .leading, spacing: 4) {
-            cardHeader(card, index: index)
+            cardHeader(card, index: index, roomy: roomy)
                 .opacity(resting ? 0 : 1)
                 .allowsHitTesting(!resting)
                 .accessibilityHidden(resting)
-            cardContent(card, resting: resting)
+            cardContent(card, resting: resting, corner: corner)
                 .frame(height: IslandDashboardModule.cardHeight - IslandDashboardModule.headerHeight)
         }
         .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: enlargement > 1 ? .infinity : nil, alignment: .topLeading)
         .craftInk(surface.craft, otherwise: ink)
         .background { background(card) }
-        .overlay { if resting { playbackView(atRest: true) } }
+        .overlay { if resting { playbackView(atRest: true, corner: corner) } }
         .background { if card == .playback { playbackHoverArea } }
-        .clipShape(RoundedRectangle(cornerRadius: radius(card)))
+        .clipShape(RoundedRectangle(cornerRadius: corner))
         // The same lit edge as a card on the Island.
-        .overlay { CardEdge(craft: surface.craft, radius: radius(card), top: edge(card), bottom: 0.04) }
+        .overlay {
+            GeometryReader { area in
+                CardEdge(craft: surface.craft, radius: radius(card), top: edge(card), bottom: 0.04)
+                    .frame(width: area.size.width * enlargement, height: area.size.height * enlargement)
+                    .scaleEffect(1 / enlargement, anchor: .topLeading)
+            }
+            .allowsHitTesting(false)
+        }
     }
 
-    @ViewBuilder private func cardContent(_ card: ModuleCard, resting: Bool) -> some View {
+    @ViewBuilder private func cardContent(_ card: ModuleCard, resting: Bool, corner: CGFloat) -> some View {
         if resting {
             Color.clear
         } else if card == .playback {
-            playbackView(atRest: false)
+            playbackView(atRest: false, corner: corner)
         } else {
             let themed: Bool = surface(card).themed
             TimelineView(.periodic(from: .now, by: 1)) { tick in
@@ -435,11 +593,11 @@ struct ModuleCardsView: View {
 
     private static let roomy: Set<ModuleCard> = [.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
                                                 .golf, .minefield, .beatBox, .diceTray, .moonDial,
-                                                .honeyRoad, .glimmerBay, .stackReader]
+                                                .honeyRoad, .glimmerBay, .stackReader, .qrMaker]
 
-    private func playbackView(atRest: Bool) -> some View {
+    private func playbackView(atRest: Bool, corner: CGFloat) -> some View {
         IslandPlaybackView(playback: readings.playback, interactionChanged: { _ in }, sourceOpened: {},
-                           cassetteRadius: radius(.playback), cassetteAtRest: atRest,
+                           cassetteRadius: corner, cassetteAtRest: atRest,
                            playbackInteraction: $playbackInteraction) {
             IslandCover(playback: readings.playback).frame(width: 44, height: 44)
         }
@@ -454,7 +612,7 @@ struct ModuleCardsView: View {
         return PhotoHoverArea(inside: hovered).onDisappear { playbackHovered = false }
     }
 
-    private func cardHeader(_ card: ModuleCard, index: Int) -> some View {
+    private func cardHeader(_ card: ModuleCard, index: Int, roomy: Bool) -> some View {
         let surface = surface(card)
         let craft: ThemeCraft? = surface.craft
         let ink: Color = headerInk(card)
@@ -470,6 +628,11 @@ struct ModuleCardsView: View {
                 Button(standalone ? "Move Earlier" : "Move Up") { move(card, -1) }.disabled(index == 0)
                 Button(standalone ? "Move Later" : "Move Down") { move(card, 1) }.disabled(index == cards.count - 1)
                 Divider()
+                if standalone {
+                    let double = Binding<Bool>(get: { doubled.contains(card) }, set: { _ in toggleDouble(card) })
+                    Toggle("Double Size", isOn: double).disabled(!roomy)
+                    Divider()
+                }
                 Button("Remove Card") { remove(card) }
             } label: {
                 Image(systemName: "chevron.down")
@@ -601,6 +764,7 @@ private struct SidebarCardContent: View {
                     focusGame()
                 })
             case .stackReader: StackReaderCard()
+            case .qrMaker: QRMakerCard()
             case .wordClues: IslandWordCluesCard(day: IslandWordPuzzle.day(for: now), activateEditor: activate)
             }
         }
@@ -688,7 +852,9 @@ final class IslandCardDragView: NSView, NSDraggingSource {
         let padding: CGFloat = 10
         let face = CGRect(x: padding, y: padding, width: cardSize.width * scale, height: cardSize.height * scale)
         let size = CGSize(width: face.width + 2 * padding, height: face.height + 2 * padding)
-        let cardRect = CGRect(x: 0, y: bounds.maxY - cardSize.height, width: cardSize.width, height: cardSize.height)
+        // A double-size card on the Island magnifies this view, so measure the card in the view's own units.
+        let unit = abs(convert(CGSize(width: 1, height: 1), from: nil).width)
+        let cardRect = CGRect(x: 0, y: bounds.maxY - cardSize.height * unit, width: cardSize.width * unit, height: cardSize.height * unit)
         // The window shows only part of a card at the edge of the list, so draw that card from the list itself.
         let cutOff = slot.map { !$0.visibleRect.insetBy(dx: -1, dy: -1).contains($0.bounds) } ?? false
         let host = cutOff ? slot?.enclosingScrollView?.documentView : window.contentView

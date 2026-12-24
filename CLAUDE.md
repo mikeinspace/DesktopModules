@@ -29,6 +29,7 @@ Paths below are relative to `macOS/Sources/`.
 
 - **Lifecycle:** `main.swift` owns layout load/save, menu-bar actions, the Dock choice, module controllers, the Island controller, workspace/stack coordination, update checks and quit cleanup. Do not create a second app-wide controller for existing state.
 - **Windows and file panels:** `ModulePanel.swift` combines native panel/window events, list/grid/free-placement rendering, header controls, resize/drag/drop, sidebar, and lifecycle. `PanelAlignment.swift`, `FreeIconLayout.swift`, `ModuleStacks.swift`, `DividerTabs.swift`, `ModuleRules.swift` handle layout, snap guides, tabs and workspace rules. `ModuleThumbnail.swift` / `ModuleQuickLook.swift` handle file visuals/preview.
+- **Reading folders:** `FolderReader.swift` lists linked folders, applies rules and sorting, and reads file details off the main thread. The two-second timer only compares the folder's date; a full read follows a change, or about every ten seconds for changes a date misses. `folderTrail` changes only when its reading arrives, so use the `then` callback to select or focus items.
 - **File operations:** `LinkedFolder.swift`, `FileItemOperations.swift`, `FileMoveHistory.swift`, `ModuleSearch.swift` implement real file operations, ordering, searches and safe undo. `FileLink` stores a stable UUID, standardized path and optional bookmark. Avoid duplicating file-operation code inside a card.
 - **Notes:** `Scratchpad.swift`, `NoteFormatting.swift`, `MarkdownSync.swift` manage rich notes, checklists, file references, note windows and opt-in plain-text Markdown sync. Keep inline images and linked files local; do not pretend a notes sync transfers them.
 - **Island:** `IslandModuleController` manages native panel placement, state, hover/pin/focus, screen transitions and refreshing. `IslandModuleState` publishes transient UI state; `IslandModuleView` renders it. `IslandDisplay`, `IslandPlacement` and `IslandOutline` are the geometry sources of truth. `IslandSettings.swift` owns preferences and visible-card ordering; `StudioSettings.swift` owns `CardLayout` (slots, spans, pages, reorder), theme rotation/overrides and related settings.
@@ -38,6 +39,8 @@ Paths below are relative to `macOS/Sources/`.
 - **Updates:** `PreviewUpdates.swift` parses public GitHub preview tags and eligible assets and handles safe manual-download offers. `main.swift` conditionally uses Sparkle for signed builds.
 - **Other source files:**
   - `Model.swift`: file links, desktop modules, layout backups and `ModuleStorage`, which loads and saves layouts.
+  - `BackupSettings.swift`: the preferences that go in exports and daily backups. It takes every saved key except those `belongs` rules out, so exclude any new cache there. An import that holds settings reopens the app, because shared card objects read theirs once.
+  - `RecentlyRemoved.swift`: the last 10 removed modules and deleted notes, kept for 30 days in `recently-removed.json` and left out of backups, plus the Undo notice where a module was. Route any new way of deleting a module or note through it.
   - `BackgroundSamples.swift`: the bundled background images, their matching colors and the picker grid. Layouts store a sample's name, so don't rename one.
   - `CardSurface.swift`: how a theme or a card's own surface reaches a card, shared by the Island and desktop modules, plus the colored battery readings.
   - `ModuleCards.swift`: the desktop card sidebar model, shared readings, card views and native card dragging.
@@ -69,18 +72,24 @@ Paths below are relative to `macOS/Sources/`.
   - `GameKit.swift`: synthesized notes, the shared game sound switch and `Path(drawing:)` for fixed artwork.
   - `StackFile.swift`: the read-only HyperCard 2 stack parser, picture unpacking and `StackAction`, which follows only scripts that move between cards. Every offset comes from an untrusted file, so keep every read checked.
   - `StackReader.swift`: draws pages, one shared open stack, the card and its window. `macOS/PondStack.py` writes the original sample, `Resources/PondNotes.stack`. Don't bundle anyone else's stacks or HyperCard's icons.
+  - `QRMaker.swift`: the codes, one shared maker and the card. Wi-Fi details stay in memory; never save the password. The self-test reads finished pictures back.
+  - `FileFinder.swift`: the Find a File bar, its keyboard handling and results list. `ModuleSearch.swift` does the searching and ranking.
   - `CardPrompt.swift`: the small form for text that doesn't fit in a card.
   - `SahurPlayer.swift`: the floating TikTok player panel and its web embed.
+  - `FirstRunSetup.swift`: the one-page setup for new users, the modules it creates and the menu bar tip after it. It runs only when `ModuleStorage.load()` finds no layout.
   - `SelfTest.swift`: the `--self-test` suite, which uses temporary files and isolated preferences.
 
 ### Windows source map
 
 - `windows/DesktopModules/` is the WPF application: `App.cs` owns notification-area menu, lifecycle, layout save, undo, stack/window coordination and preferences. `ModuleWindow.cs` and `FreeTilePanel.cs` own desktop panels/list/grid/free layout. `WindowsShell.cs` contains shell/desktop interop; preserve desktop behavior rather than switching panels to ordinary always-on-top windows.
 - `IslandWindow.xaml` and `IslandWindow.xaml.cs` own the three-page dashboard (Home, Tray, Tools), visual states and events. `IslandTools.cs` provides utilities. `Visuals.cs`, `Scratchpad.cs`, `PreviewWindow.cs` provide themes, notes and file preview.
-- `CardShelf.cs` and `CardDrag.cs` implement reusable panel cards and native drag/drop. `DesktopModules.Core/ModuleCards.cs` defines the six supported card IDs and normalization/add/reorder rules. The core library also holds `FileMoves.cs`, `FolderSearch.cs`, `ModuleItems.cs`, `ModuleStacks.cs`, `Layout.cs`, `Life.cs`, `PreviewUpdates.cs` (testable, UI-independent logic).
+- `CardShelf.cs` and `CardDrag.cs` implement reusable panel cards and native drag/drop. `DesktopModules.Core/ModuleCards.cs` defines the six supported card IDs and normalization/add/reorder rules. `FolderReader.cs` reads linked folders in the background: `ReadFiles` in `ModuleWindow.cs` reads the disk, and `RefreshFiles` only redraws what is already known. The core library also holds `FileMoves.cs`, `FolderSearch.cs`, `ModuleItems.cs`, `ModuleStacks.cs`, `Layout.cs`, `Life.cs`, `PreviewUpdates.cs` (testable, UI-independent logic).
 - `PreviewUpdateChecker.cs` coordinates periodic/manual checks and the browser release offer. The core parser validates the architecture-specific installer.
 - Version in `windows/DesktopModules/DesktopModules.csproj`. Installer definition: `windows/Installer.iss` (Inno Setup, per-user installation in LocalAppData, no admin elevation required).
-- `windows/DesktopModules/Prompt.cs` provides the file search, text entry, module appearance and color picker dialogs.
+- `windows/DesktopModules/Prompt.cs` provides the file search, text entry, damaged-layout recovery, module appearance and color picker dialogs.
+- `windows/DesktopModules/SignInStartup.cs` turns **Open at Sign-In** on or off through the current user's Run key. `Installer.iss` removes that value on uninstall.
+- `windows/DesktopModules.Core/LayoutRecovery.cs` lists the readable daily backups when `LayoutStore.Load` finds a damaged layout. A copy of the damaged file is always kept.
+- `windows/DesktopModules/FirstRunWindow.cs` is the one-page setup for new users. `DesktopModules.Core/FirstRun.cs` decides when it is needed (no saved settings files) and builds its modules.
 - `windows/DesktopModules/ModuleScroll.xaml` defines the shared scroll bar styles and the view-switch button template.
 - `windows/DesktopModules.Tests/Program.cs` runs the core library checks against a temporary folder.
 
@@ -161,9 +170,8 @@ The GitHub issue list was empty for open issues when reviewed. Do not interpret 
 
 | Status | Item / next action |
 | --- | --- |
-| **Verified documentation drift (open)** | README says expanded width is user-adjustable and the two-column width picker is available. Current code deliberately uses Medium expanded width (`IslandModuleState.expandedWidth`) and `CardOptions.showWidthControl = false`; old saved spans are preserved. Align documentation to source or restore controls only when explicitly requested. |
 | **Needs hardware verification** | 0.20.32 notch sizing/black detached pill passes geometry and CI checks and real-view simulated previews; no physical notched MacBook validation was recorded. Verify safe-area measurement, colors around the housing, alternate scaling, native system Island models and all display transitions before declaring hardware support flawless. |
-| **Feature gap, not a crash** | Windows preview is not full macOS parity. Windows has six panel cards (World Clock, Calculator, Notepad, Battery, System Monitor, Game of Life), supported drag sources, and Home/Tray/Tools; Mac has 38 available dashboard cards, richer notes/themes, additional pages and Mac-specific services. Windows does not implement fixed hardware notch behavior. Prioritize shared core behavior and native Windows equivalents over copying Mac-specific APIs. |
+| **Feature gap, not a crash** | Windows preview is not full macOS parity. Windows has six panel cards (World Clock, Calculator, Notepad, Battery, System Monitor, Game of Life), supported drag sources, and Home/Tray/Tools; Mac has 39 available dashboard cards, richer notes/themes, additional pages and Mac-specific services. Windows does not implement fixed hardware notch behavior. Prioritize shared core behavior and native Windows equivalents over copying Mac-specific APIs. |
 | **Intentional pause** | Word Clues, Package Tracker and Habit Tracker exist in Mac code but are excluded from `IslandDashboardModule.available`. Preserve hidden/paused preferences and saved ordering; don't silently re-enable or advertise them. |
 | **External/system limits** | Mac accessory charge availability depends on IOKit/device reporting; playback control needs Automation permission, optional browser detection sees the front tab rather than necessarily the playing tab. Weather/news/BTC/mempool may be unavailable or stale offline. Calendar/reminders, camera, location/audio/screen recording and Bluetooth are permission-dependent. Windows weather is on request, local reminder while Island is open, battery falls back to power status on a desktop. |
 | **Privacy / sync / filesystem limits** | Clipboard history can capture sensitive data; opt-in and pause are essential. Mac application exclusions can miss background copies; Windows clipboard is in-memory text (20 entries) and clears on stop/close. Markdown sync transfers plain text while a note is selected, pauses on conflicting edits; attachments are local. Access-date sorting can change after previews. Windows folder moves stay on the same volume; undo skips occupied paths. Do not claim universal sync or file backup. |
@@ -210,6 +218,5 @@ Windows signing/automatic installation remains future work requiring a trusted W
 ## 6. Suggested next work
 
 1. Verify the revised notch on physical MacBook hardware and capture actual, privacy-safe screenshots; refine only if measured behavior differs from the reference.
-2. Correct stale README width/span guidance; retain the intentional fixed expanded layout unless the owner reopens size controls.
-3. Expand Windows card/module feature parity gradually using the existing core model and native APIs; preserve file safety and tested layout migrations.
-4. When signing certificates are available, add the signed distribution/update pipeline and upgrade/rollback tests. Until then, keep safe download prompts and current manual installation.
+2. Expand Windows card/module feature parity gradually using the existing core model and native APIs; preserve file safety and tested layout migrations.
+3. When signing certificates are available, add the signed distribution/update pipeline and upgrade/rollback tests. Until then, keep safe download prompts and current manual installation.

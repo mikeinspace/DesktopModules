@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
@@ -32,8 +33,11 @@ func runSelfTest() throws {
     precondition(PreviewVersion("0.01.0") == nil && PreviewVersion("0.9.99")! < PreviewVersion("0.10.0")!)
     testIslandVisualizations()
     try testStudioFeatures(in:folder,file:file)
+    try testBackupSettings(in: fixture)
+    try testRecentlyRemoved(in: fixture)
     let storage = ModuleStorage(file: fixture.appendingPathComponent("config/layout.json"))
     precondition(try! storage.load() == nil)
+    try testFirstRun(folder: folder, storage: ModuleStorage(file: fixture.appendingPathComponent("first/layout.json")))
 
     let frame = CGRect(x: 100, y: 200, width: 300, height: 250)
     var module = DesktopModule(name: "Notes", frame: frame, color: 0)
@@ -687,6 +691,18 @@ private func testModuleStacks(in fixture: URL) throws {
     let restoredCards = try JSONDecoder().decode(LayoutBackup.self, from: JSONEncoder().encode(cardBackup))
     precondition(restoredCards.modules.first?.cardSidebar?.cards == [.weather, .battery])
     precondition(restoredCards.modules.first?.cardSidebar?.showsCards == true)
+    cards.toggleDouble(.battery)
+    cards.toggleDouble(.life)
+    precondition(cards.doubled == [.battery])
+    let restoredDouble = try JSONDecoder().decode(ModuleCardSidebar.self, from: JSONEncoder().encode(cards))
+    precondition(restoredDouble == cards)
+    cards.move(.battery, by: -1)
+    cards.insert(.battery, at: 2)
+    precondition(cards.doubled == [.battery])
+    cards.remove(.battery)
+    precondition(cards.cards == [.weather] && cards.doubled.isEmpty)
+    cards.insert(.battery)
+    precondition(cards.doubled.isEmpty)
     var allCards = ModuleCardSidebar()
     for card in IslandDashboardModule.available { allCards.insert(card) }
     let encodedCards = try JSONEncoder().encode(allCards)
@@ -720,9 +736,19 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(CardDropGap(at: CGPoint(x: 440, y: 240), among: rows)?.index == 3)
     precondition(CardDropGap(at: CGPoint(x: 20, y: 600), among: rows)?.index == 3)
     precondition(CardDropGap(at: .zero, among: []) == nil)
+    // Beside a double-size card, the marker goes with the card under the pointer.
+    let mixed: [CardDropGap.Slot] = [(0, CGRect(x: 0, y: 0, width: 456, height: 312)), (1, CGRect(x: 464, y: 0, width: 224, height: 152)),
+                                     (2, CGRect(x: 464, y: 160, width: 224, height: 152))]
+    precondition(CardDropGap(at: CGPoint(x: 500, y: 240), among: mixed)?.index == 2)
+    precondition(CardDropGap(at: CGPoint(x: 670, y: 240), among: mixed)?.index == 3)
+    precondition(CardDropGap(at: CGPoint(x: 500, y: 80), among: mixed)?.marker.height == 152)
+    precondition(CardDropGap(at: CGPoint(x: 20, y: 240), among: mixed)?.index == 0)
     let staleCards = Data(#"{"cards":["Weather","Unknown Future Card","Weather","Word Clues","Pixel Garden","Battery"],"showsCards":true}"#.utf8)
     let recoveredCards = try JSONDecoder().decode(ModuleCardSidebar.self, from: staleCards)
     precondition(recoveredCards.cards == [.weather, .battery] && recoveredCards.showsCards)
+    let staleDouble = Data(#"{"cards":["Weather"],"doubled":["Battery","Weather","Unknown Future Card"]}"#.utf8)
+    let recoveredDouble = try JSONDecoder().decode(ModuleCardSidebar.self, from: staleDouble)
+    precondition(recoveredDouble.doubled == [.weather])
     let legacySidebar = try JSONDecoder().decode(ModuleCardSidebar.self, from: Data("{}".utf8))
     precondition(legacySidebar.cards.isEmpty && !legacySidebar.showsCards)
     precondition(ModuleCardSidebar.displayWidth(in: 204) == 204)
@@ -746,6 +772,11 @@ private func testModuleStacks(in fixture: URL) throws {
         }
     }
     precondition(CardFit.grid(200, in: laptop, inset: 5).scale == 1)
+    // A double-size card and two others fill three columns and two rows.
+    precondition(CardFit.grid(spans: [2, 1, 1], in: laptop, inset: 5).columns == 3)
+    let around = CardGrid.places([1, 2, 1, 1], columns: 3)
+    precondition(around.map(\.column) == [0, 1, 0, 0] && around.map(\.row) == [0, 0, 1, 2])
+    precondition(CardGrid.places([2, 1], columns: 1).map(\.row) == [0, 1])
     // A card alone in a module follows the tighter dimension, so spare width or height never stretches it.
     precondition(CardFit.single(in: laptop, inset: 5) == CardFit.grid(1, in: laptop, inset: 5))
     precondition(CardFit.single(in: CGSize(width: 224, height: 159), inset: 5).scale == 1)
@@ -825,6 +856,173 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(ModuleStacks.detach(archive.id, in: &restored) && restored[2].frame == archive.frame)
     precondition(restored.allSatisfy { $0.stack == nil } && restored[0].frame == studio.frame)
 }
+@MainActor
+private func testRecentlyRemoved(in fixture: URL) throws {
+    let file = fixture.appendingPathComponent("removed/recently-removed.json")
+    let frame = CGRect(x: 40, y: 60, width: 300, height: 220)
+    var studio = DesktopModule(name: "Studio", frame: frame, color: 0)
+    var note = ScratchpadNote()
+    note.text = "Paint colors\nHall: Harbor Grey"
+    studio.scratchpad = ModuleScratchpad(isOpen: true, note: note)
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let list = RecentlyRemoved(file: file)
+    let first = RemovedItem(removed: start, module: studio)
+    list.add(first)
+    list.add(RemovedItem(removed: start, moduleNote: .init(note: note, owner: studio.id, ownerName: "Studio")))
+    list.add(RemovedItem(removed: start, islandNote: .init(text: "Call the framer", bold: true)))
+    let reopened = RecentlyRemoved(file: file)
+    precondition(reopened.items.map(\.title) == ["Call the framer", "Paint colors", "Studio"])
+    precondition(reopened.items[0].detail.hasPrefix("Island note, deleted "))
+    precondition(reopened.items[1].detail.hasPrefix("Note from Studio, deleted "))
+    precondition(reopened.items[2].detail.hasPrefix("Module, removed "))
+    precondition(reopened.take(first.id)?.module?.scratchpad?.note.text == note.text && reopened.take(first.id) == nil)
+    for hour in 1...12 {
+        reopened.add(RemovedItem(removed: start.addingTimeInterval(Double(hour) * 3600), islandNote: .init(text: "Note \(hour)", bold: false)))
+    }
+    precondition(reopened.items.count == RecentlyRemoved.limit && reopened.items[0].title == "Note 12")
+    reopened.prune(at: start.addingTimeInterval(RecentlyRemoved.lifetime + 5 * 3600 + 1))
+    precondition(RecentlyRemoved(file: file).items.map(\.title) == (6...12).reversed().map { "Note \($0)" })
+    reopened.clear()
+    precondition(!FileManager.default.fileExists(atPath: file.path) && RecentlyRemoved(file: file).items.isEmpty)
+
+    // A tab goes back between the others, and a dissolved pair becomes a stack again.
+    let reference = DesktopModule(name: "Reference", frame: frame, color: 1)
+    let archive = DesktopModule(name: "Archive", frame: frame, color: 2)
+    for others in [[studio, archive], [studio]] {
+        var modules = [others[0], reference] + others.dropFirst()
+        for guest in modules.dropFirst() { precondition(ModuleStacks.attach(guest.id, to: studio.id, in: &modules)) }
+        let order = ModuleStacks.members(modules[0].stack!.id, in: modules).map { modules[$0].id }
+        let removed = modules.remove(at: 1)
+        ModuleStacks.normalize(&modules)
+        ModuleStacks.bringBack(removed, stackmates: others.map(\.id), in: &modules)
+        let stack = modules.last!.stack!
+        precondition(stack.selected && ModuleStacks.members(stack.id, in: modules).map { modules[$0].id } == order)
+        precondition(stack.frame == removed.stack!.frame)
+    }
+    var alone = [archive]
+    var loose = reference
+    loose.stack = ModuleStackMembership(id: UUID(), order: 1, selected: true, frame: frame, locked: false)
+    ModuleStacks.bringBack(loose, stackmates: [studio.id], in: &alone)
+    precondition(alone.count == 2 && alone[1].stack == nil && alone[1].frame == frame && alone[0].stack == nil)
+
+    let domain = "local.desktopmodules.selftest." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: domain)!
+    defer { defaults.removePersistentDomain(forName: domain) }
+    IslandNotes.bringBack(.init(text: "First", bold: false), defaults: defaults)
+    precondition(defaults.string(forKey: IslandNotes.key(0)) == "First" && defaults.integer(forKey: "IslandNoteCount") == 1)
+    IslandNotes.bringBack(.init(text: "Second", bold: true), defaults: defaults)
+    precondition(defaults.string(forKey: IslandNotes.key(1)) == "Second" && defaults.integer(forKey: "IslandNoteCount") == 2)
+    precondition(defaults.integer(forKey: "IslandNoteIndex") == 1 && defaults.string(forKey: "IslandNoteStyles") == "[1]")
+}
+
+/// Uses preferences of its own, never the app's.
+private func testBackupSettings(in fixture: URL) throws {
+    let domain = "local.desktopmodules.selftest." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: domain)!
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let preferences = BackupSettings(defaults: defaults, domain: domain)
+    let desktop = fixture.appendingPathComponent("Desktop", isDirectory: true)
+    let module = DesktopModule(name: "Studio", frame: CGRect(x: 20, y: 30, width: 300, height: 220), color: 0)
+    let workspace = try JSONEncoder().encode(["Editing": [WorkspacePlacement(module)]])
+    let station = try JSONEncoder().encode([RadioStation(name: "Test", address: "https://example.com/live.mp3")!])
+    let stamp = try JSONEncoder().encode([RubberStamp(name: "Thanks", text: "Thank you")])
+    let launch = try JSONEncoder().encode([FileLink(url: desktop.appendingPathComponent("Plan.txt"), captureBookmark: false)])
+    let chosen: [String: Any] = ["WorkspaceLayouts": workspace, "WorkspaceApplications": ["com.example.editor": "Editing"],
+                                 "RadioStations": station, "RubberStamps": stamp, "ShelfLaunch": launch,
+                                 "IslandCardRows": 2, "IslandMotion": false, "IslandOpacity": 0.9,
+                                 "HiddenCards": ["Bitcoin"], "IslandNotepadText": "Call the framer",
+                                 "StackReaderPath": desktop.appendingPathComponent("Pond.stack").path]
+    let passing: [String: Any] = ["NSWindow Frame Main": "1 2 3 4", "IslandWeatherLast": Data([1]),
+                                  "IslandBitcoinLast-Day": Data([2]), "PreviewLastUpdateCheck": Date(timeIntervalSince1970: 9)]
+    for (key, value) in chosen.merging(passing, uniquingKeysWith: { $1 }) { defaults.set(value, forKey: key) }
+
+    let theme = SavedModuleTheme(name: "Harbor", background: ModuleBackground(), noteColor: nil)
+    let backup = LayoutBackup(modules: [module], settings: try preferences.capture(), themes: [theme], home: fixture, desktop: desktop)
+    let file = try JSONEncoder().encode(backup)
+    let decoded = try JSONDecoder().decode(LayoutBackup.self, from: file)
+    let settings: [String: Any] = try decoded.restoredSettings(home: fixture, desktop: desktop)!
+    precondition(NSDictionary(dictionary: settings).isEqual(to: chosen))
+    precondition(decoded.themes?.map(\.name) == ["Harbor"])
+
+    // Later choices return to the backup's, and what the backup leaves out stays put.
+    defaults.set(3, forKey: "IslandCardRows")
+    defaults.set("Tomorrow", forKey: "IslandNoteText-1")
+    defaults.set("5 6 7 8", forKey: "NSWindow Frame Main")
+    defaults.removeObject(forKey: "RadioStations")
+    preferences.restore(settings.merging(["NSQuitAlwaysKeepsWindows": true]) { $1 })
+    precondition(defaults.integer(forKey: "IslandCardRows") == 2 && defaults.object(forKey: "IslandNoteText-1") == nil)
+    precondition(defaults.string(forKey: "NSWindow Frame Main") == "5 6 7 8")
+    precondition(defaults.persistentDomain(forName: domain)?["NSQuitAlwaysKeepsWindows"] == nil)
+    precondition(RubberStamp.read(defaults.data(forKey: "RubberStamps")!)[0].text == "Thank you")
+    precondition(defaults.data(forKey: "RadioStations") == station && defaults.object(forKey: "IslandMotion") as? Bool == false)
+
+    // Another Mac has other folders.
+    let newDesktop = fixture.appendingPathComponent("Other Desktop", isDirectory: true)
+    let moved: [String: Any] = try decoded.restoredSettings(home: fixture, desktop: newDesktop)!
+    precondition(moved["StackReaderPath"] as? String == newDesktop.appendingPathComponent("Pond.stack").path)
+    let links = try JSONDecoder().decode([FileLink].self, from: moved["ShelfLaunch"] as! Data)
+    precondition(links.first?.path == newDesktop.appendingPathComponent("Plan.txt").path)
+
+    // Backups from 0.20.38 and earlier hold modules only.
+    var older = try JSONSerialization.jsonObject(with: file) as! [String: Any]
+    older["settings"] = nil
+    older["themes"] = nil
+    let previous = try JSONDecoder().decode(LayoutBackup.self, from: JSONSerialization.data(withJSONObject: older))
+    precondition(try! previous.restored(home: fixture, desktop: desktop).map(\.id) == [module.id])
+    precondition(try! previous.restoredSettings() == nil && previous.themes == nil)
+    let damaged = LayoutBackup(modules: [module], settings: Data([0, 1, 2]), home: fixture, desktop: desktop)
+    precondition((try? damaged.restoredSettings()) == nil)
+
+    let storage = ModuleStorage(file: fixture.appendingPathComponent("backup/layout.json"))
+    try storage.save([module])
+    try storage.checkpoint(settings: try preferences.capture(), themes: [theme])
+    let daily = try FileManager.default.contentsOfDirectory(at: storage.recoveryDirectory, includingPropertiesForKeys: nil)
+    let snapshot = try JSONDecoder().decode(LayoutBackup.self, from: Data(contentsOf: daily[0]))
+    precondition(try! snapshot.restoredSettings()?["IslandNotepadText"] as? String == "Call the framer" && snapshot.themes?.count == 1)
+}
+
+private func testFolderReading(in folder: URL, module: DesktopModule) throws {
+    let manager = FileManager.default
+    let now = Date()
+    // An old date stands in for a folder that hasn't changed lately.
+    func settle(_ date: Date) throws { try manager.setAttributes([.modificationDate: date], ofItemAtPath: folder.path) }
+    func names(_ reading: FolderReading) -> [String]? { reading.items?.map(\.lastPathComponent) }
+
+    try settle(now.addingTimeInterval(-600))
+    let first = FolderReading.read(module, now: now)
+    precondition(first.isAvailable && names(first) == ["Notes.txt", "Photos"])
+    let notes = first.items![0]
+    let quiet = FolderReading.read(module, visible: [notes], since: first.stamp, now: now.addingTimeInterval(2))
+    precondition(quiet.items == nil && quiet.isAvailable && quiet.details[notes]?.bytes == 14)
+
+    // A changed date, a changed order and an old reading each call for a full read.
+    try settle(now.addingTimeInterval(-500))
+    precondition(names(FolderReading.read(module, since: first.stamp, now: now.addingTimeInterval(2))) == ["Notes.txt", "Photos"])
+    try settle(now.addingTimeInterval(-600))
+    precondition(FolderReading.read(module, since: first.stamp, now: now.addingTimeInterval(2)).items == nil)
+    precondition(FolderReading.read(module, since: first.stamp, now: now.addingTimeInterval(60)).items != nil)
+    var ordered = module
+    ordered.setItemOrder(["Photos", "Notes.txt"], in: "")
+    precondition(first.matches(module) && !first.matches(ordered))
+    precondition(names(FolderReading.read(ordered, since: first.stamp, now: now.addingTimeInterval(2))) == ["Photos", "Notes.txt"])
+    var filtered = module
+    filtered.rules = ModuleRules(kind: "Folders")
+    precondition(names(FolderReading.read(filtered, now: now)) == ["Photos"])
+
+    // A folder that changed moments ago is read again, because its date may be too coarse to show a second change.
+    try settle(now)
+    let fresh = FolderReading.read(module, now: now)
+    precondition(FolderReading.read(module, since: fresh.stamp, now: now.addingTimeInterval(2)).items != nil)
+
+    let inside = FolderReading.read(module, trail: ["Photos"], now: now)
+    precondition(inside.trail == ["Photos"] && names(inside) == ["captions.txt"])
+    let fallback = FolderReading.read(module, trail: ["Photos", "Missing"], now: now)
+    precondition(fallback.trail == ["Photos"] && names(fallback) == ["captions.txt"])
+    var missing = module
+    missing.linkedFolder = FileLink(url: folder.appendingPathComponent("Missing"))
+    let unavailable = FolderReading.read(missing, now: now)
+    precondition(!unavailable.isAvailable && unavailable.items == [] && unavailable.stamp == nil)
+}
 private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: DesktopModule) throws {
     let manager = FileManager.default
     let desktop = fixture.appendingPathComponent("Desktop", isDirectory: true)
@@ -859,6 +1057,10 @@ private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: D
     precondition(results[0].url.lastPathComponent == "captions.txt")
     precondition(ModuleSearch.find(in: [source], matching: "").allSatisfy { $0.folderTrail.isEmpty })
     precondition(ModuleSearch.find(in: [source], matching: "captions", cancelled: { true }).isEmpty)
+    let shortcuts = ["A plan.txt", "Plan b.txt", "plan.txt"].map { desktop.appendingPathComponent($0) }
+    let ranked = ModuleSearch.find(in: [.init(moduleID: module.id, module: "Work", folder: nil, shortcuts: shortcuts)], matching: "plan")
+    precondition(ranked.count == 3 && ranked.last?.url.lastPathComponent == "A plan.txt" && ranked[0].place == "Work")
+    precondition(results[0].place == module.name + " › Photos")
     var ordering = linkedModule
     ordering.setItemOrder(["Notes.txt"], in: "")
     ordering.setItemOrder(["captions.txt"], in: "Photos")
@@ -868,6 +1070,8 @@ private func testLinkedFolder(in fixture: URL, storage: ModuleStorage, module: D
     precondition(!manager.fileExists(atPath: photos.path))
     precondition(manager.fileExists(atPath: movedPhotos.appendingPathComponent("captions.txt").path))
     precondition(try! folder.contents().map(\.lastPathComponent) == ["Notes.txt", "Photos"])
+
+    try testFolderReading(in: destination, module: linkedModule)
 
     let conflictingContent = Data("Different notes".utf8)
     try conflictingContent.write(to: notes)
@@ -1269,6 +1473,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     checkSweets(preferences)
     checkSoundCards(preferences)
     try checkDeskCards(preferences)
+    checkQRMaker(preferences)
     checkGames(preferences)
     checkBeatBox(preferences)
     checkRetroGames(preferences)
@@ -1345,7 +1550,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==38 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==39 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -1361,6 +1566,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
             }
         }
     }
+    checkDoubleSizeCards(cards)
     let start=Date()
     let state=IslandModuleState()
     state.startPomodoro(at:start)
@@ -1601,6 +1807,45 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(!radio.add(first) && radio.stations.count == RadioStation.limit)
     radio.remove(0)
     precondition(radio.stations.first == list)
+}
+
+@MainActor private func checkQRMaker(_ preferences: UserDefaults) {
+    precondition(QRKind.link("example.com/a") == "https://example.com/a" && QRKind.link("") == "")
+    precondition(QRKind.link("http://example.com") == "http://example.com" && QRKind.link("mailto:a@example.com") == "mailto:a@example.com")
+    precondition(QRKind.link("localhost:3000") == "https://localhost:3000")
+    precondition(QRKind.wifi(name: "Cafe; \"Up\"", password: "a:b\\c") == #"WIFI:T:WPA;S:Cafe\; \"Up\";P:a\:b\\c;;"#)
+    precondition(QRKind.wifi(name: "Open", password: "") == "WIFI:T:nopass;S:Open;;" && QRKind.wifi(name: "", password: "x") == "")
+    precondition(QRCode("") == nil && QRCode(String(repeating: "a", count: QRCode.limit + 1)) == nil)
+
+    // Read finished pictures back, so the whole path from text to pixels is covered.
+    let reader = CIDetector(ofType: CIDetectorTypeQRCode, context: CIContext(options: [.useSoftwareRenderer: true]),
+                            options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])!
+    for text in ["https://example.com", QRKind.wifi(name: "Guest", password: "sample-password"), "Café at 6:30 ☕️",
+                 String(repeating: "Long note. ", count: 45)] {
+        let code = QRCode(text)!
+        precondition((code.count - 17) % 4 == 0 && code.dark.count == code.count * code.count && code.dark[0])
+        let picture = code.picture()!
+        precondition(picture.pixelsWide % (code.count + 2 * QRCode.margin) == 0)
+        let found = reader.features(in: CIImage(cgImage: picture.cgImage!)).compactMap { ($0 as? CIQRCodeFeature)?.messageString }
+        precondition(found == [text], "The code for “\(text.prefix(30))” reads as \(found).")
+    }
+
+    let maker = QRMaker(defaults: preferences)
+    precondition(maker.kind == .link && maker.code == nil)
+    maker.set("example.com")
+    let link = maker.code
+    precondition(link != nil)
+    maker.choose(.wifi)
+    precondition(maker.code == nil)
+    maker.set("Guest", password: "sample-password")
+    precondition(maker.code != nil && maker.code != link && maker.title == "Guest")
+    let reopened = QRMaker(defaults: preferences)
+    precondition(reopened.kind == .wifi && reopened.network.isEmpty && reopened.password.isEmpty && reopened.code == nil)
+    precondition(!preferences.dictionaryRepresentation().values.contains { "\($0)".contains("sample-password") })
+    reopened.choose(.link)
+    precondition(reopened.code == link)
+    reopened.set("")
+    precondition(reopened.code == nil)
 }
 
 @MainActor private func checkDeskCards(_ preferences: UserDefaults) throws {
@@ -1998,4 +2243,75 @@ private func checkStackActions() {
     try data.write(to: copy)
     reader.show(try StackFile(contentsOf: copy), title: "Copied stack", path: copy.path, card: 4004)
     precondition(reader.index == 3 && reader.recents == [copy.path] && StackReader(defaults: preferences).recents == [copy.path])
+}
+
+/// One card in the space of four on the Island: every page fits, keeps the saved order and leaves no overlaps.
+private func checkDoubleSizeCards(_ cards: [IslandDashboardModule]) {
+    typealias Place = CardLayout.Place
+    let choices: [Set<IslandDashboardModule>] = [[cards[0]], [cards[1]], [cards[2]], [cards[4], cards[5], cards[11]], Set(cards)]
+    for rows in 1...3 {
+        for doubled in choices {
+            for wide in [Set<IslandDashboardModule>(), [cards[3], cards[4]]] {
+                let pages = CardLayout.pages(cards, rows: rows, wide: wide, doubled: doubled)
+                precondition(pages.flatMap { $0 } == cards)
+                for page in pages {
+                    guard let places = CardLayout.places(page, rows: rows, wide: wide, doubled: doubled) else {
+                        preconditionFailure("A page of cards doesn't fit")
+                    }
+                    let height = CardLayout.rows(page, rows: rows, doubled: doubled)
+                    precondition(height == (page.contains(where: doubled.contains) ? max(2, rows) : rows))
+                    var occupied = Set<Int>()
+                    for (card, place) in zip(page, places) {
+                        precondition((place.columns == 2 && place.rows == 2) == doubled.contains(card))
+                        precondition(place.column + place.columns <= 3 && place.row + place.rows <= height)
+                        for row in place.row..<(place.row + place.rows) {
+                            for column in place.column..<(place.column + place.columns) {
+                                precondition(occupied.insert(row * 3 + column).inserted)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let page: [IslandDashboardModule] = [.weather, .battery, .life]
+    let left = CardLayout.places(page, rows: 1, wide: [], doubled: [.weather])
+    precondition(left == [Place(column: 0, row: 0, columns: 2, rows: 2), Place(column: 2, row: 0), Place(column: 2, row: 1)])
+    let right = CardLayout.places(page, rows: 1, wide: [], doubled: [.life])
+    precondition(right == [Place(column: 0, row: 0), Place(column: 0, row: 1), Place(column: 1, row: 0, columns: 2, rows: 2)])
+    func destination(_ index: Int, _ width: CGFloat, _ height: CGFloat) -> Int {
+        CardLayout.destination(page, from: index, delta: CGSize(width: width, height: height), rows: 1, wide: [], doubled: [.weather])
+    }
+    precondition(destination(0, 0, 0) == 0 && destination(0, 30, 0) == 0 && destination(0, 234, 0) == 1)
+    precondition(destination(1, 0, 150) == 2 && destination(2, 0, -150) == 1 && destination(1, -468, 0) == 0)
+}
+
+@MainActor
+private func testFirstRun(folder: URL, storage: ModuleStorage) throws {
+    let area = CGRect(x: 0, y: 0, width: 1024, height: 743)
+    var choice = FirstRunChoice(folder: folder)
+    let usual = choice.modules(in: area)
+    precondition(usual.count == 2 && usual[1].kind == .dynamicIsland)
+    precondition(usual[0].linkedFolder?.url.resolvingSymlinksInPath().path == folder.path && usual[0].linkOnFirstDrop == nil && usual[0].files.isEmpty)
+    precondition(usual[0].name == "Work" && usual[0].background?.theme == .deepOcean)
+    choice.desktop = .files
+    precondition(choice.modules(in: area).map(\.kind) == [nil])
+    choice.desktop = .everything
+    choice.theme = .walnut
+    let all = choice.modules(in: area)
+    precondition(all.count == 3 && all[1].isCardOnly && all[1].cardSidebar?.cards == FirstRunChoice.cards)
+    precondition(all[1].background?.theme == .walnut && !all[0].frame.intersects(all[1].frame))
+    precondition(all.prefix(2).allSatisfy { area.contains($0.frame) })
+    // Setup counts as done once anything is saved, even an empty layout.
+    try storage.save(all)
+    precondition(try! storage.load()?.map(\.id) == all.map(\.id))
+    try storage.save([])
+    precondition(try! storage.load()?.isEmpty == true)
+    let suite = "FirstRun-\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    choice.saveTheme(in: defaults)
+    precondition(defaults.string(forKey: "NewTheme") == "Walnut" && defaults.string(forKey: IslandTheme.key) == "Walnut")
+    // The Island must know every theme on offer.
+    precondition(FirstRunChoice.themes.allSatisfy { IslandTheme(rawValue: $0.rawValue) != nil })
 }

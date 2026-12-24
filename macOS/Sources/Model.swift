@@ -208,12 +208,18 @@ struct LayoutBackup: Codable {
     let home: String
     let desktop: String
     let modules: [DesktopModule]
+    // Optional so backups from earlier versions still import, and those versions can import these.
+    let settings: Data?
+    let themes: [SavedModuleTheme]?
 
-    init(modules: [DesktopModule], home: URL = .homeDirectory, desktop: URL = .desktopDirectory) {
+    init(modules: [DesktopModule], settings: Data? = nil, themes: [SavedModuleTheme]? = nil,
+         home: URL = .homeDirectory, desktop: URL = .desktopDirectory) {
         version = 1
         platform = "macOS"
         self.home = home.resolvingSymlinksInPath().path
         self.desktop = desktop.resolvingSymlinksInPath().path
+        self.settings = settings
+        self.themes = themes
         self.modules = modules.map { module in
             module.remappingFileLinks { link in
                 let url = link.url
@@ -235,22 +241,32 @@ struct LayoutBackup: Codable {
                   } ?? true) }) else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        func remap(_ link: FileLink) -> FileLink {
-            var newURL = URL(fileURLWithPath: link.path)
-            for (source, target) in [(desktop, targetDesktop), (home, targetHome)] {
-                let prefix = URL(fileURLWithPath: source).standardizedFileURL.pathComponents
-                let parts = newURL.standardizedFileURL.pathComponents
-                if parts.starts(with: prefix) {
-                    newURL = parts.dropFirst(prefix.count).reduce(target) { $0.appendingPathComponent($1) }
-                    break
-                }
-            }
-            return FileLink(url: newURL, id: link.id)
-        }
         guard modules.allSatisfy({ $0.linkedFolder?.path.hasPrefix("/") ?? true }) else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        return modules.map { $0.remappingFileLinks(remap) }
+        return modules.map { $0.remappingFileLinks { remap($0, home: targetHome, desktop: targetDesktop) } }
+    }
+
+    /// The preferences saved with the layout, or nil for a backup from an earlier version.
+    func restoredSettings(home targetHome: URL = .homeDirectory, desktop targetDesktop: URL = .desktopDirectory) throws -> [String: Any]? {
+        guard let settings else { return nil }
+        let values = try BackupSettings.read(settings)
+        // On the same Mac, keep each link's bookmark so files that have moved are still found.
+        if home == targetHome.resolvingSymlinksInPath().path, desktop == targetDesktop.resolvingSymlinksInPath().path { return values }
+        return BackupSettings.remapping(values) { remap($0, home: targetHome, desktop: targetDesktop) }
+    }
+
+    private func remap(_ link: FileLink, home targetHome: URL, desktop targetDesktop: URL) -> FileLink {
+        var newURL = URL(fileURLWithPath: link.path)
+        for (source, target) in [(desktop, targetDesktop), (home, targetHome)] {
+            let prefix = URL(fileURLWithPath: source).standardizedFileURL.pathComponents
+            let parts = newURL.standardizedFileURL.pathComponents
+            if parts.starts(with: prefix) {
+                newURL = parts.dropFirst(prefix.count).reduce(target) { $0.appendingPathComponent($1) }
+                break
+            }
+        }
+        return FileLink(url: newURL, id: link.id)
     }
 }
 
@@ -274,7 +290,7 @@ struct ModuleStorage {
     var recoveryDirectory: URL { file.deletingLastPathComponent().appendingPathComponent("Recovery", isDirectory:true) }
 
     // Save the previous valid layout once per day, before the first change.
-    func checkpoint(at now:Date = Date()) throws {
+    func checkpoint(settings:Data? = nil, themes:[SavedModuleTheme]? = nil, at now:Date = Date()) throws {
         let manager = FileManager.default
         let stamp = Int(now.timeIntervalSince1970 / 86400)
         let slot = recoveryDirectory.appendingPathComponent("Layout-\(stamp % 7).json")
@@ -282,7 +298,7 @@ struct ModuleStorage {
            Int(date.timeIntervalSince1970 / 86400) == stamp { return }
         guard let current = try load() else { return }
         try manager.createDirectory(at: recoveryDirectory, withIntermediateDirectories:true)
-        try JSONEncoder().encode(LayoutBackup(modules:current)).write(to:slot,options:.atomic)
+        try JSONEncoder().encode(LayoutBackup(modules:current,settings:settings,themes:themes)).write(to:slot,options:.atomic)
     }
 
     func save(_ modules: [DesktopModule]) throws {

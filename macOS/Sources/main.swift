@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import SwiftUI
 #if canImport(Sparkle)
@@ -14,12 +15,14 @@ extension NSMenu {
 }
 
 @MainActor
-final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate {
     private static let showInDockKey = "ShowInDock"
     private let storage = ModuleStorage()
     private var modules: [DesktopModule] = []
     private var panels: [UUID: ModulePanelController] = [:]
-    private let shortcut = IslandShortcut()
+    private let shortcut = GlobalShortcut(id: 1, key: kVK_ANSI_I, modifiers: cmdKey | optionKey)
+    private let finderShortcut = GlobalShortcut(id: 2, key: kVK_ANSI_F, modifiers: controlKey | optionKey)
+    private lazy var finder = FileFinder(show: { [weak self] in self?.showInModule($0) }, open: { [weak self] in self?.openFound($0) })
     private var settingsWindow: NSWindow?
     private let settingsNavigation = SettingsNavigation()
 
@@ -71,9 +74,9 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                 }
             }
             #if canImport(Sparkle)
-            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, changed: apply, updater: updater)
+            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, finderShortcut: finderShortcut, changed: apply, updater: updater)
             #else
-            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, changed: apply)
+            let view = IslandSettings(navigation: settingsNavigation, clipboard: clipboard, shortcut: shortcut, finderShortcut: finderShortcut, changed: apply)
             #endif
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "Desktop Modules Settings"
@@ -90,6 +93,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private var island: IslandModuleController?
     private var islandItem: NSMenuItem?
     private var statusItem: NSStatusItem?
+    private let removedMenu = NSMenu()
+    private var removalNotice: RemovalNotice?
     private var soundWatch: AnyCancellable?
     private var visibilityItem: NSMenuItem?
     private var modulesVisible = true
@@ -140,6 +145,14 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         if !shortcut.enable(UserDefaults.standard.bool(forKey: "IslandShortcut")) {
             UserDefaults.standard.set(false, forKey: "IslandShortcut")
         }
+        finderShortcut.toggle = { [weak self] in
+            // An open alert or file dialog keeps the keyboard.
+            guard let self, NSApp.modalWindow == nil else { return }
+            if finder.isShown { finder.close() } else { findFile() }
+        }
+        if !finderShortcut.enable(UserDefaults.standard.bool(forKey: "FinderShortcut")) {
+            UserDefaults.standard.set(false, forKey: "FinderShortcut")
+        }
         do { themes = try JSONDecoder().decode([SavedModuleTheme].self, from: Data(contentsOf: themeFile)) }
         catch let error as CocoaError where error.code == .fileReadNoSuchFile {}
         catch { showError("Couldn’t load saved themes", error.localizedDescription) }
@@ -149,10 +162,15 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
                 modules = saved
             } else {
                 firstRun = true
-                modules = [
-                    DesktopModule(name: "Projects", frame: newFrame(at: 0), color: 0, linkOnFirstDrop: true),
-                    DesktopModule(name: "Reference", frame: newFrame(at: 1), color: 1, linkOnFirstDrop: true)
-                ]
+                if let choice = FirstRunSetup.run() {
+                    choice.saveTheme(in: .standard)
+                    modules = choice.modules(in: NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1024, height: 768))
+                } else {
+                    modules = [
+                        DesktopModule(name: "Projects", frame: newFrame(at: 0), color: 0, linkOnFirstDrop: true),
+                        DesktopModule(name: "Reference", frame: newFrame(at: 1), color: 1, linkOnFirstDrop: true)
+                    ]
+                }
                 save()
             }
         } catch {
@@ -184,16 +202,29 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         applyDesign()
         NotificationCenter.default.addObserver(self,selector:#selector(screensChanged),name:NSApplication.didChangeScreenParametersNotification,object:nil)
         NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(frontAppChanged(_:)),name:NSWorkspace.didActivateApplicationNotification,object:nil)
-        if firstRun { welcome() }
+        saveDailyBackup()
+        RecentlyRemoved.shared.prune()
+        NotificationCenter.default.addObserver(self,selector:#selector(dayChanged),name:.NSCalendarDayChanged,object:nil)
+        if firstRun {
+            // The menu bar places its items after launch.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                if let button = self?.statusItem?.button { FirstRunTip.show(from: button) }
+            }
+        }
         folderRefreshTimer = Timer.scheduledTimer(timeInterval: 2, target: self,
-                                                  selector: #selector(refreshLinkedFolders), userInfo: nil, repeats: true)
+                                                  selector: #selector(checkLinkedFolders), userInfo: nil, repeats: true)
         folderRefreshTimer?.tolerance = 0.35
         #if !canImport(Sparkle)
         previewUpdates.start()
         #endif
     }
 
-    @objc private func refreshLinkedFolders() {
+    @objc private func checkLinkedFolders() {
+        guard modulesVisible else { return }
+        for controller in panels.values where controller.panel.isVisible { controller.checkFolder() }
+    }
+
+    private func refreshLinkedFolders() {
         guard modulesVisible else { return }
         for controller in panels.values where controller.panel.isVisible { controller.refreshFolder() }
     }
@@ -285,6 +316,10 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         menu.addItem(showInDock)
         menu.addItem(.separator())
         menu.addItem(menuItem("Undo Last File Move", #selector(undoFileMove), ""))
+        let removed = NSMenuItem(title: "Recently Removed", action: nil, keyEquivalent: "")
+        removedMenu.delegate = self
+        removed.submenu = removedMenu
+        menu.addItem(removed)
         menu.addItem(menuItem("Export Layout…", #selector(exportLayout), ""))
         menu.addItem(menuItem("Restore Daily Backup…", #selector(recoverLayout), ""))
         menu.addItem(menuItem("Import Layout…", #selector(importLayout), ""))
@@ -362,6 +397,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         let id = module.id
         controller.onUndoDrop = { [weak self] batch in self?.undoMoveBatch(batch) }
         controller.onDelete = { [weak self] in self?.deleteModule(id) }
+        controller.onBringBack = { [weak self] in self?.bringBack($0) }
         controller.transferMenu = { [weak self] urls in self?.transferMenu(urls, from: id) }
         controller.savedThemesMenu = { [weak self] in self?.savedThemesMenu(for: id) }
         controller.onSaveTheme = { [weak self] background, noteColor in
@@ -513,6 +549,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     private var pendingSave: DispatchWorkItem?
     private var lastCheckpoint = -1
+    private var reopening = false
     private var displayKey = ""
     private var themeSync = ThemeSync()
     private var remembered: Bool { UserDefaults.standard.bool(forKey:"RememberDisplays") }
@@ -585,15 +622,6 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         importLayoutFile(url)
     }
 
-    private func welcome() {
-        let alert = NSAlert()
-        alert.messageText = "Welcome to Desktop Modules"
-        alert.informativeText = "Drop a folder onto a panel to browse it. Later drops move files into that folder. Choose Use Shortcuts to leave files where they are.\n\nDrag panels to align them, or hold Option to move freely. The menu bar lets you add panels and the Island."
-        alert.addButton(withTitle:"Get Started")
-        alert.addButton(withTitle:"Choose a Theme")
-        if alert.runModal() == .alertSecondButtonReturn { settingsNavigation.section = 5; showSettings() }
-    }
-
     private let workspacesMenu = NSMenu()
     private var workspaces: [String:[WorkspacePlacement]] {
         get {
@@ -661,14 +689,29 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         save()
     }
 
+    // Settings change without a layout save, so the backup can't wait for one.
+    @objc nonisolated private func dayChanged() {
+        Task { @MainActor [weak self] in
+            self?.saveDailyBackup()
+            RecentlyRemoved.shared.prune()
+        }
+    }
+
+    private func saveDailyBackup() {
+        let today = Int(Date().timeIntervalSince1970 / 86400)
+        guard today != lastCheckpoint else { return }
+        do {
+            try storage.checkpoint(settings: BackupSettings().capture(), themes: themes)
+            lastCheckpoint = today
+        } catch { NSLog("Could not save daily layout backup: %@",error.localizedDescription) }
+    }
+
     private func save() {
         pendingSave?.cancel()
         pendingSave = nil
-        let today = Int(Date().timeIntervalSince1970 / 86400)
-        if today != lastCheckpoint {
-            do { try storage.checkpoint(); lastCheckpoint = today }
-            catch { NSLog("Could not save daily layout backup: %@",error.localizedDescription) }
-        }
+        // An imported layout is waiting on disk for the app to reopen.
+        guard !reopening else { return }
+        saveDailyBackup()
         if remembered, !displayKey.isEmpty, displayKey == displaySignature,
            let data = try? JSONEncoder().encode(modules.filter { $0.kind == nil }.map(WorkspacePlacement.init)) {
             UserDefaults.standard.set(data,forKey:displayKey)
@@ -787,6 +830,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     @objc private func toggleModules() {
+        removalNotice?.close()
         modulesVisible.toggle()
         visibilityItem?.title = modulesVisible ? "Hide Modules" : "Show Modules"
         refreshLinkedFolders()
@@ -798,9 +842,10 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         let alert = NSAlert()
         alert.messageText = "Remove “\(controller.name)”?"
         let pad = modules.first { $0.id == id }?.scratchpad
-        alert.informativeText = pad?.note.text.isEmpty == false || pad?.otherNotes?.isEmpty == false
+        alert.informativeText = (pad?.note.text.isEmpty == false || pad?.otherNotes?.isEmpty == false
             ? "This also removes all notes in the module’s scratchpad."
-            : "This removes the module from the desktop."
+            : "This removes the module from the desktop.")
+            + " For 30 days, you can bring it back from Recently Removed in the menu bar."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Remove")
         alert.buttons[1].hasDestructiveAction = true
@@ -808,10 +853,77 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         guard alert.runModal() == .alertSecondButtonReturn else { return }
         controller.closeAppearanceEditor()
         controller.closeNotes()
-        controller.panel.close()
+        let panel = controller.panel
+        if let module = modules.first(where: { $0.id == id }) {
+            let mates = module.stack.map { stack in modules.filter { $0.stack?.id == stack.id && $0.id != id }.map(\.id) }
+            let item = RemovedItem(removed: Date(), module: module, stackmates: mates)
+            RecentlyRemoved.shared.add(item)
+            removalNotice?.close()
+            removalNotice = RemovalNotice(item: item.id, name: module.name, frame: panel.frame, level: panel.level, behavior: panel.collectionBehavior,
+                                          undo: { [weak self] in self?.bringBack(item.id) },
+                                          closed: { [weak self] in self?.removalNotice = nil })
+        }
+        panel.close()
         panels.removeValue(forKey: id)
         modules.removeAll { $0.id == id }
         ModuleStacks.normalize(&modules)
+        syncStackWindows()
+        save()
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === removedMenu else { return }
+        RecentlyRemoved.shared.prune()
+        menu.removeAllItems()
+        for removed in RecentlyRemoved.shared.items {
+            let item = menuItem(removed.title, #selector(bringBackItem(_:)), "")
+            if #available(macOS 14.4, *) { item.subtitle = removed.detail } else { item.toolTip = removed.detail }
+            item.representedObject = removed.id
+            menu.addItem(item)
+        }
+        if menu.items.isEmpty {
+            menu.addItem(NSMenuItem(title: "Nothing to bring back", action: nil, keyEquivalent: ""))
+        } else {
+            menu.addItem(.separator())
+            menu.addItem(menuItem("Clear List", #selector(clearRemoved), ""))
+        }
+    }
+
+    @objc private func bringBackItem(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { bringBack(id) }
+    }
+
+    @objc private func clearRemoved() {
+        removalNotice?.close()
+        RecentlyRemoved.shared.clear()
+    }
+
+    private func bringBack(_ id: UUID) {
+        guard let item = RecentlyRemoved.shared.take(id) else { return }
+        if removalNotice?.item == id { removalNotice?.close() }
+        if let note = item.islandNote { IslandNotes.bringBack(note); return }
+        revealModules()
+        if let note = item.moduleNote, let owner = panels[note.owner] {
+            selectStackTab(note.owner)
+            owner.bringBackNote(note.note)
+            return
+        }
+        var module: DesktopModule
+        if let removed = item.module {
+            module = removed
+            // An imported layout may already hold this module.
+            if modules.contains(where: { $0.id == module.id }) { module.id = UUID() }
+        } else if let note = item.moduleNote {
+            // Its module has gone, so the note gets one of its own.
+            var pad = ModuleScratchpad()
+            pad.isOpen = true
+            pad.note = note.note
+            module = DesktopModule(name: note.ownerName, frame: newFrame(at: panels.count), color: panels.count % moduleColors.count,
+                                   linkOnFirstDrop: true, scratchpad: pad)
+        } else { return }
+        ModuleStacks.bringBack(module, stackmates: item.stackmates ?? [], in: &modules)
+        guard let placed = modules.last else { return }
+        installPanel(placed)
         syncStackWindows()
         save()
     }
@@ -874,11 +986,14 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             return
         }
         let updated = themes + [SavedModuleTheme(name: name, background: background, noteColor: noteColor)]
-        do {
-            try FileManager.default.createDirectory(at: themeFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(updated).write(to: themeFile, options: .atomic)
-            themes = updated
-        } catch { showError("Couldn’t save theme", error.localizedDescription) }
+        do { try storeThemes(updated) }
+        catch { showError("Couldn’t save theme", error.localizedDescription) }
+    }
+
+    private func storeThemes(_ updated: [SavedModuleTheme]) throws {
+        try FileManager.default.createDirectory(at: themeFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(updated).write(to: themeFile, options: .atomic)
+        themes = updated
     }
 
     private struct ThemeChoice {
@@ -905,9 +1020,19 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     @objc private func findFile() {
         let sources = modules.filter(\.acceptsFileContent).map {
             ModuleSearch.Source(moduleID: $0.id, module: $0.name, folder: $0.linkedFolder?.url,
-                                shortcuts: $0.linkedFolder == nil ? $0.files.map(\.url) : [])
+                                shortcuts: $0.linkedFolder == nil ? $0.files.map(\.url) : [],
+                                tint: $0.background?.selectionAccent ?? .secondaryLabelColor)
         }
-        guard let result = ModuleSearch(sources: sources).pick() else { return }
+        finder.present(sources)
+    }
+
+    private func openFound(_ result: ModuleSearch.Result) {
+        if !NSWorkspace.shared.open(result.url) {
+            showError("Couldn’t open “\(result.url.lastPathComponent)”", result.url.path)
+        }
+    }
+
+    private func showInModule(_ result: ModuleSearch.Result) {
         revealModules()
         selectStackTab(result.moduleID)
         panels[result.moduleID]?.showSearchResult(result)
@@ -926,7 +1051,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private func writeBackup(to url: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(LayoutBackup(modules: modules)).write(to: url, options: .atomic)
+        let backup = try LayoutBackup(modules: modules, settings: BackupSettings().capture(), themes: themes)
+        try encoder.encode(backup).write(to: url, options: .atomic)
     }
 
     @objc private func importLayout() {
@@ -943,16 +1069,25 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         do {
             let backup = try JSONDecoder().decode(LayoutBackup.self, from: Data(contentsOf: url))
             var restored = try backup.restored()
+            let settings: [String: Any]? = try backup.restoredSettings()
             ModuleStacks.normalize(&restored)
             let alert = NSAlert()
             alert.messageText = "Replace the current layout?"
-            alert.informativeText = "Desktop Modules will save a recovery copy of the current modules and scratchpads before importing."
+            alert.informativeText = settings == nil
+                ? "Desktop Modules will save a recovery copy of the current modules and scratchpads before importing."
+                : "This also replaces your workspaces, Island and card settings, radio stations, rubber stamps, Island notes and saved themes. Desktop Modules will save a recovery copy of everything first, then reopen."
             alert.addButton(withTitle: "Cancel")
             alert.addButton(withTitle: "Import Layout")
             guard alert.runModal() == .alertSecondButtonReturn, !FileMoveHistory.shared.isMoving else { return }
             try FileManager.default.createDirectory(at: storage.file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try writeBackup(to: storage.file.deletingLastPathComponent().appendingPathComponent("Layout before import \(UUID().uuidString).json"))
+            if let saved = backup.themes { try storeThemes(saved) }
             try storage.save(restored)
+            if let settings {
+                BackupSettings().restore(settings)
+                reopen()
+                return
+            }
             let oldPanels = Array(panels.values)
             panels.removeAll()
             for panel in oldPanels {
@@ -968,6 +1103,19 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             for module in modules { installPanel(module) }
             syncStackWindows()
         } catch { showError("Couldn’t import this layout", error.localizedDescription) }
+    }
+
+    /// Starts again, because cards read their settings once and would save the old ones over an import.
+    private func reopen() {
+        reopening = true
+        let opener = Process()
+        opener.executableURL = URL(fileURLWithPath: "/bin/sh")
+        // Waits for this copy to quit, so two never share the layout or the Island's shortcut.
+        opener.arguments = ["-c", "while kill -0 \"$0\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$1\"",
+                            String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
+        do { try opener.run() }
+        catch { showError("Your layout was imported", "Open Desktop Modules again to finish.") }
+        NSApp.terminate(nil)
     }
 
     private func showError(_ message: String, _ details: String) {
@@ -1010,8 +1158,11 @@ try MainActor.assumeIsolated {
                                                                 color: 0, files: []))
         files.checkScratchpadSnap()
         files.checkFullScreen()
+        try files.checkLinkedFolderReading()
+        files.checkSearchReveal()
         files.panel.close()
-        print("Passed standalone card panel layout, visibility, sidebar width and full-screen checks.")
+        try FileFinder.check()
+        print("Passed standalone card panel layout, visibility, sidebar width, full-screen, linked folder and file finder checks.")
     } else {
         let application = NSApplication.shared
         let delegate = DesktopModulesApp()

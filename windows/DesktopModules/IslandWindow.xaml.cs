@@ -13,20 +13,6 @@ using System.Windows.Threading;
 
 namespace DesktopModules.Windows;
 
-internal sealed class IslandSettings
-{
-    internal static readonly string[] Themes = ["Default", .. ModuleTheme.All.Select(theme => theme.Name)];
-    public string AtRest { get; set; } = "Clock";
-    public string Theme { get; set; } = "Default";
-    public string City { get; set; } = "";
-    public DateTimeOffset? Reminder { get; set; }
-    public string ReminderText { get; set; } = "";
-    public bool SearchShortcut { get; set; }
-    public bool Enabled { get; set; }
-    public string Note { get; set; } = "";
-    public string[] Tray { get; set; } = [];
-}
-
 internal partial class IslandWindow : Window
 {
     private const double CompactWidth = 184;
