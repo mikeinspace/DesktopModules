@@ -127,7 +127,7 @@ Choose **Add Dynamic Island** from the menu bar. Hover to expand it, click to pi
 
 ![A Pine Island showing a song, a seven-day Toronto forecast and charge levels for a MacBook, keyboard and mouse](docs/screenshots/macos-island.png)
 
-- **Arrange cards.** Drag a card by its grip. Its chevron lets you swap it, choose **Hide this card** or choose **Double size**. The Island grows to two rows while a page with a double-size card is open, and each page holds one. Use **Settings → Cards** to restore cards or change a card's theme.
+- **Arrange cards.** Drag a card by its grip. To move it to another page, hold it at the Island's left or right edge or over a page dot until the page turns, or choose **Move to page** from its chevron. The other cards shift along to make room. The chevron also lets you swap it, choose **Hide this card** or choose **Double size**. The Island grows to two rows while a page with a double-size card is open, and each page holds one. Use **Settings → Cards** to restore cards or change a card's theme.
 - **Choose the size.** **Settings → Island** sets the collapsed width and one to three rows of cards. Swipe across Home or click the page dots to see more.
 - **Position it.** Under **Dynamic Island Settings → Display Mode**, **Island** floats and **Notch** attaches to the top edge. **Automatic** chooses for your display. On a MacBook with a camera notch, Notch mode wraps the theme around the camera. Island mode rests as a black pill below it and expands into your theme.
 - **Set the theme.** Open **Settings → Appearance → Island theme**. The Island and each module can have different themes.

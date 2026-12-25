@@ -1651,6 +1651,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
         }
     }
     checkDoubleSizeCards(cards)
+    checkCardPages(cards)
     let start=Date()
     let state=IslandModuleState()
     state.startPomodoro(at:start)
@@ -2413,6 +2414,51 @@ private func checkDoubleSizeCards(_ cards: [IslandDashboardModule]) {
     }
     precondition(destination(0, 0, 0) == 0 && destination(0, 30, 0) == 0 && destination(0, 234, 0) == 1)
     precondition(destination(1, 0, 150) == 2 && destination(2, 0, -150) == 1 && destination(1, -468, 0) == 0)
+}
+
+/// Moving a card to another page of the Island keeps every card, and the others keep their order.
+private func checkCardPages(_ cards: [IslandDashboardModule]) {
+    func moving(_ card: IslandDashboardModule, _ page: Int, near position: Int = 0, in order: [IslandDashboardModule],
+                rows: Int = 1, doubled: Set<IslandDashboardModule> = []) -> [IslandDashboardModule]? {
+        CardLayout.moving(card, toPage: page, near: position, in: order, rows: rows, wide: [], doubled: doubled)
+    }
+    let six = Array(cards.prefix(6))
+    precondition(moving(six[0], 1, in: six) == [six[1], six[2], six[3], six[0], six[4], six[5]])
+    precondition(moving(six[0], 1, near: 2, in: six) == [six[1], six[2], six[3], six[4], six[5], six[0]])
+    precondition(moving(six[5], 0, in: six) == [six[5], six[0], six[1], six[2], six[3], six[4]])
+    precondition(moving(six[0], 2, in: six) == nil && moving(six[0], -1, in: six) == nil && moving(cards[6], 0, in: six) == nil)
+    let ten = Array(cards.prefix(10))
+    for rows in 1...3 {
+        for doubled in [Set<IslandDashboardModule>(), [ten[1]], [ten[4], ten[7]]] {
+            let count = CardLayout.pages(ten, rows: rows, wide: [], doubled: doubled).count
+            for card in ten {
+                for page in 0..<count {
+                    guard let order = moving(card, page, near: 1, in: ten, rows: rows, doubled: doubled) else {
+                        preconditionFailure("A card can't move to page \(page + 1)")
+                    }
+                    precondition(order.filter { $0 != card } == ten.filter { $0 != card })
+                    precondition(CardLayout.pages(order, rows: rows, wide: [], doubled: doubled)[page].contains(card))
+                }
+            }
+        }
+    }
+
+    // Four dots, 14 points apart, with the second one selected and 9 points wider.
+    let dots = [-32, -31, -19, -18, 4, 5, 18, 19, 32, 33].map { IslandPagination.page(at: CGFloat($0), count: 4, selected: 1) }
+    precondition(dots == [0, 0, 0, 1, 1, 2, 2, 3, 3, nil])
+
+    let grid = IslandWidth.medium.grid
+    let frame = CGRect(x: 100, y: 500, width: grid + 22, height: 204)
+    func target(_ x: CGFloat, _ y: CGFloat = 100, page: Int = 1) -> IslandCardCarry.Target? {
+        IslandCardCarry.target(at: CGPoint(x: frame.minX + x, y: frame.minY + y), in: frame, grid: grid, page: page, count: 4)
+    }
+    typealias Target = IslandCardCarry.Target
+    precondition(target(8) == Target(page: 0, isDot: false) && target(frame.width - 8) == Target(page: 2, isDot: false))
+    precondition(target(-10) == Target(page: 0, isDot: false) && target(-40) == nil && target(8, 300) == nil)
+    precondition(target(8, page: 0) == nil && target(frame.width - 8, page: 3) == nil)
+    // Lifting a card by its grip in the first column must not turn the page.
+    precondition(target(11 + IslandDashboardModule.gripInset) == nil && target(frame.width / 2) == nil)
+    precondition(target(frame.width / 2 + 25, 20) == Target(page: 3, isDot: true) && target(frame.width / 2, 20) == nil)
 }
 
 @MainActor
