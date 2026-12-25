@@ -68,7 +68,7 @@ private final class ViewPicker: NSSegmentedControl {
     }
 }
 
-private final class PanelButton: KeyStopButton {
+final class PanelButton: KeyStopButton {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil && !trackingAreas.contains(where:{ $0.userInfo?["toolbar"] != nil }) {
@@ -775,11 +775,9 @@ private final class DropArea: NSView {
     private let more = PanelButton()
     private let fullScreenButton = PanelButton()
     private lazy var fullScreenWidth = fullScreenButton.widthAnchor.constraint(equalToConstant: 28)
-    private let addTab = PanelButton()
     private let header = PanelHandle()
     private let dividerTabs = DividerTabs(frame: .zero)
     private lazy var dividerTabsHeight = dividerTabs.heightAnchor.constraint(equalToConstant: 0)
-    private lazy var addTabWidth = addTab.widthAnchor.constraint(equalToConstant: 0)
     /// Keeps the tabs and header below a camera housing in full screen.
     private lazy var contentTop = dividerTabs.topAnchor.constraint(equalTo: surface.topAnchor)
     private lazy var headerTop = header.topAnchor.constraint(equalTo: dividerTabs.bottomAnchor, constant: 5)
@@ -919,14 +917,8 @@ private final class DropArea: NSView {
         more.action = #selector(showModuleMenu(_:))
         more.isBordered = false
         more.toolTip = "Module options"
-        addTab.image = symbolImage("plus", description: "Add Module to Stack")
-        addTab.imagePosition = .imageOnly
-        addTab.isBordered = false
-        addTab.isHidden = true
-        addTab.target = self
-        addTab.action = #selector(showStackPicker(_:))
-        addTab.toolTip = "Add Module to Stack"
-        addTab.setAccessibilityLabel("Add Module to Stack")
+        dividerTabs.addButton.target = self
+        dividerTabs.addButton.action = #selector(showStackPicker(_:))
         header.doubleClick = { [weak self] in
             guard let self else { return }
             if isFullScreen { leaveFullScreen() } else { toggleCollapsed() }
@@ -1097,7 +1089,7 @@ private final class DropArea: NSView {
         folderBack.target = self
         folderBack.action = #selector(goToParentFolder)
         folderBar.isHidden = true
-        for view in [headerIcon, title, viewPicker, scratchpadButton, addTab, more, fullScreenButton] as [NSView] { header.addSubview(view) }
+        for view in [headerIcon, title, viewPicker, scratchpadButton, more, fullScreenButton] as [NSView] { header.addSubview(view) }
         dropArea.menu = fileMenu(at: -1)
         empty.menu = fileMenu(at: -1)
         dropLabel.menu = fileMenu(at: -1)
@@ -1111,7 +1103,7 @@ private final class DropArea: NSView {
         dropArea.installMessage()
         installMoveNotice()
         dropArea.layer?.masksToBounds = true
-        for view in [dividerTabs, header, headerIcon, title, viewPicker, scratchpadButton, addTab, more, fullScreenButton, body,
+        for view in [dividerTabs, header, headerIcon, title, viewPicker, scratchpadButton, more, fullScreenButton, body,
                      folderBar, dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, scroll, gridScroll, empty] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
@@ -1135,14 +1127,10 @@ private final class DropArea: NSView {
             title.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             viewPicker.trailingAnchor.constraint(equalTo: scratchpadButton.leadingAnchor, constant: -8),
             viewPicker.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            scratchpadButton.trailingAnchor.constraint(equalTo: addTab.leadingAnchor, constant: -2),
+            scratchpadButton.trailingAnchor.constraint(equalTo: more.leadingAnchor, constant: -2),
             scratchpadButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             scratchpadButton.widthAnchor.constraint(equalToConstant: 27),
             scratchpadButton.heightAnchor.constraint(equalToConstant: 27),
-            addTab.trailingAnchor.constraint(equalTo: more.leadingAnchor),
-            addTab.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            addTabWidth,
-            addTab.heightAnchor.constraint(equalToConstant: 28),
             more.trailingAnchor.constraint(equalTo: fullScreenButton.leadingAnchor),
             fullScreenButton.trailingAnchor.constraint(equalTo: header.trailingAnchor),
             fullScreenButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
@@ -2353,8 +2341,6 @@ private final class DropArea: NSView {
         dividerTabsHeight.constant = membership == nil ? 0 : DividerTabs.height
         dividerTabs.show(tabs)
         surface.needsDisplay = true
-        addTab.isHidden = membership == nil
-        addTabWidth.constant = membership == nil ? 0 : 29
         headerHeight.constant = membership == nil ? 36 : 44
         headerTop.constant = membership == nil ? 5 : 0
         updateBodyTop()
@@ -2797,7 +2783,7 @@ private final class DropArea: NSView {
         viewPicker.selectedSegment = usesListView ? 0 : 1
         headerIcon.contentTintColor = theme?.accent ?? ink
         more.contentTintColor = theme?.textColor
-        addTab.contentTintColor = ink
+        dividerTabs.addButton.contentTintColor = ink
         fullScreenButton.contentTintColor = theme?.textColor
         if isFullScreen { panel.backgroundColor = theme?.isMac == true ? .clear : .windowBackgroundColor }
         scratchpadButton.contentTintColor = module.isCardOnly || module.scratchpad?.isOpen == true ? (module.background?.selectionAccent ?? .controlAccentColor) : (theme?.textColor ?? Readability.shared.quietText)

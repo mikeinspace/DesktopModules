@@ -214,6 +214,7 @@ func runSelfTest() throws {
     precondition(IslandDashboardModule.photos.keepsOwnArtwork && !IslandDashboardModule.weather.keepsOwnArtwork)
     testCardSurfaces()
     testTabEdges()
+    testAddTabPlacement()
     var boardCalendar = Calendar(identifier: .gregorian)
     boardCalendar.timeZone = TimeZone(identifier: "America/Toronto")!
     func boardDate(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
@@ -641,7 +642,7 @@ func runSelfTest() throws {
 
 /// The selected tab keeps its whole edge at both ends of the strip.
 private func testTabEdges() {
-    let strip = DividerTabs(frame: CGRect(x: 0, y: 0, width: 278, height: DividerTabs.height))
+    let strip = DividerTabs(frame: CGRect(x: 0, y: 0, width: 310, height: DividerTabs.height))
     let ids = [UUID(), UUID()]
     for (selected, edges) in [(0, [CGFloat(25), 137]), (1, [CGFloat(141), 253])] {
         strip.show(ids.enumerated().map { index, id in
@@ -652,6 +653,23 @@ private func testTabEdges() {
         guard let opening = ModuleSurface.bandOpening(for: strip) else { preconditionFailure("No selected tab") }
         for x in edges { precondition(opening.contains(CGPoint(x: x, y: 12))) }
         precondition(!opening.contains(CGPoint(x: edges[0] - 2, y: 12)) && !opening.contains(CGPoint(x: edges[1] + 2, y: 12)))
+    }
+}
+
+/// The plus follows the last tab, and stays inside the strip when the tabs scroll or the module is narrow.
+private func testAddTabPlacement() {
+    for (width, count, left) in [(CGFloat(560), 3, CGFloat(372)), (320, 5, 266), (224, 2, 170), (224, 1, 140)] {
+        let strip = DividerTabs(frame: CGRect(x: 0, y: 0, width: width, height: DividerTabs.height))
+        strip.show((0..<count).map { index in
+            ModuleStackTab(id: UUID(), name: "Tab", selected: index == count - 1, color: nil, theme: nil)
+        })
+        strip.layoutSubtreeIfNeeded()
+        let add = strip.addButton.frame
+        precondition(add.minX == left && add.maxX <= width - 26)
+        // The selected tab is in view and clear of the plus.
+        guard let tab = strip.selectedOpening?.boundingBox else { preconditionFailure("No selected tab") }
+        precondition(tab.width == DividerTabs.tabWidth && tab.maxX < add.minX)
+        precondition(strip.hitTest(CGPoint(x: add.midX, y: add.midY)) === strip.addButton)
     }
 }
 
