@@ -198,12 +198,13 @@ struct TrafficStrip: View {
   }
 }
 
+#endif
+
 @propertyWrapper private struct MotionPaused: DynamicProperty {
   @Environment(\.accessibilityReduceMotion) var reduced
   @AppStorage("IslandMotion") var enabled = true
   var wrappedValue: Bool { reduced || !enabled }
 }
-#endif
 
 struct LifeStrip: View {
   @MotionPaused private var paused: Bool
