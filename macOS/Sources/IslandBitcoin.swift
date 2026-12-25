@@ -154,7 +154,6 @@ final class IslandBitcoin: ObservableObject {
 }
 
 struct IslandBitcoinCard: View {
-    @Environment(\.themeCraft) private var craft
     @Environment(\.islandAccent) private var islandAccent
     @ObservedObject var bitcoin: IslandBitcoin
     @State private var point: Int?
@@ -174,28 +173,28 @@ struct IslandBitcoinCard: View {
                         .buttonStyle(.card).frame(width: 24, height: 16)
                         .quietText(range == bitcoin.span ? islandAccent : nil)
                 }
-            }.cardFont(size: 11, weight: .semibold)
+            }.font(.system(size: 11, weight: .semibold))
             if let quote = bitcoin.quote {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(Self.price(point.flatMap { quote.series.indices.contains($0) ? quote.series[$0] : nil } ?? quote.price))
-                        .cardFont(size: 23, weight: .semibold, design: .rounded)
+                        .font(.system(size: 23, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
                     if let point, quote.times.indices.contains(point), let date = quote.times[point] {
-                        Text(date, format: .dateTime.month().day().hour().minute()).cardFont(size: 11)
+                        Text(date, format: .dateTime.month().day().hour().minute()).font(.system(size: 11))
                     } else if let change = quote.change {
                         Text(change.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))) + "%")
-                            .cardFont(size: 11, weight: .semibold)
-                            .foregroundStyle(Self.changeColor(change, craft))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Self.changeColor(change))
                             .fixedSize()
                     }
                 }
                 .help(quoteTime(quote))
                 if quote.series.count > 1 {
                     GeometryReader { geo in
-                        Self.sparkline(quote.series, color: Self.changeColor(quote.change, craft))
+                        Self.sparkline(quote.series, color: Self.changeColor(quote.change))
                             .overlay(alignment: .leading) {
                                 if let point, quote.series.indices.contains(point) {
                                     Rectangle().fill(.primary.opacity(0.6)).frame(width: 1)
@@ -212,7 +211,7 @@ struct IslandBitcoinCard: View {
                 }
             } else {
                 Text(bitcoin.unavailable ? "Price unavailable" : "Loading price…")
-                    .cardFont(size: 11).quietText()
+                    .font(.system(size: 11)).quietText()
             }
             Spacer(minLength: 0)
             HStack(spacing: 3) {
@@ -222,7 +221,7 @@ struct IslandBitcoinCard: View {
                 Link("Yahoo Finance", destination: URL(string: "https://finance.yahoo.com/quote/BTC-CAD/")!)
                     .buttonStyle(.card).fixedSize()
             }
-            .cardFont(size: 11).quietText()
+            .font(.system(size: 11)).quietText()
         }
         .padding(.horizontal, 12)
         .padding(.top, 2)
@@ -240,9 +239,9 @@ struct IslandBitcoinCard: View {
         return "C$" + value.formatted(.number.precision(.fractionLength(precision)))
     }
 
-    static func changeColor(_ change: Double?, _ craft: ThemeCraft? = nil) -> Color {
+    static func changeColor(_ change: Double?) -> Color {
         guard let change, change != 0 else { return .secondary }
-        return ThemeCraft.signal(craft, good: change > 0)
+        return change > 0 ? IslandColors.green : IslandColors.red
     }
 
     static func sparkline(_ values: [Double], color: Color) -> some View {

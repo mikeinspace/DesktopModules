@@ -41,7 +41,7 @@ struct CardSurface {
     }
 
     func headerInk(system: ColorScheme) -> Color {
-        if themed { return cardTheme.craft?.headerInk ?? .primary }
+        if themed { return cardTheme.craft?.ink ?? .primary }
         if card == .photos { return .white }
         if let custom, !custom.usesPanelStyle { return custom.accent ?? .white }
         switch card {
