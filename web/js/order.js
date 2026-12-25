@@ -6,6 +6,13 @@ export function savedOrder(saved, known) {
   return Array.isArray(saved) ? [...new Set(saved)].filter(id => known.includes(id)) : [...known];
 }
 
+/** Puts the card at one place into another. The cards between shift along to make room. */
+export function moveCard(order, from, to) {
+  const next = [...order];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
 /** Trades places with the card a number of places away, or the last one if there aren't that many. */
 export function swapCards(order, from, by) {
   const next = [...order], to = Math.min(order.length - 1, Math.max(0, from + by));

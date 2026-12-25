@@ -21,7 +21,8 @@ import stamps from './cards/stamps.js';
 import mempool from './cards/mempool.js';
 import bay from './cards/bay.js';
 import honey from './cards/honey.js';
-import { swapCards, pagesOf, savedOrder } from './order.js';
+import { arrange, gripMark } from './arrange.js';
+import { moveCard, swapCards, pagesOf, savedOrder } from './order.js';
 
 const cards = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice,
   beatbox, mixer, moon, stamps, mempool, bay, honey];
@@ -123,12 +124,23 @@ function settle(force) {
   order.forEach((id, i) => hook(id, Math.floor(i / 3) === page ? 'show' : 'hide'));
 }
 
+/** What dragging a card needs to know. */
+const shell = {
+  root, pager, dots, go,
+  get order() { return order; },
+  get page() { return page; },
+  node: id => live.get(id)?.node,
+  move(id, to) { change(moveCard(order, order.indexOf(id), to), Math.floor(to / 3)); },
+};
+
 function build(card) {
-  const node = el(`<article class="card ${card.id}"><button type="button" class="head"><span class="grip"></span><h2>${card.name}</h2>${icon.chevron}</button>${card.html}</article>`);
+  const node = el(`<article class="card ${card.id}"><button type="button" class="head">${gripMark}<h2>${card.name}</h2>${icon.chevron}</button>${card.html}</article>`);
   node.setAttribute('aria-label', card.name);
   const head = node.querySelector('.head');
   head.setAttribute('aria-label', card.name + ', card options');
-  head.onclick = () => menu(card);
+  const grip = head.querySelector('.grip');
+  head.onclick = () => { if (!grip.dragged) menu(card); };
+  arrange(grip, card.id, shell);
   return node;
 }
 
