@@ -1199,6 +1199,7 @@ try MainActor.assumeIsolated {
         controller.checkStandaloneCardLayout()
         controller.checkShortCardList()
         PhotoHoverArea.TrackingView.checkHiddenWindow()
+        ModuleCardsHost.checkCassetteHover()
         controller.checkFullScreen()
         controller.checkReadability()
         controller.panel.close()

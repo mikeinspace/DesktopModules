@@ -377,7 +377,7 @@ struct IslandTrackMarquee: View {
             Text(text).fixedSize().hidden()
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { textWidth = $0 }
         }
-        .cardFont(size: 13, weight: .semibold, design: .rounded)
+        .font(.system(size: 13, weight: .semibold, design: .rounded))
         .onChange(of: text) { _, _ in started = Date() }
         .onChange(of: playing) { _, _ in started = Date() }
         .accessibilityHidden(true)
@@ -455,46 +455,24 @@ struct IslandCover: View {
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .clipShape(RoundedRectangle(cornerRadius: craft?.isPixel == true ? 0 : 5))
+            .clipShape(RoundedRectangle(cornerRadius: 5))
         }
         .accessibilityHidden(true)
     }
 
     @ViewBuilder private var placeholder: some View {
-        if craft == .riso {
-            RisoCover()
-        } else if craft == .departures {
+        if craft == .departures {
             ZStack {
                 CardArtwork.color(ThemeCraft.signal)
                 Image(systemName: "music.note").font(.system(size: 14, weight: .bold)).foregroundStyle(.black)
             }
-        } else if let craft, craft.isRetro {
-            retroSleeve(craft)
-        } else {
-            plainPlaceholder
-        }
-    }
-
-    private func retroSleeve(_ craft: ThemeCraft) -> some View {
-        let (sleeve, note): (Color, Color) = switch craft {
-        case .workbench: (.black, craft.accent)
-        case .pocket: (CardArtwork.color(ThemeCraft.lcdLight), craft.ink)
-        default: (.white, .black)
-        }
-        return ZStack {
-            if craft == .aqua {
+        } else if craft == .aqua {
+            ZStack {
                 LinearGradient(colors: [CardArtwork.color(0x86bff8), CardArtwork.color(0x1c5fb8)], startPoint: .top, endPoint: .bottom)
                 Image(systemName: "music.note").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white)
-            } else {
-                sleeve
-                // The same sleeve appears at rest, where it is less than half the size.
-                ViewThatFits {
-                    CraftIcon(name: "music.note", scale: 2.5).padding(8)
-                    CraftIcon(name: "music.note", scale: 1.5).padding(2)
-                    CraftIcon(name: "music.note", scale: 1)
-                }.foregroundStyle(note)
-                Rectangle().strokeBorder(craft.ink, lineWidth: 1.5)
             }
+        } else {
+            plainPlaceholder
         }
     }
 
@@ -586,7 +564,7 @@ struct IslandPlaybackView<Artwork: View>: View {
                     .background(.primary.opacity(0.09), in: Circle())
                     .accessibilityHidden(true)
                 Text(playback.message ?? "Waiting for audio")
-                    .cardFont(size: 12, weight: .medium, design: .rounded)
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
                     .quietText()
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
@@ -608,11 +586,11 @@ struct IslandPlaybackView<Artwork: View>: View {
                     artwork()
                     VStack(alignment: .leading, spacing: 2) {
                         Text(track.title)
-                            .cardFont(size: 13, weight: .semibold, design: .rounded)
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
                             .lineLimit(1).minimumScaleFactor(0.8)
                             .help(track.title)
                         Text(subtitle(for: track))
-                            .cardFont(size: 11).quietText().lineLimit(1)
+                            .font(.system(size: 11)).quietText().lineLimit(1)
                         if track.duration > 0 {
                             IslandPlaybackProgress(elapsed: track.elapsed, duration: track.duration,
                                                    seek: { playback.send(.seek($0)) }, interactionChanged: { seeking = $0 })
@@ -663,7 +641,7 @@ struct IslandPlaybackView<Artwork: View>: View {
                             }
                         } label: {
                             Label("Open " + source.name, systemImage: "arrow.up.forward.app")
-                                .cardFont(size: 11, weight: .semibold).lineLimit(1)
+                                .font(.system(size: 11, weight: .semibold)).lineLimit(1)
                                 .padding(.horizontal, 10).frame(height: cassetteMode ? 24 : 27)
                                 .background(.primary.opacity(0.10), in: Capsule())
                         }
@@ -693,18 +671,18 @@ struct IslandPlaybackView<Artwork: View>: View {
         return playback.canControl ? (playback.selected?.name ?? "") : "System audio"
     }
 
-    private var retro: ThemeCraft? { !cassetteMode && craft?.isRetro == true ? craft : nil }
+    private var aqua: Bool { !cassetteMode && craft == .aqua }
 
     private func control(_ command: IslandPlayback.Command, _ symbol: String, _ label: String) -> some View {
         let primary = command == .toggle
         return Button { playback.send(command) } label: {
-            CraftIcon(name: symbol, scale: primary ? 2 : 1.5)
-                .font(.system(size: retro == .aqua ? (primary ? 14 : 11) : primary ? (cassetteMode ? 16 : 21) : (cassetteMode ? 14 : 16), weight: .semibold))
+            Image(systemName: symbol)
+                .font(.system(size: aqua ? (primary ? 14 : 11) : primary ? (cassetteMode ? 16 : 21) : (cassetteMode ? 14 : 16), weight: .semibold))
                 .frame(width: primary ? 38 : 31, height: cassetteMode ? 24 : 38)
-                .foregroundStyle(retro.map { AnyShapeStyle(CraftButtonFace.ink($0, active: $0 == .aqua && primary)) } ?? AnyShapeStyle(.primary))
+                .foregroundStyle(aqua ? AnyShapeStyle(ThemeCraft.aqua.ink) : AnyShapeStyle(.primary))
                 .background {
-                    if let retro {
-                        CraftButtonFace(craft: retro, active: retro == .aqua && primary).frame(height: 24).padding(.horizontal, 2)
+                    if aqua {
+                        AquaButtonFace(active: primary).frame(height: 24).padding(.horizontal, 2)
                     } else {
                         RoundedRectangle(cornerRadius: cassetteMode ? 5 : 19)
                             .fill(.primary.opacity(cassetteMode ? 0.10 : (primary ? 0.15 : 0)))
@@ -740,8 +718,8 @@ private struct IslandPlaybackProgress: View {
                 let travel = max(0, proxy.size.width - knob)
                 let offset = travel * (displayedTime / duration)
                 ZStack(alignment: .leading) {
-                    if accentOverride == nil, let craft, craft.isRetro {
-                        CraftProgress(craft: craft, fraction: displayedTime / duration).frame(height: 8)
+                    if accentOverride == nil, craft == .aqua {
+                        AquaProgress(fraction: displayedTime / duration).frame(height: 8)
                     } else {
                         Capsule().fill(.primary.opacity(0.17)).frame(height: 4)
                         Capsule().fill(accentOverride ?? islandAccent).frame(width: offset + knob / 2, height: 4)
@@ -765,12 +743,12 @@ private struct IslandPlaybackProgress: View {
                     Text(timestamp(displayedTime))
                     Spacer()
                     Text(timestamp(duration))
-                }.cardFont(size: 11, weight: .medium).monospacedDigit()
+                }.font(.system(size: 11, weight: .medium)).monospacedDigit()
             } else { Text(timestamp(duration)) }
         }
         .onChange(of: scrub != nil) { _, isScrubbing in interactionChanged(isScrubbing) }
         .onDisappear { if scrub != nil { interactionChanged(false) } }
-        .cardFont(size: 11, weight: .medium, design: .monospaced)
+        .font(.system(size: 11, weight: .medium, design: .monospaced))
         .fadedText(0.67)
         .keyAdjustable { seek(min(duration, max(0, displayedTime + Double($0) * 5))) }
         .accessibilityElement(children: .ignore)

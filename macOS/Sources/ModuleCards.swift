@@ -394,6 +394,50 @@ final class ModuleCardsHost: NSHostingView<ModuleCardsView> {
     }
 }
 
+extension ModuleCardsHost {
+    /// Rests the pointer on a cassette, which must keep its hover area while the controls replace it.
+    static func checkCassetteHover() {
+        // Turns the cassette on for this process only, without saving the preference.
+        let defaults = UserDefaults.standard
+        let arguments: [String: Any] = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        func use(_ values: [String: Any]) {
+            defaults.removeVolatileDomain(forName: UserDefaults.argumentDomain)
+            defaults.setVolatileDomain(values, forName: UserDefaults.argumentDomain)
+        }
+        use(arguments.merging([PlaybackCassette.preference: true]) { _, new in new })
+        defer { use(arguments) }
+        precondition(defaults.bool(forKey: PlaybackCassette.preference))
+
+        let size = CGRect(x: 0, y: 0, width: 244, height: 170)
+        let panel = NSPanel(contentRect: size, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.alphaValue = 0
+        let host = ModuleCardsHost(rootView: ModuleCardsView(cards: [.playback], session: ModuleCardSession(),
+                                                             move: { _, _ in }, remove: { _ in }, standalone: true))
+        host.sizingOptions = []
+        host.frame = size
+        panel.contentView = host
+        panel.orderFrontRegardless()
+        defer { panel.close() }
+        func settle() {
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        }
+        func areas(in view: NSView) -> [PhotoHoverArea.TrackingView] {
+            view.subviews.flatMap { subview in
+                (subview as? PhotoHoverArea.TrackingView).map { [$0] } ?? areas(in: subview)
+            }
+        }
+        settle()
+        guard let area = areas(in: host).first else { preconditionFailure("The Playback card has no hover area.") }
+        area.pointerInside = { true }
+        area.refresh()
+        settle()
+        let after: [PhotoHoverArea.TrackingView] = areas(in: host)
+        precondition(after.count == 1 && after.first === area && area.inside)
+    }
+}
+
 /// Marks the space a card takes up in its module, at the size it is shown.
 private struct CardSlot: NSViewRepresentable {
     let card: ModuleCard
@@ -570,14 +614,12 @@ struct ModuleCardsView: View {
         let highlight: Color = surface.theme.accent ?? IslandOptions.color(accentName)
         let accent: Color = surface.accent(system: readings.systemScheme, highlight: highlight)
         let scheme: ColorScheme = surface.scheme(system: readings.systemScheme)
-        let font: Font? = craft?.isPixel == true ? PixelFont.font(13, bold: false) : nil
         return cardBody(card, index: index, roomy: roomy, enlargement: enlargement)
             .environment(\.themeCraft, craft)
             .environment(\.macAccent, surface.macAccent)
             .environment(\.islandAccent, accent)
             .tint(accent)
             .environment(\.colorScheme, scheme)
-            .font(font)
     }
 
     /// The Island's card: the same size, with the header over the top and the content filling the rest.
@@ -634,10 +676,14 @@ struct ModuleCardsView: View {
     }
 
     private func playbackView(atRest: Bool, corner: CGFloat) -> some View {
-        IslandPlaybackView(playback: readings.playback, interactionChanged: { _ in }, sourceOpened: {},
-                           cassetteRadius: corner, cassetteAtRest: atRest,
-                           playbackInteraction: $playbackInteraction) {
-            IslandCover(playback: readings.playback).frame(width: 56, height: 56)
+        // One container for the cassette and the controls. Without it, SwiftUI also replaces the hover area
+        // when they swap, which reports that the pointer left and swaps them back, without end.
+        ZStack {
+            IslandPlaybackView(playback: readings.playback, interactionChanged: { _ in }, sourceOpened: {},
+                               cassetteRadius: corner, cassetteAtRest: atRest,
+                               playbackInteraction: $playbackInteraction) {
+                IslandCover(playback: readings.playback).frame(width: 56, height: 56)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -654,14 +700,14 @@ struct ModuleCardsView: View {
         let surface = surface(card)
         let craft: ThemeCraft? = surface.craft
         let ink: Color = headerInk(card)
-        let font: Font = craft?.headerFont ?? .system(size: 13, weight: .semibold, design: surface.headerDesign)
+        let font: Font = .system(size: 13, weight: .semibold, design: surface.headerDesign)
         return HStack(spacing: 0) {
             cardGrip(card, ink: ink)
             Text(card.rawValue).font(font).lineLimit(1).minimumScaleFactor(0.82)
                 .foregroundStyle(ink).layoutPriority(1)
                 .keyStop { showMenu(card) }
                 .accessibilityAddTraits(.isHeader)
-            CraftHeaderRule(craft: craft)
+            Spacer(minLength: 0)
             if card == .playback { CassetteToggle(ink: ink) }
             Menu {
                 Button(standalone ? "Move Earlier" : "Move Up") { move(card, -1) }.disabled(index == 0)
@@ -693,8 +739,8 @@ struct ModuleCardsView: View {
             if card == .photos {
                 LinearGradient(colors: [.black.opacity(0.68), .clear], startPoint: .top, endPoint: .bottom)
                     .allowsHitTesting(false)
-            } else if let craft {
-                CraftHeaderBand(craft: craft).frame(height: craft.headerBand).allowsHitTesting(false)
+            } else if let craft, craft == .aqua {
+                AquaHeaderBand().frame(height: craft.headerBand).allowsHitTesting(false)
             }
         }
     }

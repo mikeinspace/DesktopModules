@@ -71,7 +71,7 @@ Type part of a name to search your modules. On the Mac, press **Return** to show
 
 ### Full screen on Mac
 
-Click the arrows at the end of a module's header, or choose **Enter Full Screen** in its menu. Narrow modules show only the menu item. Icons and cards grow to use the space. Click the Scratchpad's banner to collapse the note, and press **Esc** to return the module to its place.
+Click the arrows at the end of a module's header, or choose **Enter Full Screen** in its menu. Narrow modules show only the menu item. Icons and cards grow to use the space, and the date and time appear at the top right. Click the Scratchpad's banner to collapse the note, and press **Esc** to return the module to its place.
 
 ![A file module filling the screen with the Ridgeline background, a note and two cards](docs/screenshots/macos-full-screen.jpg)
 
@@ -79,9 +79,9 @@ Click the arrows at the end of a module's header, or choose **Enter Full Screen*
 
 ![The same module in the Gold Leaf, Crushed Velvet, Damascus Steel and Leather themes](docs/screenshots/macos-premium-themes.jpg)
 
-![The same module in the Aqua, Riso, Departures and Workbench themes](docs/screenshots/macos-themes.jpg)
+![The same module in the Aqua, Departures, Wisteria and Vaporwave themes](docs/screenshots/macos-themes.jpg)
 
-- **Choose a theme.** There are 24, from textured Walnut, Leather, Gold Leaf and Damascus Steel to early-computer looks such as Classic and Pocket. Choose **Theme → Browse Gallery…** and hover over a swatch to preview it. The Scratchpad follows the theme unless you pick your own paper color.
+- **Choose a theme.** There are 18, from textured Walnut, Leather, Gold Leaf and Damascus Steel to Aqua and the split-flap Departures. Choose **Theme → Browse Gallery…** and hover over a swatch to preview it. The Scratchpad follows the theme unless you pick your own paper color.
 - **Follow the Mac's appearance.** The **macOS** theme switches between light and dark. **Settings → Modules → Theme gallery** sets the theme for new modules.
 - **Use a background image.** Choose **Appearance… → Background style → Image** and click one of the eight images, or **Choose Image…** for your own.
 - **Match everything.** In **Settings → Modules**, turn on **Sync all panels to the Island theme**. It replaces individual module themes whenever the Island theme changes.
@@ -185,7 +185,7 @@ There are 39 cards on the Mac. Each one works on the Island, in a file module's 
 - **Beat Box** — Click pads to place kick, snare, hat and clap hits on an eight-step bar, then press Play. The slider sets the tempo and the trash button clears every pad. It keeps playing when the Island closes. Stop it from the card or the menu bar.
 - **Moon Dial** — Shows the moon's phase and the approximate date of the next full moon, worked out on your Mac. Slide to look up to 15 days ahead or back. The picture is drawn as seen from the northern hemisphere.
 - **QR Maker** — Choose **Link**, **Wi-Fi** or **Note**, then click the text box to fill it in. Scan the code from the screen, or click **Copy picture** to paste it elsewhere. Codes are made on your Mac. The link and note are saved as plain text. The Wi-Fi name and password are forgotten when the app quits, but anyone who scans that code can read them.
-- **Stack Reader** — Click **Open** to choose a HyperCard 2 stack, then turn its pages, follow buttons that lead to other cards and read its scripts. **Enlarge** opens a window with search. It opens a sample at first and never changes your files. Other scripts and add-ons don't run, and password-protected stacks, HyperCard 1 stacks, disk images and archives can't be opened. Icons appear only if the file kept them when it was copied.
+- **Stack Reader** — Click **Open** to choose a HyperCard 2 stack, then turn its pages, follow buttons that lead to other cards and read its scripts. **Enlarge** opens a window with search. The same menu lists four samples: a pond notebook, Bitcoin in six cards, a lighthouse to explore and a winter star chart. It never changes your files. Other scripts and add-ons don't run, and password-protected stacks, HyperCard 1 stacks, disk images and archives can't be opened. Icons appear only if the file kept them when it was copied.
 - **Photo Frame** — Right-click to add photos, pause or resume the slideshow, center a photo or remove it. Hover for navigation and drag a photo to adjust its crop.
 - **Weather and News** — Choose a city for the Open-Meteo forecast. Switch news feeds or enter a custom HTTPS RSS feed. Click a headline to open the story.
 

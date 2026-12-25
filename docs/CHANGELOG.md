@@ -4,6 +4,15 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.47
+
+- A full-screen module shows the date and time at its top right, where the menu bar's clock would be, and follows that clock's settings. If the menu bar stays visible, as it usually does on a MacBook with a notch, its own clock is the only one.
+- The Playback card's cassette look no longer flickers in modules when you point at it, so its controls work again.
+- **Stack Reader** comes with three more samples: **Block by Block**, Bitcoin in six cards; **Low Tide**, a lighthouse to explore by clicking in the pictures; and **Winter Sky**, a star chart that opens four constellations. Choose one under **Samples** in the card's **Open** menu, beside Pond Notes. The card reopens the one you last used.
+- In a stack, **Add Module to Stack** is now a plus after the last tab, like a browser's new-tab button. It stays at the right end when there are more tabs than fit. The module's header keeps one plus, for adding a card, and leaves more room for the name.
+- The Abalone, Petri Dish, Riso, Classic, Workbench and Pocket themes are gone, along with the pixel typeface and icons the last three used. 18 module themes remain.
+- Modules, the Island, saved themes and backups that used one switch to the closest remaining theme: Abalone and Workbench to Deep Ocean, Petri Dish and Riso to Honey, Classic to Aqua, and Pocket to Pine.
+
 ## macOS 0.20.46
 
 - Drag an Island card to another Home page: hold it at the left or right edge, or over a page dot, until the page turns, then drop it where you want it. Dropping it straight on a dot works too. The other cards shift along to make room, so the last card on a page can move to the next one.

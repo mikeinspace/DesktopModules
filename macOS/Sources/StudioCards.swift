@@ -42,7 +42,7 @@ struct UtilityCard: View {
             }
         }
         .modifier(StationeryInk(module: module))
-        .cardFont(size: 12, design: .rounded).controlSize(.small)
+        .font(.system(size: 12, design: .rounded)).controlSize(.small)
         .padding(.horizontal, module == .reminders ? 0 : 10).padding(.bottom, module == .reminders ? 10 : 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -162,7 +162,7 @@ struct FileShelf: View {
                     VStack(spacing: 5) {
                         Image(systemName: "arrow.down.circle.fill").font(.system(size: 26))
                         Text(issue.isEmpty ? "Open Downloads" : issue)
-                            .cardFont(size: 12, weight: .semibold, design: .rounded)
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
                             .multilineTextAlignment(.center)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
                 }
@@ -172,7 +172,7 @@ struct FileShelf: View {
                         Button { open(file) } label: {
                             HStack(spacing: 5) {
                                 downloadIcon(file)
-                                Text(file.lastPathComponent).cardFont(size: 11, weight: .medium)
+                                Text(file.lastPathComponent).font(.system(size: 11, weight: .medium))
                                     .lineLimit(1).truncationMode(.middle)
                                 Spacer(minLength: 0)
                             }.contentShape(Rectangle())
@@ -258,7 +258,7 @@ struct FileShelf: View {
                 VStack(spacing: 6) {
                     SamplePrint().frame(width: 64, height: 62).rotationEffect(.degrees(-7))
                     Text("Right-click to add photos")
-                        .cardFont(size: 12, weight: .medium).foregroundStyle(.white)
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -276,7 +276,7 @@ struct FileShelf: View {
                     } else if loadingPhoto {
                         ProgressView().controlSize(.small)
                     } else {
-                        Text("Photo unavailable").cardFont(size: 11).foregroundStyle(.black)
+                        Text("Photo unavailable").font(.system(size: 11)).foregroundStyle(.black)
                     }
                 }
                 .clipped()
@@ -430,7 +430,7 @@ struct FileShelf: View {
                                         Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
                                             .resizable().frame(width: 29, height: 29)
                                     }
-                                    Text(title).cardFont(size: 11, weight: .medium).minimumScaleFactor(0.8)
+                                    Text(title).font(.system(size: 11, weight: .medium)).minimumScaleFactor(0.8)
                                         .lineLimit(1).truncationMode(.tail).padding(.horizontal, 2)
                                 }.frame(maxWidth: .infinity, minHeight: 47)
                                     .background(.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
@@ -459,7 +459,7 @@ struct FileShelf: View {
                 Image(systemName: icon).font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(CardArtwork.color(0x251f39)).frame(width: 36, height: 36)
                     .background(CardArtwork.color(color), in: RoundedRectangle(cornerRadius: 11))
-                Text(title).cardFont(size: 11, weight: .semibold)
+                Text(title).font(.system(size: 11, weight: .semibold))
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.14)))
@@ -541,7 +541,7 @@ struct CaptureCard: View {
                                     systemName: item == "Screen"
                                         ? "display" : item == "Window" ? "macwindow" : "viewfinder"
                                 ).font(.title2)
-                                Text(item).cardFont(size: 11, weight: .semibold)
+                                Text(item).font(.system(size: 11, weight: .semibold))
                             }
                             .frame(maxWidth: .infinity, minHeight: 49)
                             .foregroundStyle(CardArtwork.color(0x291d25))
@@ -554,7 +554,7 @@ struct CaptureCard: View {
             }
             .padding(4)
             .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 6))
-            Text(status).fadedText(0.85).cardFont(size: 11)
+            Text(status).fadedText(0.85).font(.system(size: 11))
                 .lineLimit(1).minimumScaleFactor(0.85)
         }
     }
@@ -656,7 +656,7 @@ struct TrackerCard: View {
                 let done = habits.filter { $0.dates.contains(day) }.count
                 let fraction = Double(done) / Double(max(habits.count, 1))
                 Text(date, format: .dateTime.weekday(.narrow))
-                    .cardFont(size: 11, weight: .bold, design: .rounded)
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
                     .frame(maxWidth: .infinity, minHeight: 17)
                     .foregroundStyle(done == 0 ? Color.primary : CardArtwork.color(0x10362d))
                     .background(done == 0 ? .primary.opacity(0.10) :
@@ -688,7 +688,7 @@ struct TrackerCard: View {
                     }.fixedSize()
                     Spacer()
                     Text(updates.error.isEmpty ? updates.connected ? "Connected" : "Local" : updates.error)
-                        .cardFont(size: 11).quietText()
+                        .font(.system(size: 11)).quietText()
                 } else {
                     Button {
                         add()
@@ -703,7 +703,7 @@ struct TrackerCard: View {
                             .stroke(.mint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                     }.frame(width: 16, height: 16).accessibilityHidden(true)
-                    Text("\(done) / \(items.count) today").cardFont(size: 11)
+                    Text("\(done) / \(items.count) today").font(.system(size: 11))
                         .quietText()
                 }
             }
@@ -711,7 +711,7 @@ struct TrackerCard: View {
             if items.isEmpty {
                 Label(packages ? "No deliveries yet" : "Start a daily habit",
                       systemImage: packages ? "shippingbox" : "leaf.fill")
-                    .cardFont(size: 12, weight: .medium, design: packages ? .monospaced : .rounded)
+                    .font(.system(size: 12, weight: .medium, design: packages ? .monospaced : .rounded))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 7))
                     .overlay {
@@ -729,7 +729,7 @@ struct TrackerCard: View {
                                     Button(item.name) { if let link = item.url { NSWorkspace.shared.open(link) } }
                                         .lineLimit(1)
                                     if let date = item.expected {
-                                        Text(date, style: .date).cardFont(size: 11).quietText()
+                                        Text(date, style: .date).font(.system(size: 11)).quietText()
                                     }
                                     HStack(spacing: 2) {
                                         ForEach(0..<5) { index in
@@ -739,7 +739,7 @@ struct TrackerCard: View {
                                     }.accessibilityHidden(true)
                                 }
                                 if item.tracker != nil {
-                                    Text(item.updateLabel ?? stages[item.stage]).cardFont(size: 11).frame(maxWidth: 88)
+                                    Text(item.updateLabel ?? stages[item.stage]).font(.system(size: 11)).frame(maxWidth: 88)
                                 } else {
                                     Menu(stages[item.stage]) {
                                         ForEach(stages.indices, id: \.self) { i in
@@ -751,7 +751,7 @@ struct TrackerCard: View {
                                                 }
                                             }
                                         }
-                                    }.cardFont(size: 11).frame(maxWidth: 100)
+                                    }.font(.system(size: 11)).frame(maxWidth: 100)
                                 }
                             } else {
                                 Button {

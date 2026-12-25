@@ -144,7 +144,7 @@ func runSelfTest() throws {
             precondition(island.accent == Color(nsColor: palette.accent))
         }
     }
-    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .goldLeaf, .crushedVelvet, .damascusSteel, .abalone, .petriDish, .riso, .departures, .aqua] {
+    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .goldLeaf, .crushedVelvet, .damascusSteel, .departures, .aqua] {
         var background = ModuleBackground()
         background.applyTheme(palette)
         let restored = try JSONDecoder().decode(ModuleBackground.self, from: JSONEncoder().encode(background))
@@ -182,7 +182,7 @@ func runSelfTest() throws {
         }
     }
     precondition(ModuleTheme.leather.cardShade == 0.30 && ModuleTheme.damascusSteel.cardShade > ModuleTheme.crushedVelvet.cardShade)
-    precondition(IslandTheme.goldLeaf.scheme(system: .dark) == .light && !IslandTheme.leather.hasBusyMaterial && !IslandTheme.riso.hasBusyMaterial)
+    precondition(IslandTheme.goldLeaf.scheme(system: .dark) == .light && !IslandTheme.leather.hasBusyMaterial && !IslandTheme.aqua.hasBusyMaterial)
     for style in IslandRestStyle.allCases {
         precondition(IslandTheme.goldLeaf.usesRestPlate(for: style) == ![.clock, .calendar].contains(style))
         precondition(style.needsTightSpacing(small: true, notch: false, plate: false, stale: true) == (style == .weather))
@@ -191,13 +191,13 @@ func runSelfTest() throws {
         precondition(style.sideInset(small: true, notch: true, plate: false) == plain && style.sideInset(small: false, notch: false, plate: true) == 0)
         precondition(!IslandTheme.honey.usesRestPlate(for: style) && !IslandTheme.damascusSteel.usesRestPlate(for: style))
     }
-    let crafted: [ModuleTheme] = [.riso, .departures, .aqua, .classic, .workbench, .pocket]
+    let crafted: [ModuleTheme] = [.departures, .aqua]
     precondition(ModuleTheme.allCases.filter { $0.craft != nil } == crafted)
     for palette in crafted {
         let craft = palette.craft!
         precondition(craft.theme == palette && ModuleTheme(rawValue: palette.rawValue) == palette)
-        precondition(IslandTheme(rawValue: palette.rawValue)?.scheme(system: .dark) == (craft.isLight ? .light : .dark))
-        if craft.isRetro { precondition(craft.cardRadius != nil && contrast(palette.accent, palette.color.appKitColor) >= 4.5) }
+        precondition(IslandTheme(rawValue: palette.rawValue)?.scheme(system: .dark) == (craft == .aqua ? .light : .dark))
+        if craft == .aqua { precondition(craft.cardRadius != nil && contrast(palette.accent, palette.color.appKitColor) >= 4.5) }
         precondition(IslandTheme(rawValue: palette.rawValue)?.craft == craft && palette.usesSlabTexture)
         precondition(contrast(NSColor(craft.ink), NSColor(craft.card)) >= 7)
         precondition(contrast(palette.accent, NSColor(craft.card)) >= 4.5)
@@ -205,29 +205,16 @@ func runSelfTest() throws {
             precondition(texture?.size == CGSize(width: CraftTexture.points.width * 2, height: CraftTexture.points.height * 2))
         }
     }
-    precondition(ModuleTheme.riso.panelTexture !== ModuleTheme.riso.headerTexture)
-    precondition(ModuleTheme.riso.drawsTitleStrip && !ModuleTheme.walnut.drawsTitleStrip && !ModuleTheme.pine.drawsTitleStrip)
+    precondition(ModuleTheme.aqua.panelTexture !== ModuleTheme.aqua.headerTexture)
+    precondition(ModuleTheme.aqua.drawsTitleStrip && !ModuleTheme.walnut.drawsTitleStrip && !ModuleTheme.pine.drawsTitleStrip)
     // Saved layouts hold these names.
-    precondition(crafted.map(\.rawValue) == ["Riso", "Departures", "Aqua", "Classic", "Workbench", "Pocket"])
-    // The pixel typeface ships in the app and only appears at sizes that keep its pixels square.
-    for bold in [false, true] {
-        let font = PixelFont.appKit(13, bold: bold)
-        precondition(font.fontName == (bold ? "DesktopPixel-Bold" : "DesktopPixel-Regular") && font.pointSize == 15)
-        for scalar in "ABCXYZabcxyz0189°%$:–…\u{202f}".unicodeScalars { precondition(font.coveredCharacterSet.contains(scalar)) }
-    }
-    precondition(stride(from: CGFloat(8), through: 60, by: 1).allSatisfy {
-        (PixelFont.size(for: $0) * 2 / 10).truncatingRemainder(dividingBy: 1) == 0
-    })
-    precondition(PixelArt.icons.values.allSatisfy { Set($0.map(\.count)).count == 1 })
-    for name in ["sun.max", "moon.stars", "cloud.sun", "cloud.moon", "cloud", "cloud.fog", "cloud.rain", "cloud.snow", "cloud.bolt.rain"] {
-        let art = PixelArt.weather(name)
-        precondition(art.count == 12 && art.allSatisfy { $0.count == 14 } && art.joined().contains { $0 != "." })
-    }
+    precondition(crafted.map(\.rawValue) == ["Departures", "Aqua"])
     precondition(ModuleTheme.walnut.craft == nil && ModuleTheme.walnut.panelTexture === ModuleTheme.walnut.headerTexture)
     precondition(CraftTexture.points.height.truncatingRemainder(dividingBy: 14) == 0)
     precondition(IslandDashboardModule.photos.keepsOwnArtwork && !IslandDashboardModule.weather.keepsOwnArtwork)
     testCardSurfaces()
     testTabEdges()
+    testAddTabPlacement()
     var boardCalendar = Calendar(identifier: .gregorian)
     boardCalendar.timeZone = TimeZone(identifier: "America/Toronto")!
     func boardDate(_ day: Int, _ hour: Int, _ minute: Int) -> Date {
@@ -246,7 +233,6 @@ func runSelfTest() throws {
     precondition(DepartureBoard.dayOffset(of: boardAway, at: boardDate(21, 20, 0), from: boardHome) == 1)
     precondition(DepartureBoard.dayOffset(of: boardAway, at: boardDate(21, 5, 0), from: boardHome) == 0)
     precondition(DepartureBoard.dayOffset(of: boardHome, at: boardDate(21, 20, 0), from: boardAway) == -1)
-    precondition(RisoWeatherArt.scene(61) == .rain && RisoWeatherArt.scene(95) == .thunder && RisoWeatherArt.scene(3) == .cloudy)
     // Every weather symbol must be one macOS can draw, on light and dark cards.
     for code in [0, 1, 2, 3, 45, 61, 71, 95] {
         precondition(NSImage(systemSymbolName: IslandWeatherView.condition(code).icon + ".fill", accessibilityDescription: nil) != nil)
@@ -278,14 +264,37 @@ func runSelfTest() throws {
     let retired = try JSONDecoder().decode(ModuleTheme.self, from: Data(#""Forgery Bureau""#.utf8))
     precondition(retired == .wisteria)
     let legacy = try JSONDecoder().decode(ModuleBackground.self, from: Data(#"{"theme":"Graphite","transparency":12,"style":"Dots"}"#.utf8))
-    precondition(legacy.theme == .macOSDark && legacy.transparency == 12)
+    precondition(legacy.theme == .macOSDark && legacy.transparency == 12 && legacy.style == .dots)
+    // Removed themes open as their replacement, in its colors.
+    precondition(ModuleTheme.retired.allSatisfy { ModuleTheme(rawValue: $0.key) == nil && IslandTheme(rawValue: $0.value.rawValue) != nil })
+    for (name, next) in ModuleTheme.retired {
+        func saved(_ style: String) throws -> ModuleBackground {
+            let old = #"{"red":0.9,"green":0.1,"blue":0.1}"#
+            return try JSONDecoder().decode(ModuleBackground.self, from: Data("""
+                {"theme":"\(name)","transparency":7,"style":"\(style)","color":\(old),"gradientStrength":60,
+                 "lookBeforeSample":{"theme":"\(name)","color":\(old)}}
+                """.utf8))
+        }
+        let solid = try saved("Solid"), gradient = try saved("Diagonal Gradient"), dots = try saved("Dots")
+        for background in [solid, gradient, dots] {
+            precondition(background.theme == next && background.color == next.color && background.transparency == 7)
+            precondition(background.lookBeforeSample == .init(color: next.color, theme: next))
+        }
+        precondition(solid.style == next.style && gradient.style == next.style && dots.style == .dots)
+        precondition(gradient.gradientStrength == 60 && solid.gradientStrength == (next.style.isGradient ? 100 : 60))
+    }
     var sync = ThemeSync()
     precondition(sync.update(.walnut) == nil && sync.update(.walnut) == nil)
-    precondition(sync.update(.riso) == .riso && sync.update(.riso) == nil)
-    precondition(sync.update(nil) == nil && sync.update(.riso) == .riso)
+    precondition(sync.update(.aqua) == .aqua && sync.update(.aqua) == nil)
+    precondition(sync.update(nil) == nil && sync.update(.aqua) == .aqua)
     let suite = "ThemeTest." + UUID().uuidString
     if let defaults = UserDefaults(suiteName: suite) {
         defer { defaults.removePersistentDomain(forName: suite) }
+        for (name, next) in ModuleTheme.retired {
+            defaults.set(name, forKey: IslandTheme.key)
+            StudioSettings.migrateRetiredTheme(in: defaults)
+            precondition(defaults.string(forKey: IslandTheme.key) == next.rawValue)
+        }
         for key in ["NewTheme", "NightSurface", "Surface.Playback"] { defaults.set("Graphite", forKey: key) }
         defaults.set("Default", forKey: IslandTheme.key)
         StudioSettings.migrateRetiredTheme(in: defaults)
@@ -631,9 +640,23 @@ func runSelfTest() throws {
     print("Passed layout, appearance, file actions, scratchpad storage, move undo, and Dynamic Island checks.")
 }
 
+/// The full-screen clock reads like the menu bar's.
+@MainActor private func testFullScreenClock() {
+    let zone = TimeZone(identifier: "America/Toronto")!, date = Date(timeIntervalSince1970: 1_798_180_156)
+    func text(_ style: FullScreenClock.Style, _ locale: String = "en_US") -> String {
+        FullScreenClock.text(date, style: style, locale: Locale(identifier: locale), timeZone: zone)
+            .replacingOccurrences(of: "\u{202F}", with: " ")
+    }
+    precondition(text(.init()) == "Fri Dec 25  1:29 AM")
+    precondition(text(.init(date: false, seconds: true)) == "Fri  1:29:16 AM")
+    precondition(text(.init(weekday: false, dayPeriod: false)) == "Dec 25  1:29")
+    precondition(text(.init(date: false, weekday: false)) == "1:29 AM")
+    precondition(text(.init(date: false, weekday: false), "en_GB") == "01:29")
+}
+
 /// The selected tab keeps its whole edge at both ends of the strip.
 private func testTabEdges() {
-    let strip = DividerTabs(frame: CGRect(x: 0, y: 0, width: 278, height: DividerTabs.height))
+    let strip = DividerTabs(frame: CGRect(x: 0, y: 0, width: 310, height: DividerTabs.height))
     let ids = [UUID(), UUID()]
     for (selected, edges) in [(0, [CGFloat(25), 137]), (1, [CGFloat(141), 253])] {
         strip.show(ids.enumerated().map { index, id in
@@ -644,6 +667,23 @@ private func testTabEdges() {
         guard let opening = ModuleSurface.bandOpening(for: strip) else { preconditionFailure("No selected tab") }
         for x in edges { precondition(opening.contains(CGPoint(x: x, y: 12))) }
         precondition(!opening.contains(CGPoint(x: edges[0] - 2, y: 12)) && !opening.contains(CGPoint(x: edges[1] + 2, y: 12)))
+    }
+}
+
+/// The plus follows the last tab, and stays inside the strip when the tabs scroll or the module is narrow.
+private func testAddTabPlacement() {
+    for (width, count, left) in [(CGFloat(560), 3, CGFloat(372)), (320, 5, 266), (224, 2, 170), (224, 1, 140)] {
+        let strip = DividerTabs(frame: CGRect(x: 0, y: 0, width: width, height: DividerTabs.height))
+        strip.show((0..<count).map { index in
+            ModuleStackTab(id: UUID(), name: "Tab", selected: index == count - 1, color: nil, theme: nil)
+        })
+        strip.layoutSubtreeIfNeeded()
+        let add = strip.addButton.frame
+        precondition(add.minX == left && add.maxX <= width - 26)
+        // The selected tab is in view and clear of the plus.
+        guard let tab = strip.selectedOpening?.boundingBox else { preconditionFailure("No selected tab") }
+        precondition(tab.width == DividerTabs.tabWidth && tab.maxX < add.minX)
+        precondition(strip.hitTest(CGPoint(x: add.midX, y: add.midY)) === strip.addButton)
     }
 }
 
@@ -687,10 +727,10 @@ private func testCardSurfaces() {
     }
     // A card's own surface wins in either direction, but never repaints full-bleed artwork.
     precondition(!desktop(.weather, .walnut, .vaporwave).themed && desktop(.weather, .vaporwave, .walnut).themed)
-    precondition(desktop(.weather, .walnut, .riso).craft == .riso && desktop(.weather, .riso, .walnut).craft == nil)
-    precondition(desktop(.weather, .riso, .walnut).cardTheme == .walnut && desktop(.weather, nil, .honey).scheme(system: .dark) == .light)
+    precondition(desktop(.weather, .walnut, .aqua).craft == .aqua && desktop(.weather, .aqua, .walnut).craft == nil)
+    precondition(desktop(.weather, .aqua, .walnut).cardTheme == .walnut && desktop(.weather, nil, .honey).scheme(system: .dark) == .light)
     precondition(!desktop(.photos, .walnut).themed && !desktop(.photos, .vaporwave, .walnut).themed)
-    precondition(desktop(.life, .riso, .riso).craft == nil && desktop(.life, .riso).cardTheme.craft == .riso)
+    precondition(desktop(.life, .aqua, .aqua).craft == nil && desktop(.life, .aqua).cardTheme.craft == .aqua)
     precondition(desktop(.weather, nil).opacity(0.5) == 0.5 && desktop(.weather, .walnut).opacity(1) == 1)
     precondition(abs(desktop(.calendar, nil).opacity(0.5) - (CardArtwork.stationery(.calendar) ? 0.925 : 0.5)) < 0.0001)
     for card in [IslandDashboardModule.calculator, .notepad, .news] {
@@ -852,6 +892,10 @@ private func testModuleStacks(in fixture: URL) throws {
         precondition(ModulePanelController.fullScreenArea(screen: display, visible: belowMenu, cameraInset: 0) == display)
         let belowCamera = ModulePanelController.fullScreenArea(screen: display, visible: belowMenu, cameraInset: 32)
         precondition(belowCamera == CGRect(x: -1512, y: 0, width: 1512, height: 944))
+        // The menu bar still shows its own clock there.
+        precondition(!ModulePanelController.showsClock(screen: display, area: belowCamera))
+        precondition(ModulePanelController.showsClock(screen: display, area: display))
+        testFullScreenClock()
         precondition(ModulePanelController.cameraStrip(screen: display, visible: belowMenu, cameraInset: 32) == 0)
         precondition(ModulePanelController.cameraStrip(screen: display, visible: display, cameraInset: 0) == 0)
         // With the menu bar hidden the background reaches the top and the content stays below the camera.
@@ -2294,7 +2338,7 @@ private func checkStackActions() {
     }
     precondition(failure(Data()) == .notAStack && failure(Data("A plain note".utf8)) == .notAStack)
     guard Bundle.main.bundleURL.pathExtension == "app" else { return }
-    guard let sample = StackReader.sample else { preconditionFailure("The sample stack is missing.") }
+    guard let sample = StackSample.pondNotes.url else { preconditionFailure("The sample stack is missing.") }
     let data = try Data(contentsOf: sample)
     let stack = try StackFile(contentsOf: sample)
     precondition(stack.width == 512 && stack.height == 342 && stack.cards.map(\.name) == ["Cover", "Contents", "Newt", "Heron", "Skater"])
@@ -2342,7 +2386,7 @@ private func checkStackActions() {
 
     // Turn pages the way the card does.
     let reader = StackReader(defaults: preferences)
-    reader.show(stack, title: "Pond Notes", path: "")
+    reader.show(stack, sample: .pondNotes)
     precondition(reader.count == 5 && reader.index == 0 && reader.page?.size == CGSize(width: 512, height: 342))
     func press(_ name: String) {
         guard let spot = reader.page?.spots.first(where: { $0.name == name }) else { preconditionFailure("No \(name) button") }
@@ -2371,8 +2415,37 @@ private func checkStackActions() {
     precondition(reader.index == 0)
     let copy = folder.appendingPathComponent("Copied stack")
     try data.write(to: copy)
-    reader.show(try StackFile(contentsOf: copy), title: "Copied stack", path: copy.path, card: 4004)
+    reader.show(try StackFile(contentsOf: copy), at: copy, card: 4004)
     precondition(reader.index == 3 && reader.recents == [copy.path] && StackReader(defaults: preferences).recents == [copy.path])
+    precondition(reader.sample == nil && reader.title == "Copied stack")
+    try checkStackSamples(reader, preferences)
+}
+
+/// Every page of every sample draws, fits its text and can be reached by clicking alone.
+@MainActor private func checkStackSamples(_ reader: StackReader, _ preferences: UserDefaults) throws {
+    precondition(StackSample.all.map(\.title) == ["Pond Notes", "Block by Block", "Low Tide", "Winter Sky"])
+    for (sample, count) in zip(StackSample.all, [5, 7, 11, 6]) {
+        guard let url = sample.url else { preconditionFailure("\(sample.title) is missing.") }
+        let stack = try StackFile(contentsOf: url)
+        reader.show(stack, sample: sample)
+        precondition(reader.count == count && reader.index == 0 && reader.title == sample.title && reader.sample == sample)
+        precondition(preferences.string(forKey: "StackReaderSample") == sample.id && preferences.string(forKey: "StackReaderPath") == "")
+        var found: Set<Int> = [0]
+        var waiting = [0]
+        while let index = waiting.popLast() {
+            reader.go(to: index)
+            precondition(stack.picture(stack.cards[index].picture) != nil || stack.cards[index].picture == 0)
+            for spot in reader.page?.spots ?? [] {
+                reader.go(to: index)
+                guard case .button = spot.kind else { preconditionFailure("\(spot.name) in \(sample.title) doesn’t fit.") }
+                reader.press(spot)
+                // Splash asks for an add-on on purpose.
+                precondition(reader.note.isEmpty || spot.name == "Splash", "\(spot.name) in \(sample.title) leads nowhere.")
+                if found.insert(reader.index).inserted { waiting.append(reader.index) }
+            }
+        }
+        precondition(found.count == count, "\(sample.title) has pages that no button reaches.")
+    }
 }
 
 /// One card in the space of four on the Island: every page fits, keeps the saved order and leaves no overlaps.

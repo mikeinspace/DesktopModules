@@ -136,24 +136,20 @@ struct AgendaCard: View {
     var body: some View {
         HStack(spacing: 9) {
             if !tasks, departure == nil {
-                if let craft, craft.isRetro {
-                    CraftDay(craft: craft, date: now).frame(width: 50)
+                if craft == .aqua {
+                    AquaDay(date: now).frame(width: 50)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(now.formatted(date: .complete, time: .omitted))
                 } else { VStack(spacing: 0) {
                     Text(now, format: .dateTime.weekday(.abbreviated))
-                        .cardFont(size: 11, weight: .bold).textCase(.uppercase)
-                    if craft == .riso {
-                        RisoDay(day: now.formatted(.dateTime.day()))
-                    } else {
-                        Text(now, format: .dateTime.day())
-                            .cardFont(size: 34, weight: .bold, design: .serif)
-                    }
+                        .font(.system(size: 11, weight: .bold)).textCase(.uppercase)
+                    Text(now, format: .dateTime.day())
+                        .font(.system(size: 34, weight: .bold, design: .serif))
                     Text(now, format: .dateTime.month(.abbreviated))
-                        .cardFont(size: 11, weight: .semibold).textCase(.uppercase)
+                        .font(.system(size: 11, weight: .semibold)).textCase(.uppercase)
                 }
                 .foregroundStyle(macAccent ?? (CardArtwork.stationery(.calendar) ? CardArtwork.color(0xb42a2e) : .white))
-                .frame(width: craft == .riso ? 58 : 50)
+                .frame(width: 50)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(now.formatted(date: .complete, time: .omitted)) }
                 Rectangle().fill(.primary.opacity(0.16)).frame(width: 1, height: 72)
@@ -190,10 +186,10 @@ struct AgendaCard: View {
                         Image(systemName: tasks ? "checklist" : "calendar.badge.plus")
                             .font(.system(size: 22, weight: .medium))
                         Text(tasks ? "Connect Reminders" : "Connect Calendar")
-                            .cardFont(size: 12, weight: .semibold, design: .rounded)
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
                     }.frame(maxWidth: .infinity).contentShape(Rectangle())
                 }.foregroundStyle(.tint)
-                if !agenda.issue.isEmpty { Text(agenda.issue).cardFont(size: 11).padding(.horizontal, 5) }
+                if !agenda.issue.isEmpty { Text(agenda.issue).font(.system(size: 11)).padding(.horizontal, 5) }
             } else if tasks {
                 Button {
                     keepOpen()
@@ -252,7 +248,7 @@ struct AgendaCard: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(event.title ?? "Event").lineLimit(1).fontWeight(.semibold)
                                     if event.isAllDay {
-                                        Text(event.startDate, style: .date).quietText().cardFont(size: 11)
+                                        Text(event.startDate, style: .date).quietText().font(.system(size: 11))
                                     } else if event.startDate.timeIntervalSince(now) < 3600 {
                                         let countdown = Text(
                                             event.startDate > now
@@ -266,10 +262,10 @@ struct AgendaCard: View {
                                                 countdown.fixedSize()
                                             }
                                             countdown.lineLimit(1)
-                                        }.cardFont(size: 11)
+                                        }.font(.system(size: 11))
                                     } else {
                                         Text(Self.startLabel(event.startDate, now: now))
-                                            .quietText().cardFont(size: 11).lineLimit(1)
+                                            .quietText().font(.system(size: 11)).lineLimit(1)
                                     }
                                 }
                                 Spacer(minLength: 0)

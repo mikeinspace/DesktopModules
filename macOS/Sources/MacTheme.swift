@@ -86,13 +86,12 @@ struct MacIslandGlass: NSViewRepresentable {
 
 struct MacBatteryGauges: View {
     let batteries: [IslandBattery]
-    @Environment(\.themeCraft) private var craft
 
     var body: some View {
         HStack(spacing: 3) {
             ForEach(batteries.prefix(4)) { device in
                 let low = device.percent <= 20 && !device.charging
-                let color: Color = craft == .pocket ? ThemeCraft.signal(craft, good: !low) : low ? .red : .green
+                let color: Color = low ? .red : .green
                 VStack(spacing: 5) {
                     ZStack {
                         Circle().stroke(.primary.opacity(0.13), lineWidth: 4)
@@ -108,8 +107,8 @@ struct MacBatteryGauges: View {
                     HStack(spacing: 1) {
                         if device.charging { Image(systemName: "bolt.fill").foregroundStyle(color) }
                         Text("\(device.percent)%").monospacedDigit()
-                    }.cardFont(size: 14, weight: .bold).frame(height: 17)
-                    Text(device.cardName).cardFont(size: 11, weight: .medium).quietText()
+                    }.font(.system(size: 14, weight: .bold)).frame(height: 17)
+                    Text(device.cardName).font(.system(size: 11, weight: .medium)).quietText()
                 }
                 .lineLimit(1).minimumScaleFactor(0.72)
                 .frame(maxWidth: .infinity)

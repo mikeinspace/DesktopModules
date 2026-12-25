@@ -17,15 +17,9 @@ enum IslandTheme: String, CaseIterable {
     case goldLeaf = "Gold Leaf"
     case crushedVelvet = "Crushed Velvet"
     case damascusSteel = "Damascus Steel"
-    case abalone = "Abalone"
-    case petriDish = "Petri Dish"
     case honey = "Honey"
-    case riso = "Riso"
     case departures = "Departures"
     case aqua = "Aqua"
-    case classic = "Classic"
-    case workbench = "Workbench"
-    case pocket = "Pocket"
     case macOS = "macOS"
     case macOSDark = "macOS Dark"
 
@@ -33,7 +27,7 @@ enum IslandTheme: String, CaseIterable {
 
     var isMac: Bool { self == .macOS || self == .macOSDark }
     var usesPanelStyle: Bool {
-        isMac || self == .pine || self == .wisteria || self == .merlot || self == .honey || [.walnut, .verdeAlpi, .leather, .abalone, .petriDish].contains(self) || hasBusyMaterial || craft != nil
+        isMac || self == .pine || self == .wisteria || self == .merlot || self == .honey || [.walnut, .verdeAlpi, .leather].contains(self) || hasBusyMaterial || craft != nil
     }
     func usesRestPlate(for style: IslandRestStyle) -> Bool {
         self == .goldLeaf && style != .clock && style != .calendar
@@ -41,10 +35,10 @@ enum IslandTheme: String, CaseIterable {
     var hasBusyMaterial: Bool { ModuleTheme(rawValue: rawValue)?.hasBusyMaterial == true }
 
     func scheme(system: ColorScheme) -> ColorScheme {
-        if let craft { return craft.isLight ? .light : .dark }
+        if let craft { return craft == .aqua ? .light : .dark }
         return switch self {
         case .macOS: system
-        case .wisteria, .honey, .petriDish, .goldLeaf: .light
+        case .wisteria, .honey, .goldLeaf: .light
         default: .dark
         }
     }
@@ -54,7 +48,7 @@ enum IslandTheme: String, CaseIterable {
     var accent: Color? {
         switch self {
         case .standard: nil
-        case .vaporwave, .deepOcean, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .goldLeaf, .crushedVelvet, .damascusSteel, .abalone, .petriDish, .riso, .departures, .aqua, .classic, .workbench, .pocket, .macOS, .macOSDark:
+        case .vaporwave, .deepOcean, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .goldLeaf, .crushedVelvet, .damascusSteel, .departures, .aqua, .macOS, .macOSDark:
             ModuleTheme(rawValue: rawValue).map { Color(nsColor: $0.accent) }
         case .custom: StudioColor.read("StudioAccent",fallback:0x65ffe1)
         }
@@ -100,7 +94,7 @@ struct IslandSurface: View {
             } else {
                 LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
                     .overlay {
-                        if preset.craft?.plainAtRest == true && !expanded {
+                        if preset.craft == .aqua && !expanded {
                             // Plain stock keeps the small resting display readable.
                         } else if preset.usesSlabTexture, let veneer = preset.headerTexture {
                             Canvas { context, size in
@@ -111,21 +105,6 @@ struct IslandSurface: View {
                                                      y: tile.mirrorY ? tile.rect.maxY : tile.rect.minY)
                                     copy.scaleBy(x: tile.mirrorX ? -1 : 1, y: tile.mirrorY ? -1 : 1)
                                     copy.draw(image, in: CGRect(origin: .zero, size: tile.rect.size))
-                                }
-                            }.allowsHitTesting(false)
-                        } else if let tile = preset.headerTexture {
-                            Canvas { context, size in
-                                let image = context.resolve(Image(nsImage: tile))
-                                let width = tile.size.width, height = tile.size.height
-                                // Mirror adjacent rows so motifs meet continuously at tile edges.
-                                for row in 0..<Int(ceil(size.height / height)) {
-                                    var band = context
-                                    let mirrored = !row.isMultiple(of: 2)
-                                    band.translateBy(x: 0, y: CGFloat(row + (mirrored ? 1 : 0)) * height)
-                                    if mirrored { band.scaleBy(x: 1, y: -1) }
-                                    for x in stride(from: CGFloat.zero, to: size.width, by: width) {
-                                        band.draw(image, in: CGRect(x: x, y: 0, width: width, height: height))
-                                    }
                                 }
                             }.allowsHitTesting(false)
                         }
@@ -1003,11 +982,7 @@ private struct IslandModuleView: View {
         .foregroundStyle(detachedCameraRest ? .white : theme.craft?.ink ?? .primary)
         .background { islandBackground }
         .overlay {
-            if !state.notch && !detachedCameraRest, let craft = theme.craft, craft.isPixel {
-                // The outline is clipped to its inner half.
-                outline.stroke(craft == .workbench ? Color.white : craft.ink, lineWidth: craft == .classic ? 3 : 4)
-                    .allowsHitTesting(false)
-            } else if !state.notch && !detachedCameraRest && theme.usesPanelStyle {
+            if !state.notch && !detachedCameraRest && theme.usesPanelStyle {
                 let normal = theme.scheme(system: systemScheme) == .dark ? 0.44 : 0.95
                 let bevel = LinearGradient(colors: [.white.opacity(normal), .white.opacity(0.10), .white.opacity(0.48)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -1231,7 +1206,7 @@ private struct IslandModuleView: View {
                 .background { cardSurface(.playback) }
                 .clipShape(RoundedRectangle(cornerRadius: playbackRadius))
                 .overlay {
-                    if let craft = headerCraft(.playback) { CraftCardEdge(craft: craft, radius: playbackRadius) }
+                    if headerCraft(.playback) == .aqua { AquaCardEdge(radius: playbackRadius) }
                 })
                 .contentShape(Rectangle())
                 .onHover { inside in
@@ -1256,7 +1231,7 @@ private struct IslandModuleView: View {
         if let craft = theme.craft {
             let radius: CGFloat = cardRadius(craft)
             RoundedRectangle(cornerRadius: radius).fill(craft.card)
-                .overlay { CraftCardEdge(craft: craft, radius: radius) }
+                .overlay { if craft == .aqua { AquaCardEdge(radius: radius) } }
                 .padding(.horizontal, state.dashboardHorizontalInset)
                 .padding(.vertical, IslandDashboardModule.dashboardInset / 2)
         } else if theme.hasBusyMaterial {
@@ -1281,7 +1256,6 @@ private struct IslandModuleView: View {
             .environment(\.islandAccent, accent)
             .environment(\.themeCraft, craft)
             .craftInk(craft)
-            .font(craft?.isPixel == true ? PixelFont.font(13, bold: false) : nil)
     }
 
     private func cardSurface(_ module: IslandDashboardModule) -> some View {
@@ -1414,12 +1388,12 @@ private struct IslandModuleView: View {
         return HStack(spacing: 0) {
             cardGrip(module, index: index)
             Text(module.rawValue)
-                .font(headerCraft(module)?.headerFont ?? .system(size: 13, weight: .semibold, design: cardRules(module).headerDesign))
+                .font(.system(size: 13, weight: .semibold, design: cardRules(module).headerDesign))
                 .lineLimit(1).minimumScaleFactor(0.82)
                 .foregroundStyle(ink)
                 .layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
-            CraftHeaderRule(craft: headerCraft(module))
+            Spacer(minLength: 0)
             if module == .playback { CassetteToggle(ink: ink) }
             Button {
                 chooser = chooser == module ? nil : module
@@ -1518,8 +1492,8 @@ private struct IslandModuleView: View {
             if module == .photos {
                 LinearGradient(colors: [.black.opacity(0.68), .clear], startPoint: .top, endPoint: .bottom)
                     .allowsHitTesting(false)
-            } else if let craft = headerCraft(module) {
-                CraftHeaderBand(craft: craft).frame(height: craft.headerBand).allowsHitTesting(false)
+            } else if let craft = headerCraft(module), craft == .aqua {
+                AquaHeaderBand().frame(height: craft.headerBand).allowsHitTesting(false)
             }
         }
     }
@@ -1711,7 +1685,7 @@ private struct IslandModuleView: View {
             }
             if state.pomodoro && !state.finished { Text(state.resting ? "Break" : "Pomodoro").quietText() }
             Text(state.finished ? "Focus complete" : state.end != nil ? state.remaining : "Focus")
-                .cardFont(size: 24, weight: .semibold).monospacedDigit()
+                .font(.system(size: 24, weight: .semibold)).monospacedDigit()
             if state.end != nil || state.finished {
                 Button(state.finished ? "Dismiss" : "Stop Focus", action: state.reset)
             } else {
@@ -1728,13 +1702,13 @@ private struct IslandModuleView: View {
 
     private func tabInk(selected: Bool) -> Color {
         guard selected else { return (theme.craft?.ink ?? .primary).opacity(theme.usesPanelStyle ? 0.85 : 0.48) }
-        if let craft = theme.craft, craft.isRetro { return CraftButtonFace.ink(craft, active: true) }
+        if theme.craft == .aqua { return ThemeCraft.aqua.ink }
         return highlight
     }
 
     @ViewBuilder private var tabFace: some View {
-        if let craft = theme.craft, craft.isRetro {
-            CraftButtonFace(craft: craft, active: true)
+        if theme.craft == .aqua {
+            AquaButtonFace(active: true)
         } else if theme.usesPanelStyle {
             Capsule().fill(highlight.opacity(0.14))
         }
@@ -1748,7 +1722,7 @@ private struct IslandModuleView: View {
         return HStack(spacing: 10) {
             ForEach(IslandPage.tabs) { page in
                 Button { select(page) } label: {
-                    CraftIcon(name: page.icon)
+                    Image(systemName: page.icon)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(tabInk(selected: state.page == page))
                         .frame(width: edgeButtonWidth, height: theme.usesPanelStyle ? 26 : 31)

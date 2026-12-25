@@ -213,11 +213,12 @@ def bitmap(number, image, box=(0, 0, W, H)):
     return block(b"BMAP", number, header + data)
 
 
-def part(number, box, name="", script="", field=False, style=0, font=GENEVA, size=12, face=0, align=0, height=16, lines=False, wide=False):
+def part(number, box, name="", script="", field=False, style=0, font=GENEVA, size=12, face=0, align=0, height=16, lines=False, wide=False,
+         shows_name=True):
     left, top, right, bottom = box
     # Fields share nothing and buttons show their names.
     flags = 0x00 if not field else 0x01
-    more = (0x40 if lines else 0) | (0x20 if wide else 0) if field else 0x80
+    more = (0x40 if lines else 0) | (0x20 if wide else 0) if field else 0x80 if shows_name else 0
     body = struct.pack(">hBB4hBBHhhhHBBH", number, 2 if field else 1, flags, top, left, bottom, right, more, style, 0, 0,
                        align, font, size, face, 0, height)
     body = even(body + text(name) + b"\0" + text(script))
@@ -240,6 +241,29 @@ def background(number, following, previous, picture, parts, name):
 def card(number, picture, home, parts, items, name):
     head = struct.pack(">iHhiiiihhhhhhh", picture, 0, 0, 0, 0, 2001, home, len(parts), 0, 0, 0, len(items), 0, 0)
     return block(b"CARD", number, head + b"".join(parts) + contents(items) + text(name) + text(""))
+
+
+def assemble(name, backgrounds, cards, pictures):
+    """Puts the blocks in order. Backgrounds count from 3001 and cards from 4001."""
+    count = len(cards)
+    entries = b"".join(struct.pack(">iHh", 4001 + i, 0, 0) for i in range(count))
+    page_list = block(b"LIST", 2000, struct.pack(">IIIH5hIi", 1, 2048, count, 8, 2, 0, 0, 0, 0, count, 0) + struct.pack(">iH", 2001, count))
+    page_block = block(b"PAGE", 2001, struct.pack(">ii", 2000, 0) + entries)
+    fonts = block(b"FTBL", 1001, struct.pack(">Ii", 2, 0) + b"".join(even(struct.pack(">h", i) + text(n)) for i, n in [(NEW_YORK, "New York"), (GENEVA, "Geneva")]))
+    rest = [page_list, page_block, *backgrounds, *cards, *pictures, fonts]
+    tail = block(b"TAIL", -1, b"\x0fnu \x8ar det slut\x85")
+
+    script = f"-- {name}, a sample for Stack Reader."
+    head = bytearray(0x800)
+    total = len(head) + sum(map(len, rest)) + len(tail)
+    struct.pack_into(">I4sii", head, 0, len(head), b"STAK", -1, 0)
+    struct.pack_into(">III", head, 16, 10, total, len(head))
+    struct.pack_into(">iiiii", head, 36, len(backgrounds), 3001, count, 4001, 2000)
+    struct.pack_into(">HH", head, 72, 5, 0x1000)
+    struct.pack_into(">i", head, 0x1b0, 1001)
+    struct.pack_into(">HH", head, 0x1b8, H, W)
+    head[0x600:0x600 + len(script) + 1] = text(script)
+    return bytes(head) + b"".join(rest) + tail
 
 
 def go(name):
@@ -271,25 +295,7 @@ def stack():
     pictures = [bitmap(5001, cover()), bitmap(5002, page()), bitmap(5003, reeds(), (300, 72, 491, 321))]
     pictures += [bitmap(5004 + i, draw(), FRAME) for i, draw in enumerate((newt, heron, skater))]
 
-    count = len(cards)
-    entries = b"".join(struct.pack(">iHh", 4001 + i, 0, 0) for i in range(count))
-    page_list = block(b"LIST", 2000, struct.pack(">IIIH5hIi", 1, 2048, count, 8, 2, 0, 0, 0, 0, count, 0) + struct.pack(">iH", 2001, count))
-    page_block = block(b"PAGE", 2001, struct.pack(">ii", 2000, 0) + entries)
-    fonts = block(b"FTBL", 1001, struct.pack(">Ii", 2, 0) + b"".join(even(struct.pack(">h", i) + text(n)) for i, n in [(NEW_YORK, "New York"), (GENEVA, "Geneva")]))
-    rest = [page_list, page_block, *backgrounds, *cards, *pictures, fonts]
-    tail = block(b"TAIL", -1, b"\x0fnu \x8ar det slut\x85")
-
-    script = "-- Pond Notes, a sample for Stack Reader."
-    head = bytearray(0x800)
-    total = len(head) + sum(map(len, rest)) + len(tail)
-    struct.pack_into(">I4sii", head, 0, len(head), b"STAK", -1, 0)
-    struct.pack_into(">III", head, 16, 10, total, len(head))
-    struct.pack_into(">iiiii", head, 36, len(backgrounds), 3001, count, 4001, 2000)
-    struct.pack_into(">HH", head, 72, 5, 0x1000)
-    struct.pack_into(">i", head, 0x1b0, 1001)
-    struct.pack_into(">HH", head, 0x1b8, H, W)
-    head[0x600:0x600 + len(script) + 1] = text(script)
-    return bytes(head) + b"".join(rest) + tail
+    return assemble("Pond Notes", backgrounds, cards, pictures)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,6 @@ enum StudioFeed {
 }
 
 struct StockCard: View {
-    @Environment(\.themeCraft) private var craft
     let keepOpen: () -> Void
     @AppStorage("QuoteSymbols") var symbols = ""
     @State private var quotes: [String: IslandBitcoin.Quote] = [:]
@@ -42,11 +41,11 @@ struct StockCard: View {
             Spacer(minLength: 0)
             if let quote = quotes[symbol] {
                 IslandBitcoinCard.sparkline(
-                    quote.series, color: ThemeCraft.signal(craft, good: (quote.change ?? 0) >= 0)
+                    quote.series, color: (quote.change ?? 0) >= 0 ? IslandColors.green : IslandColors.red
                 ).frame(minWidth: 28, idealWidth: 48, maxWidth: 68, maxHeight: 19)
                 HStack(spacing: 3) {
                     Text(quote.price, format: .number.precision(.fractionLength(2))).monospacedDigit()
-                    Text(currencies[symbol] ?? "").cardFont(size: 11).quietText()
+                    Text(currencies[symbol] ?? "").font(.system(size: 11)).quietText()
                 }.layoutPriority(1)
             } else if loading {
                 Text("…")
@@ -66,7 +65,7 @@ struct StockCard: View {
                 ViewThatFits(in: .horizontal) {
                     Text("May be delayed").fixedSize()
                     Text("Delayed").fixedSize()
-                }.cardFont(size: 11).quietText().help("Prices may be delayed")
+                }.font(.system(size: 11)).quietText().help("Prices may be delayed")
             }
             GeometryReader { viewport in
                 ScrollView {
@@ -155,7 +154,7 @@ struct ConverterCard: View {
             HStack {
                 TextField("Amount", text: $input)
                     .textFieldStyle(.plain)
-                    .cardFont(size: 14, weight: .medium, design: .monospaced)
+                    .font(.system(size: 14, weight: .medium, design: .monospaced))
                     .padding(.horizontal, 6).frame(height: 22)
                     .background(macAccent == nil ? .black.opacity(0.22) : .primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 4))
                     .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.primary.opacity(macAccent == nil ? 0.35 : 0.20)))
@@ -173,7 +172,7 @@ struct ConverterCard: View {
                 }.buttonStyle(.card)
                 if let result {
                     Text(result, format: .number.precision(.fractionLength(0...5)))
-                        .cardFont(size: 14, weight: .bold, design: .monospaced)
+                        .font(.system(size: 14, weight: .bold, design: .monospaced))
                         .foregroundStyle(macAccent ?? CardArtwork.color(0xffe390)).lineLimit(1)
                         .minimumScaleFactor(0.6)
                 } else {
@@ -182,7 +181,7 @@ struct ConverterCard: View {
                 Spacer()
                 units($dest)
             }
-            if group == 3 { Text(status).cardFont(size: 11).quietText() }
+            if group == 3 { Text(status).font(.system(size: 11)).quietText() }
         }.task(id: source + ":" + dest) {
             rate = nil
             status = ""
@@ -231,7 +230,6 @@ struct HostSample {
 }
 
 struct MetricsCard: View {
-    @Environment(\.themeCraft) private var craft
     @Environment(\.macAccent) private var macAccent
     @State private var last = HostSample()
     @State private var load = 0.0
@@ -247,14 +245,14 @@ struct MetricsCard: View {
                 for i in 0..<count {
                     let position = Double(i) / Double(count)
                     let lit = position < value
-                    let color = craft == .pocket ? ThemeCraft.signal(craft, good: position < 0.9) : CardArtwork.color(position >= 0.9 ? 0xff8669 : position >= 0.75 ? 0xffd779 : 0x68eab1)
+                    let color = CardArtwork.color(position >= 0.9 ? 0xff8669 : position >= 0.75 ? 0xffd779 : 0x68eab1)
                     let rect = CGRect(x: step * CGFloat(i), y: 0, width: step - 2, height: size.height)
                     context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(lit ? color : .primary.opacity(0.14)))
                 }
             }.frame(height: 11)
             Text(value, format: .percent.precision(.fractionLength(0))).frame(width: 36, alignment: .trailing)
         }
-        .cardFont(size: 12, weight: .medium, design: .monospaced)
+        .font(.system(size: 12, weight: .medium, design: .monospaced))
         .accessibilityElement(children: .combine)
     }
     var body: some View {
@@ -266,7 +264,7 @@ struct MetricsCard: View {
                 Text("↓ \(inbound)")
                 Spacer()
                 Text("↑ \(outbound)")
-            }.cardFont(size: 11, design: .monospaced)
+            }.font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(macAccent ?? CardArtwork.color(0x9ce6cd))
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.top, 4)
