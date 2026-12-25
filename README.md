@@ -77,6 +77,8 @@ Click the arrows at the end of a module's header, or choose **Enter Full Screen*
 
 ### Themes and backgrounds on Mac
 
+![The same module in the Gold Leaf, Crushed Velvet, Damascus Steel and Leather themes](docs/screenshots/macos-premium-themes.jpg)
+
 ![The same module in the Aqua, Riso, Departures and Workbench themes](docs/screenshots/macos-themes.jpg)
 
 - **Choose a theme.** There are 24, from textured Walnut, Leather, Gold Leaf and Damascus Steel to early-computer looks such as Classic and Pocket. Choose **Theme → Browse Gallery…** and hover over a swatch to preview it. The Scratchpad follows the theme unless you pick your own paper color.
