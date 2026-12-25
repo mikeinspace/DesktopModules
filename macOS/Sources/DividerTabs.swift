@@ -125,6 +125,11 @@ private final class TabScroller: NSScroller {
 final class DividerTabs: NSView {
     static let height = ModuleStacks.tabHeight
     static let tabWidth: CGFloat = 110
+    private static let railInset: CGFloat = 26
+    private static let addGap: CGFloat = 4
+    private static let addWidth: CGFloat = 28
+    /// Adds a module to the stack. It follows the last tab, or waits at the right end when the tabs scroll.
+    let addButton = PanelButton()
     private let scroll = NSScrollView()
     private let document = NSView()
     private var tabs: [ModuleStackTab] = []
@@ -153,6 +158,12 @@ final class DividerTabs: NSView {
         scroll.horizontalScroller = TabScroller(frame: .zero)
         scroll.documentView = document
         addSubview(scroll)
+        addButton.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "Add Module to Stack")
+        addButton.imagePosition = .imageOnly
+        addButton.isBordered = false
+        addButton.toolTip = "Add Module to Stack"
+        addButton.setAccessibilityLabel("Add Module to Stack")
+        addSubview(addButton)
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(refreshStrip),
             name: NSView.boundsDidChangeNotification, object: scroll.contentView)
@@ -193,7 +204,7 @@ final class DividerTabs: NSView {
         rail.fill()
         if !positionLocked {
             NSColor.labelColor.withAlphaComponent(0.52).setFill()
-            for center in [scroll.frame.minX / 2, (bounds.maxX + scroll.frame.maxX) / 2] {
+            for center in [Self.railInset / 2, bounds.maxX - Self.railInset / 2] {
                 for x in [-2, 2] {
                     for y in [-4, 0, 4] {
                         let dot = CGRect(x: center + CGFloat(x) - 1, y: bounds.midY + CGFloat(y) - 1,
@@ -321,7 +332,9 @@ final class DividerTabs: NSView {
 
     override func layout() {
         super.layout()
-        scroll.frame = bounds.insetBy(dx: 26, dy: 0)
+        let addSpace = Self.addGap + Self.addWidth
+        scroll.frame = CGRect(x: Self.railInset, y: 0,
+                              width: max(0, bounds.width - 2 * Self.railInset - addSpace), height: bounds.height)
         var x: CGFloat = 0
         let available = scroll.contentView.bounds.width
         let width = Self.tabWidth
@@ -329,6 +342,9 @@ final class DividerTabs: NSView {
             button.frame = CGRect(x: x, y: 0, width: width, height: 33)
             x += width + gap
         }
+        // Centered on the tab titles, which sit below the middle of the strip.
+        addButton.frame = CGRect(x: scroll.frame.minX + min(max(0, x - gap), scroll.frame.width) + Self.addGap,
+                                 y: 2, width: Self.addWidth, height: 29)
         document.setFrameSize(CGSize(width: max(available, x - gap), height: bounds.height))
         if previousViewportWidth != available {
             previousViewportWidth = available
