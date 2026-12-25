@@ -4,9 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
-## Unreleased (macOS)
+## macOS 0.20.48
 
 - The full-screen date and time stay in the top-right corner when a module has tabs, beside the tabs instead of a row below them, and sit in the middle of the top strip.
+- Photo Frame and Playback show their controls wherever you point on an enlarged card. Above their usual size, only an area at the top left responded. Glimmer Bay had the same fault, and now steers across the whole bay at any size.
 
 ## macOS 0.20.47
 
