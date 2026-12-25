@@ -6,6 +6,7 @@ These notes describe each version at the time it shipped. Settings and available
 
 ## macOS 0.20.47
 
+- The Playback card's cassette look no longer flickers in modules when you point at it, so its controls work again.
 - In a stack, **Add Module to Stack** is now a plus after the last tab, like a browser's new-tab button. It stays at the right end when there are more tabs than fit. The module's header keeps one plus, for adding a card, and leaves more room for the name.
 - The Abalone, Petri Dish, Riso, Classic, Workbench and Pocket themes are gone, along with the pixel typeface and icons the last three used. 18 module themes remain.
 - Modules, the Island, saved themes and backups that used one switch to the closest remaining theme: Abalone and Workbench to Deep Ocean, Petri Dish and Riso to Honey, Classic to Aqua, and Pocket to Pine.
