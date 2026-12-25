@@ -145,10 +145,7 @@ final class IslandWeather: ObservableObject {
 /// cards draw the cloud in gray and keep the sun and rain in color.
 struct WeatherSymbol: View {
     let name: String
-    /// Size of one pixel where the theme draws its own weather.
-    var pixel: CGFloat = 1
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.themeCraft) private var craft
 
     static func palette(_ name: String) -> (first: UInt32, second: UInt32, third: UInt32) {
         let cloud: UInt32 = 0x8794a6, sun: UInt32 = 0xe59a00, rain: UInt32 = 0x2f7fd0
@@ -164,9 +161,7 @@ struct WeatherSymbol: View {
     }
 
     var body: some View {
-        if craft?.isPixel == true {
-            PixelArt(rows: PixelArt.weather(name), scale: pixel)
-        } else if scheme == .light {
+        if scheme == .light {
             let colors = Self.palette(name)
             Image(systemName: name + ".fill").symbolRenderingMode(.palette)
                 .foregroundStyle(CardArtwork.color(colors.first), CardArtwork.color(colors.second), CardArtwork.color(colors.third))
@@ -231,18 +226,18 @@ struct IslandWeatherView: View {
                                 weather.select(place)
                                 editing = false
                             } label: {
-                                Text(place.label).cardFont(size: 11).lineLimit(1)
+                                Text(place.label).font(.system(size: 11)).lineLimit(1)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .buttonStyle(.card)
                         }
-                        if let searchStatus { Text(searchStatus).cardFont(size: 11).quietText() }
+                        if let searchStatus { Text(searchStatus).font(.system(size: 11)).quietText() }
                         if weather.place != nil {
                             Button("Clear city") {
                                 weather.select(nil)
                                 editing = false
                             }
-                            .buttonStyle(.card).cardFont(size: 11).quietText()
+                            .buttonStyle(.card).font(.system(size: 11)).quietText()
                         }
                     }
                 }
@@ -252,9 +247,9 @@ struct IslandWeatherView: View {
                 Spacer(minLength: 0)
                 if weather.place == nil {
                     Text("Choose a city for local weather.")
-                        .cardFont(size: 11).quietText()
+                        .font(.system(size: 11)).quietText()
                 } else if weather.unavailable {
-                    Text("Weather unavailable").cardFont(size: 11).quietText()
+                    Text("Weather unavailable").font(.system(size: 11)).quietText()
                 } else {
                     ProgressView().controlSize(.small).accessibilityLabel("Loading weather")
                 }
@@ -287,7 +282,7 @@ struct IslandWeatherView: View {
     private func titleRow(short: Bool) -> some View {
         HStack {
             if let city = weather.place?.name {
-                Text(city).cardFont(size: 13, weight: .semibold).lineLimit(1)
+                Text(city).font(.system(size: 13, weight: .semibold)).lineLimit(1)
             }
             Spacer(minLength: 2)
             if weather.forecast != nil && !editing {
@@ -296,7 +291,7 @@ struct IslandWeatherView: View {
                         .help(weather.forecast?.current.time.replacingOccurrences(of: "T", with: " ") ?? "")
                 }
                 .buttonStyle(.card)
-                .cardFont(size: 11)
+                .font(.system(size: 11))
                 .quietText()
                 .fixedSize()
             }
@@ -306,7 +301,7 @@ struct IslandWeatherView: View {
                 if short && !editing { Image(systemName: "pencil") } else { Text(editing ? "Done" : "Change City") }
             }
             .buttonStyle(.card)
-            .cardFont(size: 11, weight: .medium)
+            .font(.system(size: 11, weight: .medium))
             .foregroundStyle(.primary)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
@@ -361,7 +356,7 @@ struct IslandWeatherView: View {
                     .frame(height: 13)
                     Text(high ?? "—").lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1).fixedSize(horizontal: !shrinks, vertical: false)
                 }
-                .cardFont(size: 11, weight: .medium)
+                .font(.system(size: 11, weight: .medium))
                 .monospacedDigit()
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
@@ -376,11 +371,8 @@ struct IslandWeatherView: View {
         let current = Self.condition(forecast.current.code)
         let days = forecast.daily.days
         return HStack(alignment: .center, spacing: short ? 4 : 6) {
-            if let symbol, native, craft == .riso {
-                RisoWeatherArt(code: forecast.current.code, night: forecast.current.isDay == 0)
-                    .frame(width: 58 * symbol, height: 42 * symbol).accessibilityElement().accessibilityLabel(current.name).help(current.name)
-            } else if let symbol, native {
-                WeatherSymbol(name: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars" : current.icon, pixel: symbol < 1 ? 2 : 2.5)
+            if let symbol, native {
+                WeatherSymbol(name: forecast.current.isDay == 0 && forecast.current.code <= 1 ? "moon.stars" : current.icon)
                     .font(.system(size: 30 * symbol)).accessibilityLabel(current.name).help(current.name)
             }
             temperature(forecast.current.temperature, size: temperatureSize)
@@ -394,12 +386,12 @@ struct IslandWeatherView: View {
                             Text(weather.place?.name ?? "Change City").lineLimit(1)
                             Image(systemName: "chevron.down").font(.system(size: 8))
                         }
-                    }.buttonStyle(.card).cardFont(size: 13, weight: .semibold).help("Change City")
+                    }.buttonStyle(.card).font(.system(size: 13, weight: .semibold)).help("Change City")
                     if let today = days.first, let high = today.high, let low = today.low {
-                        range(high: high, low: low, short: short).cardFont(size: 11).quietText()
+                        range(high: high, low: low, short: short).font(.system(size: 11)).quietText()
                     }
                     Link(weather.unavailable ? "Last forecast" : "Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
-                        .cardFont(size: 11).quietText()
+                        .font(.system(size: 11)).quietText()
                 }
             } else {
                 if let symbol {
@@ -407,9 +399,9 @@ struct IslandWeatherView: View {
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(current.name).cardFont(size: 11, weight: .medium).lineLimit(1)
+                    Text(current.name).font(.system(size: 11, weight: .medium)).lineLimit(1)
                     if let today = days.first, let high = today.high, let low = today.low {
-                        range(high: high, low: low, short: short).cardFont(size: 11)
+                        range(high: high, low: low, short: short).font(.system(size: 11))
                     }
                 }
                 // This text crosses the cloud photo.
@@ -428,10 +420,10 @@ struct IslandWeatherView: View {
             let digits = String(Self.degrees(value).dropLast())
             HStack(alignment: .top, spacing: 1) {
                 FlapText(text: digits.count < 2 ? " " + digits : digits, size: .medium, color: CardArtwork.color(ThemeCraft.signal))
-                Text("°").cardFont(size: 18, weight: .bold).foregroundStyle(CardArtwork.color(ThemeCraft.signal))
+                Text("°").font(.system(size: 18, weight: .bold)).foregroundStyle(CardArtwork.color(ThemeCraft.signal))
             }.fixedSize()
         } else {
-            Text(Self.degrees(value)).cardFont(size: size, weight: .semibold, design: .rounded)
+            Text(Self.degrees(value)).font(.system(size: size, weight: .semibold, design: .rounded))
         }
     }
 

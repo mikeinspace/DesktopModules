@@ -274,7 +274,7 @@ struct IslandNewsCard: View {
                     story(headline)
                 } else {
                     Text(news.unavailable ? "Headlines unavailable" : "Loading headlines…")
-                        .cardFont(size: 11)
+                        .font(.system(size: 11))
                         .fadedText(fade(0.75), ink)
                 }
             }
@@ -320,7 +320,7 @@ struct IslandNewsCard: View {
                 pageButton("chevron.right", "Next headline", offset: 1, disabled: news.page + 1 >= news.pageCount)
             }
         }
-        .cardFont(size: 11, weight: .medium)
+        .font(.system(size: 11, weight: .medium))
         .foregroundStyle(ink)
     }
 
@@ -399,11 +399,11 @@ struct IslandNewsCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.title)
                         .foregroundStyle(ink)
-                        .cardFont(size: 13, weight: .semibold, design: .rounded)
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(byline(item.published))
-                        .cardFont(size: 11)
+                        .font(.system(size: 11))
                         .foregroundStyle(bylineInk)
                         .lineLimit(1)
                 }

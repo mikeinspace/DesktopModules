@@ -124,6 +124,43 @@ struct ModuleBackground: Codable, Equatable {
     }
 }
 
+// In extensions, so both keep their memberwise initializers.
+extension ModuleBackground {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        color = try values.decodeIfPresent(Color.self, forKey: .color)
+        transparency = try values.decode(Int.self, forKey: .transparency)
+        style = try values.decodeIfPresent(Style.self, forKey: .style)
+        gradientStrength = try values.decodeIfPresent(Int.self, forKey: .gradientStrength)
+        imageData = try values.decodeIfPresent(Data.self, forKey: .imageData)
+        theme = try values.decodeIfPresent(ModuleTheme.self, forKey: .theme)
+        sampleName = try values.decodeIfPresent(String.self, forKey: .sampleName)
+        lookBeforeSample = try values.decodeIfPresent(Look.self, forKey: .lookBeforeSample)
+        if let name = try values.decodeIfPresent(String.self, forKey: .theme), let next = ModuleTheme.retired[name] {
+            replaceRetiredColors(with: next)
+        }
+    }
+
+    /// The saved color belongs to the retired theme. An image, pattern or other style the owner chose stays.
+    private mutating func replaceRetiredColors(with next: ModuleTheme) {
+        color = next.color
+        guard resolvedStyle == .solid || resolvedStyle == .diagonalGradient else { return }
+        if resolvedStyle == .solid && next.style.isGradient { gradientStrength = 100 }
+        style = next.style
+    }
+}
+
+extension ModuleBackground.Look {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        theme = try values.decodeIfPresent(ModuleTheme.self, forKey: .theme)
+        color = try values.decodeIfPresent(ModuleBackground.Color.self, forKey: .color)
+        if let name = try values.decodeIfPresent(String.self, forKey: .theme), let next = ModuleTheme.retired[name] {
+            color = next.color
+        }
+    }
+}
+
 enum ModuleTheme: String, CaseIterable, Codable {
     case vaporwave = "Vaporwave"
     case deepOcean = "Deep Ocean"
@@ -138,24 +175,24 @@ enum ModuleTheme: String, CaseIterable, Codable {
     case goldLeaf = "Gold Leaf"
     case crushedVelvet = "Crushed Velvet"
     case damascusSteel = "Damascus Steel"
-    case abalone = "Abalone"
-    case petriDish = "Petri Dish"
     case honey = "Honey"
-    case riso = "Riso"
     case departures = "Departures"
     case aqua = "Aqua"
-    case classic = "Classic"
-    case workbench = "Workbench"
-    case pocket = "Pocket"
     case macOS = "macOS"
     case macOSDark = "macOS Dark"
+
+    /// Themes the app no longer has, and the closest one that both modules and the Island offer.
+    /// Saved layouts, backups and settings can still name them.
+    static let retired: [String: ModuleTheme] = [
+        "Forgery Bureau": .wisteria, "Graphite": .macOSDark,
+        "Abalone": .deepOcean, "Petri Dish": .honey, "Riso": .honey,
+        "Classic": .aqua, "Workbench": .deepOcean, "Pocket": .pine
+    ]
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         let name = try container.decode(String.self)
-        if name == "Forgery Bureau" { self = .wisteria; return }
-        if name == "Graphite" { self = .macOSDark; return }
-        guard let theme = Self(rawValue: name) else {
+        guard let theme = Self(rawValue: name) ?? Self.retired[name] else {
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown module theme: \(name)")
         }
         self = theme
@@ -165,12 +202,8 @@ enum ModuleTheme: String, CaseIterable, Codable {
 
     var textColor: NSColor? {
         let hex: UInt32? = switch self {
-        case .riso: ThemeCraft.navy
         case .departures: ThemeCraft.cream
         case .aqua: 0x1b1f24
-        case .classic: 0x000000
-        case .workbench: 0xffffff
-        case .pocket: ThemeCraft.lcdDark
         case .walnut: 0xffefd5
         case .goldLeaf: 0x2a1a0c
         case .crushedVelvet: 0xfff1ee
@@ -202,15 +235,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .goldLeaf: 0x7a2216
         case .crushedVelvet: 0xf0c98a
         case .damascusSteel: 0x8fcaf7
-        case .abalone: 0xff8778
-        case .petriDish: 0x972248
         case .honey: 0x895006
-        case .riso: 0xc2214a
         case .departures: ThemeCraft.signal
         case .aqua: 0x1f6ad0
-        case .classic: 0x000000
-        case .workbench: 0xffb04a
-        case .pocket: 0x204820
         case .macOS, .macOSDark: 0xD0D4D9
         }
         return ModuleBackground.Color(hex: hex).appKitColor
@@ -231,15 +258,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .goldLeaf: (0xfffaee, 0xf1e4c4, 0x3a2412)
         case .crushedVelvet: (0xf8e8e4, 0xecd1cd, 0x3d1018)
         case .damascusSteel: (0xe6eaee, 0xd0d7dd, 0x1f262d)
-        case .abalone: (0x193d42,0x275356,0xeefdfa)
-        case .petriDish: (0xf8ebbd,0xe9d79a,0x332c15)
         case .honey: (0xfff7da, 0xfce9b0, 0x493719)
-        case .riso: (0xfbf8ef, 0xefe7d5, ThemeCraft.navy)
         case .departures: (0x0f1012, 0x25272b, ThemeCraft.cream)
         case .aqua: (0xffffff, 0xe6eaef, 0x1b1f24)
-        case .classic: (0xffffff, 0xffffff, 0x000000)
-        case .workbench: (0xffffff, 0xdbe6f2, ThemeCraft.amigaBlue)
-        case .pocket: (0xa9c832, 0x8bac0f, ThemeCraft.lcdDark)
         case .macOS: (0xf5f5f6, 0xf5f5f6, 0x17202b)
         case .macOSDark: (0x393647, 0x393647, 0xffffff)
         }
@@ -261,9 +282,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
 
     var style: ModuleBackground.Style {
         switch self {
-        case .vaporwave, .deepOcean, .terracotta, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .goldLeaf, .crushedVelvet, .damascusSteel, .abalone, .petriDish, .riso, .departures, .aqua: .diagonalGradient
+        case .vaporwave, .deepOcean, .terracotta, .pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .goldLeaf, .crushedVelvet, .damascusSteel, .departures, .aqua: .diagonalGradient
         case .matcha: .pinstripes
-        case .macOS, .macOSDark, .classic, .workbench, .pocket: .solid
+        case .macOS, .macOSDark: .solid
         }
     }
 
@@ -282,15 +303,9 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .goldLeaf: .init(hex: 0xf5edda)
         case .crushedVelvet: .init(hex: 0x260910)
         case .damascusSteel: .init(hex: 0x191c20)
-        case .abalone: .init(hex: 0x103033)
-        case .petriDish: .init(hex: 0xffedbb)
         case .honey: .init(hex: 0xffedbc)
-        case .riso: .init(hex: 0xf6f1e5)
         case .departures: .init(hex: 0x2a2c30)
         case .aqua: .init(hex: 0xf4f6f8)
-        case .classic: .init(hex: 0xe6e6e6)
-        case .workbench: .init(hex: ThemeCraft.amigaBlue)
-        case .pocket: .init(hex: ThemeCraft.lcd)
         case .macOSDark: .init(hex: 0x23213c)
         case .macOS: .init(hex: 0xeff0f1)
         }
@@ -310,13 +325,10 @@ enum ModuleTheme: String, CaseIterable, Codable {
         case .goldLeaf: [.init(hex: 0xdccba3)]
         case .crushedVelvet: [.init(hex: 0x48131e)]
         case .damascusSteel: [.init(hex: 0x343b43)]
-        case .abalone: [.init(hex: 0x235456)]
-        case .petriDish: [.init(hex: 0xe4ce95)]
         case .honey: [.init(hex: 0xeac373)]
-        case .riso: [.init(hex: 0xe9e1cf)]
         case .departures: [.init(hex: 0x1b1c1f)]
         case .aqua: [.init(hex: 0xdfe5ec)]
-        case .matcha, .macOS, .macOSDark, .classic, .workbench, .pocket: []
+        case .matcha, .macOS, .macOSDark: []
         }
     }
 
@@ -345,13 +357,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
                 bounds.fill()
             } else if let gradient = NSGradient(colors: [base] + gradientStops.map(\.appKitColor)), style.isGradient {
                 gradient.draw(in: bounds, angle: -35)
-                if craft == .riso {
-                    NSGraphicsContext.current?.compositingOperation = .multiply
-                    for (x, ink) in [(CGFloat(4), ThemeCraft.pink), (10, ThemeCraft.teal)] {
-                        ModuleBackground.Color(hex: ink).appKitColor.setFill()
-                        NSBezierPath(ovalIn: CGRect(x: x, y: 2, width: 11, height: 11)).fill()
-                    }
-                } else if craft == .departures {
+                if craft == .departures {
                     accent.setFill()
                     CGRect(x: 5, y: 3, width: 6, height: 9).fill()
                     CGRect(x: 14, y: 3, width: 6, height: 9).fill()
@@ -360,23 +366,6 @@ enum ModuleTheme: String, CaseIterable, Codable {
                 }
                 if craft == .aqua {
                     NSGradient(colors: [.white, accent, .white])?.draw(in: NSBezierPath(ovalIn: CGRect(x: 7, y: 2, width: 11, height: 11)), angle: -90)
-                }
-            } else if let craft {
-                base.setFill()
-                bounds.fill()
-                if craft == .classic {
-                    NSColor.black.setFill()
-                    for y in stride(from: CGFloat(3), to: 13, by: 2) { CGRect(x: 3, y: y, width: 19, height: 1).fill() }
-                } else if craft == .workbench {
-                    NSColor.white.setFill()
-                    CGRect(x: 4, y: 3, width: 11, height: 9).fill()
-                    accent.setFill()
-                    CGRect(x: 11, y: 5, width: 10, height: 7).fill()
-                } else {
-                    for (x, ink) in [(CGFloat(4), ThemeCraft.lcdDark), (10, ThemeCraft.lcdMid), (16, ThemeCraft.lcdLight)] {
-                        ModuleBackground.Color(hex: ink).appKitColor.setFill()
-                        CGRect(x: x, y: 5, width: 5, height: 5).fill()
-                    }
                 }
             } else {
                 base.setFill()

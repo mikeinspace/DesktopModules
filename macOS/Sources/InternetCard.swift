@@ -108,7 +108,6 @@ final class WiFiName: NSObject, ObservableObject, CLLocationManagerDelegate {
 
 struct InternetCard: View {
   @Environment(\.macAccent) private var macAccent
-  @Environment(\.themeCraft) private var craft
   @StateObject private var wifi = WiFiName()
   @AppStorage("ShowWiFiName") private var showName = true
   @State private var connection = "Checking…"
@@ -164,7 +163,7 @@ struct InternetCard: View {
         }
         .buttonStyle(.card).fixedSize().disabled(testing || offline)
         .help("Measure an HTTPS request to Apple. Click again to retest.")
-      }.cardFont(size: 11, weight: .semibold, design: .rounded).frame(height: 20)
+      }.font(.system(size: 11, weight: .semibold, design: .rounded)).frame(height: 20)
       HStack(spacing: 6) {
         lane(true)
         lane(false)
@@ -182,13 +181,7 @@ struct InternetCard: View {
   }
 
   private func lane(_ down: Bool) -> some View {
-    let tint: Color
-    if let craft, craft.isPixel {
-      // Blue and orange fade into the pixel themes' own backgrounds.
-      tint = craft.ink
-    } else {
-      tint = macAccent == nil ? CardArtwork.color(down ? 0x63ecff : 0xffb181) : (down ? Color.blue : .orange)
-    }
+    let tint: Color = macAccent == nil ? CardArtwork.color(down ? 0x63ecff : 0xffb181) : (down ? .blue : .orange)
     let values = history.map { down ? $0.down : $0.up }
     let index =
       cursor.map { Int(($0 * Double(max(0, values.count - 1))).rounded()) } ?? (values.count - 1)
@@ -201,11 +194,11 @@ struct InternetCard: View {
         Image(systemName: down ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
         Text(age > 0 ? "\(age)s ago" : label)
       }
-      .cardFont(size: 11, weight: .semibold, design: .rounded)
+      .font(.system(size: 11, weight: .semibold, design: .rounded))
       .foregroundStyle(tint).padding(.horizontal, 6)
       HStack(alignment: .firstTextBaseline, spacing: 3) {
-        Text(speed?.amount ?? "—").cardFont(size: 18, weight: .bold, design: .rounded)
-        Text(speed?.unit ?? "B/s").cardFont(size: 11, weight: .medium)
+        Text(speed?.amount ?? "—").font(.system(size: 18, weight: .bold, design: .rounded))
+        Text(speed?.unit ?? "B/s").font(.system(size: 11, weight: .medium))
           .fadedText(0.8)
       }.lineLimit(1).minimumScaleFactor(0.75).monospacedDigit().padding(.horizontal, 6)
       GeometryReader { proxy in

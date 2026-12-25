@@ -56,10 +56,9 @@ Paths below are relative to `macOS/Sources/`.
   - `StudioData.swift`: the Stock Watchlist, Unit Converter and System Monitor cards, plus the shared `StudioFeed` HTTP reader.
   - `PhotoCrop.swift`: resolution-independent crop positioning for Photo Frame.
   - `PhotoHoverArea.swift`: hover tracking for photo controls while the Island is not the key window.
-  - `ThemeCrafts.swift`: the `ThemeCraft` themes and `themeCraft` environment value, their fixed-scale materials, and Riso and Departures card artwork and split flaps.
+  - `ThemeCrafts.swift`: the `ThemeCraft` themes (Departures and Aqua) and `themeCraft` environment value, their fixed-scale materials, and the Departures split flaps.
   - `ThemeTexture.swift`: `ModuleTheme.materials` lists the themes drawn from a bundled 2172×724 picture. `hasBusyMaterial` gives Island pages without cards a sheet, and `cardShade` sets how far cards quiet the material. `macOS/PremiumMaterials.py` draws Gold Leaf, Crushed Velvet and Damascus Steel (it needs NumPy and Pillow).
-  - `RetroThemes.swift`: Aqua, Classic, Workbench and Pocket title bars, buttons and progress, plus the pixel typeface and icons. Use `cardFont` for text in cards so pixel themes can substitute their typeface.
-  - `macOS/PixelFont.py`: draws the two `DesktopPixel` font files in `macOS/Resources/`; rerun it after changing a letter.
+  - `AquaTheme.swift`: Aqua's title bars, card edges, buttons, progress and calendar page.
   - `SahurCard.swift`: the Tung Tung Tung Sahur card, its tap counter, sounds and video list.
   - `BoiledSweets.swift`: the match-three board, round session and card.
   - `SoundMixer.swift`: the mixer's tunes, one shared `AVAudioEngine` and the card. `macOS/MixStems.py` writes `Resources/Stems` and `KitchenTimer.wav`; a tune's stems must keep one exact length.
@@ -78,7 +77,7 @@ Paths below are relative to `macOS/Sources/`.
   - `CardPrompt.swift`: the small form for text that doesn't fit in a card.
   - `SahurPlayer.swift`: the floating TikTok player panel and its web embed.
   - `FirstRunSetup.swift`: the one-page setup for new users, the modules it creates and the menu bar tip after it. It runs only when `ModuleStorage.load()` finds no layout.
-  - `Readability.swift`: the Larger text setting, Increase Contrast, and the sizes both change. Use at least 11-point text, `quietText()` instead of `.secondary` and `fadedText()` for lighter ink in cards. Pixel themes keep 10-point text, the nearest size on their grid. `ColumnRow` lays out a row of short labels evenly; use it inside `ViewThatFits`.
+  - `Readability.swift`: the Larger text setting, Increase Contrast, and the sizes both change. Use at least 11-point text, `quietText()` instead of `.secondary` and `fadedText()` for lighter ink in cards. `ColumnRow` lays out a row of short labels evenly; use it inside `ViewThatFits`.
   - `KeyboardNavigation.swift`: Tab stops, focus outlines and arrow keys. Card buttons use `.buttonStyle(.card)`, and controls that only drag need `keyAdjustable`. None of it applies on the Island.
   - `SelfTest.swift`: the `--self-test` suite, which uses temporary files and isolated preferences.
 
@@ -110,7 +109,7 @@ Paths below are relative to `macOS/Sources/`.
 ### Persistence and safety invariants
 
 - Mac: `~/Library/Application Support/Desktop Modules/layout.json`, `Recovery/` (seven daily rotating snapshots), app-domain UserDefaults (`local.desktopmodules.app`) for preferences. Windows: `%LOCALAPPDATA%\Desktop Modules\layout.json`, `island.json`, `themes.json`, `updates.json`, `Recovery\`. Do not edit or delete a live user's stores to test.
-- Preserve stable IDs, existing Codable/JSON keys, migration behavior, theme aliases, hidden/paused card order, notes, saved positions and stack membership. Add optional/defaultable fields for backward compatibility; do not convert saved standalone card panels into a breaking new enum case. Validate imported layouts and retain recovery snapshots. Writes should be atomic when supported.
+- Preserve stable IDs, existing Codable/JSON keys, migration behavior, theme aliases (`ModuleTheme.retired` maps every removed theme to a remaining one; add to it when removing another), hidden/paused card order, notes, saved positions and stack membership. Add optional/defaultable fields for backward compatibility; do not convert saved standalone card panels into a breaking new enum case. Validate imported layouts and retain recovery snapshots. Writes should be atomic when supported.
 - **Links are not moves.** First drop into a link-on-first-drop panel links the existing folder (a file links its parent folder); shortcut mode collects references. Dropping into an already linked folder may move real originals. Distinguish center-of-folder move from edge reorder; confirm destructive/move intent, handle conflicts without overwrite, preserve receipts and undo. Tray drops/exports preserve originals; card-only modules must not accept file content or appear in file searches. Card drags copy the card to the destination, not remove it from the Island. Test with temp fixtures only.
 - No data exfiltration: clipboard opt-in, camera off until explicitly enabled, local-first notes, network only for intentional live data/update features. Keep permission-denied and offline states usable. Do not log credentials or sensitive content. Layout exports contain references/notes, not backups of linked files.
 
@@ -132,7 +131,7 @@ Paths below are relative to `macOS/Sources/`.
 - Panels remain desktop-native, resize cleanly from corners, support snap guides, locking, tab stacks, list/grid/manual icon positioning, and restoration across displays/workspaces. Keep independent per-module notes/cards/themes; a stacked tab selection should not discard another tab's data. Maintain sidebar modes and responsive narrow/wide layout without clipping.
 - Standalone card modules omit file browser and Scratchpad, use whole panel and scroll to extra cards. Module header has add/menu actions; cards are responsive and independently reorderable/removable. A card module can exist without a visible Island. Avoid duplicating polling/audio work per card or leaving observers/timers running when hidden/disposed.
 - Keep consistent accents, legible contrast, rounded corners and typography across module/Island/card. Native macOS light/dark themes follow their selected appearance rules. Windows retains Graphite; Mac migrates older Graphite to macOS Dark. Do not rename serialized theme/card strings casually.
-- **Premium textures are fixed scale.** Walnut, Verde Alpi, Leather, Gold Leaf, Crushed Velvet and Damascus Steel expose more or less of the same grain when resized. `PremiumTextureGrid` uses two pixels per logical point, top-left anchoring, mirrored adjacent tiles. Preserve scale, seam continuity, and anchoring in both AppKit modules and SwiftUI Island. Do not stretch to fill a bounding box. Abalone/Petri Dish have their own generated pattern logic.
+- **Premium textures are fixed scale.** Walnut, Verde Alpi, Leather, Gold Leaf, Crushed Velvet and Damascus Steel expose more or less of the same grain when resized. `PremiumTextureGrid` uses two pixels per logical point, top-left anchoring, mirrored adjacent tiles. Preserve scale, seam continuity, and anchoring in both AppKit modules and SwiftUI Island. Do not stretch to fill a bounding box.
 - Public screenshots should be truthful, crisp and eye-catching: actual rendered UI, sample files/data, consistent theme and state. Clearly label composited or simulated hardware previews; never pass a simulation off as physical-device verification. Private concept images are not automatically public README assets.
 
 ## 3. Testing and verification

@@ -144,7 +144,7 @@ func runSelfTest() throws {
             precondition(island.accent == Color(nsColor: palette.accent))
         }
     }
-    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .goldLeaf, .crushedVelvet, .damascusSteel, .abalone, .petriDish, .riso, .departures, .aqua] {
+    for palette in [ModuleTheme.pine, .wisteria, .merlot, .honey, .walnut, .verdeAlpi, .leather, .goldLeaf, .crushedVelvet, .damascusSteel, .departures, .aqua] {
         var background = ModuleBackground()
         background.applyTheme(palette)
         let restored = try JSONDecoder().decode(ModuleBackground.self, from: JSONEncoder().encode(background))
@@ -182,7 +182,7 @@ func runSelfTest() throws {
         }
     }
     precondition(ModuleTheme.leather.cardShade == 0.30 && ModuleTheme.damascusSteel.cardShade > ModuleTheme.crushedVelvet.cardShade)
-    precondition(IslandTheme.goldLeaf.scheme(system: .dark) == .light && !IslandTheme.leather.hasBusyMaterial && !IslandTheme.riso.hasBusyMaterial)
+    precondition(IslandTheme.goldLeaf.scheme(system: .dark) == .light && !IslandTheme.leather.hasBusyMaterial && !IslandTheme.aqua.hasBusyMaterial)
     for style in IslandRestStyle.allCases {
         precondition(IslandTheme.goldLeaf.usesRestPlate(for: style) == ![.clock, .calendar].contains(style))
         precondition(style.needsTightSpacing(small: true, notch: false, plate: false, stale: true) == (style == .weather))
@@ -191,13 +191,13 @@ func runSelfTest() throws {
         precondition(style.sideInset(small: true, notch: true, plate: false) == plain && style.sideInset(small: false, notch: false, plate: true) == 0)
         precondition(!IslandTheme.honey.usesRestPlate(for: style) && !IslandTheme.damascusSteel.usesRestPlate(for: style))
     }
-    let crafted: [ModuleTheme] = [.riso, .departures, .aqua, .classic, .workbench, .pocket]
+    let crafted: [ModuleTheme] = [.departures, .aqua]
     precondition(ModuleTheme.allCases.filter { $0.craft != nil } == crafted)
     for palette in crafted {
         let craft = palette.craft!
         precondition(craft.theme == palette && ModuleTheme(rawValue: palette.rawValue) == palette)
-        precondition(IslandTheme(rawValue: palette.rawValue)?.scheme(system: .dark) == (craft.isLight ? .light : .dark))
-        if craft.isRetro { precondition(craft.cardRadius != nil && contrast(palette.accent, palette.color.appKitColor) >= 4.5) }
+        precondition(IslandTheme(rawValue: palette.rawValue)?.scheme(system: .dark) == (craft == .aqua ? .light : .dark))
+        if craft == .aqua { precondition(craft.cardRadius != nil && contrast(palette.accent, palette.color.appKitColor) >= 4.5) }
         precondition(IslandTheme(rawValue: palette.rawValue)?.craft == craft && palette.usesSlabTexture)
         precondition(contrast(NSColor(craft.ink), NSColor(craft.card)) >= 7)
         precondition(contrast(palette.accent, NSColor(craft.card)) >= 4.5)
@@ -205,24 +205,10 @@ func runSelfTest() throws {
             precondition(texture?.size == CGSize(width: CraftTexture.points.width * 2, height: CraftTexture.points.height * 2))
         }
     }
-    precondition(ModuleTheme.riso.panelTexture !== ModuleTheme.riso.headerTexture)
-    precondition(ModuleTheme.riso.drawsTitleStrip && !ModuleTheme.walnut.drawsTitleStrip && !ModuleTheme.pine.drawsTitleStrip)
+    precondition(ModuleTheme.aqua.panelTexture !== ModuleTheme.aqua.headerTexture)
+    precondition(ModuleTheme.aqua.drawsTitleStrip && !ModuleTheme.walnut.drawsTitleStrip && !ModuleTheme.pine.drawsTitleStrip)
     // Saved layouts hold these names.
-    precondition(crafted.map(\.rawValue) == ["Riso", "Departures", "Aqua", "Classic", "Workbench", "Pocket"])
-    // The pixel typeface ships in the app and only appears at sizes that keep its pixels square.
-    for bold in [false, true] {
-        let font = PixelFont.appKit(13, bold: bold)
-        precondition(font.fontName == (bold ? "DesktopPixel-Bold" : "DesktopPixel-Regular") && font.pointSize == 15)
-        for scalar in "ABCXYZabcxyz0189°%$:–…\u{202f}".unicodeScalars { precondition(font.coveredCharacterSet.contains(scalar)) }
-    }
-    precondition(stride(from: CGFloat(8), through: 60, by: 1).allSatisfy {
-        (PixelFont.size(for: $0) * 2 / 10).truncatingRemainder(dividingBy: 1) == 0
-    })
-    precondition(PixelArt.icons.values.allSatisfy { Set($0.map(\.count)).count == 1 })
-    for name in ["sun.max", "moon.stars", "cloud.sun", "cloud.moon", "cloud", "cloud.fog", "cloud.rain", "cloud.snow", "cloud.bolt.rain"] {
-        let art = PixelArt.weather(name)
-        precondition(art.count == 12 && art.allSatisfy { $0.count == 14 } && art.joined().contains { $0 != "." })
-    }
+    precondition(crafted.map(\.rawValue) == ["Departures", "Aqua"])
     precondition(ModuleTheme.walnut.craft == nil && ModuleTheme.walnut.panelTexture === ModuleTheme.walnut.headerTexture)
     precondition(CraftTexture.points.height.truncatingRemainder(dividingBy: 14) == 0)
     precondition(IslandDashboardModule.photos.keepsOwnArtwork && !IslandDashboardModule.weather.keepsOwnArtwork)
@@ -246,7 +232,6 @@ func runSelfTest() throws {
     precondition(DepartureBoard.dayOffset(of: boardAway, at: boardDate(21, 20, 0), from: boardHome) == 1)
     precondition(DepartureBoard.dayOffset(of: boardAway, at: boardDate(21, 5, 0), from: boardHome) == 0)
     precondition(DepartureBoard.dayOffset(of: boardHome, at: boardDate(21, 20, 0), from: boardAway) == -1)
-    precondition(RisoWeatherArt.scene(61) == .rain && RisoWeatherArt.scene(95) == .thunder && RisoWeatherArt.scene(3) == .cloudy)
     // Every weather symbol must be one macOS can draw, on light and dark cards.
     for code in [0, 1, 2, 3, 45, 61, 71, 95] {
         precondition(NSImage(systemSymbolName: IslandWeatherView.condition(code).icon + ".fill", accessibilityDescription: nil) != nil)
@@ -278,14 +263,37 @@ func runSelfTest() throws {
     let retired = try JSONDecoder().decode(ModuleTheme.self, from: Data(#""Forgery Bureau""#.utf8))
     precondition(retired == .wisteria)
     let legacy = try JSONDecoder().decode(ModuleBackground.self, from: Data(#"{"theme":"Graphite","transparency":12,"style":"Dots"}"#.utf8))
-    precondition(legacy.theme == .macOSDark && legacy.transparency == 12)
+    precondition(legacy.theme == .macOSDark && legacy.transparency == 12 && legacy.style == .dots)
+    // Removed themes open as their replacement, in its colors.
+    precondition(ModuleTheme.retired.allSatisfy { ModuleTheme(rawValue: $0.key) == nil && IslandTheme(rawValue: $0.value.rawValue) != nil })
+    for (name, next) in ModuleTheme.retired {
+        func saved(_ style: String) throws -> ModuleBackground {
+            let old = #"{"red":0.9,"green":0.1,"blue":0.1}"#
+            return try JSONDecoder().decode(ModuleBackground.self, from: Data("""
+                {"theme":"\(name)","transparency":7,"style":"\(style)","color":\(old),"gradientStrength":60,
+                 "lookBeforeSample":{"theme":"\(name)","color":\(old)}}
+                """.utf8))
+        }
+        let solid = try saved("Solid"), gradient = try saved("Diagonal Gradient"), dots = try saved("Dots")
+        for background in [solid, gradient, dots] {
+            precondition(background.theme == next && background.color == next.color && background.transparency == 7)
+            precondition(background.lookBeforeSample == .init(color: next.color, theme: next))
+        }
+        precondition(solid.style == next.style && gradient.style == next.style && dots.style == .dots)
+        precondition(gradient.gradientStrength == 60 && solid.gradientStrength == (next.style.isGradient ? 100 : 60))
+    }
     var sync = ThemeSync()
     precondition(sync.update(.walnut) == nil && sync.update(.walnut) == nil)
-    precondition(sync.update(.riso) == .riso && sync.update(.riso) == nil)
-    precondition(sync.update(nil) == nil && sync.update(.riso) == .riso)
+    precondition(sync.update(.aqua) == .aqua && sync.update(.aqua) == nil)
+    precondition(sync.update(nil) == nil && sync.update(.aqua) == .aqua)
     let suite = "ThemeTest." + UUID().uuidString
     if let defaults = UserDefaults(suiteName: suite) {
         defer { defaults.removePersistentDomain(forName: suite) }
+        for (name, next) in ModuleTheme.retired {
+            defaults.set(name, forKey: IslandTheme.key)
+            StudioSettings.migrateRetiredTheme(in: defaults)
+            precondition(defaults.string(forKey: IslandTheme.key) == next.rawValue)
+        }
         for key in ["NewTheme", "NightSurface", "Surface.Playback"] { defaults.set("Graphite", forKey: key) }
         defaults.set("Default", forKey: IslandTheme.key)
         StudioSettings.migrateRetiredTheme(in: defaults)
@@ -687,10 +695,10 @@ private func testCardSurfaces() {
     }
     // A card's own surface wins in either direction, but never repaints full-bleed artwork.
     precondition(!desktop(.weather, .walnut, .vaporwave).themed && desktop(.weather, .vaporwave, .walnut).themed)
-    precondition(desktop(.weather, .walnut, .riso).craft == .riso && desktop(.weather, .riso, .walnut).craft == nil)
-    precondition(desktop(.weather, .riso, .walnut).cardTheme == .walnut && desktop(.weather, nil, .honey).scheme(system: .dark) == .light)
+    precondition(desktop(.weather, .walnut, .aqua).craft == .aqua && desktop(.weather, .aqua, .walnut).craft == nil)
+    precondition(desktop(.weather, .aqua, .walnut).cardTheme == .walnut && desktop(.weather, nil, .honey).scheme(system: .dark) == .light)
     precondition(!desktop(.photos, .walnut).themed && !desktop(.photos, .vaporwave, .walnut).themed)
-    precondition(desktop(.life, .riso, .riso).craft == nil && desktop(.life, .riso).cardTheme.craft == .riso)
+    precondition(desktop(.life, .aqua, .aqua).craft == nil && desktop(.life, .aqua).cardTheme.craft == .aqua)
     precondition(desktop(.weather, nil).opacity(0.5) == 0.5 && desktop(.weather, .walnut).opacity(1) == 1)
     precondition(abs(desktop(.calendar, nil).opacity(0.5) - (CardArtwork.stationery(.calendar) ? 0.925 : 0.5)) < 0.0001)
     for card in [IslandDashboardModule.calculator, .notepad, .news] {

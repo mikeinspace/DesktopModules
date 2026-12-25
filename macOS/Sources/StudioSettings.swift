@@ -179,8 +179,9 @@ enum StudioSettings {
     static func migrateRetiredTheme(in defaults: UserDefaults) {
         let keys = [IslandTheme.key, "NightSurface", "NewTheme"] +
             IslandDashboardModule.allCases.map { "Surface." + $0.rawValue }
-        for key in keys where defaults.string(forKey: key) == "Graphite" {
-            defaults.set(IslandTheme.macOSDark.rawValue, forKey: key)
+        for key in keys {
+            guard let name = defaults.string(forKey: key), let next = ModuleTheme.retired[name] else { continue }
+            defaults.set(next.rawValue, forKey: key)
         }
     }
 

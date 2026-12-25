@@ -1686,7 +1686,7 @@ private final class DropArea: NSView {
 
     /// Changes the theme as the appearance editor does, and expects the cards to follow.
     private func checkCardTheme() {
-        for next: ModuleTheme? in [.walnut, .pine, .vaporwave, .riso, .macOS, .macOSDark, .matcha, nil] {
+        for next: ModuleTheme? in [.walnut, .pine, .vaporwave, .aqua, .departures, .macOS, .macOSDark, .matcha, nil] {
             var background = module.background ?? ModuleBackground()
             if let next { background.applyTheme(next) } else { background.theme = nil }
             updateAppearance(background: background, size: module.iconSize)
@@ -2777,7 +2777,7 @@ private final class DropArea: NSView {
         gridScroll.scrollerKnobStyle = style
         let secondary = theme?.textColor ?? Readability.shared.quietText
         title.textColor = ink
-        title.font = theme?.craft?.isPixel == true ? PixelFont.appKit(Readability.shared.text(16), bold: true) : .systemFont(ofSize: Readability.shared.text(16), weight: .semibold)
+        title.font = .systemFont(ofSize: Readability.shared.text(16), weight: .semibold)
         folderBar.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.09).cgColor
         folderBarLabels = []
         updateFolderBar()
@@ -2793,7 +2793,7 @@ private final class DropArea: NSView {
         dropIcon.contentTintColor = dropArea.accent
         viewPicker.accent = module.background?.selectionAccent ?? .controlAccentColor
         sidebarMode.accent = viewPicker.accent
-        sidebarMode.labelFont = theme?.craft?.isPixel == true ? PixelFont.appKit(Readability.shared.text(11), bold: false) : .systemFont(ofSize: Readability.shared.text(11), weight: .medium)
+        sidebarMode.labelFont = .systemFont(ofSize: Readability.shared.text(11), weight: .medium)
         viewPicker.selectedSegment = usesListView ? 0 : 1
         headerIcon.contentTintColor = theme?.accent ?? ink
         more.contentTintColor = theme?.textColor

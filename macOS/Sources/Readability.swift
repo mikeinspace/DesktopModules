@@ -6,7 +6,7 @@ import SwiftUI
 final class Readability: ObservableObject {
     static let shared = Readability()
     nonisolated static let largerKey = "LargerText"
-    /// The smallest size any text is drawn at. Pixel themes keep the nearest size on their own grid.
+    /// The smallest size any text is drawn at.
     nonisolated static let smallest: CGFloat = 11
 
     @Published private(set) var larger: Bool

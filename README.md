@@ -79,9 +79,9 @@ Click the arrows at the end of a module's header, or choose **Enter Full Screen*
 
 ![The same module in the Gold Leaf, Crushed Velvet, Damascus Steel and Leather themes](docs/screenshots/macos-premium-themes.jpg)
 
-![The same module in the Aqua, Riso, Departures and Workbench themes](docs/screenshots/macos-themes.jpg)
+![The same module in the Aqua, Departures, Wisteria and Vaporwave themes](docs/screenshots/macos-themes.jpg)
 
-- **Choose a theme.** There are 24, from textured Walnut, Leather, Gold Leaf and Damascus Steel to early-computer looks such as Classic and Pocket. Choose **Theme → Browse Gallery…** and hover over a swatch to preview it. The Scratchpad follows the theme unless you pick your own paper color.
+- **Choose a theme.** There are 18, from textured Walnut, Leather, Gold Leaf and Damascus Steel to Aqua and the split-flap Departures. Choose **Theme → Browse Gallery…** and hover over a swatch to preview it. The Scratchpad follows the theme unless you pick your own paper color.
 - **Follow the Mac's appearance.** The **macOS** theme switches between light and dark. **Settings → Modules → Theme gallery** sets the theme for new modules.
 - **Use a background image.** Choose **Appearance… → Background style → Image** and click one of the eight images, or **Choose Image…** for your own.
 - **Match everything.** In **Settings → Modules**, turn on **Sync all panels to the Island theme**. It replaces individual module themes whenever the Island theme changes.

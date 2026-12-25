@@ -125,7 +125,7 @@ struct IslandRestContent: View {
         if craft == .departures { FlapClock(date: date) } else { plainClock }
     }
     private var plainClock: some View {
-        Text(time).cardFont(size: 16, weight: .semibold, design: .rounded).monospacedDigit()
+        Text(time).font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
     }
     private var divider: some View { Rectangle().fill(.primary.opacity(0.24)).frame(width: 1, height: 14) }
 
@@ -177,12 +177,12 @@ struct IslandRestContent: View {
                 MoonStrip(moon: MoonReading(date))
             case .daylight, .life, .spectrum, .scope:
                 HStack(spacing: 8) {
-                    Text(time).cardFont(size: 14, weight: .semibold).monospacedDigit().layoutPriority(1)
+                    Text(time).font(.system(size: 14, weight: .semibold)).monospacedDigit().layoutPriority(1)
                     switch style {
                     case .daylight:
                         if let place {
                             DaylightStrip(sun: SolarArc(date: date, latitude: place.latitude, longitude: place.longitude))
-                        } else { Text("Set city").cardFont(size: 11).quietText() }
+                        } else { Text("Set city").font(.system(size: 11)).quietText() }
                     case .life: LifeStrip()
                     default: SoundStrip(style: style, sample: sample, playing: true, atRest: true)
                     }
@@ -191,7 +191,7 @@ struct IslandRestContent: View {
                 clock
             case .calendar:
                 HStack(spacing: 11) {
-                    Text(shortDate).cardFont(size: 11, weight: .bold).tracking(0.4).foregroundStyle(accent)
+                    Text(shortDate).font(.system(size: 11, weight: .bold)).tracking(0.4).foregroundStyle(accent)
                     divider
                     clock
                 }
@@ -204,27 +204,27 @@ struct IslandRestContent: View {
                         let symbol = night && weather.code <= 1 ? "moon.stars" :
                             night && weather.code == 2 ? "cloud.moon" : IslandWeatherView.condition(weather.code).icon
                         HStack(spacing: tight ? 3 : 5) {
-                            WeatherSymbol(name: symbol, pixel: 1.5).cardFont(size: 17)
-                            Text(IslandWeatherView.degrees(weather.temperature)).cardFont(size: 15, weight: .semibold)
+                            WeatherSymbol(name: symbol).font(.system(size: 17))
+                            Text(IslandWeatherView.degrees(weather.temperature)).font(.system(size: 15, weight: .semibold))
                             if weatherStale { staleIcon }
                         }
                         .layoutPriority(tight ? 1 : 0)
                     } else {
-                        Text(city == nil ? "Set city" : "—°").cardFont(size: 11).quietText()
+                        Text(city == nil ? "Set city" : "—°").font(.system(size: 11)).quietText()
                     }
                 }
             case .bitcoin:
                 HStack(spacing: 7) {
                     BitcoinLogo()
                     if let quote {
-                        Text(price).cardFont(size: 14, weight: .semibold, design: .rounded).monospacedDigit().layoutPriority(1)
+                        Text(price).font(.system(size: 14, weight: .semibold, design: .rounded)).monospacedDigit().layoutPriority(1)
                         if stale { staleIcon }
                         if quote.series.count > 1 {
-                            IslandBitcoinCard.sparkline(quote.series, color: stale ? .gray : IslandBitcoinCard.changeColor(quote.change, craft))
+                            IslandBitcoinCard.sparkline(quote.series, color: stale ? .gray : IslandBitcoinCard.changeColor(quote.change))
                                 .frame(minWidth: stale ? 20 : 34, maxWidth: stale ? 38 : 50).frame(height: 18)
                         }
                     } else {
-                        Text("BTC/CAD —").cardFont(size: 11)
+                        Text("BTC/CAD —").font(.system(size: 11))
                     }
                 }
             case .battery:
@@ -233,22 +233,21 @@ struct IslandRestContent: View {
                 } else {
                     HStack(spacing: batteries.count > 2 ? 12 : (tight ? 7 : 9)) {
                         ForEach(batteries.prefix(4)) { device in
-                            let color = craft == .pocket ? ThemeCraft.signal(craft, good: device.percent > 20 || device.charging) : device.accent
                             ZStack {
                                 Circle().strokeBorder(.primary.opacity(0.20), lineWidth: 2)
                                 Circle().inset(by: 1).trim(from: 0, to: CGFloat(device.percent) / 100)
-                                    .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90))
+                                    .stroke(device.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90))
                                 Image(systemName: device.icon).font(.system(size: 12, weight: .medium))
                             }.frame(width: 27, height: 27)
                             .overlay(alignment: .bottomTrailing) {
                                 if device.charging {
-                                    Image(systemName: "bolt.fill").font(.system(size: 9)).foregroundStyle(color)
+                                    Image(systemName: "bolt.fill").font(.system(size: 9)).foregroundStyle(device.accent)
                                         .padding(1).background(.black, in: Circle())
                                 }
                             }
                             if batteries.count <= 2 {
-                                Text("\(device.percent)%").monospacedDigit().cardFont(size: 13, weight: .semibold)
-                                    .foregroundStyle(color)
+                                Text("\(device.percent)%").monospacedDigit().font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(device.accent)
                             }
                         }
                         if batteries.count == 1 { divider; clock }

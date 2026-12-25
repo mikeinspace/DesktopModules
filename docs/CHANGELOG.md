@@ -4,6 +4,13 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Unreleased
+
+macOS:
+
+- The Abalone, Petri Dish, Riso, Classic, Workbench and Pocket themes are gone, along with the pixel typeface and icons the last three used. 18 module themes remain.
+- Modules, the Island, saved themes and backups that used one switch to the closest remaining theme: Abalone and Workbench to Deep Ocean, Petri Dish and Riso to Honey, Classic to Aqua, and Pocket to Pine.
+
 ## macOS 0.20.46
 
 - Drag an Island card to another Home page: hold it at the left or right edge, or over a page dot, until the page turns, then drop it where you want it. Dropping it straight on a dot works too. The other cards shift along to make room, so the last card on a page can move to the next one.
