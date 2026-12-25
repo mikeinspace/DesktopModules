@@ -51,7 +51,8 @@ struct PhoneCard: View {
 
     private func framed(_ surface: CardSurface) -> some View {
         content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Every card keeps the same height, whatever its content asks for.
+            .frame(width: Self.size.width, height: Self.size.height - IslandDashboardModule.headerHeight)
             .padding(.top, IslandDashboardModule.headerHeight)
             .overlay(alignment: .top) { header(surface) }
             .craftInk(surface.craft)

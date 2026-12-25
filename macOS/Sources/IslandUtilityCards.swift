@@ -95,7 +95,7 @@ struct IslandCalculatorCard: View {
                     Menu {
                         if calculator.history.isEmpty { Text("No calculations yet") }
                         ForEach(calculator.history.indices, id: \.self) { i in Text(calculator.history[i]) }
-                    } label: { Image(systemName: "clock.arrow.circlepath") }
+                    } label: { Image(systemName: "clock.arrow.circlepath").font(Platform.touch ? .system(size: 12) : nil) }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("Calculation history")
                     Text(calculator.expression)
                         .cardFont(size: 11).quietText().lineLimit(1)

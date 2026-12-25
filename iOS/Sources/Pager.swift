@@ -86,6 +86,8 @@ final class PagerController<Content: View>: UIViewController, UIScrollViewDelega
         // Games and keys answer the moment they are touched.
         scroll.delaysContentTouches = false
         scroll.delegate = self
+        // A page lifted by the keyboard passes under the status bar, not over it.
+        view.clipsToBounds = true
         view.addSubview(scroll)
         addChild(host)
         host.safeAreaRegions = []

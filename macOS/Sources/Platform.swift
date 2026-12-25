@@ -17,5 +17,8 @@ enum Platform {
 extension View {
     /// Marks a control that follows a drag, so the iPhone doesn't turn the page there. The Mac has no pages to turn.
     func dragArea() -> some View { self }
+
+    /// A pop-up menu for a picker. The iPhone's own label ignores the card's type size, so it draws one with this title.
+    func cardMenu(_ title: String) -> some View { self }
 }
 #endif

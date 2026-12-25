@@ -36,8 +36,7 @@ struct ThemeSheet: View {
         let chosen: Bool = theme == store.theme
         return Button { store.theme = theme } label: {
             VStack(spacing: 5) {
-                IslandSurface(theme: theme, notch: false, expanded: true)
-                    .frame(height: 58)
+                ThemeSwatch(theme: theme)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay {
                         RoundedRectangle(cornerRadius: 12)
@@ -50,6 +49,35 @@ struct ThemeSheet: View {
         .buttonStyle(.plain)
         .accessibilityLabel(theme.rawValue)
         .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// A theme's background, drawn once and kept, because some of them draw a large picture.
+private struct ThemeSwatch: View {
+    private static var drawn: [IslandTheme: UIImage] = [:]
+    let theme: IslandTheme
+    @State private var picture: UIImage?
+
+    var body: some View {
+        Color(nsColor: ModuleTheme(rawValue: theme.rawValue)?.color.appKitColor ?? .black)
+            .frame(height: 58)
+            .overlay { if let picture { Image(uiImage: picture).resizable().scaledToFill() } }
+            .task {
+                if Self.drawn[theme] == nil {
+                    await ThemeArt.load()
+                    let renderer = ImageRenderer(content: IslandSurface(theme: theme, notch: false, expanded: true).frame(width: 130, height: 58))
+                    renderer.scale = 2
+                    Self.drawn[theme] = renderer.uiImage
+                }
+                picture = Self.drawn[theme]
+            }
+    }
+}
+
+enum ThemeArt {
+    /// Decodes and draws every theme's picture away from the main thread, so opening the gallery doesn't stall.
+    static func load() async {
+        await Task.detached(priority: .utility) { _ = ModuleTheme.walnut.headerTexture }.value
     }
 }
 

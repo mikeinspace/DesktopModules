@@ -140,17 +140,19 @@ struct ConverterCard: View {
         guard let n = Double(input.replacingOccurrences(of: ",", with: ".")) else { return nil }
         return Self.convert(n, source, dest) ?? rate.map { n * $0.rate }
     }
+    private static let kinds = ["Distance", "Weight", "Temperature", "Currency"]
     func units(_ binding: Binding<String>) -> some View {
         Picker("Unit", selection: binding) { ForEach(Self.groups[group], id: \.self) { Text($0) } }.labelsHidden()
+            .cardMenu(binding.wrappedValue)
             .frame(width: 72)
     }
     var body: some View {
         VStack(spacing: 5) {
             Picker("Conversion", selection: $group) {
-                ForEach(["Distance", "Weight", "Temperature", "Currency"].indices, id: \.self) { i in
-                    Text(["Distance", "Weight", "Temperature", "Currency"][i]).tag(i)
+                ForEach(Self.kinds.indices, id: \.self) { i in
+                    Text(Self.kinds[i]).tag(i)
                 }
-            }.labelsHidden().onChange(of: group) {
+            }.labelsHidden().cardMenu(Self.kinds[group]).onChange(of: group) {
                 source = Self.groups[group][0]
                 dest = Self.groups[group][1]
             }

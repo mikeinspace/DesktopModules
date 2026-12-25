@@ -12,6 +12,7 @@ struct PhoneApp: App {
                 .task {
                     PhoneSound.shared.start()
                     TimerAlert.shared.start()
+                    await ThemeArt.load()
                 }
         }
         .onChange(of: phase) { _, phase in

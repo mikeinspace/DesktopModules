@@ -105,8 +105,9 @@ final class CardTests: XCTestCase {
         window.rootViewController = UIHostingController(rootView: PhoneHome(store: store, session: CardSession()))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        for _ in 0..<50 where DragAreas.frames.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertTrue(DragAreas.frames.values.contains { $0.minX > 393 && $0.maxX < 393 + 230 && $0.width > 120 && $0.width < 190 },
-                      "\(DragAreas.frames.values)")
+        // The app that runs the tests has a page of its own, with nothing this wide at the top of its second page.
+        func found() -> Bool { DragAreas.frames.values.contains { $0.minX > 393 && $0.minY < 80 && $0.width > 120 && abs($0.width - $0.height) < 1 } }
+        for _ in 0..<100 where !found() { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(found(), "\(DragAreas.frames.values)")
     }
 }

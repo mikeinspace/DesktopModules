@@ -200,4 +200,65 @@ extension View {
     /// Tab stops and arrow keys belong to the Mac. VoiceOver uses each control's own adjustable action.
     func keyStop(press: @escaping () -> Void) -> some View { self }
     func keyAdjustable(_ adjust: @escaping (Int) -> Void) -> some View { self }
+
+    func cardMenu(_ title: String) -> some View {
+        Menu {
+            pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 4) {
+                Text(title).cardFont(size: 13, weight: .medium)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+            }
+            .frame(maxWidth: .infinity, minHeight: 22)
+            .contentShape(Rectangle())
+        }
+    }
+}
+
+/// A slider at a card's scale. The system's has a knob as tall as a card's whole control row.
+struct Slider: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let edited: (Bool) -> Void
+    @State private var dragging = false
+    private let knob: CGFloat = 14
+
+    init(value: Binding<Double>, in range: ClosedRange<Double>, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+        _value = value
+        self.range = range
+        edited = onEditingChanged
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let travel: CGFloat = max(1, proxy.size.width - knob)
+            let part: CGFloat = CGFloat((value - range.lowerBound) / (range.upperBound - range.lowerBound))
+            let middle: CGFloat = proxy.size.height / 2
+            ZStack(alignment: .topLeading) {
+                Capsule().fill(.white.opacity(0.2)).frame(height: 3).offset(y: middle - 1.5)
+                Capsule().fill(.tint).frame(width: knob / 2 + travel * part, height: 3).offset(y: middle - 1.5)
+                Circle().fill(.white).shadow(color: .black.opacity(0.4), radius: 1, y: 0.5)
+                    .frame(width: knob, height: knob).offset(x: travel * part, y: middle - knob / 2)
+            }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { event in
+                if !dragging { dragging = true; edited(true) }
+                move(to: Double((event.location.x - knob / 2) / travel))
+            }.onEnded { _ in
+                dragging = false
+                edited(false)
+            })
+        }
+        .frame(height: 21)
+        .accessibilityElement()
+        .accessibilityAdjustableAction { direction in
+            edited(true)
+            move(to: (value - range.lowerBound) / (range.upperBound - range.lowerBound) + (direction == .increment ? 0.05 : -0.05))
+            edited(false)
+        }
+    }
+
+    private func move(to part: Double) {
+        value = range.lowerBound + min(1, max(0, part)) * (range.upperBound - range.lowerBound)
+    }
 }

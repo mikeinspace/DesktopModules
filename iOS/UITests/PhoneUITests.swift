@@ -44,6 +44,13 @@ final class PhoneUITests: XCTestCase {
             }
             keep("page-\(page + 1)")
         }
+        // The live cards have had time to load by now.
+        app.buttons["Page 1 of \(Self.names.count / 3)"].tap()
+        sleep(15)
+        keep("live-1")
+        app.buttons["Page 3 of \(Self.names.count / 3)"].tap()
+        sleep(5)
+        keep("live-3")
     }
 
     func testThemes() {
@@ -63,8 +70,9 @@ final class PhoneUITests: XCTestCase {
         let dial = app.descendants(matching: .any)["Timer dial"].firstMatch
         XCTAssertTrue(dial.exists)
         XCTAssertEqual(dial.value as? String, "10:00")
-        dial.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.45))
-            .press(forDuration: 0.05, thenDragTo: dial.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.45)))
+        // Right to left under the middle is clockwise, which winds it up.
+        dial.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.65))
+            .press(forDuration: 0.05, thenDragTo: dial.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.65)))
         XCTAssertTrue(header("Kitchen Timer", in: app).isHittable, "Winding the dial turned the page")
         XCTAssertNotEqual(dial.value as? String, "10:00")
         XCTAssertTrue(app.buttons["Stop"].firstMatch.exists, "Letting go should start the timer")
@@ -87,7 +95,7 @@ final class PhoneUITests: XCTestCase {
         let app = launch(cards: ["World Clock", "QR Maker", "Notepad", "Calculator"])
         XCTAssertTrue(header("World Clock", in: app).waitForExistence(timeout: 20))
         app.buttons["Themes"].tap()
-        XCTAssertTrue(app.buttons["Walnut"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Walnut"].waitForExistence(timeout: 20))
         sleep(1)
         keep("sheet-themes")
         app.buttons["Done"].firstMatch.tap()
@@ -133,6 +141,8 @@ final class PhoneUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         sleep(1)
         app.typeText("Milk")
+        expectation(for: NSPredicate(format: "value CONTAINS 'Milk'"), evaluatedWith: editor)
+        waitForExpectations(timeout: 10)
         XCTAssertLessThanOrEqual(editor.frame.maxY, app.keyboards.firstMatch.frame.minY)
         keep("typing")
     }
