@@ -1,5 +1,32 @@
 import SwiftUI
 
+/// Follows the pointer across a whole window for a view inside an enlarged card. macOS can keep sending a view's own
+/// pointer events only where the card would be at its usual size, so the view must check each position itself.
+@MainActor
+final class WindowPointerTracking {
+    private(set) var area: NSTrackingArea?
+    private weak var tracked: NSView?
+
+    /// Sends the pointer events of the owner's window to the owner. Safe to call again whenever the window may have changed.
+    func follow(_ owner: NSView) {
+        let content: NSView? = owner.window?.contentView
+        guard content !== tracked || area == nil else { return }
+        stop()
+        guard let content else { return }
+        let area = NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited, .mouseMoved],
+                                  owner: owner)
+        content.addTrackingArea(area)
+        self.area = area
+        tracked = content
+    }
+
+    func stop() {
+        if let area { tracked?.removeTrackingArea(area) }
+        area = nil
+        tracked = nil
+    }
+}
+
 // The Island can remain non-key while the user works in another app.
 struct PhotoHoverArea: NSViewRepresentable {
     @Binding var inside: Bool
@@ -21,9 +48,11 @@ struct PhotoHoverArea: NSViewRepresentable {
         private(set) var inside = false
         private var watch: Timer?
         private var visibility: NSKeyValueObservation?
+        private let windowTracking = WindowPointerTracking()
 
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
+            windowTracking.follow(self)
             if trackingAreas.isEmpty {
                 addTrackingArea(NSTrackingArea(rect: .zero,
                     options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited, .mouseMoved],
@@ -34,11 +63,12 @@ struct PhotoHoverArea: NSViewRepresentable {
         // Keep clicks, right-clicks and drags on the SwiftUI photo and its buttons.
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override func mouseEntered(with event: NSEvent) { refresh() }
-        override func mouseExited(with event: NSEvent) { refresh(exited: true) }
+        override func mouseExited(with event: NSEvent) { refresh() }
         override func mouseMoved(with event: NSEvent) { refresh() }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            windowTracking.follow(self)
             // Hiding the window reports no exit, so its controls would still show when it returns.
             visibility = window?.observe(\.isVisible) { [weak self] window, _ in
                 MainActor.assumeIsolated { if !window.isVisible { self?.leave() } }
@@ -65,15 +95,16 @@ struct PhotoHoverArea: NSViewRepresentable {
 
         /// macOS can report that the pointer left when it only moved onto a button over the photo.
         /// Hiding the controls then would put it back on the photo and show them again, without end.
-        func refresh(exited: Bool = false) {
+        func refresh() {
             let now = pointerInside()
-            if !now { stopWatching() } else if exited { startWatching() }
+            if now { startWatching() } else { stopWatching() }
             guard now != inside else { return }
             inside = now
             changed?(now)
         }
 
-        /// A second exit may not follow a false one, so check until the pointer really leaves.
+        /// A second exit may not follow a false one, and scrolling an enlarged card away from a still pointer may send none,
+        /// so check until the pointer really leaves.
         private func startWatching() {
             guard watch == nil else { return }
             let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
@@ -87,6 +118,12 @@ struct PhotoHoverArea: NSViewRepresentable {
         private func stopWatching() {
             watch?.invalidate()
             watch = nil
+        }
+
+        /// Whether pointer events from the whole window reach this view.
+        var followsWindow: Bool {
+            guard let area = windowTracking.area, let content = window?.contentView else { return false }
+            return area.owner === self && content.trackingAreas.contains(area)
         }
 
         /// Hides a window under a pointer that never reports leaving, then shows it again.

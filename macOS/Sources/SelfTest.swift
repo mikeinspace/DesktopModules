@@ -1724,16 +1724,13 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     photoHover.pointerInside = { pointerOnPhoto }
     photoHover.changed = { hoverChanges.append($0) }
     photoHover.refresh()
-    for _ in 0..<5 {
-        photoHover.refresh(exited: true)
-        photoHover.refresh()
-    }
+    for _ in 0..<5 { photoHover.refresh() }
     precondition(hoverChanges == [true])
-    photoHover.refresh(exited: true)
+    // Scrolling the photo away from a still pointer may report nothing at all.
     pointerOnPhoto = false
     RunLoop.main.run(until: Date().addingTimeInterval(0.35))
     precondition(hoverChanges == [true, false])
-    photoHover.refresh(exited: true)
+    photoHover.refresh()
     precondition(hoverChanges == [true, false])
     // Removing the photo under the pointer hides its controls too.
     pointerOnPhoto = true

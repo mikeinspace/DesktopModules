@@ -435,6 +435,14 @@ extension ModuleCardsHost {
         settle()
         let after: [PhotoHoverArea.TrackingView] = areas(in: host)
         precondition(after.count == 1 && after.first === area && area.inside)
+        precondition(area.followsWindow)
+
+        // An enlarged card only hears about the pointer everywhere through its window.
+        panel.setContentSize(CGSize(width: 692, height: 450))
+        settle()
+        let enlarged: [PhotoHoverArea.TrackingView] = areas(in: host)
+        precondition(enlarged.count == 1 && enlarged[0].followsWindow)
+        precondition(enlarged[0].convert(enlarged[0].bounds, to: nil).width > 2 * CardFit.card.width)
     }
 }
 

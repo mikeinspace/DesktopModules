@@ -323,14 +323,40 @@ private struct BayPointer: NSViewRepresentable {
 
     final class PointerView: NSView {
         var actions: BayPointer?
+        private var inside = false
+        private let windowTracking = WindowPointerTracking()
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override var mouseDownCanMoveWindow: Bool { false }
 
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
+            windowTracking.follow(self)
             guard trackingAreas.isEmpty else { return }
             addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited, .mouseMoved], owner: self))
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            windowTracking.follow(self)
+            if window == nil { inside = false }
+        }
+
+        /// Events arrive from the whole window, so only those over the bay may steer.
+        private func track(_ event: NSEvent) {
+            if visibleRect.contains(convert(event.locationInWindow, from: nil)) {
+                inside = true
+                follow(event)
+            } else {
+                leave()
+            }
+        }
+
+        private func leave() {
+            guard inside else { return }
+            inside = false
+            // A drag may slip past the edge without ending the game.
+            if NSEvent.pressedMouseButtons == 0 { actions?.left() }
         }
 
         private func follow(_ event: NSEvent) {
@@ -339,8 +365,8 @@ private struct BayPointer: NSViewRepresentable {
             actions?.steer((convert(event.locationInWindow, from: nil).x - fit.left) / fit.scale)
         }
 
-        override func mouseMoved(with event: NSEvent) { follow(event) }
-        override func mouseEntered(with event: NSEvent) { follow(event) }
+        override func mouseMoved(with event: NSEvent) { track(event) }
+        override func mouseEntered(with event: NSEvent) { track(event) }
         override func mouseDragged(with event: NSEvent) { follow(event) }
         override func mouseDown(with event: NSEvent) {
             follow(event)
@@ -348,8 +374,8 @@ private struct BayPointer: NSViewRepresentable {
         }
         override func mouseUp(with event: NSEvent) { actions?.fire(false) }
         override func mouseExited(with event: NSEvent) {
-            // A drag may slip past the edge without ending the game.
-            if NSEvent.pressedMouseButtons == 0 { actions?.left() }
+            // In an enlarged card, the pointer can leave this view's own area and still be over the bay.
+            if event.trackingArea === windowTracking.area { leave() } else { track(event) }
         }
     }
 }
