@@ -97,6 +97,7 @@ struct PhoneHome: View {
                 .accessibilityHidden(index != store.page)
             }
         }
+        .coordinateSpace(name: DragAreas.space)
         .environment(\.strongContrast, readability.strong)
         .environment(\.colorScheme, store.theme.scheme(system: .dark))
     }

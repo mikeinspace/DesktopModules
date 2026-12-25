@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import DesktopModules
 
@@ -94,5 +95,18 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(PaintRack.value(color), 0x3fa7d6)
         let mixed = try XCTUnwrap(UIColor.black.blended(withFraction: 0.5, of: .white))
         XCTAssertEqual(mixed.redComponent, 0.5, accuracy: 0.01)
+    }
+
+    /// The dial has to be known to the pager in the pages' own coordinates, on the second page too.
+    func testDragAreasFollowTheirCards() async throws {
+        defaults.set(["World Clock", "News", "Notepad", "Kitchen Timer"], forKey: CardStore.cardsKey)
+        let store = CardStore(defaults: defaults)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        window.rootViewController = UIHostingController(rootView: PhoneHome(store: store, session: CardSession()))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        for _ in 0..<50 where DragAreas.frames.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(DragAreas.frames.values.contains { $0.minX > 393 && $0.maxX < 393 + 230 && $0.width > 120 && $0.width < 190 },
+                      "\(DragAreas.frames.values)")
     }
 }

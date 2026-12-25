@@ -30,9 +30,21 @@ jobs:
             -destination "generic/platform=iOS" -derivedDataPath iOS/build CODE_SIGNING_ALLOWED=NO -quiet
 
   simulator:
-    name: Tests on the simulator
+    name: Simulator, ${{ matrix.part.name }}
     runs-on: macos-15-intel
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - name: rules and touch
+            tests: >-
+              -only-testing:Tests -only-testing:UITests/PhoneUITests/testSwipes
+              -only-testing:UITests/PhoneUITests/testSheets -only-testing:UITests/PhoneUITests/testTypingStaysInView
+          - name: every card
+            tests: -only-testing:UITests/PhoneUITests/testEveryCard
+          - name: themes
+            tests: -only-testing:UITests/PhoneUITests/testThemes
     steps:
       - uses: actions/checkout@v4
       - name: Show versions
@@ -58,13 +70,28 @@ jobs:
       - name: Test on the simulator
         run: |
           xcodebuild test-without-building -project iOS/DesktopModules.xcodeproj -scheme DesktopModules \
-            -destination "id=$DEVICE" -derivedDataPath iOS/build -resultBundlePath iOS/build/tests.xcresult CODE_SIGNING_ALLOWED=NO
+            -destination "id=$DEVICE" -derivedDataPath iOS/build -resultBundlePath iOS/build/tests.xcresult CODE_SIGNING_ALLOWED=NO \
+            ${{ matrix.part.tests }}
       - name: Collect pictures
         if: always()
         run: xcrun xcresulttool export attachments --path iOS/build/tests.xcresult --output-path iOS/build/pictures || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iPhone pictures
+          name: iPhone pictures, ${{ matrix.part.name }}
           path: iOS/build/pictures
           if-no-files-found: ignore
+      - name: Print small pictures
+        if: always()
+        run: |
+          cd iOS/build/pictures
+          python3 - <<'P'
+          import base64, json, subprocess, textwrap
+          for test in json.load(open("manifest.json")):
+              for a in test["attachments"]:
+                  file, name = a["exportedFileName"], a["suggestedHumanReadableName"].split("_0_")[0].replace(" ", "-")
+                  if not file.endswith((".png", ".jpg", ".jpeg", ".heic")): continue
+                  subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "75", "--resampleWidth", "786", file, "--out", "small.jpg"], check=True, stdout=subprocess.DEVNULL)
+                  data = base64.b64encode(open("small.jpg", "rb").read()).decode()
+                  for n in range(0, len(data), 8000): print("PICTURE", name, data[n:n + 8000])
+          P

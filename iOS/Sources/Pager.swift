@@ -1,30 +1,31 @@
 import SwiftUI
 import UIKit
 
+/// Where the controls that follow a finger are, such as dials and game boards, measured across all the pages.
+@MainActor
+enum DragAreas {
+    static let space = "pages"
+    static var frames: [UUID: CGRect] = [:]
+
+    static func cover(_ point: CGPoint) -> Bool { frames.values.contains { $0.contains(point) } }
+}
+
 extension View {
-    /// Marks a control that follows a finger, such as a dial or a game board. A swipe that starts there never turns the page.
-    func dragArea() -> some View { background { DragAreaMarker().accessibilityHidden(true) } }
+    /// Marks a control that follows a finger. A swipe that starts there never turns the page.
+    func dragArea() -> some View { modifier(DragArea()) }
 }
 
-private struct DragAreaMarker: UIViewRepresentable {
-    func makeUIView(context: Context) -> DragAreaView { DragAreaView() }
-    func updateUIView(_ view: DragAreaView, context: Context) {}
-}
+private struct DragArea: ViewModifier {
+    @State private var id = UUID()
 
-final class DragAreaView: UIView {
-    private static let all = NSHashTable<DragAreaView>.weakObjects()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isUserInteractionEnabled = false
-        Self.all.add(self)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    static func covers(_ point: CGPoint, in view: UIView) -> Bool {
-        all.allObjects.contains { area in
-            area.window != nil && area.window === view.window && area.convert(area.bounds, to: view).contains(point)
+    func body(content: Content) -> some View {
+        content.background {
+            GeometryReader { proxy in
+                let frame: CGRect = proxy.frame(in: .named(DragAreas.space))
+                Color.clear
+                    .onChange(of: frame, initial: true) { DragAreas.frames[id] = frame }
+                    .onDisappear { DragAreas.frames[id] = nil }
+            }
         }
     }
 }
@@ -32,9 +33,10 @@ final class DragAreaView: UIView {
 final class PageScrollView: UIScrollView {
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         if gesture === panGestureRecognizer {
-            let moved = panGestureRecognizer.translation(in: self)
-            let point = panGestureRecognizer.location(in: self)
-            if DragAreaView.covers(CGPoint(x: point.x - moved.x, y: point.y - moved.y), in: self) { return false }
+            guard let pages = subviews.first else { return false }
+            // The pan starts a little after the touch, so look back to where the finger came down.
+            let moved = panGestureRecognizer.translation(in: pages), point = panGestureRecognizer.location(in: pages)
+            if DragAreas.cover(CGPoint(x: point.x - moved.x, y: point.y - moved.y)) { return false }
         }
         return super.gestureRecognizerShouldBegin(gesture)
     }
@@ -88,7 +90,8 @@ final class PagerController<Content: View>: UIViewController, UIScrollViewDelega
         addChild(host)
         host.safeAreaRegions = []
         host.view.backgroundColor = .clear
-        scroll.addSubview(host.view)
+        // The pages come before the scroll bars, which UIKit adds later.
+        scroll.insertSubview(host.view, at: 0)
         host.didMove(toParent: self)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved(_:)),
                                                name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
@@ -96,10 +99,11 @@ final class PagerController<Content: View>: UIViewController, UIScrollViewDelega
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        scroll.transform = .identity
         let size = view.bounds.size
-        guard size.width > 0, scroll.frame.size != size || host.view.frame.width != size.width * CGFloat(count) else { return }
-        scroll.frame = view.bounds
+        guard size.width > 0, scroll.bounds.size != size || host.view.frame.width != size.width * CGFloat(count) else { return }
+        // A lifted page keeps its lift, which `frame` would get wrong.
+        scroll.bounds.size = size
+        scroll.center = CGPoint(x: size.width / 2, y: size.height / 2)
         resize()
         scroll.contentOffset.x = CGFloat(page) * size.width
     }
