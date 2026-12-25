@@ -96,6 +96,16 @@ Paths below are relative to `macOS/Sources/`.
 - `windows/DesktopModules/ModuleScroll.xaml` defines the shared scroll bar styles and the view-switch button template.
 - `windows/DesktopModules.Tests/Program.cs` runs the core library checks against a temporary folder.
 
+### Web app source map
+
+`web/` is an installable web app (PWA) of the cards for iPhone. It is plain HTML, CSS and JavaScript modules with no dependencies or build step.
+
+- `js/app.js` owns pages, themes, sheets and card lifecycle; `js/order.js` holds the card order rules. Each file in `js/cards/` is one card, with its testable rules exported beside its view. Card sizes in `app.css` are in rem: one rem is ten points of the Mac's 224 × 140 card.
+- `js/net.js` loads JSON, `js/qr.js` makes QR codes and `js/sound.js` rings the timer. A new data service must also be listed in the Content-Security-Policy in `index.html` and allow requests from web pages.
+- Everything the owner enters stays in `localStorage` under `modules.` keys. Keep those keys and card IDs stable. Never save a Wi-Fi password.
+- `sw.js` keeps the app working offline. Run `node web/release.mjs` after any change, or phones keep the old version, then `node --test web/tests/*.mjs`.
+- `.github/workflows/pages.yml` publishes `web/` to https://mikeinspace.github.io/DesktopModules/ when a push to `main` changes it. That is separate from a Mac or Windows release, so never use `[preview]` for a web-only change. `[skip ci]` also skips this workflow; run it by hand then.
+
 ### Persistence and safety invariants
 
 - Mac: `~/Library/Application Support/Desktop Modules/layout.json`, `Recovery/` (seven daily rotating snapshots), app-domain UserDefaults (`local.desktopmodules.app`) for preferences. Windows: `%LOCALAPPDATA%\Desktop Modules\layout.json`, `island.json`, `themes.json`, `updates.json`, `Recovery\`. Do not edit or delete a live user's stores to test.

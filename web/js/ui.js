@@ -1,0 +1,90 @@
+// Small helpers shared by the shell and the cards. Safe to import without a page, for the tests.
+// An attribute given twice keeps its first value, so a drawing's own come before the usual ones.
+export const svg = (paths, attributes = '') => `<svg ${attributes} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+
+export const icon = {
+  chevron: svg('<path d="M4 8l8 8 8-8"/>', 'stroke-width="2.6"'),
+  back: svg('<path d="M15 4l-8 8 8 8"/>', 'stroke-width="2.4"'),
+  forward: svg('<path d="M9 4l8 8-8 8"/>', 'stroke-width="2.4"'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.4"'),
+  minus: svg('<path d="M5 12h14"/>', 'stroke-width="2.4"'),
+  trash: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>', 'stroke-width="2"'),
+  pencil: svg('<path d="M4 20l1-5L16 4l4 4L9 19z"/>', 'stroke-width="2.2"'),
+  dots: svg('<path d="M5 12v.01M12 12v.01M19 12v.01"/>', 'stroke-width="3.4"'),
+  play: svg('<path d="M7 4l13 8-13 8z" fill="currentColor"/>'),
+  pause: svg('<path d="M8 5v14M16 5v14"/>', 'stroke-width="4"'),
+  next: svg('<path d="M5 5l10 7-10 7zM19 5v14" fill="currentColor"/>', 'stroke-width="2.4"'),
+  undo: svg('<path d="M4 4v6h6M4.500 10a8 8 0 1 1-.5 4"/>', 'stroke-width="2.2"'),
+  turn: svg('<path d="M20 4v6h-6M19.500 10a8 8 0 1 0 .5 4"/>', 'stroke-width="2.4"'),
+  grid: svg('<path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"/>', 'stroke-width="5" stroke-linecap="square"'),
+  left: svg('<path d="M20 12H4M10 6l-6 6 6 6"/>', 'stroke-width="2.6"'),
+  right: svg('<path d="M4 12h16M14 6l6 6-6 6"/>', 'stroke-width="2.6"'),
+  drop: svg('<path d="M12 3v12M6 10l6 6 6-6M5 21h14"/>', 'stroke-width="2.6"'),
+  swap: svg('<path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>', 'stroke-width="2.2"'),
+  clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 'stroke-width="2"'),
+  share: svg('<path d="M12 15V3M8 6.500L12 2.500l4 4M7 10H5v11h14V10h-2"/>', 'stroke-width="2.200"'),
+  theme: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4.500" fill="currentColor"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M5 19l1.400-1.400M17.600 6.400L19 5"/>'),
+  moon: svg('<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z" fill="currentColor"/>'),
+};
+
+/** Markup must be fixed text. Put anything typed or downloaded in with textContent. */
+export function el(html) {
+  const holder = document.createElement('template');
+  holder.innerHTML = html.trim();
+  return holder.content.firstElementChild;
+}
+
+export const stillness = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+
+/** Follows one finger or the mouse from press to release. */
+export function drag(node, down, move, up) {
+  let pointer = null;
+  node.addEventListener('pointerdown', event => {
+    if (pointer !== null || event.button) return;
+    pointer = event.pointerId;
+    try { node.setPointerCapture(pointer); } catch { /* A made-up pointer can't be captured. */ }
+    down(event);
+  });
+  node.addEventListener('pointermove', event => { if (event.pointerId === pointer) move(event); });
+  for (const name of ['pointerup', 'pointercancel']) {
+    node.addEventListener(name, event => {
+      if (event.pointerId !== pointer) return;
+      pointer = null;
+      up?.(event, name === 'pointercancel');
+    });
+  }
+}
+
+/** Settings and notes, kept only in this browser. */
+export const store = {
+  get(key, fallback) {
+    try {
+      const text = localStorage.getItem('modules.' + key);
+      return text === null ? fallback : JSON.parse(text);
+    } catch { return fallback; }
+  },
+  /** Reports whether it was saved, so a full or blocked store never loses text silently. */
+  set(key, value) {
+    try { localStorage.setItem('modules.' + key, JSON.stringify(value)); return true; } catch { return false; }
+  },
+  remove(key) { try { localStorage.removeItem('modules.' + key); } catch { /* Nothing was stored. */ } },
+};
+
+/** Sizes a canvas for the screen and returns a context measured in the card's own units. */
+export function fitCanvas(canvas, width, height) {
+  const box = canvas.getBoundingClientRect();
+  const scale = window.devicePixelRatio || 1;
+  const across = Math.max(1, Math.round(box.width * scale)), down = Math.max(1, Math.round(box.height * scale));
+  if (canvas.width !== across || canvas.height !== down) { canvas.width = across; canvas.height = down; }
+  const context = canvas.getContext('2d');
+  context.setTransform(across / width, 0, 0, down / height, 0, 0);
+  context.clearRect(0, 0, width, height);
+  return context;
+}
+
+export function roundRect(context, x, y, width, height, radius) {
+  context.beginPath();
+  context.roundRect(x, y, width, height, radius);
+}
