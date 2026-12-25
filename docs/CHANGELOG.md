@@ -4,6 +4,11 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.50
+
+- **Stock Watchlist** keeps a stock's last price when a refresh fails, instead of removing it. The price turns fainter and the card says **Last available price** until a refresh works. Point at the row to see when the price is from.
+- **Unit Converter** tries again by itself when a currency rate can't be loaded, after 15 seconds at first and at most every 5 minutes. Before, it waited until you changed a currency.
+
 ## macOS 0.20.49 and Windows 0.12.4
 
 - **Mac:** Glimmer Bay pauses when its card is scrolled out from under a still pointer, or when you drag outside the bay and let go there. Before, the game played on until the pointer moved over it again. A click on the bay before the game starts no longer fires a flare.
