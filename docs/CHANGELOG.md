@@ -6,6 +6,7 @@ These notes describe each version at the time it shipped. Settings and available
 
 ## macOS 0.20.47
 
+- A full-screen module shows the date and time at its top right, where the menu bar's clock would be, and follows that clock's settings. If the menu bar stays visible, as it usually does on a MacBook with a notch, its own clock is the only one.
 - The Playback card's cassette look no longer flickers in modules when you point at it, so its controls work again.
 - In a stack, **Add Module to Stack** is now a plus after the last tab, like a browser's new-tab button. It stays at the right end when there are more tabs than fit. The module's header keeps one plus, for adding a card, and leaves more room for the name.
 - The Abalone, Petri Dish, Riso, Classic, Workbench and Pocket themes are gone, along with the pixel typeface and icons the last three used. 18 module themes remain.

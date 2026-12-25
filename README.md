@@ -71,7 +71,7 @@ Type part of a name to search your modules. On the Mac, press **Return** to show
 
 ### Full screen on Mac
 
-Click the arrows at the end of a module's header, or choose **Enter Full Screen** in its menu. Narrow modules show only the menu item. Icons and cards grow to use the space. Click the Scratchpad's banner to collapse the note, and press **Esc** to return the module to its place.
+Click the arrows at the end of a module's header, or choose **Enter Full Screen** in its menu. Narrow modules show only the menu item. Icons and cards grow to use the space, and the date and time appear at the top right. Click the Scratchpad's banner to collapse the note, and press **Esc** to return the module to its place.
 
 ![A file module filling the screen with the Ridgeline background, a note and two cards](docs/screenshots/macos-full-screen.jpg)
 
