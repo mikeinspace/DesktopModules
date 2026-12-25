@@ -510,6 +510,19 @@ func runSelfTest() throws {
     precondition(quote.timestamp == Date(timeIntervalSince1970: 123456))
     precondition((try? IslandBitcoin.decode(Data(#"{"chart":{"result":null}}"#.utf8))) == nil)
     precondition((try? IslandBitcoin.decode(Data(chart.replacingOccurrences(of: "CAD", with: "USD").utf8))) == nil)
+    // A stock that can't be refreshed keeps its last price until a new one arrives.
+    var stocks = StockQuotes()
+    stocks.receive(nil, for: "AAPL")
+    precondition(stocks.quotes.isEmpty && stocks.outdated.isEmpty)
+    stocks.receive(Data(chart.utf8), for: "AAPL")
+    stocks.receive(Data(chart.utf8), for: "SHOP.TO")
+    precondition(stocks.quotes["AAPL"]?.price == 125000 && stocks.currencies["AAPL"] == "CAD" && stocks.outdated.isEmpty)
+    stocks.receive(nil, for: "AAPL")
+    precondition(stocks.quotes["AAPL"]?.price == 125000 && stocks.outdated == ["AAPL"])
+    stocks.receive(Data("Too many requests".utf8), for: "SHOP.TO")
+    precondition(stocks.quotes["SHOP.TO"]?.price == 125000 && stocks.outdated == ["AAPL", "SHOP.TO"])
+    stocks.receive(Data(chart.replacingOccurrences(of: "125000", with: "130000").utf8), for: "AAPL")
+    precondition(stocks.quotes["AAPL"]?.price == 130000 && stocks.outdated == ["SHOP.TO"])
     let accessoryPower = """
         Now drawing from 'AC Power'
          -Master Controller (id=26476544)\t12%; charging present: true
@@ -1711,6 +1724,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(ConverterCard.convert(32,"°F","°C")==0)
     precondition(ConverterCard.convert(2,"km","m")==2000)
     precondition(ConverterCard.convert(3,"USD","CAD")==nil)
+    precondition([1, 2, 3, 6, 5000].map(ConverterCard.retryDelay) == [15, 30, 60, 300, 300])
     precondition(SlideshowStep.at(100, deadline: 0, active: true) == .start)
     precondition(SlideshowStep.at(110, deadline: 120, active: true) == .wait)
     precondition(SlideshowStep.at(120, deadline: 120, active: true) == .advance)

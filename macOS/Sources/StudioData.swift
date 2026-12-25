@@ -13,11 +13,29 @@ enum StudioFeed {
     }
 }
 
+/// The latest price of each stock. One that can't be refreshed keeps its last price, marked as old.
+struct StockQuotes {
+    private(set) var quotes: [String: IslandBitcoin.Quote] = [:]
+    private(set) var currencies: [String: String] = [:]
+    private(set) var outdated: Set<String> = []
+
+    /// Takes a reply from Yahoo Finance, or nil if none came.
+    mutating func receive(_ data: Data?, for symbol: String) {
+        guard let data, let quote = try? IslandBitcoin.decode(data, requireCAD: false) else {
+            if quotes[symbol] != nil { outdated.insert(symbol) }
+            return
+        }
+        quotes[symbol] = quote
+        currencies[symbol] = (try? JSONDecoder().decode(IslandBitcoin.Chart.self, from: data))?
+            .chart.result?.first?.meta.currency
+        outdated.remove(symbol)
+    }
+}
+
 struct StockCard: View {
     let keepOpen: () -> Void
     @AppStorage("QuoteSymbols") var symbols = ""
-    @State private var quotes: [String: IslandBitcoin.Quote] = [:]
-    @State private var currencies: [String: String] = [:]
+    @State private var feed = StockQuotes()
     @State private var loading = false
     private var list: [String] { symbols.split(separator: ",").map(String.init) }
     static func clean(_ input: String) -> String {
@@ -34,19 +52,27 @@ struct StockCard: View {
             symbols = Self.clean(value)
         }
     }
+    private var showsOldPrice: Bool { list.contains { feed.outdated.contains($0) } }
+    private func hint(_ symbol: String) -> String {
+        guard let quote = feed.quotes[symbol] else { return "Yahoo Finance" }
+        let time: String? = quote.timestamp?.formatted()
+        guard feed.outdated.contains(symbol) else { return time ?? "Yahoo Finance" }
+        return time.map { "Couldn’t refresh. Last price from " + $0 } ?? "Couldn’t refresh. This is the last price."
+    }
     private func quoteRow(_ symbol: String) -> some View {
-        HStack(spacing: 5) {
+        let old: Bool = feed.outdated.contains(symbol)
+        return HStack(spacing: 5) {
             Text(symbol).fontWeight(.semibold)
                 .frame(minWidth: 48, alignment: .leading).help(symbol)
             Spacer(minLength: 0)
-            if let quote = quotes[symbol] {
+            if let quote = feed.quotes[symbol] {
                 IslandBitcoinCard.sparkline(
                     quote.series, color: (quote.change ?? 0) >= 0 ? IslandColors.green : IslandColors.red
                 ).frame(minWidth: 28, idealWidth: 48, maxWidth: 68, maxHeight: 19)
                 HStack(spacing: 3) {
                     Text(quote.price, format: .number.precision(.fractionLength(2))).monospacedDigit()
-                    Text(currencies[symbol] ?? "").font(.system(size: 11)).quietText()
-                }.layoutPriority(1)
+                    Text(feed.currencies[symbol] ?? "").font(.system(size: 11)).quietText()
+                }.layoutPriority(1).opacity(old ? Readability.shared.opacity(0.65) : 1)
             } else if loading {
                 Text("…")
             } else if let link = URL(string: "https://finance.yahoo.com/quote/" + symbol) {
@@ -54,7 +80,7 @@ struct StockCard: View {
             }
         }
         .lineLimit(1).minimumScaleFactor(0.8)
-        .help(quotes[symbol]?.timestamp?.formatted() ?? "Yahoo Finance")
+        .help(hint(symbol))
     }
 
     var body: some View {
@@ -63,9 +89,10 @@ struct StockCard: View {
                 Button(action: edit) { Label(list.isEmpty ? "Choose stocks" : "Edit", systemImage: "plus.circle") }.fixedSize()
                 Spacer()
                 ViewThatFits(in: .horizontal) {
-                    Text("May be delayed").fixedSize()
-                    Text("Delayed").fixedSize()
-                }.font(.system(size: 11)).quietText().help("Prices may be delayed")
+                    Text(showsOldPrice ? "Last available price" : "May be delayed").fixedSize()
+                    Text(showsOldPrice ? "Last price" : "Delayed").fixedSize()
+                }.font(.system(size: 11)).quietText()
+                    .help(showsOldPrice ? "Some prices couldn’t be refreshed. They are fainter." : "Prices may be delayed")
             }
             GeometryReader { viewport in
                 ScrollView {
@@ -88,13 +115,9 @@ struct StockCard: View {
                                     "https://query1.finance.yahoo.com/v8/finance/chart/\(symbol)?range=1d&interval=5m"
                             )
                         else { return }
-                        do {
-                            let data = try await StudioFeed.read(url)
-                            try Task.checkCancellation()
-                            quotes[symbol] = try IslandBitcoin.decode(data, requireCAD: false)
-                            currencies[symbol] = try JSONDecoder().decode(IslandBitcoin.Chart.self, from: data)
-                                .chart.result?.first?.meta.currency
-                        } catch { if !Task.isCancelled { quotes[symbol] = nil } }
+                        let data = try? await StudioFeed.read(url)
+                        guard !Task.isCancelled else { return }
+                        feed.receive(data, for: symbol)
                     }
                     loading = false
                     try? await Task.sleep(for: .seconds(300))
@@ -127,6 +150,8 @@ struct ConverterCard: View {
         let rate: Double
         let date: String
     }
+    /// Seconds before asking again for a rate that didn't come, longer after each failure.
+    static func retryDelay(after failures: Int) -> Double { min(300, 15 * pow(2, Double(max(1, failures) - 1))) }
     @State private var input = "1"
     @State private var group = 0
     @State private var source = "km"
@@ -189,12 +214,21 @@ struct ConverterCard: View {
                 let url = URL(string: "https://api.frankfurter.dev/v2/rate/\(source)/\(dest)")
             else { return }
             status = "Loading reference rate…"
-            do {
-                let value = try JSONDecoder().decode(Rate.self, from: await StudioFeed.read(url))
-                guard !Task.isCancelled else { return }
-                rate = value
-                status = "Frankfurter • " + value.date
-            } catch { if !Task.isCancelled { status = "Reference rate unavailable" } }
+            var failures = 0
+            while !Task.isCancelled {
+                do {
+                    let value = try JSONDecoder().decode(Rate.self, from: await StudioFeed.read(url))
+                    guard !Task.isCancelled else { return }
+                    rate = value
+                    status = "Frankfurter • " + value.date
+                    return
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    failures += 1
+                    status = "Reference rate unavailable"
+                    try? await Task.sleep(for: .seconds(Self.retryDelay(after: failures)))
+                }
+            }
         }
     }
 }
