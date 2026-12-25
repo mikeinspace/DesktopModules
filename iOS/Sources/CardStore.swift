@@ -19,9 +19,10 @@ struct CardOrder: Equatable {
 
     /// Nothing saved means a first run. Unknown, repeated and Mac-only names are skipped.
     init(saved: [String]?) {
-        guard let saved else { self.init(); return }
         var seen = Set<Card>()
-        cards = saved.compactMap(Card.init(rawValue:)).filter { Self.available.contains($0) && seen.insert($0).inserted }
+        cards = saved.map { names in
+            names.compactMap(Card.init(rawValue:)).filter { Self.available.contains($0) && seen.insert($0).inserted }
+        } ?? Self.starters
     }
 
     var saved: [String] { cards.map(\.rawValue) }
