@@ -101,12 +101,15 @@ final class CardTests: XCTestCase {
     func testDragAreasFollowTheirCards() async throws {
         defaults.set(["World Clock", "News", "Notepad", "Kitchen Timer"], forKey: CardStore.cardsKey)
         let store = CardStore(defaults: defaults)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        // A window without a scene never lays out its pages.
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let width = window.bounds.width
         window.rootViewController = UIHostingController(rootView: PhoneHome(store: store, session: CardSession()))
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        // The app that runs the tests has a page of its own, with nothing this wide at the top of its second page.
-        func found() -> Bool { DragAreas.frames.values.contains { $0.minX > 393 && $0.minY < 80 && $0.width > 120 && abs($0.width - $0.height) < 1 } }
+        // The app that runs the tests has a page of its own, with nothing square at the top of its second page.
+        func found() -> Bool { DragAreas.frames.values.contains { $0.minX > width && $0.minY < 200 && $0.width > 120 && abs($0.width - $0.height) < 1 } }
         for _ in 0..<100 where !found() { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertTrue(found(), "\(DragAreas.frames.values)")
     }

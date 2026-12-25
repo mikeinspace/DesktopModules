@@ -84,10 +84,20 @@ final class PhoneUITests: XCTestCase {
             .press(forDuration: 0.05, thenDragTo: sweets.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)))
         XCTAssertTrue(header("Kitchen Timer", in: app).isHittable, "A move in a game turned the page")
 
-        header("World Clock", in: app).swipeLeft()
-        XCTAssertTrue(header("News", in: app).waitForExistence(timeout: 5))
-        sleep(1)
-        XCTAssertTrue(header("News", in: app).isHittable, "A swipe on a title should turn the page")
+        // Each of these places has its own way of taking touches: a title and plain artwork.
+        let title = header("World Clock", in: app)
+        for (name, x, y) in [("title", 0.85, 0.5), ("artwork", 0.85, 3.0)] {
+            title.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+                .press(forDuration: 0.01, thenDragTo: title.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: y)))
+            sleep(2)
+            XCTAssertTrue(header("News", in: app).isHittable, "A swipe on a card's \(name) should turn the page")
+            keep("swiped-\(name)")
+            app.buttons["Page 1 of 2"].tap()
+            sleep(2)
+        }
+        title.swipeLeft()
+        sleep(2)
+        XCTAssertTrue(header("News", in: app).isHittable, "A flick on a title should turn the page")
         keep("swiped")
     }
 

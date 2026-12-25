@@ -44,7 +44,7 @@ Paths below are relative to `macOS/Sources/`.
   - `BackgroundSamples.swift`: the bundled background images, their matching colors and the picker grid. Layouts store a sample's name, so don't rename one.
   - `CardSurface.swift`: how a theme or a card's own surface reaches a card, shared by the Island and desktop modules, plus the colored battery readings.
   - `ModuleCards.swift`: the desktop card sidebar model, shared readings, card views and native card dragging.
-  - `IslandModule.swift`: the Island's theme and card enums, state, geometry, SwiftUI view, panel and controller.
+  - `IslandModule.swift`: the Island's state, geometry, SwiftUI view, panel and controller.
   - `IslandRest.swift`: the At Rest display styles, their compact content and the settings picker.
   - `IslandPagination.swift`: the clickable page dots for Home card pages.
   - `IslandLive.swift`: transient live notices (such as volume, downloads and sports scores), transfer progress and the system-audio meter.
@@ -95,6 +95,16 @@ Paths below are relative to `macOS/Sources/`.
 - `windows/DesktopModules/FirstRunWindow.cs` is the one-page setup for new users. `DesktopModules.Core/FirstRun.cs` decides when it is needed (no saved settings files) and builds its modules.
 - `windows/DesktopModules/ModuleScroll.xaml` defines the shared scroll bar styles and the view-switch button template.
 - `windows/DesktopModules.Tests/Program.cs` runs the core library checks against a temporary folder.
+
+### iPhone source map
+
+`iOS/` is a separate SwiftUI app for iPhones (iOS 17+, portrait) that shows the Mac cards three to a page. It has never been released.
+
+- **Shared files:** it compiles the Mac card files straight from `macOS/Sources/`; the list is in `iOS/project.py`. A change to one of them can break the iPhone build, so check that both workflows pass. Keep AppKit code in them inside `#if os(macOS)`.
+- `CardTypes.swift` holds the theme and card enums and surfaces both apps use. `Platform.swift` holds the few differences between a pointer and touch, plus `dragArea()`, which stops a drag on a dial, board or slider from turning the page. Add it to any new control that follows a drag.
+- `iOS/project.py` writes `DesktopModules.xcodeproj`. Run it after adding or removing a file, and don't edit the project by hand.
+- `iOS/Sources/`: `CardStore.swift` (saved cards, order and theme), `PhoneCard.swift` (a 224×140 card, magnified to fit), `Pager.swift` (pages, drag areas and the keyboard), `Sheets.swift` (theme and card pickers), `Prompts.swift` (forms), `PhoneSound.swift` (audio session, timer alert), `Compat.swift` (iPhone versions of the few Mac APIs the cards use).
+- `.github/workflows/ios.yml` builds it for iPhones and runs `iOS/Tests` and `iOS/UITests` on a simulator, with a screenshot of every page and theme. Installing it on a phone needs Xcode and an Apple ID; no signing is set up.
 
 ### Persistence and safety invariants
 

@@ -42,7 +42,7 @@ struct ThemeSheet: View {
                         RoundedRectangle(cornerRadius: 12)
                             .strokeBorder(chosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.18)), lineWidth: chosen ? 3 : 1)
                     }
-                Text(theme.rawValue).font(.footnote).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
+                Text(theme.rawValue).font(.footnote).foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.8)
             }
             .contentShape(Rectangle())
         }
@@ -96,7 +96,7 @@ struct CardsSheet: View {
                                 if let page = store.order.page(of: card) { store.page = page }
                             } label: {
                                 HStack {
-                                    Text(card.rawValue).foregroundStyle(.primary)
+                                    Text(card.rawValue).foregroundStyle(Color.primary)
                                     Spacer()
                                     Image(systemName: "plus.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
                                 }
@@ -169,7 +169,7 @@ struct OptionsSheet: View {
             dismiss()
             withAnimation { store.order.shift(card, by: places) }
             if let page = store.order.page(of: card) { store.page = page }
-        } label: { Label(title, systemImage: symbol) }
+        } label: { Label(title, systemImage: symbol).foregroundStyle(disabled ? Color.secondary : Color.accentColor) }
         .disabled(disabled)
     }
 }
@@ -210,7 +210,7 @@ private struct CityList: View {
                 dismiss()
             } label: {
                 HStack {
-                    Text(Self.name(id)).foregroundStyle(.primary)
+                    Text(Self.name(id)).foregroundStyle(Color.primary)
                     Spacer()
                     if id == zone { Image(systemName: "checkmark").accessibilityLabel("Selected") }
                 }

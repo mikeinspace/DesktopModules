@@ -31,6 +31,9 @@ private struct DragArea: ViewModifier {
 }
 
 final class PageScrollView: UIScrollView {
+    /// UIKit would leave a swipe that starts on a menu or a text field to that control.
+    override func touchesShouldCancel(in view: UIView) -> Bool { true }
+
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         if gesture === panGestureRecognizer {
             guard let pages = subviews.first else { return false }
