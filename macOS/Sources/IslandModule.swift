@@ -1265,7 +1265,7 @@ private struct IslandModuleView: View {
         let surface = cardRules(module)
         let background: Color = surface.background(weather: weather.forecast?.current)
         return CardSurfaceFill(surface: surface, system: systemScheme, background: background, playback: playback)
-            .opacity(CardArtwork.stationery(module) ? 0.85 + glass * 0.15 : glass)
+            .opacity(surface.opacity(glass))
     }
 
     private var dashboardCards: some View {

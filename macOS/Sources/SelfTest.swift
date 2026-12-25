@@ -691,6 +691,8 @@ private func testCardSurfaces() {
     precondition(desktop(.weather, .riso, .walnut).cardTheme == .walnut && desktop(.weather, nil, .honey).scheme(system: .dark) == .light)
     precondition(!desktop(.photos, .walnut).themed && !desktop(.photos, .vaporwave, .walnut).themed)
     precondition(desktop(.life, .riso, .riso).craft == nil && desktop(.life, .riso).cardTheme.craft == .riso)
+    precondition(desktop(.weather, nil).opacity(0.5) == 0.5 && desktop(.weather, .walnut).opacity(1) == 1)
+    precondition(abs(desktop(.calendar, nil).opacity(0.5) - (CardArtwork.stationery(.calendar) ? 0.925 : 0.5)) < 0.0001)
     // Night has its own sky.
     let night = IslandWeather.Forecast.Current(isDay: 0, time: "", temperature: 0, code: 0)
     precondition(IslandWeatherView.sky(night) != IslandWeatherView.sky(nil))

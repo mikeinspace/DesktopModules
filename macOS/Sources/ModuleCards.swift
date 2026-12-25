@@ -435,6 +435,8 @@ struct ModuleCardsView: View {
     @ObservedObject private var weather = DesktopCardReadings.shared.weather
     @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
     @AppStorage("IslandMotion") private var motion = true
+    @AppStorage("IslandAccent") private var accentName = "Orange"
+    @AppStorage("StudioGlass") private var glass = 1.0
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var playbackHovered = false
@@ -565,7 +567,7 @@ struct ModuleCardsView: View {
     private func cardView(_ card: ModuleCard, index: Int, roomy: Bool, enlargement: CGFloat = 1) -> some View {
         let surface = surface(card)
         let craft: ThemeCraft? = surface.craft
-        let highlight: Color = surface.theme.accent ?? IslandColors.accent
+        let highlight: Color = surface.theme.accent ?? IslandOptions.color(accentName)
         let accent: Color = surface.accent(system: readings.systemScheme, highlight: highlight)
         let scheme: ColorScheme = surface.scheme(system: readings.systemScheme)
         let font: Font? = craft?.isPixel == true ? PixelFont.font(13, bold: false) : nil
@@ -729,6 +731,11 @@ struct ModuleCardsView: View {
                 if let custom = surface.custom, surface.themed, custom.isMac, custom != surface.theme {
                     Color(nsColor: MacGlassView.columnFill)
                 }
+            }
+            .opacity(surface.opacity(glass))
+            .background {
+                // These cards are drawn for the Island's dark background, and a light panel would wash out their text.
+                if surface.theme == .standard, surface.opacity(glass) < 1 { IslandSurface(theme: .standard, notch: false) }
             }
     }
 }

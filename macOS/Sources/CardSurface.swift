@@ -26,6 +26,11 @@ struct CardSurface {
     var macAccent: Color? { themed ? cardTheme.accent : nil }
     var headerDesign: Font.Design { themed ? .default : CardArtwork.headerDesign(card) }
 
+    /// Card opacity from Settings. Paper-like cards fade less, so their dark text stays readable.
+    func opacity(_ setting: Double) -> Double {
+        CardArtwork.stationery(card) ? 0.85 + setting * 0.15 : setting
+    }
+
     func scheme(system: ColorScheme) -> ColorScheme {
         themed ? cardTheme.scheme(system: system) : .dark
     }

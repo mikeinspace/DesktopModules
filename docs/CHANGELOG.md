@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Unreleased (macOS)
+
+- Cards in modules follow the Island's **Card opacity** setting. A themed module's background shows through them; in other modules they darken as they do on the default Island, so their text stays readable. A change to the **Island accent** reaches them at once.
+
 ## macOS 0.20.44
 
 - Three new premium themes for modules and the Island: **Gold Leaf**, hand-laid squares of leaf with dark text and a clay-red accent; **Crushed Velvet**, deep crimson with a champagne accent; and **Damascus Steel**, folded grey bands with a tempered-blue accent.
