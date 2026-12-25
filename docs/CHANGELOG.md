@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Unreleased (macOS)
+
+- The full-screen date and time stay in the top-right corner when a module has tabs, beside the tabs instead of a row below them, and sit in the middle of the top strip.
+
 ## macOS 0.20.47
 
 - A full-screen module shows the date and time at its top right, where the menu bar's clock would be, and follows that clock's settings. If the menu bar stays visible, as it usually does on a MacBook with a notch, its own clock is the only one.

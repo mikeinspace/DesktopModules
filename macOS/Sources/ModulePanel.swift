@@ -777,6 +777,7 @@ private final class DropArea: NSView {
     private let clock = FullScreenClock()
     private lazy var buttonAtEdge = fullScreenButton.trailingAnchor.constraint(equalTo: header.trailingAnchor)
     private lazy var buttonByClock = fullScreenButton.trailingAnchor.constraint(equalTo: clock.leadingAnchor, constant: -8)
+    private lazy var clockCenter = clock.centerYAnchor.constraint(equalTo: dividerTabs.topAnchor, constant: DividerTabs.height / 2)
     private lazy var fullScreenWidth = fullScreenButton.widthAnchor.constraint(equalToConstant: 28)
     private let header = PanelHandle()
     private let dividerTabs = DividerTabs(frame: .zero)
@@ -1092,7 +1093,9 @@ private final class DropArea: NSView {
         folderBack.target = self
         folderBack.action = #selector(goToParentFolder)
         folderBar.isHidden = true
-        for view in [headerIcon, title, viewPicker, scratchpadButton, more, fullScreenButton, clock] as [NSView] { header.addSubview(view) }
+        for view in [headerIcon, title, viewPicker, scratchpadButton, more, fullScreenButton] as [NSView] { header.addSubview(view) }
+        surface.addSubview(clock)
+        clock.onResize = { [weak self] in self?.fitTabsToClock() }
         dropArea.menu = fileMenu(at: -1)
         empty.menu = fileMenu(at: -1)
         dropLabel.menu = fileMenu(at: -1)
@@ -1136,8 +1139,8 @@ private final class DropArea: NSView {
             scratchpadButton.heightAnchor.constraint(equalToConstant: 27),
             more.trailingAnchor.constraint(equalTo: fullScreenButton.leadingAnchor),
             buttonAtEdge,
-            clock.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -6),
-            clock.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            clock.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -Self.clockInset),
+            clockCenter,
             fullScreenButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             fullScreenWidth,
             fullScreenButton.heightAnchor.constraint(equalToConstant: 28),
@@ -1869,11 +1872,23 @@ private final class DropArea: NSView {
             let showsClock = Self.showsClock(screen: screen.frame, area: panel.frame)
             precondition(clock.isRunning == showsClock && clock.isHidden != showsClock)
             if showsClock {
-                precondition(!clock.stringValue.isEmpty && clock.frame.maxX <= header.bounds.maxX && fullScreenButton.frame.maxX < clock.frame.minX)
+                precondition(!clock.stringValue.isEmpty)
+                checkClock(tabbed: module.stack != nil)
             }
             // Renaming or recoloring a tab reapplies its saved frame.
             configureStack(module.stack, tabs: [], soloFrame: module.frame)
             precondition(panel.frame == Self.fullScreenArea(screen))
+            if showsClock {
+                // Tabs move the clock up beside them, and the header's buttons back to its end.
+                let membership = module.stack
+                let tabs = (0..<40).map { ModuleStackTab(id: UUID(), name: "Tab", selected: $0 == 39, color: nil, theme: nil) }
+                configureStack(ModuleStackMembership(id: UUID(), order: 39, selected: true, frame: home, locked: false), tabs: tabs, soloFrame: module.frame)
+                surface.layoutSubtreeIfNeeded()
+                checkClock(tabbed: true)
+                configureStack(membership, tabs: [], soloFrame: module.frame)
+                surface.layoutSubtreeIfNeeded()
+                checkClock(tabbed: membership != nil)
+            }
             if !module.isCardOnly {
                 precondition(sidebarMode.isHidden && !divider.allowsResize)
                 precondition(thumbnailLayout.itemSize.width >= icons.width)
@@ -1918,6 +1933,17 @@ private final class DropArea: NSView {
         precondition(!scratchpad.isHidden && cardsView.isHidden && !sidebarMode.isHidden)
         checkFullScreenIcons(on: screen)
         suspendCards()
+    }
+
+    /// The clock keeps to the middle of the top strip, clear of the buttons or the tabs.
+    private func checkClock(tabbed: Bool) {
+        let time = clock.convert(clock.bounds, to: surface)
+        let strip = tabbed ? dividerTabs.convert(dividerTabs.bounds, to: surface) : header.convert(header.bounds, to: surface)
+        precondition(abs(strip.maxY - (surface.bounds.maxY - surface.topInset)) < 0.6 && abs(time.midY - strip.midY) < 0.6)
+        precondition(abs(surface.bounds.maxX - time.maxX - Self.clockInset) < 3)
+        let neighbor: NSView = tabbed ? dividerTabs.addButton : fullScreenButton
+        precondition(neighbor.convert(neighbor.bounds, to: surface).maxX < time.minX)
+        if tabbed { precondition(buttonAtEdge.isActive && !buttonByClock.isActive) }
     }
 
     /// Icons keep one place at the module's own size and another in full screen.
@@ -2354,9 +2380,8 @@ private final class DropArea: NSView {
         dividerTabsHeight.constant = membership == nil ? 0 : DividerTabs.height
         dividerTabs.show(tabs)
         surface.needsDisplay = true
-        headerHeight.constant = membership == nil ? 36 : 44
-        headerTop.constant = membership == nil ? 5 : 0
         updateBodyTop()
+        placeClock()
         updatingStackFrame = true
         panel.minSize.height = membership == nil ? 160 : 160 + DividerTabs.height
         if membership != nil || wasStacked || module.collapsed == true || isFullScreen {
@@ -2379,6 +2404,7 @@ private final class DropArea: NSView {
     private static let desktopBehavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
     /// Narrower panels need their header for the name. Full screen stays in the module menu.
     private static let fullScreenButtonWidth: CGFloat = 300
+    private static let clockInset: CGFloat = 16
 
     static func fullScreenSidebar(in width: CGFloat) -> CGFloat { min(480, max(320, (width * 0.28).rounded())) }
 
@@ -2454,8 +2480,8 @@ private final class DropArea: NSView {
         panel.backgroundColor = full && theme?.isMac != true ? .windowBackgroundColor : .clear
         updateFullScreenButton()
         clock.isRunning = showsClock
-        (showsClock ? buttonAtEdge : buttonByClock).isActive = false
-        (showsClock ? buttonByClock : buttonAtEdge).isActive = true
+        updateBodyTop()
+        placeClock()
         if !module.isCardOnly {
             applyIconSize()
             updateIconLayout()
@@ -2477,6 +2503,18 @@ private final class DropArea: NSView {
         if area != current || strip != surface.topInset {
             showFullScreen(area, below: strip, clock: Self.showsClock(screen: screen.frame, area: area), animated: false)
         }
+    }
+
+    /// The clock shares the top strip with the tabs, or with the header when there are none.
+    private func placeClock() {
+        let besideButtons = clock.isRunning && module.stack == nil
+        (besideButtons ? buttonAtEdge : buttonByClock).isActive = false
+        (besideButtons ? buttonByClock : buttonAtEdge).isActive = true
+        fitTabsToClock()
+    }
+
+    private func fitTabsToClock() {
+        dividerTabs.clockSpace = clock.isRunning ? ceil(clock.intrinsicContentSize.width) + Self.clockInset + 8 : 0
     }
 
     private func updateFullScreenButton() {
@@ -2733,6 +2771,11 @@ private final class DropArea: NSView {
     /// A card-only module counts the space its card list already has.
     private func updateBodyTop() {
         let belowBand = module.stack == nil && theme?.panelTexture != nil
+        // Full screen centers the header in its strip, level with the clock. The body stays where it was.
+        let strip: CGFloat = belowBand ? ModuleSurface.bandHeight : 41
+        headerTop.constant = module.stack != nil || isFullScreen ? 0 : 5
+        headerHeight.constant = module.stack != nil ? 44 : (isFullScreen ? strip : 36)
+        clockCenter.constant = (module.stack != nil ? DividerTabs.height : strip) / 2
         let inset = Self.bodyInset - (module.isCardOnly ? ModuleCardsView.listInset : 0)
         bodyTop.constant = belowBand
             ? ModuleSurface.bandHeight + inset - headerTop.constant - headerHeight.constant : 0
@@ -2781,6 +2824,7 @@ private final class DropArea: NSView {
     private func applyTheme() {
         applyTextSize()
         updateBodyTop()
+        fitTabsToClock()
         let style:NSScroller.KnobStyle = surface.effectiveAppearance.bestMatch(from:[.aqua,.darkAqua]) == .darkAqua ? .light : .dark
         scroll.scrollerKnobStyle = style
         gridScroll.scrollerKnobStyle = style

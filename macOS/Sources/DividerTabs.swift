@@ -143,6 +143,8 @@ final class DividerTabs: NSView {
             window?.invalidateCursorRects(for: self)
         }
     }
+    /// Room at the right end for the full-screen clock.
+    var clockSpace: CGFloat = 0 { didSet { if oldValue != clockSpace { needsLayout = true } } }
     private let gap: CGFloat = 6
     var onMove: ((UUID, Int) -> Void)?
     var onSelect: ((UUID) -> Void)?
@@ -334,7 +336,7 @@ final class DividerTabs: NSView {
         super.layout()
         let addSpace = Self.addGap + Self.addWidth
         scroll.frame = CGRect(x: Self.railInset, y: 0,
-                              width: max(0, bounds.width - 2 * Self.railInset - addSpace), height: bounds.height)
+                              width: max(0, bounds.width - Self.railInset - max(Self.railInset, clockSpace) - addSpace), height: bounds.height)
         var x: CGFloat = 0
         let available = scroll.contentView.bounds.width
         let width = Self.tabWidth

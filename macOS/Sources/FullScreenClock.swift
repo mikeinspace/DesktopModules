@@ -19,6 +19,8 @@ final class FullScreenClock: NSTextField {
         }
     }
 
+    /// Called when the text needs a different width.
+    var onResize: (() -> Void)?
     private var timer: Timer?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
 
@@ -37,6 +39,9 @@ final class FullScreenClock: NSTextField {
         setContentCompressionResistancePriority(.required, for: .horizontal)
         setContentHuggingPriority(.required, for: .horizontal)
     }
+
+    /// Clicks go to the strip below, so a double-click leaves full screen as on the rest of the header.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     static func text(_ date: Date, style: Style, locale: Locale = .autoupdatingCurrent, timeZone: TimeZone = .autoupdatingCurrent) -> String {
         func format(_ template: String) -> String {
@@ -76,7 +81,11 @@ final class FullScreenClock: NSTextField {
         guard isRunning else { return }
         let style = Style.system, now = Date()
         let next = Self.text(now, style: style)
-        if stringValue != next { stringValue = next }
+        if stringValue != next {
+            let width = intrinsicContentSize.width
+            stringValue = next
+            if intrinsicContentSize.width != width { onResize?() }
+        }
         let step: TimeInterval = style.seconds ? 1 : 60
         let seconds = now.timeIntervalSinceReferenceDate
         timer?.invalidate()
