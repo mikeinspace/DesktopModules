@@ -71,7 +71,7 @@ Paths below are relative to `macOS/Sources/`.
   - `HoneyRoad.swift`, `GlimmerBay.swift`: two original games, their rules, sessions and cards. Keep their names, art, text and sounds original. The self-test plays both, so check its assumptions when you change the rules.
   - `GameKit.swift`: synthesized notes, the shared game sound switch and `Path(drawing:)` for fixed artwork.
   - `StackFile.swift`: the read-only HyperCard 2 stack parser, picture unpacking and `StackAction`, which follows only scripts that move between cards. Every offset comes from an untrusted file, so keep every read checked.
-  - `StackReader.swift`: draws pages, one shared open stack, the card and its window. `macOS/PondStack.py` writes the original sample, `Resources/PondNotes.stack`. Don't bundle anyone else's stacks or HyperCard's icons.
+  - `StackReader.swift`: draws pages, one shared open stack, the card and its window. `StackSample.all` lists the original samples in `Resources/`: `macOS/PondStack.py` writes `PondNotes.stack` and `macOS/MoreStacks.py` the other three. Settings keep a sample's file name, so don't rename one. The self-test presses every button in them. Don't bundle anyone else's stacks or HyperCard's icons.
   - `QRMaker.swift`: the codes, one shared maker and the card. Wi-Fi details stay in memory; never save the password. The self-test reads finished pictures back.
   - `FileFinder.swift`: the Find a File bar, its keyboard handling and results list. `ModuleSearch.swift` does the searching and ranking.
   - `CardPrompt.swift`: the small form for text that doesn't fit in a card.

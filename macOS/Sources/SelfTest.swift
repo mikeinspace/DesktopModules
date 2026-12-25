@@ -2320,7 +2320,7 @@ private func checkStackActions() {
     }
     precondition(failure(Data()) == .notAStack && failure(Data("A plain note".utf8)) == .notAStack)
     guard Bundle.main.bundleURL.pathExtension == "app" else { return }
-    guard let sample = StackReader.sample else { preconditionFailure("The sample stack is missing.") }
+    guard let sample = StackSample.pondNotes.url else { preconditionFailure("The sample stack is missing.") }
     let data = try Data(contentsOf: sample)
     let stack = try StackFile(contentsOf: sample)
     precondition(stack.width == 512 && stack.height == 342 && stack.cards.map(\.name) == ["Cover", "Contents", "Newt", "Heron", "Skater"])
@@ -2368,7 +2368,7 @@ private func checkStackActions() {
 
     // Turn pages the way the card does.
     let reader = StackReader(defaults: preferences)
-    reader.show(stack, title: "Pond Notes", path: "")
+    reader.show(stack, sample: .pondNotes)
     precondition(reader.count == 5 && reader.index == 0 && reader.page?.size == CGSize(width: 512, height: 342))
     func press(_ name: String) {
         guard let spot = reader.page?.spots.first(where: { $0.name == name }) else { preconditionFailure("No \(name) button") }
@@ -2397,8 +2397,37 @@ private func checkStackActions() {
     precondition(reader.index == 0)
     let copy = folder.appendingPathComponent("Copied stack")
     try data.write(to: copy)
-    reader.show(try StackFile(contentsOf: copy), title: "Copied stack", path: copy.path, card: 4004)
+    reader.show(try StackFile(contentsOf: copy), at: copy, card: 4004)
     precondition(reader.index == 3 && reader.recents == [copy.path] && StackReader(defaults: preferences).recents == [copy.path])
+    precondition(reader.sample == nil && reader.title == "Copied stack")
+    try checkStackSamples(reader, preferences)
+}
+
+/// Every page of every sample draws, fits its text and can be reached by clicking alone.
+@MainActor private func checkStackSamples(_ reader: StackReader, _ preferences: UserDefaults) throws {
+    precondition(StackSample.all.map(\.title) == ["Pond Notes", "Block by Block", "Low Tide", "Winter Sky"])
+    for (sample, count) in zip(StackSample.all, [5, 7, 11, 6]) {
+        guard let url = sample.url else { preconditionFailure("\(sample.title) is missing.") }
+        let stack = try StackFile(contentsOf: url)
+        reader.show(stack, sample: sample)
+        precondition(reader.count == count && reader.index == 0 && reader.title == sample.title && reader.sample == sample)
+        precondition(preferences.string(forKey: "StackReaderSample") == sample.id && preferences.string(forKey: "StackReaderPath") == "")
+        var found: Set<Int> = [0]
+        var waiting = [0]
+        while let index = waiting.popLast() {
+            reader.go(to: index)
+            precondition(stack.picture(stack.cards[index].picture) != nil || stack.cards[index].picture == 0)
+            for spot in reader.page?.spots ?? [] {
+                reader.go(to: index)
+                guard case .button = spot.kind else { preconditionFailure("\(spot.name) in \(sample.title) doesn’t fit.") }
+                reader.press(spot)
+                // Splash asks for an add-on on purpose.
+                precondition(reader.note.isEmpty || spot.name == "Splash", "\(spot.name) in \(sample.title) leads nowhere.")
+                if found.insert(reader.index).inserted { waiting.append(reader.index) }
+            }
+        }
+        precondition(found.count == count, "\(sample.title) has pages that no button reaches.")
+    }
 }
 
 /// One card in the space of four on the Island: every page fits, keeps the saved order and leaves no overlaps.

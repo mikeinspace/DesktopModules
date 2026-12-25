@@ -280,11 +280,21 @@ struct StackPainter {
     }
 }
 
+/// An original stack that comes with the app. Settings keep its file name, so don't rename one.
+struct StackSample: Identifiable, Equatable {
+    let id: String
+    let title: String
+    var url: URL? { Bundle.main.url(forResource: id, withExtension: "stack") }
+
+    static let pondNotes = StackSample(id: "PondNotes", title: "Pond Notes")
+    static let all = [pondNotes, StackSample(id: "BlockByBlock", title: "Block by Block"),
+                      StackSample(id: "LowTide", title: "Low Tide"), StackSample(id: "WinterSky", title: "Winter Sky")]
+}
+
 /// One open stack for the whole app, so the card and its window turn pages together.
 @MainActor
 final class StackReader: ObservableObject {
     static let shared = StackReader()
-    static let sample = Bundle.main.url(forResource: "PondNotes", withExtension: "stack")
     private static let mostRecent = 5
 
     enum Overlay: Equatable { case scripts, reading(String) }
@@ -297,7 +307,8 @@ final class StackReader: ObservableObject {
     @Published private(set) var note = ""
     @Published var overlay: Overlay?
     @Published private(set) var recents: [String]
-    private var path = ""
+    /// The sample on show, or nil for a stack of the owner's.
+    @Published private(set) var sample: StackSample?
     private var history: [Int] = []
     private var work: Task<Void, Never>?
     private var window: NSWindow?
@@ -309,9 +320,8 @@ final class StackReader: ObservableObject {
     }
 
     var count: Int { stack?.cards.count ?? 0 }
-    var showsSample: Bool { path.isEmpty }
 
-    /// Opens the last stack, or the sample, the first time a card appears.
+    /// Opens the last stack, or the last sample, the first time a card appears.
     func wake() {
         guard stack == nil, !loading, note.isEmpty else { return }
         let saved = defaults.string(forKey: "StackReaderPath") ?? ""
@@ -319,21 +329,22 @@ final class StackReader: ObservableObject {
         if !saved.isEmpty, FileManager.default.fileExists(atPath: saved) {
             open(URL(fileURLWithPath: saved), card: card)
         } else {
-            openSample(card: saved.isEmpty ? card : 0)
+            let last = defaults.string(forKey: "StackReaderSample")
+            openSample(StackSample.all.first { $0.id == last } ?? .pondNotes, card: saved.isEmpty ? card : 0)
         }
     }
 
-    func openSample(card: Int = 0) {
-        guard let url = Self.sample else {
+    func openSample(_ sample: StackSample, card: Int = 0) {
+        guard let url = sample.url else {
             note = "Choose Open to read a stack."
             return
         }
-        read(url, path: "", card: card)
+        read(url, sample: sample, card: card)
     }
 
-    func open(_ url: URL, card: Int = 0) { read(url, path: url.path, card: card) }
+    func open(_ url: URL, card: Int = 0) { read(url, sample: nil, card: card) }
 
-    private func read(_ url: URL, path: String, card: Int) {
+    private func read(_ url: URL, sample: StackSample?, card: Int) {
         work?.cancel()
         loading = true
         note = ""
@@ -344,23 +355,33 @@ final class StackReader: ObservableObject {
             guard let self, !Task.isCancelled else { return }
             loading = false
             switch result {
-            case .success(let stack): show(stack, title: url.deletingPathExtension().lastPathComponent, path: path, card: card)
+            case .success(let stack):
+                if let sample { show(stack, sample: sample, card: card) } else { show(stack, at: url, card: card) }
             case .failure(let error): note = Self.reason(error)
             }
         }
     }
 
-    func show(_ stack: StackFile, title: String, path: String, card: Int = 0) {
+    func show(_ stack: StackFile, sample: StackSample, card: Int = 0) {
+        self.sample = sample
+        defaults.set("", forKey: "StackReaderPath")
+        defaults.set(sample.id, forKey: "StackReaderSample")
+        show(stack, title: sample.title, card: card)
+    }
+
+    func show(_ stack: StackFile, at url: URL, card: Int = 0) {
+        sample = nil
+        recents = Array(([url.path] + recents.filter { $0 != url.path }).prefix(Self.mostRecent))
+        defaults.set(url.path, forKey: "StackReaderPath")
+        defaults.set(recents, forKey: "StackReaderRecents")
+        show(stack, title: url.deletingPathExtension().lastPathComponent, card: card)
+    }
+
+    private func show(_ stack: StackFile, title: String, card: Int) {
         self.stack = stack
-        self.path = path
-        self.title = path.isEmpty ? "Pond Notes" : title
+        self.title = title
         history = []
-        defaults.set(path, forKey: "StackReaderPath")
-        if !path.isEmpty {
-            recents = Array(([path] + recents.filter { $0 != path }).prefix(Self.mostRecent))
-            defaults.set(recents, forKey: "StackReaderRecents")
-        }
-        window?.title = self.title
+        window?.title = title
         turn(to: stack.index(of: card) ?? 0)
     }
 
@@ -614,8 +635,11 @@ struct StackReaderCard: View {
                 Button(URL(fileURLWithPath: path).lastPathComponent) { reader.open(URL(fileURLWithPath: path)) }
             }
         }
-        Divider()
-        Button("Pond Notes (Sample)") { reader.openSample() }
+        Section("Samples") {
+            ForEach(StackSample.all) { sample in
+                Toggle(sample.title, isOn: Binding(get: { reader.sample == sample }, set: { _ in reader.openSample(sample) }))
+            }
+        }
     }
 
     private func key<Label: View>(pressed: Bool = false, @ViewBuilder _ label: () -> Label) -> some View {
