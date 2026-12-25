@@ -640,6 +640,20 @@ func runSelfTest() throws {
     print("Passed layout, appearance, file actions, scratchpad storage, move undo, and Dynamic Island checks.")
 }
 
+/// The full-screen clock reads like the menu bar's.
+@MainActor private func testFullScreenClock() {
+    let zone = TimeZone(identifier: "America/Toronto")!, date = Date(timeIntervalSince1970: 1_798_180_156)
+    func text(_ style: FullScreenClock.Style, _ locale: String = "en_US") -> String {
+        FullScreenClock.text(date, style: style, locale: Locale(identifier: locale), timeZone: zone)
+            .replacingOccurrences(of: "\u{202F}", with: " ")
+    }
+    precondition(text(.init()) == "Fri Dec 25  1:29 AM")
+    precondition(text(.init(date: false, seconds: true)) == "Fri  1:29:16 AM")
+    precondition(text(.init(weekday: false, dayPeriod: false)) == "Dec 25  1:29")
+    precondition(text(.init(date: false, weekday: false)) == "1:29 AM")
+    precondition(text(.init(date: false, weekday: false), "en_GB") == "01:29")
+}
+
 /// The selected tab keeps its whole edge at both ends of the strip.
 private func testTabEdges() {
     let strip = DividerTabs(frame: CGRect(x: 0, y: 0, width: 310, height: DividerTabs.height))
@@ -878,6 +892,10 @@ private func testModuleStacks(in fixture: URL) throws {
         precondition(ModulePanelController.fullScreenArea(screen: display, visible: belowMenu, cameraInset: 0) == display)
         let belowCamera = ModulePanelController.fullScreenArea(screen: display, visible: belowMenu, cameraInset: 32)
         precondition(belowCamera == CGRect(x: -1512, y: 0, width: 1512, height: 944))
+        // The menu bar still shows its own clock there.
+        precondition(!ModulePanelController.showsClock(screen: display, area: belowCamera))
+        precondition(ModulePanelController.showsClock(screen: display, area: display))
+        testFullScreenClock()
         precondition(ModulePanelController.cameraStrip(screen: display, visible: belowMenu, cameraInset: 32) == 0)
         precondition(ModulePanelController.cameraStrip(screen: display, visible: display, cameraInset: 0) == 0)
         // With the menu bar hidden the background reaches the top and the content stays below the camera.

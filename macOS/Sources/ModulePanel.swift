@@ -774,6 +774,9 @@ private final class DropArea: NSView {
     private let viewPicker = ViewPicker()
     private let more = PanelButton()
     private let fullScreenButton = PanelButton()
+    private let clock = FullScreenClock()
+    private lazy var buttonAtEdge = fullScreenButton.trailingAnchor.constraint(equalTo: header.trailingAnchor)
+    private lazy var buttonByClock = fullScreenButton.trailingAnchor.constraint(equalTo: clock.leadingAnchor, constant: -8)
     private lazy var fullScreenWidth = fullScreenButton.widthAnchor.constraint(equalToConstant: 28)
     private let header = PanelHandle()
     private let dividerTabs = DividerTabs(frame: .zero)
@@ -1089,7 +1092,7 @@ private final class DropArea: NSView {
         folderBack.target = self
         folderBack.action = #selector(goToParentFolder)
         folderBar.isHidden = true
-        for view in [headerIcon, title, viewPicker, scratchpadButton, more, fullScreenButton] as [NSView] { header.addSubview(view) }
+        for view in [headerIcon, title, viewPicker, scratchpadButton, more, fullScreenButton, clock] as [NSView] { header.addSubview(view) }
         dropArea.menu = fileMenu(at: -1)
         empty.menu = fileMenu(at: -1)
         dropLabel.menu = fileMenu(at: -1)
@@ -1103,7 +1106,7 @@ private final class DropArea: NSView {
         dropArea.installMessage()
         installMoveNotice()
         dropArea.layer?.masksToBounds = true
-        for view in [dividerTabs, header, headerIcon, title, viewPicker, scratchpadButton, more, fullScreenButton, body,
+        for view in [dividerTabs, header, headerIcon, title, viewPicker, scratchpadButton, more, fullScreenButton, clock, body,
                      folderBar, dropArea, divider, scratchpad, count, linkedLabel, folderPath, linkedCount, scroll, gridScroll, empty] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
@@ -1132,7 +1135,9 @@ private final class DropArea: NSView {
             scratchpadButton.widthAnchor.constraint(equalToConstant: 27),
             scratchpadButton.heightAnchor.constraint(equalToConstant: 27),
             more.trailingAnchor.constraint(equalTo: fullScreenButton.leadingAnchor),
-            fullScreenButton.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+            buttonAtEdge,
+            clock.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -6),
+            clock.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             fullScreenButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             fullScreenWidth,
             fullScreenButton.heightAnchor.constraint(equalToConstant: 28),
@@ -1855,11 +1860,17 @@ private final class DropArea: NSView {
             applyCollapse()
             var changes = 0
             onChange = { _ in changes += 1 }
-            let before = saved(), home = panel.frame, icons = thumbnailLayout.itemSize
+            surface.layoutSubtreeIfNeeded()
+            let before = saved(), home = panel.frame, icons = thumbnailLayout.itemSize, button = fullScreenButton.frame
             enterFullScreen(on: screen)
             surface.layoutSubtreeIfNeeded()
             precondition(Self.fullScreenModule === self && panel.frame == Self.fullScreenArea(screen))
             precondition(!moduleBody.isHidden && corners.allSatisfy(\.isHidden) && header.positionLocked)
+            let showsClock = Self.showsClock(screen: screen.frame, area: panel.frame)
+            precondition(clock.isRunning == showsClock && clock.isHidden != showsClock)
+            if showsClock {
+                precondition(!clock.stringValue.isEmpty && clock.frame.maxX <= header.bounds.maxX && fullScreenButton.frame.maxX < clock.frame.minX)
+            }
             // Renaming or recoloring a tab reapplies its saved frame.
             configureStack(module.stack, tabs: [], soloFrame: module.frame)
             precondition(panel.frame == Self.fullScreenArea(screen))
@@ -1869,6 +1880,8 @@ private final class DropArea: NSView {
             }
             precondition(panel.onEscape?() == true && !isFullScreen && Self.fullScreenModule == nil)
             precondition(panel.onEscape?() == false)
+            surface.layoutSubtreeIfNeeded()
+            precondition(!clock.isRunning && clock.isHidden && fullScreenButton.frame == button)
             precondition(panel.frame == home && panel.level == Self.desktopLevel && thumbnailLayout.itemSize == icons)
             precondition(saved() == before && changes == 0)
             onChange = nil
@@ -2380,6 +2393,9 @@ private final class DropArea: NSView {
         cameraInset > 0 && visible.maxY >= screen.maxY - cameraInset ? cameraInset : 0
     }
 
+    /// A module that stops below the menu bar leaves the time to the menu bar's own clock.
+    static func showsClock(screen: CGRect, area: CGRect) -> Bool { area.maxY >= screen.maxY }
+
     private static func fullScreenArea(_ screen: NSScreen) -> CGRect {
         fullScreenArea(screen: screen.frame, visible: screen.visibleFrame, cameraInset: screen.safeAreaInsets.top)
     }
@@ -2406,7 +2422,8 @@ private final class DropArea: NSView {
             NSApp.presentationOptions = screen.safeAreaInsets.top > 0 ? [.autoHideDock] : [.autoHideDock, .autoHideMenuBar]
             NSApp.activate()
         }
-        showFullScreen(Self.fullScreenArea(screen), below: Self.cameraStrip(screen), animated: previous == nil)
+        let area = Self.fullScreenArea(screen)
+        showFullScreen(area, below: Self.cameraStrip(screen), clock: Self.showsClock(screen: screen.frame, area: area), animated: previous == nil)
         if panel.isVisible { panel.makeKeyAndOrderFront(nil) }
         onFullScreenChange?()
     }
@@ -2423,7 +2440,7 @@ private final class DropArea: NSView {
         onFullScreenChange?()
     }
 
-    private func showFullScreen(_ area: CGRect?, below strip: CGFloat = 0, animated: Bool) {
+    private func showFullScreen(_ area: CGRect?, below strip: CGFloat = 0, clock showsClock: Bool = false, animated: Bool) {
         let selection = selectedItems
         // Resizing reports frames along the way. None of them is the module's own.
         updatingStackFrame = true
@@ -2436,6 +2453,9 @@ private final class DropArea: NSView {
         // Other windows shouldn't show through a translucent theme.
         panel.backgroundColor = full && theme?.isMac != true ? .windowBackgroundColor : .clear
         updateFullScreenButton()
+        clock.isRunning = showsClock
+        (showsClock ? buttonAtEdge : buttonByClock).isActive = false
+        (showsClock ? buttonByClock : buttonAtEdge).isActive = true
         if !module.isCardOnly {
             applyIconSize()
             updateIconLayout()
@@ -2454,7 +2474,9 @@ private final class DropArea: NSView {
         guard let current = fullScreenFrame else { return }
         guard let screen = panel.screen else { leaveFullScreen(animated: false); return }
         let area = Self.fullScreenArea(screen), strip = Self.cameraStrip(screen)
-        if area != current || strip != surface.topInset { showFullScreen(area, below: strip, animated: false) }
+        if area != current || strip != surface.topInset {
+            showFullScreen(area, below: strip, clock: Self.showsClock(screen: screen.frame, area: area), animated: false)
+        }
     }
 
     private func updateFullScreenButton() {
@@ -2719,6 +2741,7 @@ private final class DropArea: NSView {
     /// Everything whose size comes from the text size setting.
     private func applyTextSize() {
         let readability = Readability.shared
+        clock.font = .monospacedDigitSystemFont(ofSize: readability.text(13), weight: .regular)
         count.font = .monospacedDigitSystemFont(ofSize: readability.text(11), weight: .regular)
         linkedCount.font = count.font
         linkedLabel.font = .systemFont(ofSize: readability.text(11))
@@ -2763,6 +2786,7 @@ private final class DropArea: NSView {
         gridScroll.scrollerKnobStyle = style
         let secondary = theme?.textColor ?? Readability.shared.quietText
         title.textColor = ink
+        clock.textColor = ink
         title.font = .systemFont(ofSize: Readability.shared.text(16), weight: .semibold)
         folderBar.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.09).cgColor
         folderBarLabels = []
