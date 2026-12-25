@@ -31,7 +31,8 @@ def font(size):
 def new(top=255, bottom=None, box=(0, 0, W, H)):
     g = Image.new("L", (W, H), 255)
     d = ImageDraw.Draw(g)
-    fade(d, box, top, top if bottom is None else bottom)
+    left, first, right, last = box
+    fade(d, (left, first, right - 1, last), top, top if bottom is None else bottom)
     return g, d
 
 
@@ -192,7 +193,7 @@ def miners():
                 )
             for k in range(4):
                 d.rectangle((x + 41, y + 8 + k * 7, x + 49, y + 11 + k * 7), fill=255 if random.random() < 0.6 else 90)
-    d.rectangle((24, 238, 488, 262), fill=60)
+    d.rectangle((24, 238, 487, 261), fill=60)
     # The one that guessed right.
     x, y = 40 + 4 * 64, 84 + 50
     for a in range(0, 360, 30):
@@ -757,12 +758,14 @@ def sky(view, names, labels=(), seed=4, box=(0, 0, W, H), k=1.0, n=200):
             d.ellipse((x + dx * k - 1.6 * k, y + dy * k - 1.6 * k, x + dx * k + 1.6 * k, y + dy * k + 1.6 * k), fill=255)
     im = dither(g)
     d = ImageDraw.Draw(im)
-    d.fontmode = "1"
     for s, text, dx, dy, size in labels:
         x, y = at(s) if s in STARS else s
         w = font(size).getlength(text)
         d.rectangle((x + dx - w / 2 - 3, y + dy - size * 0.62, x + dx + w / 2 + 3, y + dy + size * 0.62), fill=0)
-        d.text((x + dx, y + dy), text, font=font(size), fill=1, anchor="mm")
+        # Drawn smoothly first, because letters drawn in one bit are spaced unevenly.
+        words = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(words).text((x + dx, y + dy), text, font=font(size), fill=255, anchor="mm")
+        im.paste(1, (0, 0), words.point(lambda v: 255 if v > 110 else 0).convert("1"))
     if box != (0, 0, W, H):
         d.rectangle((box[0], box[1], box[2] - 1, box[3] - 1), outline=0, width=2)
     return im
@@ -779,7 +782,7 @@ def chart():
             ("Alnilam", "Orion", -58, 6, 17),
             ("Aldebaran", "Taurus", -12, 22, 17),
             ("Pollux", "Gemini", -50, 0, 17),
-            ("Adhara", "Great Dog", 52, -26, 17),
+            ("Adhara", "Great  Dog", 52, -26, 17),
             ("Pleiades", "Pleiades", 0, 20, 13),
             ("Sirius", "Sirius", -36, 0, 13),
             ("Procyon", "Procyon", 0, 16, 13),
@@ -861,7 +864,7 @@ WINTER_SKY = dict(
             zoom(
                 "Orion",
                 (5.58, 0.3, 8.0),
-                [("Betelgeuse", "Betelgeuse", -8, -18, 13), ("Rigel", "Rigel", 34, 0, 13), ("Alnitak", "The belt", -42, 4, 13)],
+                [("Betelgeuse", "Betelgeuse", -52, 0, 13), ("Rigel", "Rigel", 34, 0, 13), ("Alnitak", "The belt", -42, 4, 13)],
             ),
             [about("The hunter.\nFind three stars in\na row: that’s the\nbelt. Betelgeuse\nglows red, Rigel\nblue-white.")],
             TO_CHART,
@@ -876,7 +879,7 @@ WINTER_SKY = dict(
         ),
         page(
             "Gemini",
-            zoom("Gemini", (6.98, 22.6, 7.8), [("Castor", "Castor", 6, -16, 13), ("Pollux", "Pollux", -8, 18, 13)]),
+            zoom("Gemini", (6.98, 22.6, 7.8), [("Castor", "Castor", 6, -16, 13), ("Pollux", "Pollux", -27, 15, 13)]),
             [about("The twins.\nCastor and Pollux\nare the two heads.\nThe Geminids fall\nfrom here each\nDecember.")],
             TO_CHART,
             "Gemini",
