@@ -234,8 +234,8 @@ final class DividerTabs: NSView {
     override func resetCursorRects() {
         super.resetCursorRects()
         guard !positionLocked else { return }
-        for x in [bounds.minX, scroll.frame.maxX] {
-            addCursorRect(CGRect(x: x, y: bounds.minY, width: scroll.frame.minX, height: bounds.height),
+        for x in [bounds.minX, bounds.maxX - Self.railInset] {
+            addCursorRect(CGRect(x: x, y: bounds.minY, width: Self.railInset, height: bounds.height),
                           cursor: .openHand)
         }
     }
