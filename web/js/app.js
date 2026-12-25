@@ -14,9 +14,17 @@ import golf from './cards/golf.js';
 import life from './cards/life.js';
 import converter from './cards/converter.js';
 import dice from './cards/dice.js';
+import beatbox from './cards/beatbox.js';
+import mixer from './cards/mixer.js';
+import moon from './cards/moon.js';
+import stamps from './cards/stamps.js';
+import mempool from './cards/mempool.js';
+import bay from './cards/bay.js';
+import honey from './cards/honey.js';
 import { swapCards, pagesOf, savedOrder } from './order.js';
 
-const cards = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice];
+const cards = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice,
+  beatbox, mixer, moon, stamps, mempool, bay, honey];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
 const themes = {
   Default: ['#08090c', '#ff9f0a'],
@@ -264,7 +272,7 @@ pager.addEventListener('scroll', () => { clearTimeout(resting); resting = setTim
 document.addEventListener('visibilitychange', () => {
   order.forEach((id, i) => { if (Math.floor(i / 3) === page) hook(id, document.hidden ? 'hide' : 'show'); });
 });
-setInterval(() => { if (!document.hidden) order.slice(page * 3, page * 3 + 3).forEach(id => { if (['weather', 'btc'].includes(id)) hook(id, 'show'); }); }, 30_000);
+setInterval(() => { if (!document.hidden) order.slice(page * 3, page * 3 + 3).forEach(id => { if (['weather', 'btc', 'moon', 'mempool'].includes(id)) hook(id, 'show'); }); }, 30_000);
 
 // The keyboard covers the bottom of the screen, so forms move up by its height.
 window.visualViewport?.addEventListener('resize', () => {

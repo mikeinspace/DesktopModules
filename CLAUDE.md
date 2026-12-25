@@ -101,7 +101,8 @@ Paths below are relative to `macOS/Sources/`.
 `web/` is an installable web app (PWA) of the cards for iPhone. It is plain HTML, CSS and JavaScript modules with no dependencies or build step.
 
 - `js/app.js` owns pages, themes, sheets and card lifecycle; `js/order.js` holds the card order rules. Each file in `js/cards/` is one card, with its testable rules exported beside its view. Card sizes in `app.css` are in rem: one rem is ten points of the Mac's 224 × 140 card.
-- `js/net.js` loads JSON, `js/qr.js` makes QR codes and `js/sound.js` rings the timer. A new data service must also be listed in the Content-Security-Policy in `index.html` and allow requests from web pages.
+- `js/net.js` loads JSON, `js/qr.js` makes QR codes, `js/sound.js` rings the timer and keeps the radio, mixer and beat box to one at a time, and `js/gamekit.js` plays the small games' notes. A new data service must also be listed in the Content-Security-Policy in `index.html` and allow requests from web pages.
+- `stems/` copies `macOS/Resources/Stems`, and a test checks that they match. Each tune downloads when it first plays, not with the app.
 - Everything the owner enters stays in `localStorage` under `modules.` keys. Keep those keys and card IDs stable. Never save a Wi-Fi password.
 - `sw.js` keeps the app working offline. Run `node web/release.mjs` after any change, or phones keep the old version, then `node --test web/tests/*.mjs`.
 - `.github/workflows/pages.yml` publishes `web/` to https://mikeinspace.github.io/DesktopModules/ when a push to `main` changes it. That is separate from a Mac or Windows release, so never use `[preview]` for a web-only change. `[skip ci]` also skips this workflow; run it by hand then.

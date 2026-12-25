@@ -1,4 +1,5 @@
 import { clamp, drag, el, icon, store } from '../ui.js';
+import { finish, solo } from '../sound.js';
 
 /** The stream addresses each broadcaster publishes for players. SomaFM's terms refuse other apps, so leave it out. */
 export const starters = [
@@ -73,6 +74,7 @@ export default {
     };
     const wait = () => { clearTimeout(slow); slow = setTimeout(lose, 25_000); };
     const off = () => {
+      finish(off);
       current = null;
       signal = 'off';
       clearTimeout(slow);
@@ -87,6 +89,7 @@ export default {
       if (!stations[index]) return;
       place = position(index);
       if (index === current && signal !== 'lost') return draw();
+      solo(off);
       current = index;
       signal = 'tuning';
       draw();

@@ -9,11 +9,15 @@ const walk = folder => readdirSync(new URL(folder, here), { withFileTypes: true 
 
 export function stamped() {
   const files = [...walk('img/'), ...walk('js/'), ...walk('sound/'), 'app.css', 'index.html', 'manifest.webmanifest'].filter(name => !name.includes('/.')).sort();
-  const worker = readFileSync(new URL('sw.js', here), 'utf8').replace(/^const VERSION = .*$/m, "const VERSION = '';").replace(/^const FILES = .*$/m, 'const FILES = [];');
-  const hash = createHash('sha256').update(worker);
-  for (const name of files) hash.update('\0' + name + '\0').update(readFileSync(new URL(name, here)));
-  return worker.replace("const VERSION = '';", `const VERSION = '${hash.digest('hex').slice(0, 12)}';`)
-    .replace('const FILES = [];', `const FILES = ${JSON.stringify(files)};`);
+  const worker = readFileSync(new URL('sw.js', here), 'utf8').replace(/^const VERSION = .*$/m, "const VERSION = '';").replace(/^const FILES = .*$/m, 'const FILES = [];').replace(/^const STEMS = .*$/m, "const STEMS = '';");
+  const digest = (hash, names) => {
+    for (const name of names) hash.update('\0' + name + '\0').update(readFileSync(new URL(name, here)));
+    return hash.digest('hex').slice(0, 12);
+  };
+  return worker.replace("const VERSION = '';", `const VERSION = '${digest(createHash('sha256').update(worker), files)}';`)
+    .replace('const FILES = [];', `const FILES = ${JSON.stringify(files)};`)
+    // The music is too big to download with the app, so it has a version of its own.
+    .replace("const STEMS = '';", `const STEMS = '${digest(createHash('sha256'), walk('stems/').sort())}';`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) writeFileSync(new URL('sw.js', here), stamped());

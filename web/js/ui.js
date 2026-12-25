@@ -24,6 +24,9 @@ export const icon = {
   clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 'stroke-width="2"'),
   share: svg('<path d="M12 15V3M8 6.500L12 2.500l4 4M7 10H5v11h14V10h-2"/>', 'stroke-width="2.200"'),
   theme: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
+  sound: svg('<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z" fill="currentColor"/><path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', 'stroke-width="2"'),
+  mute: svg('<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z" fill="currentColor"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>', 'stroke-width="2"'),
+  stop: svg('<rect x="6" y="6" width="12" height="12" rx="1.500" fill="currentColor"/>'),
   sun: svg('<circle cx="12" cy="12" r="4.500" fill="currentColor"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M5 19l1.400-1.400M17.600 6.400L19 5"/>'),
   moon: svg('<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z" fill="currentColor"/>'),
 };
@@ -87,4 +90,11 @@ export function fitCanvas(canvas, width, height) {
 export function roundRect(context, x, y, width, height, radius) {
   context.beginPath();
   context.roundRect(x, y, width, height, radius);
+}
+
+/** Shrinks one line of text until it fits, down to two thirds of its usual size. */
+export function fitText(node, size = 1.1) {
+  node.style.fontSize = '';
+  const room = node.clientWidth, needed = node.scrollWidth;
+  if (room && needed > room) node.style.fontSize = `${(size * Math.max(0.65, room / needed * 0.98)).toFixed(3)}rem`;
 }

@@ -17,6 +17,14 @@ import { station } from '../js/cards/radio.js';
 import { condition, degrees, weekday } from '../js/cards/weather.js';
 import { localClock, cityName } from '../js/cards/clocks.js';
 import { removeNote } from '../js/cards/notepad.js';
+import { drumSound, isOn, pattern as beatOf } from '../js/cards/beatbox.js';
+import { loopLength, needleAt, tunes } from '../js/cards/mixer.js';
+import { fullMoon, light, nextFull, reading } from '../js/cards/moon.js';
+import { makeStamp, readStamps } from '../js/cards/stamps.js';
+import { age, rate, readMempool } from '../js/cards/mempool.js';
+import { Bay } from '../js/cards/bay.js';
+import { events, Trail } from '../js/cards/honey.js';
+import { tuneSamples } from '../js/gamekit.js';
 import { pagesOf, savedOrder, swapCards } from '../js/order.js';
 import { Refresher } from '../js/net.js';
 import { stamped } from '../release.mjs';
@@ -168,6 +176,119 @@ test('radio, clocks, notes and pages', () => {
   assert.deepEqual(savedOrder(null, ['a', 'b']), ['a', 'b']);
   assert.deepEqual(swapCards(['a', 'b', 'c', 'd'], 2, 3), ['a', 'b', 'd', 'c']);
   assert.deepEqual(pagesOf([]), [[]]);
+});
+
+/** The same numbers every run. */
+const steady = seed => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+  return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+};
+const loudest = sound => sound.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+
+test('beat box and mixer', () => {
+  for (let drum = 0; drum < 4; drum++) {
+    const sound = drumSound(drum);
+    assert.ok(loudest(sound) > 0.05 && loudest(sound) < 0.8 && Math.abs(sound.at(-1)) < 0.01, 'drum ' + drum);
+  }
+  const beat = beatOf(['x.......', '', '..x.....', '.......x']);
+  const on = Array.from({ length: 32 }, (_, i) => i).filter(i => isOn(beat, Math.floor(i / 8), i % 8));
+  assert.deepEqual(on, [0, 18, 31]);
+  assert.deepEqual(Object.keys(tunes).map(loopLength), [25.6, 19.2, 24]);
+  for (const [name, [, stems]] of Object.entries(tunes)) {
+    for (const stem of stems) {
+      const file = `${name}-${stem}.m4a`;
+      assert.ok(readFileSync(new URL('../stems/' + file, import.meta.url)).equals(readFileSync(new URL('../../macOS/Resources/Stems/' + file, import.meta.url))), file + ' matches the Mac');
+    }
+  }
+  assert.equal(needleAt(0), 0);
+  assert.equal(needleAt(1), 1);
+  assert.ok(needleAt(0.1) > 0.4);
+  const samples = tuneSamples({ notes: [440, 660] });
+  assert.equal(samples.length, Math.floor(0.53 * 22_050));
+  assert.ok(loudest(samples) > 0.06 && Math.abs(samples.at(-1)) < 0.006);
+});
+
+test('moon', () => {
+  const dark = Date.UTC(2000, 0, 6, 18, 14);
+  assert.ok(reading(new Date(dark)).fraction < 0.001);
+  assert.equal(reading(new Date(dark + 14.765 * 86_400_000)).name, 'Full moon');
+  assert.equal(reading(new Date(dark + 7.4 * 86_400_000)).name, 'First quarter');
+  for (let day = 0; day < 60; day++) {
+    const date = new Date(dark + day * 86_400_000), wait = nextFull(date) - date;
+    assert.ok(wait >= 0 && wait <= 29.6 * 86_400_000);
+    assert.ok(reading(nextFull(date)).fraction > 0.999);
+    assert.match(fullMoon(date), /^(Full|Peaks|Next) about /);
+  }
+  // Waxing lights the right edge, and a crescent's inner edge bulges the same way.
+  assert.equal(light({ cycle: 0.1, fraction: 0.1 }, 10), 'M0 -10A10 10 0 0 1 0 10A8.000 10 0 0 0 0 -10z');
+  assert.equal(light({ cycle: 0.4, fraction: 0.9 }, 10), 'M0 -10A10 10 0 0 1 0 10A8.000 10 0 0 1 0 -10z');
+  assert.equal(light({ cycle: 0.9, fraction: 0.1 }, 10), 'M0 -10A10 10 0 0 0 0 10A8.000 10 0 0 1 0 -10z');
+});
+
+test('stamps and mempool', () => {
+  assert.equal(readStamps(null).length, 4);
+  assert.deepEqual(readStamps([{ name: 'A', text: 'b' }, null, { text: 5 }])[0], { name: 'A', text: 'b' });
+  assert.deepEqual(makeStamp(' ', 'Kind regards, Sam'), { name: 'Kind regards,', text: 'Kind regards, Sam' });
+  assert.deepEqual(makeStamp('Name', ' '), { name: '', text: '' });
+  const block = { id: 'a'.repeat(64), height: 900000, timestamp: 1 }, fees = { hourFee: 1, halfHourFee: 2, fastestFee: 3 };
+  assert.deepEqual(readMempool([{ medianFee: 1.5 }], [block], fees), { ...block, fees: [1, 2, 3], rates: [1.5] });
+  assert.throws(() => readMempool([], [{ ...block, id: '../x' }], fees));
+  assert.throws(() => readMempool([{ medianFee: null }], [block], fees));
+  assert.throws(() => readMempool([], [], fees));
+  assert.equal(rate(0.004), '<0.01');
+  assert.deepEqual([59, 60, 7199].map(age), ['<1m ago', '1m ago', '1h ago']);
+});
+
+test('Glimmer Bay', () => {
+  // Left alone, the glims take every lamp. A keeper who aims clears waves of all three shapes.
+  for (const keeper of [false, true]) {
+    const bay = new Bay(steady(11));
+    let dark = false;
+    for (let step = 0; !dark && step < 60 * 120; step++) {
+      const wanted = bay.glims.find(glim => glim.mood !== 'drifting') ?? bay.glims[0];
+      dark = bay.advance(keeper ? wanted.x - 11 : 40, keeper).some(([name]) => name === 'dark');
+      assert.ok(bay.boat >= 28 && bay.boat <= 384 && bay.shots.length <= 4);
+      assert.ok(bay.glims.every(({ x, y }) => x >= -60 && x <= 472 && y >= -27 && y <= 140));
+    }
+    if (keeper) assert.ok(bay.wave > 3 && bay.score > 300); else assert.ok(dark && bay.score === 0 && !bay.lit.includes(true));
+  }
+});
+
+test('The Honey Road', () => {
+  for (const event of events) {
+    for (const option of event.choices) {
+      const trail = new Trail([event]);
+      while (!trail.event) trail.travel(false);
+      assert.equal(trail.mile, event.mile);
+      const { day } = trail;
+      trail.travel(false);
+      assert.equal(trail.day, day);
+      assert.ok(trail.choose(option));
+      assert.deepEqual([trail.line, trail.day], [option.result, day + option.days]);
+    }
+  }
+  // Careful travelers always make it, whichever events come up. Nothing ever goes below zero.
+  const random = steady(11);
+  let arrivals = 0;
+  for (let trip = 0; trip < 400; trip++) {
+    const trail = new Trail(events.filter(event => event.always || random() < 0.5)), careful = trip < 200;
+    for (let turn = 0; trail.outcome === 'traveling'; turn++) {
+      assert.ok(turn < 60);
+      const { mile } = trail.event ?? {}, { honey, oats } = trail.goods;
+      if (trail.event) {
+        const wise = careful ? mile === 25 && honey > 1 || mile === 38 || mile === 63 && honey > 0 : random() < 0.5;
+        const [first, second] = trail.event.choices;
+        if (!trail.choose(wise ? first : second)) trail.choose(second);
+      } else if (careful ? honey < 2 && oats > 6 && trail.day < 9 : random() < 0.33) trail.feedBees();
+      else trail.travel(!careful && random() < 0.5);
+      assert.ok(Object.values(trail.goods).every(amount => amount >= 0) && trail.mile <= 100);
+    }
+    if (trail.outcome === 'arrived') arrivals += 1;
+    assert.ok(!careful || trail.outcome === 'arrived');
+  }
+  assert.ok(arrivals < 400);
 });
 
 test('sw.js lists the current files', () => {

@@ -3,13 +3,41 @@ let context;
 let bell;
 let ringing;
 
-export function unlockSound() {
+/** The shared context, woken if it can be. Call it from a touch. */
+export function audio() {
   try {
     context ??= new (window.AudioContext || window.webkitAudioContext)();
     if (context.state !== 'running') context.resume().catch(() => {});
-    bell ??= fetch('sound/bell.wav').then(r => { if (!r.ok) throw new Error(); return r.arrayBuffer(); })
-      .then(data => context.decodeAudioData(data)).catch(() => { bell = undefined; });
-  } catch { /* The timer still shows that time is up. */ }
+    return context;
+  } catch { return null; }
+}
+
+/** Waits a moment for sound to be allowed, and reports whether it was. */
+export async function awake() {
+  if (!context) return false;
+  if (context.state !== 'running') {
+    await Promise.race([context.resume().catch(() => {}), new Promise(done => setTimeout(done, 1500))]);
+  }
+  return context.state === 'running';
+}
+
+let soloist;
+/** The radio, mixer and beat box play one at a time. Each hands over the function that stops it. */
+export function solo(stop) {
+  if (soloist !== stop) soloist?.();
+  soloist = stop;
+}
+export function finish(stop) { if (soloist === stop) soloist = undefined; }
+
+/** Music should play even when an iPhone is switched to silent, as the radio does. */
+export function asMusic(on) {
+  try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch { /* Not on this system. */ }
+}
+
+export function unlockSound() {
+  if (!audio()) return;
+  bell ??= fetch('sound/bell.wav').then(r => { if (!r.ok) throw new Error(); return r.arrayBuffer(); })
+    .then(data => context.decodeAudioData(data)).catch(() => { bell = undefined; });
 }
 
 export async function ring() {
@@ -30,4 +58,11 @@ export async function ring() {
 export function silence() {
   try { ringing?.source?.stop(); } catch { /* It had already ended. */ }
   ringing = undefined;
+}
+
+/** A buffer holding one channel of samples. */
+export function bufferOf(samples, rate) {
+  const buffer = context.createBuffer(1, samples.length, rate);
+  buffer.getChannelData(0).set(samples);
+  return buffer;
 }
