@@ -2,7 +2,7 @@
 
 This is the working guide for Claude and other coding agents maintaining Desktop Modules. Read it before changing code. The repository is [mikeinspace/DesktopModules](https://github.com/mikeinspace/DesktopModules), default branch `main`. The owner builds the product iteratively and cares about faithful visual implementation, preserving existing layouts, and distributing working downloads rather than just pushing source.
 
-**Baseline reviewed: 2026-12-25.** Published preview: macOS **0.20.47** / Windows **0.12.3**. Release tag: `preview-0.20.47-win-0.12.3`; release commit `3e8791a2cc5dbde11508cfed4df3052052fac44a`. [Successful release workflow](https://github.com/mikeinspace/DesktopModules/actions/runs/51745628222). Check current source, versions, and releases before relying on these numbers.
+**Baseline reviewed: 2026-12-25.** Published preview: macOS **0.20.48** / Windows **0.12.3**. Release tag: `preview-0.20.48-win-0.12.3`; release commit `46316e75fd3d395169834c27a3ccb011f2404423`. [Successful release workflow](https://github.com/mikeinspace/DesktopModules/actions/runs/51839932345). Check current source, versions, and releases before relying on these numbers.
 
 - `README.md` is the user guide and public download landing page; `docs/CHANGELOG.md` records behavior by version. Source and tests are authoritative if older documentation disagrees.
 - Keep changes focused. Do not change user layouts, install an app, push, or publish a release unless the owner requests that action. Use generated sample fixtures for UI captures, not the owner's real files, clipboard, account data, or desktop. Do not publish private mockups without permission.
@@ -55,7 +55,7 @@ Paths below are relative to `macOS/Sources/`.
   - `DeliveryUpdates.swift`: the EasyPost client for the paused Package Tracker card; its API key stays in memory.
   - `StudioData.swift`: the Stock Watchlist, Unit Converter and System Monitor cards, plus the shared `StudioFeed` HTTP reader.
   - `PhotoCrop.swift`: resolution-independent crop positioning for Photo Frame.
-  - `PhotoHoverArea.swift`: hover tracking for photo controls while the Island is not the key window.
+  - `PhotoHoverArea.swift`: hover tracking for photo and Playback controls while the Island is not the key window. In an enlarged card, macOS sends a view's own pointer events only over the card's original size, so any view with its own tracking area also needs `WindowPointerTracking`.
   - `ThemeCrafts.swift`: the `ThemeCraft` themes (Departures and Aqua) and `themeCraft` environment value, their fixed-scale materials, and the Departures split flaps.
   - `ThemeTexture.swift`: `ModuleTheme.materials` lists the themes drawn from a bundled 2172×724 picture. `hasBusyMaterial` gives Island pages without cards a sheet, and `cardShade` sets how far cards quiet the material. `macOS/PremiumMaterials.py` draws Gold Leaf, Crushed Velvet and Damascus Steel (it needs NumPy and Pillow).
   - `AquaTheme.swift`: Aqua's title bars, card edges, buttons, progress and calendar page.
@@ -215,10 +215,10 @@ The workflow is `.github/workflows/build.yml` (**Build desktop apps**). It build
 9. Report source commit, workflow outcome, release page, appropriate download(s) (portable ZIP when requested), and untested hardware/OS behavior. Never label a queued or failed workflow as released. Do not install on the user's machine unless asked; verify the installed app's executable version after any requested installation.
 
 Latest verified downloads at this baseline (check for newer releases first):
-- [Release page](https://github.com/mikeinspace/DesktopModules/releases/tag/preview-0.20.47-win-0.12.3)
-- [Mac DMG](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.47-win-0.12.3/Desktop-Modules-macOS.dmg)
-- [Windows x64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.47-win-0.12.3/Desktop-Modules-Windows-x64-0.12.3.zip)
-- [Windows ARM64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.47-win-0.12.3/Desktop-Modules-Windows-arm64-0.12.3.zip)
+- [Release page](https://github.com/mikeinspace/DesktopModules/releases/tag/preview-0.20.48-win-0.12.3)
+- [Mac DMG](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.48-win-0.12.3/Desktop-Modules-macOS.dmg)
+- [Windows x64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.48-win-0.12.3/Desktop-Modules-Windows-x64-0.12.3.zip)
+- [Windows ARM64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.48-win-0.12.3/Desktop-Modules-Windows-arm64-0.12.3.zip)
 
 ### Safe automatic updates and future signed distribution
 
