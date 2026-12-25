@@ -25,7 +25,7 @@ import { age, rate, readMempool } from '../js/cards/mempool.js';
 import { Bay } from '../js/cards/bay.js';
 import { events, Trail } from '../js/cards/honey.js';
 import { tuneSamples } from '../js/gamekit.js';
-import { moveCard, pagesOf, savedOrder, swapCards } from '../js/order.js';
+import { moveCard, pagesOf, returnCard, savedOrder, swapCards } from '../js/order.js';
 import { Refresher } from '../js/net.js';
 import { stamped } from '../release.mjs';
 
@@ -177,6 +177,9 @@ test('radio, clocks, notes and pages', () => {
   assert.deepEqual(swapCards(['a', 'b', 'c', 'd'], 2, 3), ['a', 'b', 'd', 'c']);
   assert.deepEqual(moveCard(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd']);
   assert.deepEqual(moveCard(['a', 'b', 'c', 'd'], 3, 0), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(returnCard(['a', 'c', 'd'], 'b', 1), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(returnCard(['a'], 'd', 3), ['a', 'd']);
+  assert.deepEqual(returnCard(['b', 'a'], 'b', 1), ['b', 'a']);
   assert.deepEqual(pagesOf([]), [[]]);
 });
 

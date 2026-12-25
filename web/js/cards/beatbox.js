@@ -86,6 +86,8 @@ export default {
       while (next < context.currentTime + 0.15) {
         drums.forEach((_, drum) => { if (isOn(beat, drum, step)) hit(context, drum, Math.max(next, context.currentTime)); });
         queue.push([next, step]);
+        // Out of view, nothing else clears the steps already heard.
+        while (queue.length > 1 && queue[1][0] <= context.currentTime) queue.shift();
         next += 30 / tempo;
         step = (step + 1) % steps;
       }

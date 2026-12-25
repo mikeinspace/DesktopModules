@@ -40,7 +40,8 @@ export default {
       if (lock || !navigator.wakeLock || document.hidden) return;
       try {
         const got = await navigator.wakeLock.request('screen');
-        if (!wanted) return void got.release().catch(() => {});
+        // Two requests can overlap, and only one lock is kept to let go of later.
+        if (!wanted || lock) return void got.release().catch(() => {});
         lock = got;
         got.addEventListener('release', () => { if (lock === got) lock = null; });
       } catch { /* Low Power Mode can refuse. */ }

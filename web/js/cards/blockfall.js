@@ -167,6 +167,6 @@ export default {
       event.stopPropagation();
     };
     document.addEventListener('keydown', type, true);
-    return { show: draw, resize: draw, hide: pause, remove() { pause(); document.removeEventListener('keydown', type, true); } };
+    return { show: draw, resize: draw, hide: pause, cover: pause, remove() { pause(); document.removeEventListener('keydown', type, true); } };
   },
 };

@@ -2296,6 +2296,14 @@ private struct SteadySource: RandomNumberGenerator {
     harbour.start()
     precondition(harbour.bay.time == frozen && harbour.mode == .playing)
     harbour.pause()
+    // A click on the bay before the game begins doesn't fire once it does.
+    let early = BaySession(defaults: preferences, play: { _ in })
+    early.fire(true)
+    early.fire(false)
+    early.start()
+    early.advance(1)
+    precondition(early.bay.shots.isEmpty)
+    early.pause()
 }
 
 private func checkStackActions() {

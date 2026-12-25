@@ -183,6 +183,9 @@ final class BaySession: ObservableObject {
         if mode != .paused { bay = Bay() }
         best = max(best, defaults.integer(forKey: key))
         target = bay.boat
+        // A click on the bay before the game began isn't a flare.
+        firing = false
+        tapped = false
         mode = .playing
         work?.cancel()
         work = Task { [weak self] in
@@ -323,7 +326,11 @@ private struct BayPointer: NSViewRepresentable {
 
     final class PointerView: NSView {
         var actions: BayPointer?
-        private var inside = false
+        /// Whether the pointer is over the bay, and whether a button is down. The self-test supplies its own answers.
+        lazy var pointerInside: () -> Bool = { [weak self] in self?.containsPointer == true }
+        var buttonHeld: () -> Bool = { NSEvent.pressedMouseButtons != 0 }
+        private(set) var inside = false
+        private var watch: Timer?
         private let windowTracking = WindowPointerTracking()
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -339,24 +346,50 @@ private struct BayPointer: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             windowTracking.follow(self)
-            if window == nil { inside = false }
+            if window == nil {
+                inside = false
+                stopWatching()
+            }
         }
 
         /// Events arrive from the whole window, so only those over the bay may steer.
         private func track(_ event: NSEvent) {
             if visibleRect.contains(convert(event.locationInWindow, from: nil)) {
-                inside = true
+                enter()
                 follow(event)
             } else {
                 leave()
             }
         }
 
+        private var containsPointer: Bool {
+            guard let window, window.isVisible else { return false }
+            return visibleRect.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+        }
+
+        private func enter() {
+            inside = true
+            guard watch == nil else { return }
+            // Scrolling the bay away from a still pointer, or letting go outside it, sends no event.
+            let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
+                guard let self else { timer.invalidate(); return }
+                if !pointerInside() { leave() }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            watch = timer
+        }
+
         private func leave() {
-            guard inside else { return }
-            inside = false
             // A drag may slip past the edge without ending the game.
-            if NSEvent.pressedMouseButtons == 0 { actions?.left() }
+            guard inside, !buttonHeld() else { return }
+            inside = false
+            stopWatching()
+            actions?.left()
+        }
+
+        private func stopWatching() {
+            watch?.invalidate()
+            watch = nil
         }
 
         private func follow(_ event: NSEvent) {
@@ -369,6 +402,7 @@ private struct BayPointer: NSViewRepresentable {
         override func mouseEntered(with event: NSEvent) { track(event) }
         override func mouseDragged(with event: NSEvent) { follow(event) }
         override func mouseDown(with event: NSEvent) {
+            enter()
             follow(event)
             actions?.fire(true)
         }
@@ -377,6 +411,45 @@ private struct BayPointer: NSViewRepresentable {
             // In an enlarged card, the pointer can leave this view's own area and still be over the bay.
             if event.trackingArea === windowTracking.area { leave() } else { track(event) }
         }
+    }
+}
+
+extension GlimmerBayCard {
+    /// Moves the bay out from under a still pointer, and lets go of a drag outside it.
+    static func checkPointerLeaves() {
+        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 40, height: 40), styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.alphaValue = 0
+        let view = BayPointer.PointerView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        var over = true, held = false, departures = 0
+        view.pointerInside = { over }
+        view.buttonHeld = { held }
+        view.actions = BayPointer(steer: { _ in }, fire: { _ in }, left: { departures += 1 })
+        panel.contentView?.addSubview(view)
+        panel.orderFrontRegardless()
+        let wait = { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+        let point = { (x: CGFloat) -> NSEvent in
+            NSEvent.mouseEvent(with: .mouseMoved, location: CGPoint(x: x, y: 20), modifierFlags: [], timestamp: 0,
+                               windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!
+        }
+        view.mouseMoved(with: point(20))
+        wait()
+        precondition(view.inside && departures == 0)
+        over = false
+        wait()
+        precondition(!view.inside && departures == 1)
+        over = true
+        view.mouseMoved(with: point(20))
+        held = true
+        over = false
+        view.mouseMoved(with: point(60))
+        wait()
+        precondition(view.inside && departures == 1)
+        held = false
+        wait()
+        precondition(!view.inside && departures == 2)
+        panel.close()
     }
 }
 

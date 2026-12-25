@@ -1200,6 +1200,7 @@ try MainActor.assumeIsolated {
         controller.checkShortCardList()
         PhotoHoverArea.TrackingView.checkHiddenWindow()
         ModuleCardsHost.checkCassetteHover()
+        GlimmerBayCard.checkPointerLeaves()
         controller.checkFullScreen()
         controller.checkReadability()
         controller.panel.close()

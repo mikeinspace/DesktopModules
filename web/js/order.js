@@ -19,3 +19,8 @@ export function swapCards(order, from, by) {
   [next[from], next[to]] = [next[to], next[from]];
   return next;
 }
+
+/** Puts a removed card back in its old place, or at the end if there are fewer cards now. */
+export function returnCard(order, id, at) {
+  return order.includes(id) ? order : [...order.slice(0, at), id, ...order.slice(at)];
+}
