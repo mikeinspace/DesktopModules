@@ -125,6 +125,8 @@ struct PhoneHome: View {
                         }
                 }
             }
+            // A page with room left keeps its cards in the top places.
+            .frame(height: (PhoneCard.size.height * scale + Self.spacing) * CGFloat(CardOrder.perPage) - Self.spacing, alignment: .top)
         }
     }
 

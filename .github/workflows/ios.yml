@@ -25,8 +25,8 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - name: two failing checks
-            tests: -only-testing:Tests/CardTests/testDragAreasFollowTheirCards -only-testing:UITests/PhoneUITests/testSwipes
+          - name: last failing check
+            tests: -only-testing:Tests/CardTests/testDragAreasFollowTheirCards
     steps:
       - uses: actions/checkout@v4
       - name: Show versions
