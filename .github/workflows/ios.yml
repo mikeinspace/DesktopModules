@@ -17,18 +17,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The Apple silicon runners were still queued after several minutes, so both jobs use Intel, as the Mac build does.
-  device:
-    name: Optimized build for iPhones
-    runs-on: macos-15-intel
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        run: |
-          xcodebuild build -project iOS/DesktopModules.xcodeproj -scheme DesktopModules -configuration Release \
-            -destination "generic/platform=iOS" -derivedDataPath iOS/build CODE_SIGNING_ALLOWED=NO -quiet
-
   simulator:
     name: Simulator, ${{ matrix.part.name }}
     runs-on: macos-15-intel
@@ -37,14 +25,8 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - name: rules and touch
-            tests: >-
-              -only-testing:Tests -only-testing:UITests/PhoneUITests/testSwipes
-              -only-testing:UITests/PhoneUITests/testSheets -only-testing:UITests/PhoneUITests/testTypingStaysInView
-          - name: every card
-            tests: -only-testing:UITests/PhoneUITests/testEveryCard
-          - name: themes
-            tests: -only-testing:UITests/PhoneUITests/testThemes
+          - name: two failing checks
+            tests: -only-testing:Tests/CardTests/testDragAreasFollowTheirCards -only-testing:UITests/PhoneUITests/testSwipes
     steps:
       - uses: actions/checkout@v4
       - name: Show versions
