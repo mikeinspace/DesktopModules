@@ -1,20 +1,13 @@
 // Dragging a card by its grip. The card menu offers the same moves without dragging.
-import { clamp, drag, icon } from './ui.js';
+import { clamp, drag, icon, picture } from './ui.js';
 
 const edge = 30;
 const pause = 600;
 
-/** A picture of the card that follows the finger. */
-function copy(node, box) {
-  const ghost = node.cloneNode(true);
-  // A clone leaves out drawings and typed text.
-  const drawings = node.querySelectorAll('canvas');
-  ghost.querySelectorAll('canvas').forEach((canvas, i) => { if (drawings[i].width && drawings[i].height) canvas.getContext('2d').drawImage(drawings[i], 0, 0); });
-  const fields = node.querySelectorAll('input,textarea,select');
-  ghost.querySelectorAll('input,textarea,select').forEach((field, i) => { field.value = fields[i].value; });
+/** The copy of a card that follows the finger. */
+function lift(node) {
+  const box = node.getBoundingClientRect(), ghost = picture(node);
   ghost.classList.add('ghost');
-  ghost.inert = true;
-  ghost.setAttribute('aria-hidden', 'true');
   Object.assign(ghost.style, { left: box.left + 'px', top: box.top + 'px' });
   return ghost;
 }
@@ -36,7 +29,7 @@ export function arrange(grip, id, shell) {
   /** The place under the finger, or null where letting go changes nothing. */
   const place = () => {
     const under = document.elementFromPoint(at.x, at.y), { order } = shell, from = order.indexOf(id);
-    const dot = [...dots.children].indexOf(under?.closest('.dots button'));
+    const dot = [...dots.children].indexOf(under?.closest('.dots span'));
     if (dot >= 0) return dot === Math.floor(from / 3) ? null : Math.min(dot * 3, order.length - 1);
     const page = under?.closest('.page');
     if (!page) return null;
@@ -49,7 +42,7 @@ export function arrange(grip, id, shell) {
   /** Where holding still turns to, or null. */
   const turning = () => {
     const box = pager.getBoundingClientRect();
-    const dot = [...dots.children].indexOf(document.elementFromPoint(at.x, at.y)?.closest('.dots button'));
+    const dot = [...dots.children].indexOf(document.elementFromPoint(at.x, at.y)?.closest('.dots span'));
     const to = dot >= 0 ? dot : at.y > box.bottom ? shell.page : at.x < box.left + edge ? shell.page - 1 : at.x > box.right - edge ? shell.page + 1 : shell.page;
     return to === shell.page || to < 0 || to >= dots.childElementCount ? null : to;
   };
@@ -89,7 +82,7 @@ export function arrange(grip, id, shell) {
     at = { x: clamp(event.clientX, box.left, box.right - 1), y: event.clientY };
     if (ghost || Math.hypot(at.x - start.x, at.y - start.y) < 6) return;
     const node = shell.node(id);
-    ghost = copy(node, node.getBoundingClientRect());
+    ghost = lift(node);
     root.append(ghost);
     node.classList.add('lifted');
     waiting = undefined;

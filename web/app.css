@@ -22,9 +22,20 @@ h2,.r{font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"
 .bar{flex:none;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));margin-bottom:max(4px,calc(env(safe-area-inset-bottom) - 12px));color:var(--barink)}
 .bar button{width:44px;height:44px;display:grid;place-items:center}
 .bar svg{width:25px;height:25px}
-.dots{display:flex}.bar .dots button{width:32px}.bar .dots.many button{width:24px}
+.bar .dots{display:flex;width:auto}.dots span{width:32px;height:44px;display:grid;place-items:center}.dots.many span{width:24px}
 .dots i{width:8px;height:8px;border-radius:9px;background:currentColor;opacity:.35;transition:.2s}
-.dots [aria-current=true] i{opacity:1;width:20px}
+.dots .on i{opacity:1;width:20px}
+
+.overview{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;background:var(--bg);background-size:cover!important;padding-top:max(10px,env(safe-area-inset-top));animation:.22s ease-out zoom-out}
+.overview .top{flex:none;display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
+.overview h3{font-size:20px;font-weight:700}.overview .done{height:44px;font-size:17px;font-weight:600;color:var(--accent)}
+.tiles{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:14px;justify-content:center;align-content:safe center;padding:10px max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.tile{position:relative}.tile>button{position:absolute;inset:-5px;border-radius:12px}.tile>[aria-current]{box-shadow:0 0 0 2.5px var(--accent)}
+.tile>button:active{background:#fff3}
+.mini{position:absolute;display:flex;flex-direction:column;gap:10px;width:22.4rem;height:calc(42rem + 20px);transform:scale(var(--scale));transform-origin:0 0}
+.beside .mini{flex-direction:row;gap:12px;width:calc(67.2rem + 24px);height:14rem}
+@keyframes zoom-out{from{opacity:0;transform:scale(1.25)}}
+@media(prefers-reduced-motion:reduce){.overview{animation:none}}
 
 .card{flex:none;position:relative;width:22.4rem;height:14rem;border-radius:1.6rem;overflow:hidden;color:var(--ink,#fff);background:var(--card);font-size:1.1rem;font-weight:500;line-height:1.2}
 .card::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 0.06rem #ffffff1f;pointer-events:none}

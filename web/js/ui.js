@@ -42,6 +42,19 @@ export function el(html) {
 export const stillness = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
+/** A still copy of a card, to show it somewhere else. */
+export function picture(node) {
+  const copy = node.cloneNode(true);
+  // A clone leaves out drawings and typed text.
+  const drawings = node.querySelectorAll('canvas');
+  copy.querySelectorAll('canvas').forEach((canvas, i) => { if (drawings[i].width && drawings[i].height) canvas.getContext('2d').drawImage(drawings[i], 0, 0); });
+  const fields = node.querySelectorAll('input,textarea,select');
+  copy.querySelectorAll('input,textarea,select').forEach((field, i) => { field.value = fields[i].value; });
+  copy.inert = true;
+  copy.setAttribute('aria-hidden', 'true');
+  return copy;
+}
+
 /** Follows one finger or the mouse from press to release. */
 export function drag(node, down, move, up) {
   let pointer = null;

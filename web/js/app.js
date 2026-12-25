@@ -22,6 +22,7 @@ import mempool from './cards/mempool.js';
 import bay from './cards/bay.js';
 import honey from './cards/honey.js';
 import { arrange, gripMark } from './arrange.js';
+import { overview } from './overview.js';
 import { moveCard, swapCards, pagesOf, savedOrder } from './order.js';
 
 const cards = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice,
@@ -43,6 +44,7 @@ const live = new Map();
 let order = savedOrder(store.get('cards', null), cards.map(card => card.id));
 let page = 0;
 let back = null;
+let paused = false;
 
 const hook = (id, name) => { const card = live.get(id); try { card?.hooks[name]?.(); } catch (error) { console.error(id, error); } };
 
@@ -120,18 +122,26 @@ function settle(force) {
   if (now === page && !force) return;
   page = now;
   store.set('page', page);
-  [...dots.children].forEach((dot, i) => dot.setAttribute('aria-current', i === page));
-  order.forEach((id, i) => hook(id, Math.floor(i / 3) === page ? 'show' : 'hide'));
+  [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i === page));
+  dots.setAttribute('aria-label', `Page ${page + 1} of ${count}, show all pages`);
+  order.forEach((id, i) => hook(id, Math.floor(i / 3) === page && !paused ? 'show' : 'hide'));
 }
 
-/** What dragging a card needs to know. */
+/** What dragging a card and the page overview need to know. */
 const shell = {
   root, pager, dots, go,
   get order() { return order; },
   get page() { return page; },
   node: id => live.get(id)?.node,
+  name: id => byId[id].name,
+  busy: () => app.busy() || !!$('.ghost'),
+  leave: to => go(to, false),
+  opened() { paused = true; settle(true); },
+  closed() { paused = false; settle(true); },
   move(id, to) { change(moveCard(order, order.indexOf(id), to), Math.floor(to / 3)); },
 };
+
+const all = overview(shell, pagesOf);
 
 function build(card) {
   const node = el(`<article class="card ${card.id}"><button type="button" class="head">${gripMark}<h2>${card.name}</h2>${icon.chevron}</button>${card.html}</article>`);
@@ -172,11 +182,7 @@ function layout(show = page) {
     card.started = true;
     try { card.hooks = byId[id].run(card.node, app) ?? {}; } catch (error) { console.error(id, error); }
   }
-  dots.replaceChildren(...pages.map((_, i) => {
-    const dot = el(`<button type="button" aria-label="Page ${i + 1}"><i></i></button>`);
-    dot.onclick = () => go(i);
-    return dot;
-  }));
+  dots.replaceChildren(...pages.map(() => el('<span><i></i></span>')));
   dots.classList.toggle('many', pages.length > 6);
   go(Math.min(show, pages.length - 1), false);
   settle(true);
@@ -264,11 +270,13 @@ function fit() {
   document.documentElement.style.fontSize = card / 22.4 + 'px';
   go(page, false);
   for (const id of order) hook(id, 'resize');
+  all.size();
 }
 
 paint(themes[store.get('theme', 'Default')] ? store.get('theme', 'Default') : 'Default');
 $('.th').onclick = chooseTheme;
 $('.add').onclick = addCards;
+dots.onclick = all.open;
 $('.shade').onclick = app.close;
 root.addEventListener('keydown', event => {
   if (event.key === 'Escape') return app.close();
@@ -282,9 +290,9 @@ fit();
 let resting;
 pager.addEventListener('scroll', () => { clearTimeout(resting); resting = setTimeout(settle, 90); }, { passive: true });
 document.addEventListener('visibilitychange', () => {
-  order.forEach((id, i) => { if (Math.floor(i / 3) === page) hook(id, document.hidden ? 'hide' : 'show'); });
+  order.forEach((id, i) => { if (Math.floor(i / 3) === page && !paused) hook(id, document.hidden ? 'hide' : 'show'); });
 });
-setInterval(() => { if (!document.hidden) order.slice(page * 3, page * 3 + 3).forEach(id => { if (['weather', 'btc', 'moon', 'mempool'].includes(id)) hook(id, 'show'); }); }, 30_000);
+setInterval(() => { if (!document.hidden && !paused) order.slice(page * 3, page * 3 + 3).forEach(id => { if (['weather', 'btc', 'moon', 'mempool'].includes(id)) hook(id, 'show'); }); }, 30_000);
 
 // The keyboard covers the bottom of the screen, so forms move up by its height.
 window.visualViewport?.addEventListener('resize', () => {

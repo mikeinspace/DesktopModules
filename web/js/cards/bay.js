@@ -253,6 +253,7 @@ export default {
     };
     document.addEventListener('keydown', type, true);
     const hush = runSoundButton($('.hush'));
+    panel();
     return { show: panel, resize: draw, hide: pause, remove() { pause(); hush(); document.removeEventListener('keydown', type, true); } };
   },
 };
