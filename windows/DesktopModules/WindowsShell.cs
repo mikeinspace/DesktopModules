@@ -54,7 +54,7 @@ internal static class WindowsShell
         {
             Operation = 3, // FO_DELETE
             From = path + "\0\0",
-            Flags = 0x0040 | 0x0400 // FOF_ALLOWUNDO | FOF_WANTNUKEWARNING
+            Flags = 0x0040 | 0x0400 | 0x4000 // FOF_ALLOWUNDO | FOF_NOERRORUI | FOF_WANTNUKEWARNING
         };
         int result = SHFileOperation(ref operation);
         if (result != 0) throw new IOException("Windows couldn’t move the item to the Recycle Bin.");

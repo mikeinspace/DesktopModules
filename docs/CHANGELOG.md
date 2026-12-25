@@ -4,6 +4,11 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.49 and Windows 0.12.4
+
+- **Mac:** Glimmer Bay pauses when its card is scrolled out from under a still pointer, or when you drag outside the bay and let go there. Before, the game played on until the pointer moved over it again. A click on the bay before the game starts no longer fires a flare.
+- **Windows:** Moving an item to the Recycle Bin asks Windows to warn you if the item can't go there and would be deleted for good, as can happen on network and some removable drives.
+
 ## macOS 0.20.48
 
 - The full-screen date and time stay in the top-right corner when a module has tabs, beside the tabs instead of a row below them, and sit in the middle of the top strip.

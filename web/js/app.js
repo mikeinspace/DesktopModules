@@ -23,7 +23,7 @@ import bay from './cards/bay.js';
 import honey from './cards/honey.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
-import { moveCard, swapCards, pagesOf, savedOrder } from './order.js';
+import { moveCard, swapCards, pagesOf, returnCard, savedOrder } from './order.js';
 
 const cards = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice,
   beatbox, mixer, moon, stamps, mempool, bay, honey];
@@ -66,6 +66,8 @@ const app = {
     sheet.replaceChildren(top, words, ...nodes);
     sheet.scrollTop = 0;
     root.classList.add('open');
+    // A game would play on unseen.
+    for (const id of order) hook(id, 'cover');
     $('.main-view').inert = true;
     sheet.focus({ preventScroll: true });
   },
@@ -207,9 +209,9 @@ function menu(card) {
     change(next, Math.floor(next.indexOf(card.id) / 3));
   };
   const remove = () => {
-    const before = order;
     change(order.filter(id => id !== card.id));
-    app.toast(card.name + ' removed', 'Undo', () => change(before));
+    // Other cards may have come or moved before Undo.
+    app.toast(card.name + ' removed', 'Undo', () => change(returnCard(order, card.id, at)));
   };
   app.sheet(card.name, '', [
     ...(live.get(card.id).hooks.options?.() ?? []).map(([title, run]) => option(title, false, run, true)),
