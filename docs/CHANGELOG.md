@@ -4,6 +4,13 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Next macOS version
+
+- Drag an Island card to another Home page: hold it at the left or right edge, or over a page dot, until the page turns, then drop it where you want it. Dropping it straight on a dot works too. The other cards shift along to make room, so the last card on a page can move to the next one.
+- **Move to page** in a card's chevron menu does the same without dragging.
+- While you drag a card, its faded copy shows where it will land.
+- A card dropped outside the Island goes back to the page it came from. Dropping it on a module still copies it there.
+
 ## macOS 0.20.45
 
 - Cards in modules follow the Island's **Card opacity** setting. A themed module's background shows through them; in other modules they darken as they do on the default Island, so their text stays readable. A change to the **Island accent** reaches them at once.

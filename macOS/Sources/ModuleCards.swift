@@ -854,6 +854,10 @@ final class IslandCardDragView: NSView, NSDraggingSource {
     var moved: ((CGSize?) -> Void)?
     var ended: ((CGSize?) -> Void)?
     private var origin: CGPoint?
+    /// The window the drag began in. The Island can turn the page during a drag, which takes this view out of it.
+    private(set) weak var home: NSWindow?
+    /// Keeps the view until its drag ends.
+    private static var dragged: IslandCardDragView?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
@@ -874,6 +878,8 @@ final class IslandCardDragView: NSView, NSDraggingSource {
         let unit = abs(convert(CGSize(width: 1, height: 1), from: nil).width)
         item.setDraggingFrame(CGRect(x: local.x - 18 * unit, y: local.y - (image.size.height - 18) * unit,
                                      width: image.size.width * unit, height: image.size.height * unit), contents: image)
+        home = window
+        Self.dragged = self
         began?()
         beginDraggingSession(with: [item], event: event, source: self)
     }
@@ -932,7 +938,7 @@ final class IslandCardDragView: NSView, NSDraggingSource {
     }
 
     func draggingSession(_ session: NSDraggingSession, movedTo point: NSPoint) {
-        let inside = window?.frame.contains(point) == true
+        let inside = home?.frame.contains(point) == true
         moved?(inside ? dragDelta(to: point) : nil)
     }
 
@@ -948,6 +954,7 @@ final class IslandCardDragView: NSView, NSDraggingSource {
         let delta = dragDelta(to: point)
         origin = nil
         ended?(operation == .move ? delta : nil)
+        Self.dragged = nil
     }
 }
 

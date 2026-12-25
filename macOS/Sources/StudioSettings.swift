@@ -83,6 +83,25 @@ enum CardLayout {
         return pages
     }
 
+    /// The order with a card moved to another page, as near as possible to a position there. The other cards
+    /// keep their order and shift along to make room. Nil if the card can't be on that page.
+    static func moving(_ card: Card, toPage page: Int, near position: Int, in cards: [Card],
+                       rows: Int, wide: Set<Card>, doubled: Set<Card>) -> [Card]? {
+        guard cards.contains(card) else { return nil }
+        let others: [Card] = cards.filter { $0 != card }
+        var best: [Card]?
+        var nearest = Int.max
+        for index in 0...others.count {
+            var order = others
+            order.insert(card, at: index)
+            let pages: [[Card]] = Self.pages(order, rows: rows, wide: wide, doubled: doubled)
+            guard pages.indices.contains(page), let slot = pages[page].firstIndex(of: card) else { continue }
+            let distance = abs(slot - position)
+            if distance < nearest { best = order; nearest = distance }
+        }
+        return best
+    }
+
     /// The position in the page that brings a dragged card closest to where it is held.
     static func destination(_ cards: [Card], from index: Int, delta: CGSize, rows: Int, wide: Set<Card>, doubled: Set<Card>,
                             cardWidth: CGFloat = IslandWidth.medium.card) -> Int {

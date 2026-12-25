@@ -534,6 +534,26 @@ final class IslandModuleState: ObservableObject {
     fileprivate var dashboardGroupCount: Int { pages.count }
     fileprivate var dashboardGroupStart: Int { pages.prefix(min(dashboardGroup,pages.count - 1)).reduce(0){ $0 + $1.count } }
     fileprivate var dashboardModules: [IslandDashboardModule] { pages[min(dashboardGroup,pages.count - 1)] }
+    /// The card being dragged, and the page that opens if it stays where it is.
+    @Published fileprivate var carry: IslandCardCarry?
+    @Published fileprivate var carryTarget: Int?
+    /// The card being dragged, once it has left the page it came from.
+    fileprivate var carriedAway: IslandDashboardModule? {
+        carry.flatMap { $0.order == dashboardSelection ? nil : $0.card }
+    }
+    fileprivate func cardCenter(_ card: IslandDashboardModule) -> CGPoint? {
+        let modules = dashboardModules
+        guard let index = modules.firstIndex(of: card) else { return nil }
+        return CardLayout.places(modules, rows: dashboardRows, wide: wide, doubled: doubled)?[index].center
+    }
+    /// How far a card is held from its place on the page now on show, given how far the pointer has moved.
+    fileprivate func dragTranslation(_ delta: CGSize, of card: IslandDashboardModule) -> CGSize {
+        guard let carry, carry.card == card, let center = cardCenter(card) else { return delta }
+        let column: CGFloat = expandedWidth.card + IslandDashboardModule.cardSpacing
+        let row: CGFloat = IslandDashboardModule.cardHeight + IslandDashboardModule.cardSpacing
+        return CGSize(width: delta.width + (carry.center.x - center.x) * column,
+                      height: delta.height + (carry.center.y - center.y) * row)
+    }
     func locateCard(_ index:Int) {
         var start = 0
         for (page,cards) in pages.enumerated() {
@@ -907,6 +927,9 @@ private struct IslandModuleView: View {
     let select: (IslandPage) -> Void
     let changeModules: ([IslandDashboardModule]) -> Void
     let toggleDoubleSize: (IslandDashboardModule) -> Void
+    let moveCard: (IslandDashboardModule, _ page: Int) -> Void
+    let carryCard: (IslandDashboardModule) -> Void
+    let dropCard: (IslandDashboardModule, CGSize?) -> Void
     let removeFile: (FileLink) -> Void
 
     private var islandContents: some View {
@@ -1271,15 +1294,14 @@ private struct IslandModuleView: View {
     private var dashboardCards: some View {
         let modules = state.dashboardModules
         let preview = previewModules(modules)
-        let places: [CardLayout.Place] = cardPlaces(modules)
         let next: [CardLayout.Place] = cardPlaces(preview)
         let width = state.expandedWidth.card
         let spacing = IslandDashboardModule.cardSpacing
         return ZStack(alignment: .topLeading) {
             ForEach(Array(modules.enumerated()), id: \.element) { index, module in
-                let dragging = cardDrag?.module == module
+                let dragging: Bool = (cardDrag?.module ?? state.carriedAway) == module
                 let previewIndex = preview.firstIndex(of: module) ?? index
-                let place: CardLayout.Place = dragging ? places[index] : next[previewIndex]
+                let place: CardLayout.Place = next[previewIndex]
                 let size: CGSize = cardSize(module)
                 let scale: CGFloat = cardScale(module)
                 let height: CGFloat = size.height / scale
@@ -1324,7 +1346,7 @@ private struct IslandModuleView: View {
                     .offset(x: CGFloat(place.column) * (width + spacing),
                             y: CGFloat(place.row) * (IslandDashboardModule.cardHeight + spacing))
                     .zIndex(dragging ? -1 : 0)
-                    .animation(reduceMotion || dragging ? nil : .easeOut(duration: 0.15), value: place)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: place)
             }
         }
         .frame(width: state.expandedWidth.grid,
@@ -1340,11 +1362,11 @@ private struct IslandModuleView: View {
             if !shown { hovering = nil }
         }
         .onDisappear {
-            if nativeCardDragging || chooser != nil { interactionChanged(false) }
-            cardDrag = nil
-            nativeCardDragging = false
-            chooser = nil
             hovering = nil
+            // The page can turn under a dragged card. The end of the drag clears the rest.
+            if nativeCardDragging { return }
+            if chooser != nil { interactionChanged(false) }
+            chooser = nil
             NSCursor.arrow.set()
         }
     }
@@ -1432,6 +1454,7 @@ private struct IslandModuleView: View {
                         }
                         .help(double ? "Return this card to its usual size" : "Enlarge this card to the space of four")
                         .accessibilityAddTraits(double ? .isSelected : [])
+                        if state.dashboardGroupCount > 1 { pageMenu(module) }
                         Button {
                             chooser = nil
                             DispatchQueue.main.async {
@@ -1510,33 +1533,58 @@ private struct IslandModuleView: View {
                 IslandCardDragGrip(card: module,
                     cardSize: cardSize(module),
                     radius: IslandDashboardModule.cardRadius,
-                    began: { nativeCardDragging = true; interactionChanged(true) },
+                    began: {
+                        nativeCardDragging = true
+                        interactionChanged(true)
+                        carryCard(module)
+                    },
                     moved: { delta in
                         cardDrag = delta.map { CardDrag(module: module, translation: $0) }
                     },
                     ended: { delta in
                         cardDrag = nil
                         nativeCardDragging = false
-                        if let delta {
-                            let destination = CardLayout.destination(state.dashboardModules, from: index, delta: delta,
-                                                                      rows: state.dashboardRows, wide: state.wide,
-                                                                      doubled: state.doubled, cardWidth: state.expandedWidth.card)
-                            moveModule(from: index, to: destination)
-                        }
+                        dropCard(module, delta)
                         interactionChanged(chooser != nil)
                     })
             }
-            .help("Drag to reorder or copy to a module’s sidebar")
+            .help("Drag to reorder, move to another page or copy to a module’s sidebar")
             .accessibilityLabel("Drag \(module.rawValue)")
             .accessibilityAction(named: "Move Left") { moveModule(from: index, to: index - 1) }
             .accessibilityAction(named: "Move Right") { moveModule(from: index, to: index + 1) }
             .accessibilityAction(named: "Move Up") { moveModule(from: index, to: index - IslandDashboardModule.columns) }
             .accessibilityAction(named: "Move Down") { moveModule(from: index, to: index + IslandDashboardModule.columns) }
+            .accessibilityAction(named: "Move to Previous Page") { moveCard(module, state.dashboardGroup - 1) }
+            .accessibilityAction(named: "Move to Next Page") { moveCard(module, state.dashboardGroup + 1) }
+    }
+
+    private func pageMenu(_ module: IslandDashboardModule) -> some View {
+        Menu {
+            ForEach(0..<state.dashboardGroupCount, id: \.self) { page in
+                Button("Page \(page + 1)") {
+                    chooser = nil
+                    DispatchQueue.main.async { moveCard(module, page) }
+                }
+                .disabled(page == state.dashboardGroup)
+            }
+        } label: {
+            HStack {
+                Label("Move to page", systemImage: "arrow.right.square")
+                Spacer()
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .help("Move this card to another page. The other cards shift along to make room")
     }
 
     private func previewModules(_ modules: [IslandDashboardModule]) -> [IslandDashboardModule] {
         guard let cardDrag, let index = modules.firstIndex(of: cardDrag.module) else { return modules }
-        let destination = CardLayout.destination(modules, from: index, delta: cardDrag.translation, rows: state.dashboardRows,
+        let translation: CGSize = state.dragTranslation(cardDrag.translation, of: cardDrag.module)
+        let destination = CardLayout.destination(modules, from: index, delta: translation, rows: state.dashboardRows,
                                                  wide: state.wide, doubled: state.doubled, cardWidth: state.expandedWidth.card)
         let moved = IslandDashboardModule.moving(modules, from: index, to: destination)
         return CardLayout.places(moved, rows: state.dashboardRows, wide: state.wide, doubled: state.doubled) != nil ? moved : modules
@@ -1728,7 +1776,7 @@ private struct IslandModuleView: View {
         .overlay(alignment: .center) {
             if state.page == .status && state.dashboardGroupCount > 1 {
                 IslandPagination(count: state.dashboardGroupCount, selected: state.dashboardGroup,
-                                 accent: highlight, reduceMotion: reduceMotion, jump: jump)
+                                 target: state.carryTarget, accent: highlight, reduceMotion: reduceMotion, jump: jump)
             }
         }
         .overlay(alignment: .trailing) {
@@ -1884,7 +1932,7 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
 
     /// The Island already has every card, so one from a desktop module has nothing to do here.
     private func isOwnCard(_ sender: NSDraggingInfo) -> Bool {
-        window != nil && (sender.draggingSource as? NSView)?.window === window
+        window != nil && (sender.draggingSource as? IslandCardDragView)?.home === window
     }
 
     private func fileURLs(from sender: NSDraggingInfo) -> [URL] {
@@ -1949,6 +1997,7 @@ final class IslandModuleController: NSObject {
     private var hoverTask: Task<Void, Never>?
     private var hoverTaskSuppressed = false
     private var interacting = false
+    private var carryTask: Task<Void, Never>?
     private var trackingMenus = Set<ObjectIdentifier>()
     private var opening = false
     private var closingOnHover = false
@@ -1998,6 +2047,9 @@ final class IslandModuleController: NSObject {
             select: { [weak self] in self?.showPage($0, pin: false) },
             changeModules: { [weak self] in self?.changeDashboardModules($0) },
             toggleDoubleSize: { [weak self] in self?.toggleDoubleSize($0) },
+            moveCard: { [weak self] in self?.moveCard($0, toPage: $1) },
+            carryCard: { [weak self] in self?.carryCard($0) },
+            dropCard: { [weak self] in self?.dropCard($0, by: $1) },
             removeFile: { [weak self] in self?.removeFile($0) }))
         NotificationCenter.default.addObserver(self,selector:#selector(capturing(_:)),name:.studioCapturing,object:nil)
         NotificationCenter.default.addObserver(self,selector:#selector(receiveCapture(_:)),name:.studioCapture,object:nil)
@@ -2242,6 +2294,83 @@ final class IslandModuleController: NSObject {
         layoutPanel(animated: true)
     }
 
+    /// Puts a card on another page and shows it there. The new order is saved separately.
+    @discardableResult
+    private func turnPage(with card: IslandDashboardModule, to page: Int) -> Bool {
+        guard page != state.dashboardGroup, let position = state.dashboardModules.firstIndex(of: card),
+              let order = CardLayout.moving(card, toPage: page, near: position, in: state.dashboardSelection,
+                                            rows: state.dashboardRows, wide: state.wide, doubled: state.doubled) else { return false }
+        state.dashboardSelection = order
+        jump(page)
+        return true
+    }
+
+    private func moveCard(_ card: IslandDashboardModule, toPage page: Int) {
+        if turnPage(with: card, to: page) { saveCardOrder() }
+    }
+
+    private var carryTarget: IslandCardCarry.Target? {
+        guard state.expanded, state.page == .status else { return nil }
+        return IslandCardCarry.target(at: NSEvent.mouseLocation, in: panel.frame, grid: state.expandedWidth.grid,
+                                      page: state.dashboardGroup, count: state.dashboardGroupCount)
+    }
+
+    /// Follows a dragged card, and turns the page when it is held at a side or over a page dot.
+    private func carryCard(_ card: IslandDashboardModule) {
+        guard let center = state.cardCenter(card) else { return }
+        state.carry = IslandCardCarry(card: card, order: state.dashboardSelection, page: state.dashboardGroup, center: center)
+        carryTask?.cancel()
+        carryTask = Task { [weak self] in
+            var held: IslandCardCarry.Target?
+            var since = Date()
+            while !Task.isCancelled {
+                // The drag reports nothing while the pointer is still.
+                try? await Task.sleep(for: .milliseconds(40))
+                guard let self, !Task.isCancelled else { return }
+                let target = carryTarget
+                if target != held {
+                    held = target
+                    since = Date()
+                    state.carryTarget = target?.page
+                } else if let target, Date().timeIntervalSince(since) >= target.delay {
+                    turnPage(with: card, to: target.page)
+                    held = nil
+                    state.carryTarget = nil
+                }
+            }
+        }
+    }
+
+    /// Saves the card where it was dropped, or puts it back if it was dropped outside the Island.
+    private func dropCard(_ card: IslandDashboardModule, by delta: CGSize?) {
+        carryTask?.cancel()
+        carryTask = nil
+        guard let carry = state.carry else { return }
+        let moved: Bool = state.carriedAway != nil
+        let translation: CGSize? = delta.map { state.dragTranslation($0, of: card) }
+        let target = carryTarget
+        state.carry = nil
+        state.carryTarget = nil
+        guard let translation, state.expanded, state.page == .status,
+              let index = state.dashboardModules.firstIndex(of: card) else {
+            if moved {
+                state.dashboardSelection = IslandOptions.cards
+                jump(min(carry.page, state.dashboardGroupCount - 1))
+            }
+            return
+        }
+        // A quick drop on a dot counts too.
+        if let target, target.isDot, turnPage(with: card, to: target.page) {
+            saveCardOrder()
+            return
+        }
+        let destination = CardLayout.destination(state.dashboardModules, from: index, delta: translation,
+                                                 rows: state.dashboardRows, wide: state.wide, doubled: state.doubled,
+                                                 cardWidth: state.expandedWidth.card)
+        let modules = IslandDashboardModule.moving(state.dashboardModules, from: index, to: destination)
+        if moved || modules != state.dashboardModules { changeDashboardModules(modules) }
+    }
+
     private func swipe(positiveDelta: Bool, overFooter: Bool) -> Bool {
         if state.expanded {
             guard !interacting else { return false }
@@ -2397,13 +2526,17 @@ final class IslandModuleController: NSObject {
         state.dashboardSelection = IslandDashboardModule.preservingHiddenSlots(visible: modules,
             stored: state.dashboardSelection, startingAt: state.dashboardGroupStart)
         state.dashboardGroup = min(state.dashboardGroup,state.dashboardGroupCount - 1)
+        saveCardOrder()
+        showPage(.status, pin: false)
+        scheduleHoverClose()
+    }
+
+    private func saveCardOrder() {
         let key = IslandDashboardModule.preference
         let previous = IslandDashboardModule.restored(from: UserDefaults.standard.stringArray(forKey: key))
         let completeOrder = previous + IslandDashboardModule.available.filter { !previous.contains($0) }
         let selection = IslandDashboardModule.storedOrder(state.dashboardSelection, previous: completeOrder)
         UserDefaults.standard.set(selection.map(\.rawValue), forKey: key)
-        showPage(.status, pin: false)
-        scheduleHoverClose()
     }
 
     @objc private func capturing(_ note:Notification) { panel.alphaValue = note.object as? Bool == true ? 0 : 1 }

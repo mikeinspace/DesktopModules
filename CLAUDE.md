@@ -46,7 +46,7 @@ Paths below are relative to `macOS/Sources/`.
   - `ModuleCards.swift`: the desktop card sidebar model, shared readings, card views and native card dragging.
   - `IslandModule.swift`: the Island's theme and card enums, state, geometry, SwiftUI view, panel and controller.
   - `IslandRest.swift`: the At Rest display styles, their compact content and the settings picker.
-  - `IslandPagination.swift`: the clickable page dots for Home card pages.
+  - `IslandPagination.swift`: the clickable page dots for Home card pages, and where a dragged card turns the page.
   - `IslandLive.swift`: transient live notices (such as volume, downloads and sports scores), transfer progress and the system-audio meter.
   - `IslandTray.swift`: the Tray page, dragging files out as copies, and safe file export with optional image conversion.
   - `IslandClipboard.swift`: opt-in, in-memory clipboard history, app exclusions and the Clipboard page.
