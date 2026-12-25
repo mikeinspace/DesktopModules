@@ -28,7 +28,7 @@ struct CardSurface {
 
     /// Card opacity from Settings. Paper-like cards fade less, so their dark text stays readable.
     func opacity(_ setting: Double) -> Double {
-        CardArtwork.stationery(card) ? 0.85 + setting * 0.15 : setting
+        CardArtwork.stationery(card) || CardArtwork.keepsPaper(card) ? 0.85 + setting * 0.15 : setting
     }
 
     func scheme(system: ColorScheme) -> ColorScheme {
@@ -45,8 +45,8 @@ struct CardSurface {
         if card == .photos { return .white }
         if let custom, !custom.usesPanelStyle { return custom.accent ?? .white }
         switch card {
-        case .notepad: return IslandNotepadCard.ink
-        case .news: return IslandNewsCard.ink
+        case .notepad: return IslandNotepadCard.ink(at: CardArtwork.opacity)
+        case .news: return IslandNewsCard.ink(at: CardArtwork.opacity)
         default:
             if let ink = CardArtwork.ink(card) { return ink }
             // The remaining surfaces are dark, where a light theme's deep accent would disappear.

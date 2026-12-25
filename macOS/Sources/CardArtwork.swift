@@ -7,7 +7,7 @@ enum CardArtwork {
 
     static func ink(_ module: IslandDashboardModule) -> Color? {
         switch module {
-        case .calculator: color(0x36332d)
+        case .calculator: showsDark(.calculator, at: opacity) ? lightInk : color(0x36332d)
         case .monitor: color(0x7ff3bd)
         case .capture: color(0xffd896)
         case .rarePepe: RarePepeCard.ivory
@@ -40,6 +40,22 @@ enum CardArtwork {
         case .qrMaker: color(0xf0fffb)
         default: nil
         }
+    }
+
+    /// Card opacity from Settings.
+    static var opacity: Double { UserDefaults.standard.object(forKey: "StudioGlass") as? Double ?? 1 }
+
+    /// Calculator, Notepad and News lie over a dark background. Below about half opacity it shows through
+    /// their paper enough for light text to read better than dark. News has whiter paper and darker ink, so it
+    /// switches later. Vaporwave and Deep Ocean are the lightest backgrounds, and Default the darkest.
+    static func showsDark(_ module: IslandDashboardModule, at opacity: Double) -> Bool { opacity < (module == .news ? 0.41 : 0.47) }
+    /// Lighter supporting text on those cards takes the full ink once the background shows through.
+    static func fade(_ amount: Double, at opacity: Double) -> Double { opacity < 0.7 ? 1 : amount }
+    static let lightInk = color(0xfff8e8)
+
+    /// Artwork with dark text that stays the same over light and dark themes, so neither ink would suit it when faded.
+    static func keepsPaper(_ module: IslandDashboardModule) -> Bool {
+        [.paintChips, .rubberStamps, .stackReader].contains(module) && CardLayout.override(module)?.usesPanelStyle != false
     }
 
     static func headerDesign(_ module: IslandDashboardModule) -> Font.Design {

@@ -244,8 +244,15 @@ struct IslandNewsCard: View {
     static let paper = Color(.sRGB, red: 246/255, green: 246/255, blue: 243/255)
     @Environment(\.macAccent) private var macAccent
     @Environment(\.themeCraft) private var craft
-    private var ink: Color { macAccent == nil ? Self.ink : craft?.ink ?? .primary }
-    static var ink:Color { CardLayout.override(.news) == nil ? Color(.sRGB, red: 32/255, green: 31/255, blue: 29/255) : .white }
+    @AppStorage("StudioGlass") private var glass = 1.0
+    private var ink: Color { macAccent == nil ? Self.ink(at: glass) : craft?.ink ?? .primary }
+    private func fade(_ amount: Double) -> Double { macAccent == nil ? CardArtwork.fade(amount, at: glass) : amount }
+    /// Red is hard to read once a dark background shows through. The feed button still marks stale headlines.
+    private var bylineInk: Color { news.unavailable && fade(0) == 0 ? Self.rule : ink.opacity(fade(0.73)) }
+    static func ink(at opacity: Double) -> Color {
+        guard CardLayout.override(.news) == nil else { return .white }
+        return CardArtwork.showsDark(.news, at: opacity) ? CardArtwork.lightInk : Color(.sRGB, red: 32/255, green: 31/255, blue: 29/255)
+    }
     private static let rule = Color(.sRGB, red: 178/255, green: 29/255, blue: 37/255)
 
     @ObservedObject var news: IslandNews
@@ -268,7 +275,7 @@ struct IslandNewsCard: View {
                 } else {
                     Text(news.unavailable ? "Headlines unavailable" : "Loading headlines…")
                         .cardFont(size: 11)
-                        .fadedText(0.75, ink)
+                        .fadedText(fade(0.75), ink)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -397,7 +404,7 @@ struct IslandNewsCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Text(byline(item.published))
                         .cardFont(size: 11)
-                        .foregroundStyle(news.unavailable ? Self.rule : ink.opacity(0.73))
+                        .foregroundStyle(bylineInk)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

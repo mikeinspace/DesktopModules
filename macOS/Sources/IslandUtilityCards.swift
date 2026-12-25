@@ -183,8 +183,14 @@ struct IslandNotepadCard: View {
     static let paper = Color(red: 1, green: 0.88, blue: 0.49)
     @Environment(\.macAccent) private var macAccent
     @Environment(\.themeCraft) private var craft
-    private var ink: Color { macAccent == nil ? Self.ink : craft?.ink ?? .primary }
-    static var ink:Color { CardLayout.override(.notepad) == nil ? Color(red:0.22,green:0.16,blue:0.07) : .white }
+    @AppStorage("StudioGlass") private var glass = 1.0
+    private var ink: Color { macAccent == nil ? Self.ink(at: glass) : craft?.ink ?? .primary }
+    private var lightText: Bool { macAccent == nil && CardLayout.override(.notepad) == nil && CardArtwork.showsDark(.notepad, at: glass) }
+    private func fade(_ amount: Double) -> Double { macAccent == nil ? CardArtwork.fade(amount, at: glass) : amount }
+    static func ink(at opacity: Double) -> Color {
+        guard CardLayout.override(.notepad) == nil else { return .white }
+        return CardArtwork.showsDark(.notepad, at: opacity) ? CardArtwork.lightInk : Color(red: 0.22, green: 0.16, blue: 0.07)
+    }
 
     @AppStorage("IslandNoteIndex") private var index = 0
     @AppStorage("IslandNoteCount") private var count = 1
@@ -258,7 +264,8 @@ struct IslandNotepadCard: View {
                     .scrollContentBackground(.hidden)
                     .foregroundStyle(ink)
                     .tint(ink)
-                    .environment(\.colorScheme, .light)
+                    // Selected text takes its highlight from the tint and this, so light text needs a dark one.
+                    .environment(\.colorScheme, lightText ? .dark : .light)
                     .focused($editorFocused)
                     .onAppear { editorFocused = true }
                     .accessibilityLabel("Notepad")
@@ -269,7 +276,7 @@ struct IslandNotepadCard: View {
                 } label: {
                     Text(note.isEmpty ? "Write a note…" : note)
                         .cardFont(size: 13, weight: bold ? .bold : .regular)
-                        .foregroundStyle(ink.opacity(note.isEmpty ? 0.70 : 1))
+                        .foregroundStyle(ink.opacity(note.isEmpty ? fade(0.70) : 1))
                         .multilineTextAlignment(.leading)
                         .lineLimit(5)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -311,7 +318,7 @@ struct IslandNotepadCard: View {
                 if editing {
                     Button("Done") { editing = false }
                         .buttonStyle(.card)
-                        .fadedText(0.75, ink)
+                        .fadedText(fade(0.75), ink)
                 }
             }
             .buttonStyle(.card).foregroundStyle(ink)
@@ -348,7 +355,8 @@ struct IslandNotepadCard: View {
                     }
                     .controlSize(.small)
                 }
-                .foregroundStyle(ink)
+                // This paper is never see-through.
+                .foregroundStyle(macAccent == nil ? Self.ink(at: 1) : ink)
                 .environment(\.colorScheme, .light)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(macAccent == nil ? (CardLayout.override(.notepad) == nil ? Self.paper : Color.black) : Color(nsColor: .windowBackgroundColor))
