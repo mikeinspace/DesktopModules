@@ -4,7 +4,7 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
-## Unreleased (macOS)
+## macOS 0.20.45
 
 - Cards in modules follow the Island's **Card opacity** setting. A themed module's background shows through them; in other modules they darken as they do on the default Island, so their text stays readable. A change to the **Island accent** reaches them at once.
 - At a low **Card opacity**, Calculator, Notepad and News switch to light text once the dark background shows through, on the Island and in modules, and their fainter text gets stronger. Paint Chips, Rubber Stamps and Stack Reader fade only a little, as Calendar and Reminders already do, so their dark text stays readable.
