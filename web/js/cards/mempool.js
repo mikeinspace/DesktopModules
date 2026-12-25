@@ -15,7 +15,7 @@ export function readMempool(projected, blocks, fees) {
 export const rate = value => value > 0 && value < 0.01 ? '<0.01' : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 export const age = seconds => seconds < 60 ? '<1m ago' : seconds < 3600 ? Math.floor(seconds / 60) + 'm ago' : Math.floor(seconds / 3600) + 'h ago';
 
-const tile = (name, color) => `<a class="${name}" style="--tint:${color}" target="_blank" rel="noopener"><span></span><b class="r"></b></a>`;
+const tile = (name, color) => `<a class="${name}" style="--tint:${color}" target="_blank" rel="noopener"><i></i><span></span><b class="r"></b></a>`;
 const fee = (name, color) => `<div><span>${name}</span><span><b class="r" style="color:${color}"></b> sat/vB</span></div>`;
 
 export default {
@@ -27,7 +27,7 @@ export default {
     let failed = false;
     const fill = (name, title, value, path) => {
       const link = $('.' + name);
-      link.firstElementChild.textContent = title;
+      link.querySelector('span').textContent = title;
       link.lastElementChild.textContent = value;
       link.href = site + path;
     };

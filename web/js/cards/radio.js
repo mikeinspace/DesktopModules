@@ -25,9 +25,13 @@ for (let i = 0; i <= 25; i++) {
   if (i % 10 === 0) ticks += `<text x="${x}" y="21" text-anchor="middle" font-size="11" font-weight="600" fill="#3b3321">${88 + i * 0.8}</text>`;
 }
 
+// The Mac card's holes: 7 across and 15 down, 6 points apart, centered.
+const grille = `<svg viewBox="0 0 55 101" aria-hidden="true"><path stroke="#3a240e" stroke-width="3.4" stroke-linecap="round" d="${
+  Array.from({ length: 105 }, (_, i) => `M${9.5 + i % 7 * 6} ${8.5 + Math.floor(i / 7) * 6}h0`).join('')}"/></svg>`;
+
 export default {
   id: 'radio', name: 'Pocket Radio',
-  html: `<div class="body"><div class="grille"><i></i></div><div class="r2"><div class="disp"><div class="row"><b></b><button type="button" class="more" aria-label="Stations">${icon.dots}</button></div><span class="d" role="status"></span><div class="scale" tabindex="0" role="slider" aria-label="Tuning dial" aria-valuemin="1"><svg viewBox="0 0 137 26" aria-hidden="true">${ticks}<rect class="needle" x="10" width="2" height="12" fill="#d1301c"/></svg></div></div>
+  html: `<div class="body"><div class="grille">${grille}</div><div class="r2"><div class="disp"><div class="row"><b></b><button type="button" class="more" aria-label="Stations">${icon.dots}</button></div><span class="d" role="status"></span><div class="scale" tabindex="0" role="slider" aria-label="Tuning dial" aria-valuemin="1"><svg viewBox="0 0 137 26" aria-hidden="true">${ticks}<rect class="needle" x="10" width="2" height="12" fill="#d1301c"/></svg></div></div>
     <div class="keys">${'<button type="button" class="key"></button>'.repeat(3)}<button type="button" class="key">Off</button></div></div></div>`,
   run(card, app) {
     const $ = q => card.querySelector(q);

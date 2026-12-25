@@ -34,7 +34,6 @@ const themes = {
   Pine: ['linear-gradient(135deg,#0c302f,#28614e)', '#78e5b1'],
   Vaporwave: ['linear-gradient(135deg,#263882,#4e277f 50%,#903568)', '#c0ff60'],
   Merlot: ['linear-gradient(135deg,#32172d,#792d48)', '#ffa5bc'],
-  Walnut: ['#271b16 url(img/woodbg.jpg) center', '#d9af69'],
 };
 
 const root = document.querySelector('.app');
@@ -238,7 +237,6 @@ function paint(name) {
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--barink', name === 'Default' ? '#fff' : accent);
   root.classList.toggle('themed', name !== 'Default');
-  root.classList.toggle('walnut', name === 'Walnut');
 }
 
 function chooseTheme() {
@@ -268,12 +266,16 @@ function fit() {
   const card = beside ? Math.min((width - 48) / 3, (height - 8) * 1.6, 600)
     : Math.max(Math.min(width - 28, 300), Math.min(width - 28, (height - 24) / 3 * 1.6, 600));
   document.documentElement.style.fontSize = card / 22.4 + 'px';
+  // Centers a full page. Pages with fewer cards start from the same place.
+  root.style.setProperty('--lead', Math.max(0, beside ? (width - card * 3 - 24) / 2 : (height - card / 1.6 * 3 - 22) / 2) + 'px');
   go(page, false);
   for (const id of order) hook(id, 'resize');
   all.size();
 }
 
-paint(themes[store.get('theme', 'Default')] ? store.get('theme', 'Default') : 'Default');
+// A theme that has since been removed becomes the default.
+if (!themes[store.get('theme', 'Default')]) store.set('theme', 'Default');
+paint(store.get('theme', 'Default'));
 $('.th').onclick = chooseTheme;
 $('.add').onclick = addCards;
 dots.onclick = all.open;
