@@ -399,6 +399,7 @@ struct BoiledSweetsCard: View {
         }
         .contentShape(Rectangle())
         .gesture(swapGesture(cell: cell))
+        .dragArea()
     }
 
     private func sweet(_ tile: SweetBoard.Tile, at index: Int, cell: CGFloat) -> some View {

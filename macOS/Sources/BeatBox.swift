@@ -343,7 +343,7 @@ struct BeatBoxCard: View {
                 interaction(editing)
                 if !editing { beat.saveTempo() }
             }
-            .controlSize(.mini).tint(CardArtwork.color(0xff9d2e))
+            .controlSize(.mini).tint(CardArtwork.color(0xff9d2e)).dragArea()
             .keyAdjustable { step in
                 beat.set(tempo: beat.tempo + step)
                 beat.saveTempo()

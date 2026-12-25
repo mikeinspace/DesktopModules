@@ -264,6 +264,7 @@ struct PocketGolfCard: View {
                 dragging = false
                 interaction(false)
             })
+            .dragArea()
             .overlay { if session.holed { finished } }
             .help("Drag back from the ball and let go to putt. A longer pull hits harder.")
             .accessibilityElement(children: .contain)

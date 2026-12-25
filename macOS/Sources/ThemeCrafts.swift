@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import EventKit
 import SwiftUI
 
@@ -552,6 +554,7 @@ struct FlapWorldClock: View {
     }
 }
 
+#if os(macOS)
 struct NextDeparture: View {
     let title: String
     let start: Date
@@ -572,3 +575,4 @@ struct NextDeparture: View {
         }.frame(maxWidth: .infinity)
     }
 }
+#endif

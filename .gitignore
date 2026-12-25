@@ -5,3 +5,4 @@ build/
 module-cache/
 dist/
 .vs/
+xcuserdata/

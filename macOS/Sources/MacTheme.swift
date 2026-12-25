@@ -122,23 +122,3 @@ struct MacBatteryGauges: View {
         .padding(.bottom, 7)
     }
 }
-
-/// The accent in force where a view is drawn, including a card's own surface.
-private struct IslandAccentKey: EnvironmentKey {
-    static var defaultValue: Color { IslandColors.accent }
-}
-
-private struct MacAccentKey: EnvironmentKey {
-    static let defaultValue: Color? = nil
-}
-
-extension EnvironmentValues {
-    var islandAccent: Color {
-        get { self[IslandAccentKey.self] }
-        set { self[IslandAccentKey.self] = newValue }
-    }
-    var macAccent: Color? {
-        get { self[MacAccentKey.self] }
-        set { self[MacAccentKey.self] = newValue }
-    }
-}

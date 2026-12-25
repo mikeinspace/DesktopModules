@@ -10,7 +10,9 @@ enum CardArtwork {
         case .calculator: showsDark(.calculator, at: opacity) ? lightInk : color(0x36332d)
         case .monitor: color(0x7ff3bd)
         case .capture: color(0xffd896)
+        #if os(macOS)
         case .rarePepe: RarePepeCard.ivory
+        #endif
         case .worldClock, .sahur: color(0xffe7bb)
         case .downloads: color(0x123d6a)
         case .photos: color(0xffe1ae)
@@ -74,7 +76,9 @@ enum CardArtwork {
         switch module {
         case .mempool:
             LinearGradient(colors: [color(0x242944), color(0x121626)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        #if os(macOS)
         case .rarePepe: RarePepeCard.surface
+        #endif
         case .calculator:
             LinearGradient(colors: [color(0xf5efe1), color(0xd2c9b8)], startPoint: .top, endPoint: .bottom)
         case .monitor:

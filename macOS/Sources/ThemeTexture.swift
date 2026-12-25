@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 
 /// A premium material is a fixed-size, two-pixels-per-point veneer. Resizing
 /// exposes another part of the same surface rather than resampling the grain.

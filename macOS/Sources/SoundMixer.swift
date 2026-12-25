@@ -352,6 +352,7 @@ private struct MixerFader: View {
                     dragging = false
                     active(false)
                 })
+                .dragArea()
             }
             Text(name).font(.system(size: textSize, weight: .medium)).foregroundStyle(CardArtwork.color(0xe9e6df))
                 .lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1)

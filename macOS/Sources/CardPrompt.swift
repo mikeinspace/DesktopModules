@@ -9,8 +9,21 @@ enum CardPrompt {
         var lines = 1
     }
 
-    /// Returns the trimmed answers in order, or nil when canceled.
-    static func ask(_ title: String, note: String = "", confirm: String = "Save", fields: [Field]) -> [String]? {
+    /// Hands over the trimmed answers in order. `accept` returns what to say when they won't do, and the form
+    /// opens again with them filled in. `ended` runs once the form has closed, also after Cancel.
+    static func ask(_ title: String, note: String = "", confirm: String = "Save", fields: [Field],
+                    ended: () -> Void = {}, accept: ([String]) -> String?) {
+        defer { ended() }
+        var note = note
+        var fields = fields
+        while let answers = answers(title, note: note, confirm: confirm, fields: fields) {
+            guard let problem = accept(answers) else { return }
+            note = problem
+            for index in fields.indices { fields[index].value = answers[index] }
+        }
+    }
+
+    private static func answers(_ title: String, note: String, confirm: String, fields: [Field]) -> [String]? {
         let width: CGFloat = 280
         let stack = NSStackView()
         stack.orientation = .vertical

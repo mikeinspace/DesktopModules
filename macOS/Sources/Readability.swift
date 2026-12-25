@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 /// Text size and contrast for panels and cards. Nothing here changes the size of the Island.
@@ -16,10 +18,24 @@ final class Readability: ObservableObject {
 
     private init() {
         larger = UserDefaults.standard.bool(forKey: Self.largerKey)
-        strong = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        strong = Self.increasesContrast
+        #if os(macOS)
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(displayOptionsChanged),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        #else
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(displayOptionsChanged),
+            name: UIAccessibility.darkerSystemColorsStatusDidChangeNotification, object: nil)
+        #endif
+    }
+
+    private static var increasesContrast: Bool {
+        #if os(macOS)
+        NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        #else
+        UIAccessibility.isDarkerSystemColorsEnabled
+        #endif
     }
 
     /// Reads the saved text size again after Settings changes it.
@@ -29,7 +45,7 @@ final class Readability: ObservableObject {
     }
 
     @objc private func displayOptionsChanged() {
-        let next = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let next = Self.increasesContrast
         guard strong != next else { return }
         strong = next
         onContrastChange?()

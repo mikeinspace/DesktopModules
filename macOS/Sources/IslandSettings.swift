@@ -6,7 +6,7 @@ import Sparkle
 #endif
 
 @MainActor
-enum IslandOptions {
+extension IslandOptions {
     static func register() {
         UserDefaults.standard.register(defaults: [
             "HoverOpen": 320, "HoverClose": 450, "IslandMotion": true, "IslandOpacity": 1.0,
@@ -14,16 +14,6 @@ enum IslandOptions {
         ])
     }
 
-    nonisolated static func color(_ name: String) -> Color {
-        switch name {
-        case "Mint": .mint
-        case "Blue": .blue
-        case "Pink": .pink
-        case "Purple": .purple
-        default: .orange
-        }
-    }
-    nonisolated static var accent: Color { color(UserDefaults.standard.string(forKey: "IslandAccent") ?? "") }
     static var order: [IslandDashboardModule] {
         IslandDashboardModule.slots(from: UserDefaults.standard.stringArray(forKey: IslandDashboardModule.preference),
                                     count: IslandDashboardModule.available.count)

@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import CoreImage
 import SwiftUI
 
@@ -73,24 +75,40 @@ struct QRCode: Equatable {
         return path
     }
 
-    /// A black and white picture about 1,000 pixels wide, with whole-pixel squares and the full margin.
+    private var pictureUnit: Int { max(4, 1_000 / (count + 2 * Self.margin)) }
+    private var pictureSide: Int { (count + 2 * Self.margin) * pictureUnit }
+
+    // A black and white picture about 1,000 pixels wide, with whole-pixel squares and the full margin.
+    #if os(macOS)
     func picture() -> NSBitmapImageRep? {
-        let across = count + 2 * Self.margin
-        let unit = max(4, 1_000 / across)
-        let side = across * unit
+        let side = pictureSide
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
                                          samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
                                          bytesPerRow: 0, bitsPerPixel: 0),
               let context = NSGraphicsContext(bitmapImageRep: rep)?.cgContext else { return nil }
-        context.setFillColor(CGColor(gray: 1, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
         context.translateBy(x: 0, y: CGFloat(side))
         context.scaleBy(x: 1, y: -1)
-        context.setFillColor(CGColor(gray: 0, alpha: 1))
-        let inset = CGFloat(Self.margin * unit)
-        context.addPath(path(unit: CGFloat(unit), origin: CGPoint(x: inset, y: inset)).cgPath)
-        context.fillPath()
+        draw(in: context)
         return rep
+    }
+    #else
+    func picture() -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let size = CGSize(width: pictureSide, height: pictureSide)
+        return UIGraphicsImageRenderer(size: size, format: format).image { draw(in: $0.cgContext) }
+    }
+    #endif
+
+    /// Draws the picture from its top left corner.
+    private func draw(in context: CGContext) {
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: pictureSide, height: pictureSide))
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        let inset = CGFloat(Self.margin * pictureUnit)
+        context.addPath(path(unit: CGFloat(pictureUnit), origin: CGPoint(x: inset, y: inset)).cgPath)
+        context.fillPath()
     }
 }
 
@@ -257,14 +275,14 @@ struct QRMakerCard: View {
                 .background(deep, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
         }
-        .help(maker.title.isEmpty ? prompt : "Click to edit")
+        .help(maker.title.isEmpty ? prompt : "\(Platform.press) to edit")
         .accessibilityLabel(maker.title.isEmpty ? prompt : "Edit \(maker.title)")
     }
 
     private var copyButton: some View {
         let done: Bool = copied != nil && copied == maker.code
         return Button(action: copy) {
-            Text(done ? "Copied" : "Copy picture").font(.system(size: 11, weight: .bold))
+            Text(Platform.touch ? "Share" : done ? "Copied" : "Copy picture").font(.system(size: 11, weight: .bold))
                 .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 3)
                 .frame(maxWidth: .infinity, minHeight: 22)
                 .foregroundStyle(deep)
@@ -272,10 +290,11 @@ struct QRMakerCard: View {
                 .contentShape(Rectangle())
         }
         .disabled(maker.code == nil).opacity(maker.code == nil ? 0.5 : 1)
-        .help("Copy the code as a picture")
+        .help(Platform.touch ? "Share the code as a picture" : "Copy the code as a picture")
     }
 
     private func copy() {
+        #if os(macOS)
         guard let code = maker.code, let picture = code.picture(),
               let png = picture.representation(using: .png, properties: [:]) else { return }
         let board = NSPasteboard.general
@@ -287,26 +306,35 @@ struct QRMakerCard: View {
             try? await Task.sleep(for: .seconds(1.5))
             copied = nil
         }
+        #else
+        if let code = maker.code { SharePicture.show(code.picture()) }
+        #endif
     }
 
     private func edit() {
         interaction(true)
-        defer { interaction(false) }
-        let answers: [String]?
+        let title: String, note: String
+        let fields: [CardPrompt.Field]
         switch maker.kind {
         case .link:
-            answers = CardPrompt.ask("Link", confirm: "Make Code", fields: [.init(label: "Web address", value: maker.link)])
+            title = "Link"
+            note = ""
+            fields = [.init(label: "Web address", value: maker.link)]
         case .wifi:
-            answers = CardPrompt.ask("Wi-Fi Network", note: "Anyone who scans the code can read the password. It is forgotten when the app quits.",
-                                     confirm: "Make Code", fields: [
+            title = "Wi-Fi Network"
+            note = "Anyone who scans the code can read the password. It is forgotten when the app quits."
+            fields = [
                 .init(label: "Network name", value: maker.network),
                 .init(label: "Password (leave empty for an open network)", value: maker.password)
-            ])
+            ]
         case .note:
-            answers = CardPrompt.ask("Note", note: "Up to about \(QRCode.limit) characters. Saved on this Mac as plain text.",
-                                     confirm: "Make Code", fields: [.init(label: "Text", value: maker.note, lines: 4)])
+            title = "Note"
+            note = "Up to about \(QRCode.limit) characters. Saved on this \(Platform.device) as plain text."
+            fields = [.init(label: "Text", value: maker.note, lines: 4)]
         }
-        guard let answers else { return }
-        maker.set(answers[0], password: answers.count > 1 ? answers[1] : "")
+        CardPrompt.ask(title, note: note, confirm: "Make Code", fields: fields, ended: { interaction(false) }) { answers in
+            maker.set(answers[0], password: answers.count > 1 ? answers[1] : "")
+            return nil
+        }
     }
 }

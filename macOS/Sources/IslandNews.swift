@@ -310,7 +310,7 @@ struct IslandNewsCard: View {
             .buttonStyle(.card)
             .help("Choose a news feed")
             .accessibilityLabel("Choose news feed, \(news.feedLabel)")
-            .popover(isPresented: $pickerOpen, arrowEdge: .top) { feedPicker }
+            .popover(isPresented: $pickerOpen, arrowEdge: .top) { feedPicker.presentationCompactAdaptation(.popover) }
             Spacer(minLength: 0)
             if news.pageCount > 1 {
                 pageButton("chevron.left", "Previous headline", offset: -1, disabled: news.page == 0)

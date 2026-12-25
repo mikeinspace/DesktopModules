@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 enum PaintFormat: String, CaseIterable {
@@ -47,7 +49,9 @@ final class PaintRack: ObservableObject {
     static let starters: [UInt32] = [0xe4572e, 0xf3a712, 0x4c9f70, 0x2e86ab, 0x5b3f8c]
     @Published private(set) var chips: [UInt32]
     private let defaults: UserDefaults
+    #if os(macOS)
     private var sampler: NSColorSampler?
+    #endif
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -70,6 +74,7 @@ final class PaintRack: ObservableObject {
 
     /// The macOS eyedropper reads only the color that is clicked, so it needs no screen recording access.
     func pick(_ done: @escaping (UInt32?) -> Void) {
+        #if os(macOS)
         guard sampler == nil else { return done(nil) }
         let sampler = NSColorSampler()
         self.sampler = sampler
@@ -81,6 +86,14 @@ final class PaintRack: ObservableObject {
                 done(value)
             }
         }
+        #else
+        // The iPhone's picker has an eyedropper of its own, along with a grid, a spectrum and sliders.
+        PhoneColorPicker.show(starting: chips.first) { [weak self] color in
+            let value = color.flatMap(Self.value)
+            if let value { self?.keep(value) }
+            done(value)
+        }
+        #endif
     }
 
     nonisolated static func value(_ color: NSColor) -> UInt32? {
@@ -135,7 +148,7 @@ struct PaintChipsCard: View {
                     .frame(width: 52).background(CardArtwork.color(0x26282c), in: RoundedRectangle(cornerRadius: 6))
                 }
                 .foregroundStyle(.white)
-                .help("Pick a color anywhere on the screen")
+                .help(Platform.touch ? "Pick a color" : "Pick a color anywhere on the screen")
             }
             .buttonStyle(.card)
         }
@@ -147,7 +160,7 @@ struct PaintChipsCard: View {
             // The format button names the notation, so a narrow panel has room for the whole value.
             return "✓ " + format.text(copied).filter { !"rgbhsl()%".contains($0) }
         }
-        return rack.chips.isEmpty ? "Pick a color" : "Click to copy"
+        return rack.chips.isEmpty ? "Pick a color" : "\(Platform.press) to copy"
     }
 
     private func label(_ text: String) -> some View {

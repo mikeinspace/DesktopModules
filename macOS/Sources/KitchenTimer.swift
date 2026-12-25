@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 /// One wind-up timer for the whole app. It rings even when no card is in view.
@@ -86,7 +88,8 @@ final class KitchenTimer: ObservableObject {
         cancel()
         setting = 0
         finished = true
-        ring()
+        // A notification has already rung on an iPhone that was doing something else when the time ran out.
+        if !Platform.touch || date.timeIntervalSince(end) < 5 { ring() }
     }
 
     private func cancel() {
@@ -154,6 +157,7 @@ struct KitchenTimerCard: View {
                     turned = false
                     interaction(false)
                 })
+                .dragArea()
         }
         .help("Turn the dial clockwise and let go to start")
         .keyAdjustable { timer.step(Double($0) * 5) }
@@ -168,7 +172,7 @@ struct KitchenTimerCard: View {
     }
 
     private func controls(_ left: TimeInterval) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: Platform.touch ? 2 : 5) {
             Text(KitchenTimer.clock(left)).font(.system(size: 27, weight: .bold)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .accessibilityHidden(true)
@@ -180,7 +184,7 @@ struct KitchenTimerCard: View {
             }
             Button(action: act) {
                 Text(timer.running ? "Stop" : timer.setting > 0 ? "Start" : "Reset").font(.system(size: 11, weight: .bold))
-                    .frame(maxWidth: .infinity, minHeight: 21)
+                    .frame(maxWidth: .infinity, minHeight: Platform.touch ? 25 : 21)
                     .foregroundStyle(CardArtwork.color(0x8a1f13))
                     .background(cream, in: RoundedRectangle(cornerRadius: 6))
             }
@@ -201,7 +205,7 @@ struct KitchenTimerCard: View {
 
     private func stepButton(_ title: String, _ label: String, _ minutes: Double) -> some View {
         Button { timer.step(minutes) } label: {
-            Text(title).font(.system(size: 11, weight: .bold)).frame(maxWidth: .infinity, minHeight: 20)
+            Text(title).font(.system(size: 11, weight: .bold)).frame(maxWidth: .infinity, minHeight: Platform.touch ? 24 : 20)
                 .background(CardArtwork.color(0x7c1b11), in: RoundedRectangle(cornerRadius: 6))
         }
         .help(label).accessibilityLabel(label)

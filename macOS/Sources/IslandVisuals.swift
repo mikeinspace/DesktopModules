@@ -143,6 +143,7 @@ struct MoonStrip: View {
   }
 }
 
+#if os(macOS)
 struct TrafficStrip: View {
   let sample: Bool
   let clock: String
@@ -202,6 +203,7 @@ struct TrafficStrip: View {
   @AppStorage("IslandMotion") var enabled = true
   var wrappedValue: Bool { reduced || !enabled }
 }
+#endif
 
 struct LifeStrip: View {
   @MotionPaused private var paused: Bool

@@ -245,7 +245,7 @@ struct PocketRadioCard: View {
     }
 
     private var heading: (String, String) {
-        if radio.stations.isEmpty { return ("No stations yet", "Click + to add one") }
+        if radio.stations.isEmpty { return ("No stations yet", Platform.touch ? "Add one from the ⋯ menu" : "Click + to add one") }
         if sliding {
             guard let near = RadioDial.station(at: radio.needle, of: radio.stations.count) else { return ("Between stations", "Let go to tune in") }
             return (radio.stations[near].name, "Let go to tune in")
@@ -314,6 +314,7 @@ struct PocketRadioCard: View {
                 radio.letGo()
                 interaction(false)
             })
+            .dragArea()
         }
         .keyAdjustable { turn($0) }
         .accessibilityElement()
@@ -360,21 +361,16 @@ struct PocketRadioCard: View {
 
     private func addStation() {
         interaction(true)
-        defer { interaction(false) }
-        var name = ""
-        var address = ""
-        var note = "Paste the station’s direct stream address. It must start with https. "
+        let note = "Paste the station’s direct stream address. It must start with https. "
             + "Stations and their hosts can see your IP address while you listen."
-        while let answers = CardPrompt.ask("Add a Station", note: note, confirm: "Add", fields: [
-            .init(label: "Name", value: name), .init(label: "Stream address", value: address)
-        ]) {
-            name = answers[0]
-            address = answers[1]
-            if let station = RadioStation(name: name, address: address) {
+        CardPrompt.ask("Add a Station", note: note, confirm: "Add", fields: [
+            .init(label: "Name"), .init(label: "Stream address")
+        ], ended: { interaction(false) }) { answers in
+            if let station = RadioStation(name: answers[0], address: answers[1]) {
                 radio.add(station)
-                return
+                return nil
             }
-            note = "That isn’t a complete https address. Look for a link to the stream itself, often ending in .mp3, .aac, .m3u8 or .pls."
+            return "That isn’t a complete https address. Look for a link to the stream itself, often ending in .mp3, .aac, .m3u8 or .pls."
         }
     }
 }

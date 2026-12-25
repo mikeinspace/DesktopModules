@@ -275,7 +275,8 @@ struct GlimmerBayCard: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 7))
                 .overlay { if session.mode != .playing { invitation } }
-                .help("Move the pointer to steer and click or hold to fire. Arrow keys and Space also work, and P pauses.")
+                .help(Platform.touch ? "Slide a finger to steer. Hold it down to fire."
+                      : "Move the pointer to steer and click or hold to fire. Arrow keys and Space also work, and P pauses.")
                 .accessibilityElement(children: .contain).accessibilityLabel("Glimmer Bay, wave \(bay.wave), score \(bay.score)")
             HStack(spacing: 5) {
                 Text("Wave \(bay.wave)").fontWeight(.bold)
@@ -312,6 +313,7 @@ struct GlimmerBayCard: View {
     }
 }
 
+#if os(macOS)
 /// The Island is rarely the key window, so SwiftUI's own hover would miss the pointer.
 private struct BayPointer: NSViewRepresentable {
     let steer: (CGFloat) -> Void
@@ -353,6 +355,31 @@ private struct BayPointer: NSViewRepresentable {
         }
     }
 }
+#else
+/// The boat follows a finger and fires for as long as it stays down.
+private struct BayPointer: View {
+    let steer: (CGFloat) -> Void
+    let fire: (Bool) -> Void
+    let left: () -> Void
+    @State private var down = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear.contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { event in
+                    let fit = BayScene.fit(proxy.size)
+                    guard fit.scale > 0 else { return }
+                    steer((event.location.x - fit.left) / fit.scale)
+                    if !down { down = true; fire(true) }
+                }.onEnded { _ in
+                    down = false
+                    fire(false)
+                })
+                .dragArea()
+        }
+    }
+}
+#endif
 
 private struct BayScene: View {
     let bay: Bay

@@ -144,6 +144,7 @@ enum StudioColor {
     }
 }
 
+#if os(macOS)
 /// Decides when panels take on the Island's theme. Opening the app is not a change,
 /// so a theme chosen for one panel is kept until the Island's theme next changes.
 struct ThemeSync {
@@ -332,3 +333,4 @@ private struct CycleOption: View {
     }
     var body: some View { Toggle(style.rawValue, isOn: $included) }
 }
+#endif

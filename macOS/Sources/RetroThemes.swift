@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 /// Aqua, Classic, Workbench and Pocket. Each redraws card title bars, buttons and

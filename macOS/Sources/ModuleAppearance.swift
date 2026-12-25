@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
@@ -327,6 +329,7 @@ enum ModuleTheme: String, CaseIterable, Codable {
         }
     }
 
+    #if os(macOS)
     var swatch: NSImage {
         NSImage(size: CGSize(width: 25, height: 15), flipped: false) { bounds in
             NSBezierPath(roundedRect: bounds, xRadius: 3, yRadius: 3).addClip()
@@ -395,8 +398,10 @@ enum ModuleTheme: String, CaseIterable, Codable {
             return true
         }
     }
+    #endif
 }
 
+#if os(macOS)
 struct ModuleIconSize: Equatable {
     static let range = 60...160
     static let standard = ModuleIconSize()
@@ -843,3 +848,4 @@ final class ModuleAppearanceEditor: NSObject, NSWindowDelegate {
         onChange(settings, iconSize)
     }
 }
+#endif

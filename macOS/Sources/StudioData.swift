@@ -4,7 +4,7 @@ import SwiftUI
 enum StudioFeed {
     static func read(_ url: URL) async throws -> Data {
         var request = URLRequest(url: url, timeoutInterval: 12)
-        request.setValue("DesktopModules/0.18 macOS", forHTTPHeaderField: "User-Agent")
+        request.setValue(Platform.touch ? "DesktopModules iOS" : "DesktopModules/0.18 macOS", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200, data.count < 4_000_000 else {
             throw URLError(.badServerResponse)
@@ -13,6 +13,7 @@ enum StudioFeed {
     }
 }
 
+#if os(macOS)
 struct StockCard: View {
     @Environment(\.themeCraft) private var craft
     let keepOpen: () -> Void
@@ -103,6 +104,7 @@ struct StockCard: View {
             }
     }
 }
+#endif
 
 struct ConverterCard: View {
     @Environment(\.macAccent) private var macAccent
@@ -200,6 +202,7 @@ struct ConverterCard: View {
     }
 }
 
+#if os(macOS)
 struct HostSample {
     let time = ProcessInfo.processInfo.systemUptime
     var active: Double = 0, total: Double = 0, memory: Double = 0
@@ -298,3 +301,4 @@ struct MetricsCard: View {
             }
     }
 }
+#endif

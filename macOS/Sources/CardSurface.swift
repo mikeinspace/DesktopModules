@@ -77,7 +77,9 @@ struct CardSurfaceFill: View {
     let surface: CardSurface
     let system: ColorScheme
     let background: Color
+    #if os(macOS)
     let playback: IslandPlayback
+    #endif
 
     var body: some View {
         ZStack {
@@ -89,7 +91,9 @@ struct CardSurfaceFill: View {
             } else {
                 CardArtwork.surface(surface.card, fallback: background)
             }
+            #if os(macOS)
             if !surface.themed, surface.card == .playback { PlaybackGlow(playback: playback) }
+            #endif
             LinearGradient(colors: [.white.opacity(0.045), .clear], startPoint: .top, endPoint: .bottom)
         }
     }
@@ -124,6 +128,7 @@ struct MaterialVeil: View {
     }
 }
 
+#if os(macOS)
 private struct PlaybackGlow: View {
     @ObservedObject var playback: IslandPlayback
 
@@ -211,3 +216,4 @@ struct IslandBatteryReadings: View {
         .accessibilityValue(battery.charging ? "Charging" : "")
     }
 }
+#endif

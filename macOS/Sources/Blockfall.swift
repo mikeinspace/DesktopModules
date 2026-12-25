@@ -345,6 +345,7 @@ struct BlockfallCard: View {
           session.aim(Int(fraction * CGFloat(game.columns)))
         }
       )
+      .dragArea()
       .help(
         "Clear a 10-cell strip between dividers. Drag to aim. Arrows move and rotate, Space drops, P pauses."
       )

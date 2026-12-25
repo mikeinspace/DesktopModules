@@ -171,7 +171,7 @@ struct IslandBitcoinCard: View {
                 Spacer()
                 ForEach(IslandBitcoin.Span.allCases, id: \.self) { range in
                     Button(range.rawValue) { point = nil; bitcoin.select(range) }
-                        .buttonStyle(.card).frame(width: 24, height: 16)
+                        .buttonStyle(.card).frame(width: Platform.touch ? 30 : 24, height: Platform.touch ? 20 : 16)
                         .quietText(range == bitcoin.span ? islandAccent : nil)
                 }
             }.cardFont(size: 11, weight: .semibold)
@@ -202,11 +202,11 @@ struct IslandBitcoinCard: View {
                                         .offset(x: geo.size.width * CGFloat(point) / CGFloat(quote.series.count - 1))
                                 }
                             }.contentShape(Rectangle())
-                            .onContinuousHover { phase in
-                                if case .active(let location) = phase {
-                                    let fraction = min(1, max(0, location.x / max(1, geo.size.width)))
-                                    point = Int((fraction * CGFloat(quote.series.count - 1)).rounded())
-                                } else { point = nil }
+                            .followsPointer { location in
+                                point = location.map {
+                                    let fraction = min(1, max(0, $0.x / max(1, geo.size.width)))
+                                    return Int((fraction * CGFloat(quote.series.count - 1)).rounded())
+                                }
                             }
                     }.frame(height: 30)
                 }
@@ -260,5 +260,18 @@ struct IslandBitcoinCard: View {
             context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
         }
         .accessibilityHidden(true)
+    }
+}
+
+private extension View {
+    /// The place under the pointer, or under a finger on the iPhone. Nil once it leaves.
+    @ViewBuilder func followsPointer(_ act: @escaping (CGPoint?) -> Void) -> some View {
+        #if os(macOS)
+        onContinuousHover { phase in
+            if case .active(let location) = phase { act(location) } else { act(nil) }
+        }
+        #else
+        gesture(DragGesture(minimumDistance: 0).onChanged { act($0.location) }.onEnded { _ in act(nil) }).dragArea()
+        #endif
     }
 }

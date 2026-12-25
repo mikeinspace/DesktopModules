@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 /// Mines are laid on the first dig, so it always opens a clear patch.
@@ -156,7 +158,7 @@ struct MinefieldCard: View {
                 .foregroundStyle(session.flagging ? CardArtwork.color(0x2b1600) : .white)
                 .background(CardArtwork.color(session.flagging ? 0xffb13d : 0x28597a), in: RoundedRectangle(cornerRadius: 6))
         }
-        .help("Click squares to flag them instead of digging. A right-click always flags.")
+        .help(Platform.touch ? "Tap squares to flag them instead of digging." : "Click squares to flag them instead of digging. A right-click always flags.")
         .accessibilityAddTraits(session.flagging ? .isSelected : [])
     }
 
@@ -180,6 +182,7 @@ struct MinefieldCard: View {
                     }
                 }
             }
+            #if os(macOS)
             .overlay {
                 SecondaryClick { point in
                     let column = Int(point.x / cell)
@@ -188,6 +191,7 @@ struct MinefieldCard: View {
                     session.mark(row * columns + column)
                 }
             }
+            #endif
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .background(CardArtwork.color(0x071d2d), in: RoundedRectangle(cornerRadius: 7))
@@ -262,6 +266,7 @@ private struct MineArt: View {
     }
 }
 
+#if os(macOS)
 /// Takes right-clicks and Control-clicks and lets every other event through to the buttons below.
 private struct SecondaryClick: NSViewRepresentable {
     let action: (CGPoint) -> Void
@@ -290,3 +295,4 @@ private struct SecondaryClick: NSViewRepresentable {
         override func menu(for event: NSEvent) -> NSMenu? { nil }
     }
 }
+#endif

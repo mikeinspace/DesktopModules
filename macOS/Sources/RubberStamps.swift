@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 struct RubberStamp: Codable, Equatable {
@@ -112,15 +114,16 @@ struct RubberStampsCard: View {
 
     private func edit(_ index: Int) {
         interaction(true)
-        defer { interaction(false) }
-        var stamps = RubberStamp.read(saved)
-        let old = stamps[index]
-        guard let answers = CardPrompt.ask(old.blank ? "New Stamp" : "Edit Stamp",
-                                           note: "Stamps are saved on this Mac as plain text. Don’t keep passwords here.", fields: [
+        let old = RubberStamp.read(saved)[index]
+        CardPrompt.ask(old.blank ? "New Stamp" : "Edit Stamp",
+                       note: "Stamps are saved on this \(Platform.device) as plain text. Don’t keep passwords here.", fields: [
             .init(label: "Name", value: old.name), .init(label: "Text to copy", value: old.text, lines: 4)
-        ]) else { return }
-        stamps[index] = answers[1].isEmpty ? RubberStamp() : RubberStamp.make(name: answers[0], text: answers[1])
-        save(stamps, changed: index)
+        ], ended: { interaction(false) }) { answers in
+            var stamps = RubberStamp.read(saved)
+            stamps[index] = answers[1].isEmpty ? RubberStamp() : RubberStamp.make(name: answers[0], text: answers[1])
+            save(stamps, changed: index)
+            return nil
+        }
     }
 
     private func clear(_ index: Int) {

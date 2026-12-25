@@ -25,7 +25,7 @@ struct MoonDialCard: View {
                     Text(Self.fullMoon(from: date))
                     Spacer(minLength: 0)
                     Slider(value: $offset, in: -15...15) { interaction($0) }
-                        .controlSize(.mini).tint(brass)
+                        .controlSize(.mini).tint(brass).dragArea()
                         .keyAdjustable { offset = min(15, max(-15, offset + Double($0))) }
                         .help("Slide to look up to 15 days ahead or back")
                         .accessibilityLabel("Days from today").accessibilityValue("\(Int(offset.rounded()))")

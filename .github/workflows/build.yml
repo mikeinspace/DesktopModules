@@ -2,7 +2,9 @@ name: Build desktop apps
 
 on:
   push:
+    paths-ignore: [iOS/**, .github/workflows/ios.yml]
   pull_request:
+    paths-ignore: [iOS/**, .github/workflows/ios.yml]
   workflow_dispatch:
 
 permissions:

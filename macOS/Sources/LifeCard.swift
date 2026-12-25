@@ -141,6 +141,7 @@ struct LifeCard: View {
                     }
                     previous = cell
                 }.onEnded { _ in previous = nil })
+                .dragArea()
                 .help("Click or drag to draw. Start on a live cell to erase.")
                 .accessibilityLabel("Conway’s Game of Life, \(board.live.count) live cells")
             }
