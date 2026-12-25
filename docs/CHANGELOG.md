@@ -4,7 +4,7 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
-## Next macOS version
+## macOS 0.20.46
 
 - Drag an Island card to another Home page: hold it at the left or right edge, or over a page dot, until the page turns, then drop it where you want it. Dropping it straight on a dot works too. The other cards shift along to make room, so the last card on a page can move to the next one.
 - **Move to page** in a card's chevron menu does the same without dragging.
