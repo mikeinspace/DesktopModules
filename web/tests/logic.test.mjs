@@ -27,6 +27,7 @@ import { events, Trail } from '../js/cards/honey.js';
 import { tuneSamples } from '../js/gamekit.js';
 import { addPage, dropPage, find, moveCard, movePage, pageName, removeCard, renamePage, savedPages, startPage } from '../js/order.js';
 import { Refresher } from '../js/net.js';
+import { backupText, collect, contentsOf, readBackup, replaceSaved } from '../js/backup.js';
 import { stamped } from '../release.mjs';
 
 const typed = keys => { const c = new Calculator(); [...keys].forEach(key => c.press(key)); return c; };
@@ -356,6 +357,69 @@ test('theme materials', () => {
     assert.ok(worker.includes(`"img/${name}.webp"`), 'The swatch comes with the app');
     assert.ok(!worker.includes(`materials/${name}`), 'The material downloads when it is picked');
   }
+});
+
+/** Stands in for the browser's storage, with room for a set number of characters. */
+function shelf(values = {}, room = Infinity) {
+  const map = new Map(Object.entries(values).map(([key, value]) => ['modules.' + key, JSON.stringify(value)]));
+  return {
+    get length() { return map.size; },
+    key: i => [...map.keys()][i],
+    getItem: key => map.get(key) ?? null,
+    removeItem: key => map.delete(key),
+    setItem(key, value) {
+      const used = [...map].reduce((sum, [other, kept]) => other === key ? sum : sum + kept.length, 0);
+      if (used + value.length > room) throw new Error('Full');
+      map.set(key, value);
+    },
+  };
+}
+
+test('backup and restore', () => {
+  const mine = {
+    cards: ['notepad', 'stamps'], theme: 'Pine', notes: [{ text: 'Milk “2%”\n🥛', bold: true }, { text: '', bold: false }], 'notes.index': 1,
+    stamps: [{ name: 'Hi', text: 'Hello' }, { name: '', text: '' }], 'games.sound': false, 'golf.best': 21, 'later.key': ['Later'],
+  };
+  const phone = shelf({ ...mine, 'timer.end': 5, 'weather.last': { place: 1 }, page: 3 });
+  phone.setItem('unrelated', 'x');
+  const read = readBackup(backupText(phone, new Date('2026-12-25T12:00:00Z')));
+  // Readings and the running timer stay behind. Keys this version doesn't know are kept.
+  assert.deepEqual(read.saved, mine);
+  assert.equal(read.skipped, 0);
+  assert.equal(read.date.toISOString(), '2026-12-25T12:00:00.000Z');
+  assert.equal(contentsOf(read.saved), '1 note, 1 stamp and 2 cards');
+  assert.equal(contentsOf({}), '0 notes and 0 stamps');
+  const pages = [{ name: 'Home', cards: ['notepad', 'golf'] }, { name: 'Empty', cards: [] }, { name: '', cards: ['life'] }];
+  assert.equal(contentsOf({ pages, cards: undefined }), '0 notes, 0 stamps and 3 cards');
+
+  const other = shelf({ notes: [{ text: 'Old', bold: false }], 'qr.note': 'Gone', 'timer.end': 9 });
+  assert.ok(replaceSaved(other, read.saved));
+  assert.deepEqual(collect(other), mine);
+  // An older backup's list of cards must not lose to the pages saved here.
+  const named = shelf({ pages });
+  assert.ok(replaceSaved(named, read.saved));
+  assert.equal(named.getItem('modules.pages'), null);
+  assert.equal(other.getItem('modules.timer.end'), '9');
+
+  // A phone without room keeps what it had.
+  const small = { notes: [{ text: 'Old', bold: false }], theme: 'Merlot' };
+  const full = shelf(small, 80);
+  assert.equal(replaceSaved(full, read.saved), false);
+  assert.deepEqual(collect(full), small);
+});
+
+test('damaged and foreign backups', () => {
+  const file = (saved, more) => JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved, ...more });
+  for (const text of ['', 'null', '[]', '{"version":1}', '{"modules":[]}', file([]), file({}), file({ notes: 'x' })]) assert.ok(readBackup(text).problem, text);
+  assert.match(readBackup(file({ theme: 'Pine' }, { version: 2 })).problem, /newer/);
+  // Bad values would stop a card from starting, so only they are left out.
+  const damaged = readBackup(file({
+    theme: 'constructor', pages: [{ name: 'x' }], notes: [{ text: 5 }], 'notes.index': 'x', clocks: ['Asia/Tokyo'], 'btc.span': 'toString',
+    'radio.stations': [['Bad', 'http://example.com/a']], 'mixer.levels': [1, 2, 3, 4], 'qr.note': 'Kept', 'timer.end': 1,
+  }));
+  assert.deepEqual(damaged.saved, { 'qr.note': 'Kept' });
+  assert.equal(damaged.skipped, 8);
+  assert.equal(damaged.date, null);
 });
 
 test('sw.js lists the current files', () => {

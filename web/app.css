@@ -272,13 +272,13 @@ input[type=range]:focus-visible{outline:2px solid #fff;border-radius:0.4rem}
 .sheet h3{font:700 21px/1.2 ui-rounded,-apple-system,BlinkMacSystemFont,sans-serif}.sheet p{color:#c3c7cf;font-size:15px;margin:6px 0 14px}.sheet p:empty{margin:6px 0}
 .top{display:flex;justify-content:space-between;align-items:center}.sheet>.top{position:sticky;top:-20px;z-index:1;margin:-10px 0 0;padding:10px 0 0;background:inherit}.sheet .done{flex:none;height:44px;padding:0 6px;font-weight:600;color:var(--accent)}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:50px;border-top:1px solid #ffffff1a;font-size:17px;text-align:left}
-.opt:disabled{opacity:.4}.opt small{color:#c3c7cf;font-size:14px}.accent{color:var(--accent)}
+.opt:disabled{opacity:.4}.opt.after{margin-top:18px}.sheet .problem:empty{display:none}.opt small{color:#c3c7cf;font-size:14px}.accent{color:var(--accent)}
 .split .pick{flex:1;min-height:50px;text-align:left}.cut{width:44px;height:44px;display:grid;place-items:center;color:#ff7b72}.cut svg{width:20px}
 .sum{user-select:text;-webkit-user-select:text;font-variant-numeric:tabular-nums}
 .sheet input,.sheet textarea{width:100%;min-height:46px;padding:10px 13px;border-radius:12px;background:#ffffff17;font-size:17px;outline:0;user-select:text;-webkit-user-select:text;resize:none;-webkit-appearance:none}
 .sheet input:focus,.sheet textarea:focus{box-shadow:0 0 0 2px var(--accent)}
 .ask label{display:block;margin-bottom:12px}.ask span{display:block;font-size:14px;color:#c3c7cf;margin-bottom:5px}.sheet .problem{color:#ff9a92}
-.main{min-height:46px;padding:0 18px;border-radius:12px;background:var(--accent);color:#14110a;font-weight:700}.ask .main{width:100%}
+.main{min-height:46px;padding:0 18px;border-radius:12px;background:var(--accent);color:#14110a;font-weight:700}.ask .main,.wide{width:100%}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.chips button{max-width:100%;height:44px;padding:0 16px;border-radius:22px;background:#ffffff1f;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chips [aria-pressed=true]{background:var(--accent);color:#14110a}.sheet .rename{margin:4px 0 12px}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.gallery button{text-align:left;font-size:15px;font-weight:600}
