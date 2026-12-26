@@ -1484,13 +1484,7 @@ internal sealed class ModuleWindow : Window
         string old = Path.GetFileName(path);
         string? name = Prompt.Text("Rename Item", "Name", old, this);
         if (name is null || name == old) return;
-        string renamed = FileMoves.Rename(path, name);
-        int shortcut = _module.Shortcuts.IndexOf(path);
-        if (shortcut >= 0) _module.Shortcuts[shortcut] = renamed;
-        var folderOrder = _module.OrderFor(_browsedFolder);
-        int order = folderOrder.IndexOf(old);
-        if (order >= 0) folderOrder[order] = Path.GetFileName(renamed);
-        if (_module.IconPositions.Remove(path, out IconPosition? point)) _module.IconPositions[renamed] = point;
+        _module.ItemRenamed(path, FileMoves.Rename(path, name), _browsedFolder);
         _app.QueueSave();
         ReadFiles();
     }

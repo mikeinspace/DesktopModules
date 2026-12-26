@@ -256,7 +256,7 @@ struct BrowserBar: View {
 
     var body: some View {
         HStack(spacing: 1) {
-            key("chevron.left", "Back") { session.back() }.disabled(web?.canGoBack != true)
+            key("chevron.left", "Back") { session.back() }.disabled(!session.canGoBack)
             key("chevron.right", "Forward") { session.forward() }.disabled(web?.canGoForward != true)
             address.padding(.horizontal, 3)
             let loading: Bool = web?.isLoading == true
@@ -271,7 +271,7 @@ struct BrowserBar: View {
     }
 
     private func begin() {
-        text = session.current.url?.absoluteString ?? ""
+        text = session.current.address?.absoluteString ?? ""
         keepOpen()
         // The field takes the focus once it is on screen.
         DispatchQueue.main.async { focused = true }
@@ -306,7 +306,7 @@ struct BrowserBar: View {
                 .padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 16)
                 .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
             }
-            .buttonStyle(.card).help(session.current.url?.absoluteString ?? "Search or enter address")
+            .buttonStyle(.card).help(session.current.address?.absoluteString ?? "Search or enter address")
             .accessibilityLabel("Address and search")
             .accessibilityValue(session.current.isBlank ? "" : label)
         }
@@ -314,17 +314,17 @@ struct BrowserBar: View {
 
     private var icon: String {
         if session.current.isBlank { return "magnifyingglass" }
-        return session.current.url?.scheme == "https" ? "lock.fill" : "lock.slash.fill"
+        return session.current.address?.scheme == "https" ? "lock.fill" : "lock.slash.fill"
     }
 
     private var label: String {
         if session.current.isBlank { return "Search or enter address" }
-        let name = BrowserAddress.name(of: session.current.url)
-        return session.current.url?.scheme == "http" ? name + " — Not Secure" : name
+        let name = BrowserAddress.name(of: session.current.address)
+        return session.current.address?.scheme == "http" ? name + " — Not Secure" : name
     }
 
     private var shortLabel: String {
-        session.current.isBlank ? "Search" : BrowserAddress.name(of: session.current.url)
+        session.current.isBlank ? "Search" : BrowserAddress.name(of: session.current.address)
     }
 
     private var tabs: some View {

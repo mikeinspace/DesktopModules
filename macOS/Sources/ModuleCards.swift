@@ -491,6 +491,15 @@ extension ModuleCardsHost {
             precondition(abs(slots[0].frame.maxY - slots[2].frame.maxY) < 1.5)
             // The far corner of the page takes clicks too.
             precondition(BrowserWebView.holding(host.hitTest(host.superview!.convert(CGPoint(x: area.maxX - 30, y: area.minY + 30), from: nil))) === page)
+            // A page that can't be reached keeps its own address to try again, and Back returns to the page before it.
+            let nowhere = URL(string: "http://127.0.0.1:59999/")!
+            session.open(nowhere)
+            let limit = Date().addingTimeInterval(15)
+            while session.current.problem == nil, Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            precondition(session.current.problem != nil && session.current.address == nowhere && session.canGoBack)
+            session.back()
+            precondition(session.current.problem == nil && session.current.address?.absoluteString == "about:blank" && !session.canGoBack)
             panel.contentView = nil
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
             precondition(session.holder == nil && page.window == nil)

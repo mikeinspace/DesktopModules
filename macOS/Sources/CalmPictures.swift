@@ -9,6 +9,8 @@ struct CalmTimeline<Content: View>: View {
     var touches = 0
     /// Off while nothing in the picture is moving.
     var running = true
+    /// The pointer is down, which counts as a touch for as long as it lasts.
+    var held = false
     @ViewBuilder let content: (Date) -> Content
     @AppStorage("IslandMotion") private var motion = true
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
@@ -16,7 +18,7 @@ struct CalmTimeline<Content: View>: View {
     @State private var stirred = false
 
     var body: some View {
-        let moves: Bool = running && seen && (stirred || (motion && !reducedMotion))
+        let moves: Bool = running && seen && (stirred || held || (motion && !reducedMotion))
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !moves)) { content($0.date) }
             .background { SightWatch { seen = $0 } }
             .task(id: touches) {

@@ -64,13 +64,17 @@ final class PreviewUpdateChecker {
             self?.check(manual: false)
         }
     }
+    /// At most once a day. A last check in the future was saved while the clock was wrong, so it doesn't count.
+    nonisolated static func isDue(_ last: Date?, now: Date) -> Bool {
+        guard let last else { return true }
+        return !(0..<86400).contains(now.timeIntervalSince(last))
+    }
     func stop() { timer?.invalidate(); timer = nil; task?.cancel() }
     func check(manual: Bool) {
         guard !running else { if manual { inform("Checking for updates…", "A check is already in progress.") }; return }
         let defaults = UserDefaults.standard
         if !manual {
-            guard automatic,
-                  Date().timeIntervalSince(defaults.object(forKey: Self.lastCheck) as? Date ?? .distantPast) >= 86400 else { return }
+            guard automatic, Self.isDue(defaults.object(forKey: Self.lastCheck) as? Date, now: Date()) else { return }
         }
         guard let text = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
               let installed = PreviewVersion(text) else { return }

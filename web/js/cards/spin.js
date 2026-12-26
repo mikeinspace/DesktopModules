@@ -53,6 +53,8 @@ export default {
     };
     const motion = calm(time => {
       idle += time;
+      // With Reduce Motion, paint still drips for as long as the finger is down.
+      if (finger) motion.poke();
       const goal = finger || idle < 1.6 ? +speed.value : 0;
       turn += (goal - turn) * Math.min(1, time * (goal ? 5 : 1.6));
       angle += turn * time;

@@ -25,7 +25,7 @@ import { age, rate, readMempool } from '../js/cards/mempool.js';
 import { Bay } from '../js/cards/bay.js';
 import { events, Trail } from '../js/cards/honey.js';
 import { fill } from '../js/cards/paint.js';
-import { split } from '../js/cards/tip.js';
+import { centsIn, split } from '../js/cards/tip.js';
 import { answers, shakes } from '../js/cards/eight.js';
 import { fortuneFor, fortunes } from '../js/cards/fortune.js';
 import { tuneSamples } from '../js/gamekit.js';
@@ -395,6 +395,9 @@ test('filling in Paint', () => {
 });
 
 test('tip splitter', () => {
+  for (const [text, cents] of [['86.40', 8640], ['$86.4', 8640], ['86,40', 8640], ['1,234.56', 123456], ['1.234,56', 123456], ['1,234', 123400], ['.5', 50], ['86.', 8600], ['86', 8600], ['', 0], ['abc', 0], ['99999999', 9_999_999]]) {
+    assert.equal(centsIn(text), cents, text);
+  }
   assert.deepEqual(split({ bill: 8640, rate: 18, people: 3, round: false }), { tip: 1557, total: 10197, share: 3399 });
   assert.deepEqual(split({ bill: 8640, rate: 18, people: 4, round: true }), { tip: 1760, total: 10400, share: 2600 });
   assert.deepEqual(split({ bill: 0, rate: 20, people: 2, round: true }), { tip: 0, total: 0, share: 0 });

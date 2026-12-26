@@ -264,9 +264,13 @@ function layout(show = page) {
   settle(true);
 }
 
-function change(next, show) {
-  // Undo would lose what has changed since.
+/** Undo would lose what has changed since. */
+function forget() {
   if (app.undoing) { toast.hidden = true; app.undoing = false; }
+}
+
+function change(next, show) {
+  forget();
   pages = next;
   // The older list goes only once the pages that replace it are saved.
   if (store.set('pages', pages)) store.remove('cards');
@@ -444,6 +448,7 @@ function editPage(i) {
   input.placeholder = `Page ${i + 1}`;
   input.value = pages[i].name;
   const rename = () => {
+    forget();
     pages = renamePage(pages, i, input.value);
     if (store.set('pages', pages)) store.remove('cards');
     pager.children[i].setAttribute('aria-label', pageName(pages, i));

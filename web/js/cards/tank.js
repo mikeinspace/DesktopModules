@@ -44,7 +44,7 @@ export default {
     };
     const sketch = (c, one) => {
       const { body, back, stripe, size: s } = kinds[one.kind], wag = Math.sin(one.turn) * 0.32, tall = 0.56 + one.fat * 0.16;
-      c.save(); c.translate(one.x, one.y); c.rotate(Math.max(-0.4, Math.min(0.4, one.vy / 70)) * Math.sign(one.face)); c.scale(Math.abs(one.face) < 0.15 ? 0.15 : one.face, 1);
+      c.save(); c.translate(one.x, one.y); c.rotate(Math.max(-0.4, Math.min(0.4, one.vy / 70)) * Math.sign(one.face)); c.scale(Math.abs(one.face) < 0.15 ? (one.face < 0 ? -0.15 : 0.15) : one.face, 1);
       c.fillStyle = back;
       c.beginPath(); c.moveTo(-s * 0.75, 0); c.quadraticCurveTo(-s * 1.2, -s * 0.2, -s * 1.6, -s * (0.62 + wag * 0.4)); c.quadraticCurveTo(-s * 1.35, wag * s * 0.5, -s * 1.6, s * (0.62 - wag * 0.4)); c.quadraticCurveTo(-s * 1.2, s * 0.2, -s * 0.75, 0); c.fill();
       c.beginPath(); c.moveTo(-s * 0.5, -s * tall * 0.75); c.quadraticCurveTo(-s * 0.1, -s * (tall + 0.5), s * 0.35, -s * tall * 0.8); c.fill();

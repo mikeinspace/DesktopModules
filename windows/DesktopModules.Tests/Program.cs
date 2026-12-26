@@ -14,6 +14,10 @@ try
     Check(preview?.ReleasePage.AbsoluteUri == "https://github.com/mikeinspace/DesktopModules/releases/tag/preview-0.20.31-win-0.12.0");
     Check(PreviewUpdate.Newest(updates, new Version(0, 11, 0), "arm64") is null);
     Check(PreviewUpdate.Newest(updates, new Version(0, 12, 0), "x64") is null);
+    // One automatic check a day, even after the clock was set ahead and back.
+    var checkedAt = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+    Check(PreviewUpdate.IsDue(default, checkedAt) && PreviewUpdate.IsDue(checkedAt, checkedAt.AddDays(1)));
+    Check(!PreviewUpdate.IsDue(checkedAt, checkedAt.AddHours(23)) && PreviewUpdate.IsDue(checkedAt.AddYears(1), checkedAt));
     var cardModule = new Module { CardOnly = true, Cards = ["World Clock", "Retired", "World Clock"], CardNote = "sample" };
     Check(ModuleCards.Normalize(cardModule.Cards).SequenceEqual(["World Clock"]));
     Check(ModuleCards.Add(cardModule, "Calculator"));
@@ -54,6 +58,29 @@ try
     browser.Reorder(browser.Items(assets), logo, cover, false, assets);
     Check(browser.Items(assets).SequenceEqual([logo, cover]));
     Check(browser.FolderOrder.SequenceEqual(["Assets"]));
+
+    // A renamed folder keeps its place, and the order and icon places inside it. A name that only starts the same is another folder.
+    string sketches = Path.Combine(assets, "Sketches");
+    string similar = Path.Combine(folder, "Assets 2");
+    var renaming = new Module
+    {
+        Folder = folder, FolderOrder = ["Assets", "Assets 2"],
+        IconPositions = { [assets] = new(1, 2), [logo] = new(3, 4), [similar] = new(5, 6) },
+    };
+    renaming.OrderFor(assets, create: true).AddRange(["Logo.txt", "Cover.txt"]);
+    renaming.OrderFor(sketches, create: true).Add("One.txt");
+    renaming.OrderFor(similar, create: true).Add("Two.txt");
+    string pictures = Path.Combine(folder, "Pictures");
+    renaming.ItemRenamed(assets, pictures, folder);
+    Check(renaming.FolderOrder.SequenceEqual(["Pictures", "Assets 2"]));
+    Check(renaming.OrderFor(pictures).SequenceEqual(["Logo.txt", "Cover.txt"]) && renaming.OrderFor(assets).Count == 0);
+    Check(renaming.OrderFor(Path.Combine(pictures, "Sketches")).SequenceEqual(["One.txt"]));
+    Check(renaming.OrderFor(similar).SequenceEqual(["Two.txt"]));
+    Check(renaming.IconPositions.Count == 3 && renaming.IconPositions[pictures] == new IconPosition(1, 2)
+        && renaming.IconPositions[Path.Combine(pictures, "Logo.txt")] == new IconPosition(3, 4) && renaming.IconPositions.ContainsKey(similar));
+    // Only the case can change too, even in an order saved by an earlier version.
+    renaming.ItemRenamed(pictures, Path.Combine(folder, "pictures"), folder);
+    Check(renaming.OrderFor(Path.Combine(folder, "pictures")).SequenceEqual(["Logo.txt", "Cover.txt"]) && renaming.SubfolderOrders!.Count == 3);
 
     // Names that differ only by case are separate files in a case-sensitive folder.
     var cased = new Module { Folder = folder, FolderOrder = ["B.txt", "a.txt"] };

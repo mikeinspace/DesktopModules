@@ -87,7 +87,8 @@ final class SpinArt: ObservableObject {
     private let sheet = Bitmap.context(480, 480)
     private var picture: CGImage?
     private var clock = CalmClock()
-    private var finger: CGPoint?
+    private var finger: CGPoint? { didSet { if held != (finger != nil) { held = finger != nil } } }
+    @Published private(set) var held = false
     private var color: UInt32 = 0
     private var idle = 0.0
     private var wet = false
@@ -273,7 +274,7 @@ struct SpinArtCard: View {
             func place(_ point: CGPoint) -> CGPoint {
                 CGPoint(x: (point.x - proxy.size.width / 2) / unit, y: (point.y - proxy.size.height / 2) / unit)
             }
-            return CalmTimeline(touches: touches, running: art.running) { date in
+            return CalmTimeline(touches: touches, running: art.running, held: art.held) { date in
                 let frame = art.frame(at: date)
                 ZStack {
                     Circle().fill(CardArtwork.color(0x0a0b10))

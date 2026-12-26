@@ -12,6 +12,9 @@ public sealed record PreviewUpdate(Version Version, Uri ReleasePage)
             version.Major <= 999999 && version.Minor <= 999999 && version.Build <= 999999 ? version : null;
     }
 
+    /// <summary>At most once a day. A last check in the future was saved while the clock was wrong, so it doesn't count.</summary>
+    public static bool IsDue(DateTimeOffset last, DateTimeOffset now) => now < last || now - last >= TimeSpan.FromDays(1);
+
     public static PreviewUpdate? Newest(string json, Version installed, string architecture)
     {
         if (architecture is not ("x64" or "arm64")) return null;

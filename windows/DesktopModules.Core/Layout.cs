@@ -60,6 +60,29 @@ public sealed class Module
         return order;
     }
 
+    /// <summary>Keeps an item's place when it is renamed, and the order and icon places inside a renamed folder.</summary>
+    public void ItemRenamed(string path, string renamed, string? currentFolder = null)
+    {
+        int shortcut = Shortcuts.IndexOf(path);
+        if (shortcut >= 0) Shortcuts[shortcut] = renamed;
+        List<string> names = OrderFor(currentFolder);
+        int place = names.IndexOf(Path.GetFileName(path));
+        if (place >= 0) names[place] = Path.GetFileName(renamed);
+
+        static string? Moved(string key, string from, string to) =>
+            string.Equals(key, from, StringComparison.OrdinalIgnoreCase) ? to :
+            key.StartsWith(from + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? to + key[from.Length..] : null;
+        static void Rekey<T>(Dictionary<string, T> entries, string from, string to)
+        {
+            var moved = entries.Select(entry => (entry.Key, entry.Value, Next: Moved(entry.Key, from, to))).Where(entry => entry.Next is not null).ToList();
+            foreach (var entry in moved) entries.Remove(entry.Key);
+            foreach (var entry in moved) entries[entry.Next!] = entry.Value;
+        }
+        Rekey(IconPositions, path, renamed);
+        if (Folder is not null && SubfolderOrders is not null)
+            Rekey(SubfolderOrders, Path.GetRelativePath(Folder, path), Path.GetRelativePath(Folder, renamed));
+    }
+
     public string[] Items(string? currentFolder = null)
     {
         if (CardOnly) return [];

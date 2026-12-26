@@ -93,6 +93,13 @@ final class BrowserTab: Identifiable {
     /// The page as it last finished loading, for the card at its usual size.
     fileprivate(set) var still: NSImage?
     fileprivate(set) var problem: String?
+    /// What couldn't be reached. The web view itself goes back to the page before it.
+    fileprivate(set) var failed: URL?
+    /// A page that still works is under the problem.
+    fileprivate(set) var coversPage = false
+    /// Messages the page has shown since it loaded, and whether the owner has had enough of them.
+    fileprivate var messages = 0
+    fileprivate var isQuiet = false
     fileprivate var history: Any?
     fileprivate var watches: Set<AnyCancellable> = []
     fileprivate var unloading: Task<Void, Never>?
@@ -103,9 +110,18 @@ final class BrowserTab: Identifiable {
     }
 
     var isBlank: Bool { url == nil }
+    /// The address to show and to try again.
+    var address: URL? { failed ?? url }
     var name: String {
         if isBlank { return "New Tab" }
+        if let failed { return BrowserAddress.name(of: failed) }
         return title.isEmpty ? BrowserAddress.name(of: url) : title
+    }
+
+    fileprivate func clearProblem() {
+        problem = nil
+        failed = nil
+        coversPage = false
     }
 }
 
@@ -206,6 +222,8 @@ final class BrowserSession: NSObject, ObservableObject {
     private func makeView(_ configuration: WKWebViewConfiguration, store: WKWebsiteDataStore? = nil) -> BrowserWebView {
         if let store { configuration.websiteDataStore = store }
         configuration.mediaTypesRequiringUserActionForPlayback = .all
+        // Windows open only after a click, or one page could fill every tab.
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         // Only the page in view runs.
         configuration.preferences.inactiveSchedulingPolicy = .suspend
         let web = BrowserWebView(frame: CGRect(x: 0, y: 0, width: 458, height: 260), configuration: configuration)
@@ -249,7 +267,7 @@ final class BrowserSession: NSObject, ObservableObject {
         objectWillChange.send()
         editing = false
         let tab = current
-        tab.problem = nil
+        tab.clearProblem()
         tab.url = url
         tab.title = ""
         tab.still = nil
@@ -263,14 +281,27 @@ final class BrowserSession: NSObject, ObservableObject {
         if let url = BrowserAddress.url(for: text) { open(url) }
     }
 
-    func back() { clearProblem(); current.web?.goBack() }
+    var canGoBack: Bool { current.coversPage || current.web?.canGoBack == true }
+
+    func back() {
+        let tab = current
+        // The page before a failed one is still there, under the message.
+        let covered = tab.coversPage
+        clearProblem()
+        guard covered else {
+            tab.web?.goBack()
+            return
+        }
+        if let title = tab.web?.title, !title.isEmpty { tab.title = title }
+    }
+
     func forward() { clearProblem(); current.web?.goForward() }
 
     func reload() {
         let tab = current
         if tab.web?.isLoading == true {
             tab.web?.stopLoading()
-        } else if tab.problem != nil || tab.web?.url == nil, let url = tab.url {
+        } else if tab.problem != nil || tab.web?.url == nil, let url = tab.address {
             clearProblem()
             tab.web?.load(URLRequest(url: url))
         } else {
@@ -281,7 +312,7 @@ final class BrowserSession: NSObject, ObservableObject {
     private func clearProblem() {
         guard current.problem != nil else { return }
         objectWillChange.send()
-        current.problem = nil
+        current.clearProblem()
     }
 
     // MARK: Tabs
@@ -335,10 +366,10 @@ final class BrowserSession: NSObject, ObservableObject {
 
     // MARK: Favorites, text size and data
 
-    var isFavorite: Bool { favorites.contains { $0.url == current.url } }
+    var isFavorite: Bool { favorites.contains { $0.url == current.address } }
 
     func toggleFavorite() {
-        guard let url = current.url else { return }
+        guard let url = current.address else { return }
         if isFavorite { removeFavorite(url) } else if favorites.count < BrowserFavorite.limit {
             favorites.append(BrowserFavorite(name: current.name, url: url))
             saveFavorites()
@@ -371,7 +402,7 @@ final class BrowserSession: NSObject, ObservableObject {
         return FileManager.default.displayName(atPath: app.path).replacingOccurrences(of: ".app", with: "")
     }
 
-    func openElsewhere() { if let url = current.url { NSWorkspace.shared.open(url) } }
+    func openElsewhere() { if let url = current.address { NSWorkspace.shared.open(url) } }
 
     func askToClear() {
         let alert = NSAlert()
@@ -451,14 +482,17 @@ extension BrowserSession: WKNavigationDelegate, WKUIDelegate {
         if response.canShowMIMEType, !attached { return decisionHandler(.allow) }
         decisionHandler(.cancel)
         if response.isForMainFrame {
-            report("This card can’t download files. Open the page in \(Self.otherBrowser) to get this one.", for: webView)
+            report("This card can’t download files. Open the page in \(Self.otherBrowser) to get this one.", for: webView, coversPage: true)
         }
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        guard let tab = tab(of: webView), tab.problem != nil else { return }
+        guard let tab = tab(of: webView) else { return }
+        tab.messages = 0
+        tab.isQuiet = false
+        guard tab.problem != nil else { return }
         objectWillChange.send()
-        tab.problem = nil
+        tab.clearProblem()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -475,23 +509,29 @@ extension BrowserSession: WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(webView, error) }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(webView, error) }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(webView, error, arrived: true) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        failed(webView, error, arrived: false)
+    }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { report("This page stopped working.", for: webView) }
 
-    private func failed(_ web: WKWebView, _ error: Error) {
+    /// `arrived` when some of the page had already loaded.
+    private func failed(_ web: WKWebView, _ error: Error, arrived: Bool) {
         let error = error as NSError
         // A stopped load, and one that this class turned away, are not failures.
         if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled { return }
         if error.domain == "WebKitErrorDomain" && error.code == 102 { return }
-        report(error.localizedDescription, for: web)
+        report(error.localizedDescription, for: web, coversPage: !arrived)
+        if !arrived, let url = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL, BrowserAddress.allows(url) { tab(of: web)?.failed = url }
     }
 
-    private func report(_ problem: String, for web: WKWebView) {
+    private func report(_ problem: String, for web: WKWebView, coversPage: Bool = false) {
         guard let tab = tab(of: web) else { return }
         objectWillChange.send()
+        tab.clearProblem()
         tab.problem = problem
+        tab.coversPage = coversPage && web.backForwardList.currentItem != nil
     }
 
     /// Links that ask for a new window open a tab, or the same one when there are five.
@@ -520,24 +560,34 @@ extension BrowserSession: WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping @MainActor () -> Void) {
-        _ = ask(message, from: frame, cancels: false)
+        _ = ask(message, from: frame, in: webView, cancels: false)
         completionHandler()
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping @MainActor (Bool) -> Void) {
-        completionHandler(ask(message, from: frame, cancels: true))
+        completionHandler(ask(message, from: frame, in: webView, cancels: true))
     }
 
-    private func ask(_ message: String, from frame: WKFrameInfo, cancels: Bool) -> Bool {
+    private func ask(_ message: String, from frame: WKFrameInfo, in web: WKWebView, cancels: Bool) -> Bool {
+        let page = self.tab(of: web)
+        if page?.isQuiet == true { return false }
         let alert = NSAlert()
         // Names the site, so its words can't pass for the app's own.
         alert.messageText = "\(frame.securityOrigin.host.isEmpty ? "This page" : frame.securityOrigin.host) says:"
         alert.informativeText = String(message.prefix(1000))
         alert.addButton(withTitle: "OK")
         if cancels { alert.addButton(withTitle: "Cancel") }
+        // A page can show these without end, which would lock the whole app.
+        if let page, page.messages > 0 {
+            alert.showsSuppressionButton = true
+            alert.suppressionButton?.title = "Don’t show more messages from this page"
+        }
         NSApp.activate()
-        return alert.runModal() == .alertFirstButtonReturn
+        let answer = alert.runModal()
+        page?.messages += 1
+        if alert.suppressionButton?.state == .on { page?.isQuiet = true }
+        return answer == .alertFirstButtonReturn
     }
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo,

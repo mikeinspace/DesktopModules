@@ -6,6 +6,14 @@ export function split({ bill, rate, people, round }) {
   const tip = Math.round(bill * rate / 100), share = Math.ceil((bill + tip) / people / (round ? 100 : 1)) * (round ? 100 : 1);
   return { tip: share * people - bill, total: share * people, share };
 }
+/** Reads an amount such as 86.40, $86.4 or 86,40, in cents. */
+export function centsIn(text) {
+  const digits = text.replace(/[^\d.,]/g, ''), mark = Math.max(digits.lastIndexOf('.'), digits.lastIndexOf(','));
+  const before = digits.slice(0, Math.max(0, mark)).replace(/\D/g, ''), after = digits.slice(mark + 1);
+  // Only the last mark can be a decimal one, and three digits after it make it a thousands mark.
+  const value = parseFloat(mark < 0 || after.length === 3 && before ? before + after : `${before}.${after}`);
+  return Number.isFinite(value) ? Math.min(9_999_999, Math.round(value * 100)) : 0;
+}
 const money = cents => '$' + (cents / 100).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default {
@@ -32,7 +40,7 @@ export default {
     const fillIn = () => { input.value = state.bill ? (state.bill / 100).toFixed(2) : ''; };
     fillIn();
     input.onfocus = () => input.select();
-    input.oninput = () => { const value = parseFloat(input.value.replace(',', '.')); state.bill = Number.isFinite(value) ? Math.min(9_999_999, Math.max(0, Math.round(value * 100))) : 0; store.set('tip', state); draw(); };
+    input.oninput = () => { state.bill = centsIn(input.value); store.set('tip', state); draw(); };
     input.onchange = () => { fillIn(); print(); };
     input.onkeydown = event => { if (event.key === 'Enter') input.blur(); };
     picks.forEach((button, i) => { button.onclick = () => { state.rate = rates[i]; print(); }; });

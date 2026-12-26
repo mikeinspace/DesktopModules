@@ -59,7 +59,7 @@ internal sealed class PreviewUpdateChecker
             if (manual) MessageBox.Show("A check is already in progress.", "Desktop Modules");
             return;
         }
-        if (!manual && (!Automatic || DateTimeOffset.Now - _preferences.LastCheck < TimeSpan.FromDays(1))) return;
+        if (!manual && (!Automatic || !PreviewUpdate.IsDue(_preferences.LastCheck, DateTimeOffset.Now))) return;
         var assemblyVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
         var installed = new Version(assemblyVersion.Major, assemblyVersion.Minor, Math.Max(0, assemblyVersion.Build));
         string architecture = RuntimeInformation.ProcessArchitecture switch
