@@ -21,14 +21,27 @@ import stamps from './cards/stamps.js';
 import mempool from './cards/mempool.js';
 import bay from './cards/bay.js';
 import honey from './cards/honey.js';
+import lava from './cards/lava.js';
+import zen from './cards/zen.js';
+import rain from './cards/rain.js';
+import tank from './cards/tank.js';
+import painting from './cards/paint.js';
+import pixels from './cards/pixels.js';
+import spin from './cards/spin.js';
+import synth from './cards/synth.js';
+import tip from './cards/tip.js';
+import eight from './cards/eight.js';
+import fortune from './cards/fortune.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
 import { backupSheet, offerUndo } from './backup.js';
 import { addCard, addPage, addPages, dropPage, find, findWorkspace, moveCard, movePage, nameLength, pageName, removeCard, renamePage, room, savedPages, startPage } from './order.js';
 import { categories, workspaces } from './workspaces.js';
 
-const cards = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice,
+// A first run starts with these. The rest wait in the picker.
+const starters = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice,
   beatbox, mixer, moon, stamps, mempool, bay, honey];
+const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth, tip, eight, fortune];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
 // The third value names a picture in materials/, with its swatch in img/.
 const themes = {
@@ -47,7 +60,7 @@ const $ = q => root.querySelector(q);
 const pager = $('.pages'), dots = $('.dots'), sheet = $('.sheet'), toast = $('.toast');
 const live = new Map();
 // Versions before named pages kept one list of cards.
-let pages = savedPages(store.get('pages', null), store.get('cards', null), cards.map(card => card.id));
+let pages = savedPages(store.get('pages', null), store.get('cards', starters.map(card => card.id)), cards.map(card => card.id));
 let page = 0;
 let back = null;
 let paused = false;

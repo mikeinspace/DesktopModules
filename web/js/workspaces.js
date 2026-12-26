@@ -1,17 +1,17 @@
 // How the picker groups cards, and the ready-made workspaces. A test checks that every card has one category.
 export const categories = {
-  Everyday: ['weather', 'clocks', 'timer', 'notepad', 'calc', 'convert'],
+  Everyday: ['weather', 'clocks', 'timer', 'notepad', 'calc', 'convert', 'tip'],
   Money: ['btc', 'mempool'],
-  Music: ['radio', 'mixer', 'beatbox'],
-  Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey'],
-  Create: ['qr', 'stamps'],
-  Calm: ['moon', 'life'],
+  Music: ['radio', 'mixer', 'beatbox', 'synth'],
+  Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey', 'eight', 'fortune'],
+  Create: ['paint', 'pixels', 'spin', 'qr', 'stamps'],
+  Calm: ['lava', 'zen', 'rain', 'tank', 'moon', 'life'],
 };
 
 /** Each adds its pages after the owner's own. */
 export const workspaces = [
   { name: 'Focus', note: 'Set a timer, jot things down, do the sums.', pages: [{ name: 'Focus', cards: ['timer', 'notepad', 'calc'] }] },
-  { name: 'Unwind', note: 'The moon, a slow mix and quiet patterns.', pages: [{ name: 'Unwind', cards: ['moon', 'mixer', 'life'] }] },
+  { name: 'Unwind', note: 'A lava lamp, the moon and a slow mix.', pages: [{ name: 'Unwind', cards: ['lava', 'moon', 'mixer'] }] },
   { name: 'Markets', note: 'Bitcoin, the next blocks and currency rates.', pages: [{ name: 'Markets', cards: ['btc', 'mempool', 'convert'] }] },
   { name: 'Play', note: 'Quick games on one page, longer ones on the next.', pages: [{ name: 'Play', cards: ['blocks', 'golf', 'mines'] }, { name: 'Adventures', cards: ['bay', 'honey', 'sweets'] }] },
   { name: 'Travel', note: 'The weather, the time back home and conversions.', pages: [{ name: 'Travel', cards: ['weather', 'clocks', 'convert'] }] },

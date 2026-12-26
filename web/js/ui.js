@@ -74,6 +74,22 @@ export function drag(node, down, move, up) {
   }
 }
 
+/** Gives the owner a file: a phone's share sheet can save it, and a computer downloads it. Reports which one happened. */
+export async function handOver(file) {
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return 'shared'; } catch (error) { if (error.name === 'AbortError') return 'cancelled'; }
+  }
+  const link = el('<a></a>');
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  // A link does nothing until it is on the page.
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  return 'downloaded';
+}
+
 /** Settings and notes, kept only in this browser. */
 export const store = {
   get(key, fallback) {

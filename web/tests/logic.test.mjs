@@ -24,6 +24,10 @@ import { makeStamp, readStamps } from '../js/cards/stamps.js';
 import { age, rate, readMempool } from '../js/cards/mempool.js';
 import { Bay } from '../js/cards/bay.js';
 import { events, Trail } from '../js/cards/honey.js';
+import { fill } from '../js/cards/paint.js';
+import { split } from '../js/cards/tip.js';
+import { answers, shakes } from '../js/cards/eight.js';
+import { fortuneFor, fortunes } from '../js/cards/fortune.js';
 import { tuneSamples } from '../js/gamekit.js';
 import { addCard, addPage, addPages, dropPage, find, findWorkspace, moveCard, movePage, nameLength, pageName, removeCard, renamePage, room, savedPages, startPage } from '../js/order.js';
 import { categories, workspaces } from '../js/workspaces.js';
@@ -378,6 +382,38 @@ test('The Honey Road', () => {
   assert.ok(arrivals < 400);
 });
 
+test('filling in Paint', () => {
+  // A wall down the middle, with a gap only at the corners of cells.
+  const cells = Uint32Array.from('..#...#.#..'.padEnd(12, '#'), mark => mark === '#' ? 1 : 0);
+  assert.ok(fill(cells, 4, 0, 0, 7));
+  assert.deepEqual([...cells], [7, 7, 1, 0, 7, 7, 1, 0, 1, 7, 7, 1]);
+  assert.equal(fill(cells, 4, 0, 0, 7), false, 'Filling with the same color changes nothing');
+  assert.equal(fill(cells, 4, 4, 0, 5), false, 'Outside the drawing');
+  assert.equal(fill(cells, 4, 0, -1, 5), false);
+});
+
+test('tip splitter', () => {
+  assert.deepEqual(split({ bill: 8640, rate: 18, people: 3, round: false }), { tip: 1557, total: 10197, share: 3399 });
+  assert.deepEqual(split({ bill: 8640, rate: 18, people: 4, round: true }), { tip: 1760, total: 10400, share: 2600 });
+  assert.deepEqual(split({ bill: 0, rate: 20, people: 2, round: true }), { tip: 0, total: 0, share: 0 });
+  for (let bill = 1; bill < 4000; bill += 37) for (const people of [1, 3, 7]) {
+    const { tip, total, share } = split({ bill, rate: 15, people, round: false });
+    assert.ok(share * people === total && total - tip === bill && tip >= Math.round(bill * 0.15), `${bill} for ${people}`);
+  }
+});
+
+test('eight ball and fortunes', () => {
+  assert.ok(answers.every(lines => lines.length <= 3 && lines.every(line => line.length <= 11)), 'Answers fit the triangle');
+  const shake = shakes();
+  assert.deepEqual([[20, 0], [20, 40], [5, 200], [20, 200], [20, 400], [20, 500]].map(([force, at]) => shake(force, at)), [false, false, false, false, true, false]);
+  const slow = shakes();
+  assert.ok(![0, 1000, 2000, 3000].some(at => slow(20, at)), 'Walking is not a shake');
+  const days = Array.from({ length: 60 }, (_, i) => fortuneFor(`2027-01-${i}`));
+  assert.deepEqual(fortuneFor('2026-12-26'), fortuneFor('2026-12-26'));
+  assert.ok(new Set(days.map(day => day.text)).size > fortunes.length / 2);
+  for (const { text, lucky } of days) assert.ok(text && lucky.length === 5 && new Set(lucky).size === 5 && lucky.every(n => n >= 1 && n <= 49), lucky.join());
+});
+
 test('theme materials', () => {
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const worker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
@@ -440,6 +476,21 @@ test('backup and restore', () => {
   const full = shelf(small, 80);
   assert.equal(replaceSaved(full, read.saved), false);
   assert.deepEqual(collect(full), small);
+});
+
+test('drawings in backups', () => {
+  const art = {
+    paint: 'data:image/png;base64,AAAA', 'spin.paper': 'data:image/jpeg;base64,AAAA', pixels: Array(4).fill(Array(256).fill(null).with(3, 8)),
+    zen: { marks: [{ wide: true, path: [[1, 2], [3.5, 4]] }, { ring: [5, 6, 7] }], stones: [{ x: -1, y: 2, r: 9, look: 0 }] },
+    tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' }, 'lava.wax': 'Lime', 'synth.octave': -2,
+  };
+  assert.deepEqual(readBackup(backupText(shelf(art))).saved, art);
+  const damaged = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: {
+    paint: 'https://example.com/a.png', 'spin.paper': 5, pixels: [[1]], zen: { marks: [{}], stones: [] }, tip: { bill: 5 }, 'tank.fed': {}, fortune: { day: 'x' },
+    'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, theme: 'Pine',
+  } }));
+  assert.deepEqual(damaged.saved, { theme: 'Pine' });
+  assert.equal(damaged.skipped, 10);
 });
 
 test('damaged and foreign backups', () => {

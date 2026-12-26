@@ -3,6 +3,7 @@
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { categories } from './js/workspaces.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const here = new URL('./', import.meta.url);
@@ -30,6 +31,9 @@ const answers = [
   ['mempool.space', [{ id: '0'.repeat(20) + 'a'.repeat(44), height: 965_000, timestamp: now / 1000 - 540 }]],
 ];
 const saved = {
+  // Every card, three to a page.
+  pages: Object.values(categories).flat().reduce((pages, id, i) => { if (i % 3) pages.at(-1).cards.push(id); else pages.push({ name: '', cards: [id] }); return pages; }, []),
+  tip: { bill: 8640, rate: 18, people: 3, round: false },
   notes: [{ text: 'Groceries\nMilk, eggs, coffee\nLibrary books', bold: false }],
   stamps: [['Email', 'hello@example.com'], ['Address', '12 Harbour Street'], ['Thanks', 'Thank you!'], ['Sign-off', 'Best wishes']].map(([name, text]) => ({ name, text })),
   'weather.place': { name: 'Lisbon', latitude: 38.7, longitude: -9.1 },

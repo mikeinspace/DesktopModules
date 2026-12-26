@@ -1,0 +1,31 @@
+// What the drawing cards share: saving work on this phone, and handing over a finished picture.
+import { el, handOver, store } from './ui.js';
+import { layer } from './calm.js';
+
+/** Saves a drawing, and says so when it doesn't fit. */
+export function saveArt(app, key, value) {
+  if (!store.set(key, value)) app.toast('There isn’t enough room to save this drawing');
+}
+
+/** A copy of a drawing on a plain ground, so it looks the same everywhere. `scale` enlarges it without blurring. */
+export function finished(canvas, ground, scale = 1) {
+  const copy = layer(canvas.width * scale, canvas.height * scale), context = copy.getContext('2d');
+  context.fillStyle = ground;
+  context.fillRect(0, 0, copy.width, copy.height);
+  context.imageSmoothingEnabled = false;
+  context.drawImage(canvas, 0, 0, copy.width, copy.height);
+  return copy;
+}
+
+/** Shows a finished picture with ways to keep it. */
+export async function keep(app, canvas, name) {
+  const blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
+  if (!blob) { app.toast('The picture couldn’t be made'); return; }
+  const file = new File([blob], `${name}.png`, { type: 'image/png' });
+  const image = el('<img class="bigcode">');
+  image.alt = name;
+  image.src = canvas.toDataURL('image/png');
+  const share = el('<button type="button" class="opt">Save or share…</button>');
+  share.onclick = async () => { if (await handOver(file) === 'downloaded') { app.close(); app.toast('Picture downloaded'); } };
+  app.sheet(name, 'Your drawing also stays on its card.', [image, share]);
+}

@@ -1,5 +1,5 @@
 // One file that holds everything saved on this phone, to keep somewhere safe or move to a new phone.
-import { el } from './ui.js';
+import { el, handOver } from './ui.js';
 import { station } from './cards/radio.js';
 import { spans } from './cards/bitcoin.js';
 
@@ -15,6 +15,10 @@ const passing = ['weather.last', 'btc.last', 'mempool.last', 'timer.end', 'page'
 const text = value => typeof value === 'string';
 const number = value => Number.isFinite(value) && value >= 0;
 const list = (value, check, length) => Array.isArray(value) && (length === undefined || value.length === length) && value.every(check);
+const flag = value => typeof value === 'boolean';
+const day = value => text(value) && /^\d{4}-\d\d-\d\d$/.test(value);
+const picture = value => text(value) && /^data:image\/(png|jpeg);base64,/.test(value);
+const points = (value, length) => list(value, Number.isFinite, length);
 /** A name that is looked up in an object mustn't find something every object has. */
 const name = value => text(value) && !(value in {});
 
@@ -42,7 +46,22 @@ const shapes = {
   'beat.tempo': number,
   'dice.count': number,
   'timer.last': number,
-  'games.sound': value => typeof value === 'boolean',
+  'games.sound': flag,
+  'lava.wax': name,
+  zen: value => list(value?.marks, mark => mark?.ring ? points(mark.ring, 3) : list(mark?.path, point => points(point, 2)))
+    && list(value.stones, stone => stone && points([stone.x, stone.y, stone.r, stone.look], 4)),
+  'rain.heavy': flag,
+  'tank.fish': number,
+  'tank.fed': value => day(value?.day) && number(value.count),
+  paint: picture,
+  pixels: value => list(value, frame => list(frame, dot => dot === null || Number.isInteger(dot) && dot >= 0 && dot < 9, 256), 4),
+  'spin.speed': number,
+  'spin.paper': picture,
+  'synth.voice': name,
+  'synth.octave': value => Number.isInteger(value) && Math.abs(value) <= 2,
+  tip: value => number(value?.bill) && number(value.rate) && Number.isInteger(value.people) && value.people > 0 && value.people <= 20 && flag(value.round),
+  'eight.motion': flag,
+  fortune: value => day(value?.day),
   ...Object.fromEntries(['sweets', 'blocks', 'golf', 'honey', 'bay'].map(game => [game + '.best', number])),
 };
 
@@ -102,18 +121,7 @@ export function contentsOf({ notes = [], stamps = [], pages, cards = pages?.flat
 
 async function save(app) {
   const file = new File([backupText(localStorage)], `Desktop Modules ${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
-  // A phone's share sheet has Save to Files. A computer downloads the file.
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return; } catch (error) { if (error.name === 'AbortError') return; }
-  }
-  const link = el('<a></a>');
-  link.href = URL.createObjectURL(file);
-  link.download = file.name;
-  // A link does nothing until it is on the page.
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  if (await handOver(file) !== 'downloaded') return;
   app.close();
   app.toast('Backup downloaded');
 }
@@ -153,7 +161,7 @@ export function backupSheet(app) {
     if (!picker.isConnected || !app.busy()) return;
     if (read.problem) problem.textContent = read.problem; else confirmRestore(app, read);
   };
-  app.sheet('Backup', 'Notes, stamps, cards and settings are saved only on this phone. Keep a copy in iCloud Drive or Files, or use it to move to a new phone. Anyone who opens the file can read your notes.', [
+  app.sheet('Backup', 'Notes, stamps, drawings, cards and settings are saved only on this phone. Keep a copy in iCloud Drive or Files, or use it to move to a new phone. Anyone who opens the file can read your notes.', [
     problem, option('Save a backup…', () => save(app)), option('Restore from a backup…', () => { problem.textContent = ''; picker.click(); }), picker,
   ]);
 }
