@@ -1,4 +1,4 @@
-// What the drawing cards share: saving work on this phone, and handing over a finished picture.
+// What the drawing cards and the camera share: saving work on this phone, and handing over a finished picture.
 import { el, handOver, store } from './ui.js';
 import { layer } from './calm.js';
 import { photos } from './photos.js';
@@ -19,13 +19,13 @@ export function finished(canvas, ground, scale = 1) {
 }
 
 /** Shows a finished picture with ways to keep it. */
-export async function keep(app, canvas, name) {
-  const blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
+export async function keep(app, canvas, name, { note = 'Your drawing also stays on its card.', type = 'image/png' } = {}) {
+  const blob = await new Promise(done => canvas.toBlob(done, type, 0.92));
   if (!blob) { app.toast('The picture couldn’t be made'); return; }
-  const file = new File([blob], `${name}.png`, { type: 'image/png' });
+  const file = new File([blob], `${name}.${type === 'image/png' ? 'png' : 'jpg'}`, { type });
   const image = el('<img class="bigcode">');
   image.alt = name;
-  image.src = canvas.toDataURL('image/png');
+  image.src = canvas.toDataURL(type, 0.92);
   const share = el('<button type="button" class="opt">Save or share…</button>');
   share.onclick = async () => { if (await handOver(file) === 'downloaded') { app.close(); app.toast('Picture downloaded'); } };
   const frame = el('<button type="button" class="opt">Send to Photo Frame</button>');
@@ -39,5 +39,5 @@ export async function keep(app, canvas, name) {
     const shown = (store.get('pages', null) ?? []).some(({ cards }) => cards.includes('photos'));
     app.toast(shown ? 'Added to Photo Frame' : 'Added. Tap + to put Photo Frame on a page.');
   };
-  app.sheet(name, 'Your drawing also stays on its card.', [image, share, frame]);
+  app.sheet(name, note, [image, share, frame]);
 }

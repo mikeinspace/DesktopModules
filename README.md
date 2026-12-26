@@ -271,7 +271,7 @@ Choose **Show Island** from the notification-area menu, then click it to expand 
 
 ## Web app for iPhone
 
-[Open the web app](https://mikeinspace.github.io/DesktopModules/) in Safari, tap Share and choose **Add to Home Screen**. It has 40 of the cards, resized for a phone, and there is no account.
+[Open the web app](https://mikeinspace.github.io/DesktopModules/) in Safari, tap Share and choose **Add to Home Screen**. It has 47 of the cards, resized for a phone, and there is no account.
 
 ![Three pages of the iPhone web app: puzzles, everyday cards and calm cards](docs/screenshots/iphone-web-app.jpg)
 
@@ -279,8 +279,9 @@ Choose **Show Island** from the notification-area menu, then click it to expand 
 
 - **Pages.** Each page holds up to three cards and can have a name. Swipe between pages, or pinch in to see them all.
 - **Cards.** Add them one at a time from the picker, or start from a ready-made workspace such as Focus, Play or Travel. Drag a card by its grip to move it.
-- **Offline.** It opens without a connection. Weather, prices and radio need one, and each Sound Mixer tune downloads the first time you play it.
-- **Your data.** Notes, drawings and photos stay in the browser on your phone. To save them all to a file, open **Themes** and choose **Backup and restore…**. The web app and the Mac app don't sync.
+- **Offline.** It opens without a connection. Weather, prices and radio need one, and so do the TikTok videos and most of the Rare Pepe pictures. Sound Mixer tunes, the whitepaper’s pages and the sample stacks download the first time you open them.
+- **Different from the Mac.** Internet Monitor shows how fast the app’s site answers and tests your download speed, because a web page can’t see the phone’s other traffic. Quick Launch opens websites and app links. Rare Pepe of the Day shuffles in its own order.
+- **Your data.** Notes, drawings and photos stay in the browser on your phone. A HyperCard stack you open stays there too, but isn’t in backups. To save them all to a file, open **Themes** and choose **Backup and restore…**. The web app and the Mac app don't sync.
 
 ## Build
 

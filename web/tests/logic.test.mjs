@@ -42,6 +42,16 @@ import { Refresher } from '../js/net.js';
 import { backupText, collect, contentsOf, readBackup, replaceSaved } from '../js/backup.js';
 import { cropLimit, cropMove, readPhotos } from '../js/photos.js';
 import { colorText, keepChips, mainColors, readChips } from '../js/cards/paintchips.js';
+import { readAction, buttonsOn, StackFile, StackReader, unpack } from '../js/stackfile.js';
+import { wrapped } from '../js/stackpaint.js';
+import { samples } from '../js/cards/stackreader.js';
+import { readable, sectionAt, titleOf } from '../js/cards/whitepaper.js';
+import { cards as pepes, daily } from '../js/cards/pepe.js';
+import { another, beside, videos } from '../js/cards/sahur.js';
+import { address, nameFor, readLinks } from '../js/cards/launch.js';
+import { speedText, typical } from '../js/cards/internet.js';
+import paper from '../js/paperdata.js';
+import pepeData from '../js/pepedata.js';
 import { stamped } from '../release.mjs';
 
 const typed = keys => { const c = new Calculator(); [...keys].forEach(key => c.press(key)); return c; };
@@ -614,15 +624,17 @@ test('drawings in backups', () => {
     zen: { marks: [{ wide: true, path: [[1, 2], [3.5, 4]] }, { ring: [5, 6, 7] }], stones: [{ x: -1, y: 2, r: 9, look: 0 }] },
     tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' },
     crossword: { day: '2026-12-26', letters: Array(25).fill('') }, cryptogram: { text: 'A', key: 'B', guesses: {} }, sudoku: { givens: '1', values: '1' }, memory: { deck: ['Sun'], found: [], turns: 2 }, sliding: { size: 3, tiles: [0], moves: 4, picture: 'Cabin' }, 'lava.wax': 'Lime', 'synth.octave': -2,
+    whitepaper: 4, stackreader: { sample: '', name: 'Mine', card: 7 }, 'pepe.loved': ['RAREPEPE'], 'sahur.taps': 12, 'sahur.muted': true, 'selfie.mirror': false, launch: [{ name: 'Maps', link: 'https://maps.apple.com/' }],
   };
   assert.deepEqual(readBackup(backupText(shelf(art))).saved, art);
   const damaged = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: {
     paint: 'https://example.com/a.png', 'spin.paper': 5, pixels: [[1]], zen: { marks: [{}], stones: [] }, tip: { bill: 5 }, 'tank.fed': {}, fortune: { day: 'x' },
     crossword: { day: '2026-12-26', letters: [] }, cryptogram: { text: 'A' }, sudoku: {}, memory: { deck: 5 }, sliding: { size: 3 },
     'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, theme: 'Pine',
+    whitepaper: 1.5, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
   } }));
   assert.deepEqual(damaged.saved, { theme: 'Pine' });
-  assert.equal(damaged.skipped, 15);
+  assert.equal(damaged.skipped, 20);
 });
 
 test('damaged and foreign backups', () => {
@@ -677,6 +689,210 @@ test('photos in a backup', () => {
   const bad = readBackup(backupText(phone, new Date(), [{ id: 'a', data: '<svg>' }, { id: 'b', data: '/9j/4AA' }]));
   assert.deepEqual([bad.saved.photos, bad.photos, bad.skipped], [[], [], 2]);
   assert.deepEqual(readBackup(backupText(shelf({ theme: 'Pine' }))).photos, []);
+});
+
+const mac = name => new URL('../../macOS/' + name, import.meta.url);
+const web = name => new URL('../' + name, import.meta.url);
+
+test('files copied from the Mac app are current', () => {
+  const same = (copy, original) => assert.ok(readFileSync(web(copy)).equals(readFileSync(mac(original))), `${copy} is old. Run macOS/WebExtras.py`);
+  for (const name of Object.keys(samples)) same(`extras/stacks/${name}.stack`, `Resources/${name}.stack`);
+  assert.equal(readdirSync(web('extras/stacks/')).length, Object.keys(samples).length);
+  same('sound/knock.wav', 'Resources/Sahur.wav');
+  same('extras/night/SahurNight.wav', 'Resources/SahurNight.wav');
+  assert.deepEqual(paper, JSON.parse(readFileSync(mac('Resources/WhitePaper/paper.json'), 'utf8')));
+  assert.equal(readdirSync(web('extras/paper/')).length, paper.ends.length);
+  const catalog = JSON.parse(readFileSync(mac('Resources/RarePepe/catalog.json'), 'utf8'));
+  assert.deepEqual(pepes.map(({ name, series, number, artist }) => [name, series, number, artist ?? null]), catalog.map(({ name, series, number, artist }) => [name, series, number, artist ?? null]));
+  pepes.forEach(({ name, art }, i) => {
+    if (pepeData.bundled.includes(name)) assert.ok(existsSync(web(art)), art); else assert.equal(art, catalog[i].artworkURL);
+  });
+  assert.equal(readdirSync(web('extras/pepe/')).length, readdirSync(mac('Resources/RarePepe/')).length - 1);
+  const swift = readFileSync(mac('Sources/SahurCard.swift'), 'utf8');
+  assert.deepEqual(videos, swift.match(/"\d{19}"/g).map(id => id.slice(1, -1)));
+});
+
+test('whitepaper', () => {
+  assert.equal(readable, 13);
+  assert.equal(titleOf(0), 'Abstract');
+  assert.equal(titleOf(4), '4. Proof-of-Work');
+  assert.equal(titleOf(13), 'References');
+  const tops = [0, 100, 300, 380];
+  assert.equal(sectionAt(0, tops, 350, 0), 0);
+  assert.equal(sectionAt(90, tops, 350, 0), 1);
+  // The last section can't reach the top, so the one chosen stays.
+  assert.equal(sectionAt(350, tops, 350, 3), 3);
+  assert.equal(sectionAt(200, tops, 350, 3), 1);
+});
+
+test('rare pepe of the day', () => {
+  const start = new Date(2026, 11, 13, 12), day = i => new Date(2026, 11, 13 + i, Math.abs(i) % 24);
+  const round = Array.from({ length: pepes.length }, (_, i) => daily(day(i)).name);
+  assert.equal(new Set(round).size, pepes.length);
+  for (let i = -3 * pepes.length; i < 3 * pepes.length; i++) assert.notEqual(daily(day(i)), daily(day(i + 1)));
+  assert.equal(daily(start), daily(new Date(2026, 11, 13, 0, 1)));
+  assert.equal(daily(start), daily(new Date(2026, 11, 13, 23, 59)));
+});
+
+test('sahur videos', () => {
+  assert.equal(new Set(videos).size, 25);
+  for (const id of videos) for (const chance of [0, 0.5, 0.999]) assert.ok(videos.includes(another(id, () => chance)) && another(id, () => chance) !== id);
+  assert.ok(videos.includes(another('')));
+  assert.equal(beside(videos[0], -1), videos[24]);
+  assert.equal(beside(videos[24], 1), videos[0]);
+});
+
+test('quick launch addresses', () => {
+  assert.equal(address('example.com'), 'https://example.com/');
+  assert.equal(address(' http://example.com/a?b=1 '), 'http://example.com/a?b=1');
+  assert.equal(address('example.com:8080/x'), 'https://example.com:8080/x');
+  assert.equal(address('localhost:3000'), 'https://localhost:3000/');
+  assert.equal(address('spotify:'), 'spotify:');
+  assert.equal(address('shortcuts://run-shortcut?name=Home'), 'shortcuts://run-shortcut?name=Home');
+  assert.equal(address('mailto:me@example.com'), 'mailto:me@example.com');
+  for (const bad of ['', 'maps', 'two words', 'https://', 'javascript:alert(1)', ' JavaScript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x', 'blob:https://example.com/a', 'file:///etc', 'about:blank']) assert.equal(address(bad), null, bad);
+  assert.equal(nameFor('https://www.example.com/a'), 'example.com');
+  assert.equal(nameFor('spotify:'), 'spotify');
+  const good = { name: 'Maps', link: 'https://maps.apple.com/' };
+  assert.deepEqual(readLinks([good, { name: 'x', link: 'javascript:alert(1)' }, null, { name: 5 }]), [good]);
+  assert.deepEqual(readLinks('x'), []);
+});
+
+test('internet readings', () => {
+  assert.deepEqual(speedText(512), ['512', 'B/s']);
+  assert.deepEqual(speedText(6000), [(6).toLocaleString(undefined, { minimumFractionDigits: 1 }), 'KB/s']);
+  assert.deepEqual(speedText(999_600), [(1).toLocaleString(undefined, { minimumFractionDigits: 1 }), 'MB/s']);
+  assert.equal(typical([]), null);
+  assert.equal(typical([null, 20, 900, 25]), 25);
+});
+
+test('stack pictures unpack', () => {
+  const rows = (bytes, count) => { const flat = [...unpack(Uint8Array.from(bytes), 4, count)]; return Array.from({ length: count }, (_, i) => flat.slice(i * 4, i * 4 + 4)); };
+  const full = [255, 255, 255, 255], none = [0, 0, 0, 0];
+  assert.deepEqual(rows([0x80, 1, 2, 3, 4, 0x82, 0x81, 0x87], 4), [[1, 2, 3, 4], full, none, [1, 2, 3, 4]]);
+  assert.deepEqual(rows([0x84, 0x83, 7, 0x85, 0x86], 4), [[170, 170, 170, 170], [7, 7, 7, 7], [7, 7, 7, 7], [7, 7, 7, 7]]);
+  assert.deepEqual(rows([0x21, 9, 8, 0x10, 5], 1), [[0, 9, 8, 5]]);
+  assert.deepEqual(rows([0x10, 6, 0xe1, 0x82], 2), [[6, 0, 0, 0], full]);
+  assert.deepEqual(rows([0xa3, 0x82, 0x81], 4), [full, full, full, none]);
+  assert.deepEqual(rows([0x8f, 0x13, 0xff, 0x10, 0x80], 1), [[0, 0, 0, 255]]);
+  assert.deepEqual(rows([0x8f, 0x10, 0x81, 0x03], 1), [[129, 129, 129, 129]]);
+  assert.deepEqual(rows([0x82, 0x8a, 0x10, 0x0f, 0x03], 2), [full, [240, 255, 255, 255]]);
+  assert.deepEqual([...unpack(Uint8Array.of(0xc1, 1, 2, 3, 4, 5, 6, 7, 8), 8, 1)], [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(rows([0x80, 1], 2), [none, none]);
+});
+
+test('stack scripts', () => {
+  const action = line => readAction(`on mouseUp\n  ${line}\nend mouseUp`);
+  for (const [line, ...wanted] of [
+    ['go to next card', 'offset', 1], ['go prev', 'offset', -1], ['GO TO LAST CARD', 'last'], ['go to card "Grey Heron" -- the bird', 'named', 'Grey Heron'],
+    ['go card id 4021', 'id', 4021], ['go to first card', 'position', 0], ['go to card 7', 'position', 6], ['go back', 'back'],
+    ['go next card with visual effect dissolve', 'offset', 1], ['go to stack "Addresses"', 'otherStack'], ['go home', 'otherStack'], ['go "Addresses"', 'otherStack'],
+    ['go to card theNumber', 'unsupported'], ['put 3 into it', 'unsupported'], ['visual effect wipe left\n  go to next card', 'offset', 1], ['beep', 'none'],
+    // A script that does more than move is left alone, wherever the extra step comes.
+    ['go to next card\n  add 1 to field "Count"', 'unsupported'], ['if the shiftKey is down then beep\n  go to next card', 'unsupported'],
+  ]) assert.deepEqual(action(line), wanted, line);
+  assert.deepEqual(readAction(''), ['none']);
+  assert.deepEqual(readAction('on mouseEnter\n  go next\nend mouseEnter'), ['none']);
+});
+
+const stackData = name => new Uint8Array(readFileSync(web(`extras/stacks/${name}.stack`)));
+
+test('reading a stack', () => {
+  const data = stackData('PondNotes'), stack = new StackFile(data), failure = bytes => { try { new StackFile(bytes); return null; } catch (error) { return error.reason; } };
+  assert.equal(failure(new Uint8Array()), 'notAStack');
+  assert.equal(failure(new TextEncoder().encode('A plain note')), 'notAStack');
+  assert.deepEqual([stack.width, stack.height, stack.cards.map(card => card.name)], [512, 342, ['Cover', 'Contents', 'Newt', 'Heron', 'Skater']]);
+  assert.deepEqual([...stack.fonts].sort(), [[2, 'New York'], [3, 'Geneva']]);
+  assert.equal(stack.backgrounds.size, 3);
+  assert.ok(!stack.hidesScripts && stack.script);
+  assert.match(stack.searchable(stack.cards[2]), /Hides under the\nflat stone/);
+  const { pixels } = stack.picture(stack.cards[2].picture);
+  assert.deepEqual([pixels.length, pixels[0], pixels[72 * 512 + 24], pixels.includes(1)], [512 * 342, 0, 2, true]);
+
+  // Old, locked and cut-off files are refused or read as far as they go.
+  const edited = (at, bytes) => { const copy = data.slice(); copy.set(bytes, at); return copy; };
+  assert.equal(failure(edited(16, [0, 0, 0, 8])), 'tooOld');
+  assert.equal(failure(edited(76, [0x30, 0])), 'locked');
+  assert.ok(new StackFile(edited(76, [0x14, 0])).hidesScripts);
+  assert.equal(failure(data.slice(0, 2800)), 'damaged');
+  assert.equal(new StackFile(data.slice(0, 3500)).cards.length, 2);
+  const random = steady(5), below = top => Math.floor(random() * top);
+  for (let i = 0; i < 150; i++) {
+    const broken = data.slice();
+    for (let j = 0; j < 12; j++) broken[2048 + below(4400 - 2048)] = below(256);
+    broken[4400 + below(data.length - 4400)] = below(256);
+    let read;
+    try { read = new StackFile(broken); } catch (error) { assert.ok(error.reason, error.stack); continue; }
+    for (const card of read.cards) { read.searchable(card); read.picture(card.picture); buttonsOn(read, card); }
+  }
+
+  // A MacBinary copy keeps the icons that a plain copy loses.
+  const big = (value, width) => Array.from({ length: width }, (_, i) => value / 2 ** ((width - 1 - i) * 8) & 0xff), image = Array(128).fill(0x81);
+  const fork = [...big(256, 4), ...big(388, 4), ...big(132, 4), ...big(50, 4), ...Array(240).fill(0), ...big(128, 4), ...image, ...Array(24).fill(0), ...big(28, 2), ...big(50, 2),
+    ...big(0, 2), ...new TextEncoder().encode('ICON'), ...big(0, 2), ...big(10, 2), ...big(1007, 2), ...big(0xffff, 2), ...big(0, 4), ...big(0, 4)];
+  const head = Array(128).fill(0);
+  head.splice(83, 8, ...big(data.length, 4), ...big(fork.length, 4));
+  const binary = new StackFile(Uint8Array.from([...head, ...data, ...Array((128 - data.length % 128) % 128).fill(0), ...fork]));
+  assert.equal(binary.cards.length, 5);
+  assert.deepEqual([...binary.icon(1007)], image);
+  assert.equal(binary.icon(1), undefined);
+  assert.equal(stack.icon(1007), undefined);
+});
+
+test('turning a stack’s pages', () => {
+  const reader = new StackReader(), press = name => { const spot = buttonsOn(reader.stack, reader.card).find(button => button.name === name); assert.ok(spot, name); reader.follow(spot.action); };
+  reader.show(new StackFile(stackData('PondNotes')));
+  assert.deepEqual([reader.count, reader.index], [5, 0]);
+  press('Open');
+  assert.deepEqual([reader.index, buttonsOn(reader.stack, reader.card).map(button => button.name)], [1, ['Smooth newt', 'Grey heron', 'Pond skater']]);
+  press('Grey heron');
+  assert.equal(reader.index, 3);
+  assert.match(reader.scripts, /go to card "Contents"/);
+  reader.follow(['back']);
+  assert.equal(reader.index, 1);
+  press('Pond skater');
+  press('Splash');
+  assert.deepEqual([reader.index, reader.note], [4, 'This button’s script can’t run here.']);
+  press('Contents');
+  assert.deepEqual([reader.index, reader.note], [1, '']);
+  reader.find('FLAT stone');
+  assert.equal(reader.index, 2);
+  reader.find('flat stone');
+  assert.match(reader.note, /^Only this card/);
+  reader.find('otter');
+  assert.match(reader.note, /^No card/);
+  reader.step(-3);
+  assert.equal(reader.index, 4);
+  reader.step(1);
+  assert.equal(reader.index, 0);
+  reader.show(reader.stack, 4004);
+  assert.equal(reader.index, 3);
+
+  // Every page of every sample can be reached by its buttons alone.
+  for (const [name, count] of [['PondNotes', 5], ['BlockByBlock', 7], ['LowTide', 11], ['WinterSky', 6]]) {
+    const stack = new StackFile(stackData(name)), found = new Set([0]), waiting = [0];
+    reader.show(stack);
+    assert.equal(reader.count, count);
+    while (waiting.length) {
+      const index = waiting.pop();
+      for (const spot of buttonsOn(stack, stack.cards[index])) {
+        reader.go(index);
+        reader.follow(spot.action);
+        // Splash asks for an add-on on purpose.
+        assert.ok(!reader.note || spot.name === 'Splash', `${spot.name} in ${name}`);
+        if (!found.has(reader.index)) { found.add(reader.index); waiting.push(reader.index); }
+      }
+    }
+    assert.equal(found.size, count, name);
+  }
+});
+
+test('wrapping a stack’s text', () => {
+  const measure = text => text.length;
+  assert.deepEqual(wrapped('one two three', 7, measure), ['one two', 'three']);
+  assert.deepEqual(wrapped('one\n\ntwo', 9, measure), ['one', '', 'two']);
+  assert.deepEqual(wrapped('abcdefgh ij', 3, measure), ['abc', 'def', 'gh', 'ij']);
+  assert.deepEqual(wrapped('ab', 0, measure), ['a', 'b']);
 });
 
 test('sw.js lists the current files', () => {

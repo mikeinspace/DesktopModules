@@ -9,16 +9,17 @@ const walk = folder => readdirSync(new URL(folder, here), { withFileTypes: true 
 
 export function stamped() {
   const files = [...walk('img/'), ...walk('js/'), ...walk('sound/'), 'app.css', 'index.html', 'manifest.webmanifest'].filter(name => !name.includes('/.')).sort();
-  const worker = readFileSync(new URL('sw.js', here), 'utf8').replace(/^const VERSION = .*$/m, "const VERSION = '';").replace(/^const FILES = .*$/m, 'const FILES = [];').replace(/^const STEMS = .*$/m, "const STEMS = '';").replace(/^const MATERIALS = .*$/m, "const MATERIALS = '';");
+  const worker = readFileSync(new URL('sw.js', here), 'utf8').replace(/^const VERSION = .*$/m, "const VERSION = '';").replace(/^const FILES = .*$/m, 'const FILES = [];').replace(/^const STEMS = .*$/m, "const STEMS = '';").replace(/^const MATERIALS = .*$/m, "const MATERIALS = '';").replace(/^const EXTRAS = .*$/m, "const EXTRAS = '';");
   const digest = (hash, names) => {
     for (const name of names) hash.update('\0' + name + '\0').update(readFileSync(new URL(name, here)));
     return hash.digest('hex').slice(0, 12);
   };
   return worker.replace("const VERSION = '';", `const VERSION = '${digest(createHash('sha256').update(worker), files)}';`)
     .replace('const FILES = [];', `const FILES = ${JSON.stringify(files)};`)
-    // The music and theme materials are too big to download with the app, so each has a version of its own.
+    // The music, theme materials and some cards' files are too big to download with the app, so each has a version of its own.
     .replace("const STEMS = '';", `const STEMS = '${digest(createHash('sha256'), walk('stems/').sort())}';`)
-    .replace("const MATERIALS = '';", `const MATERIALS = '${digest(createHash('sha256'), walk('materials/').sort())}';`);
+    .replace("const MATERIALS = '';", `const MATERIALS = '${digest(createHash('sha256'), walk('materials/').sort())}';`)
+    .replace("const EXTRAS = '';", `const EXTRAS = '${digest(createHash('sha256'), walk('extras/').sort())}';`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) writeFileSync(new URL('sw.js', here), stamped());

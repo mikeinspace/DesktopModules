@@ -39,6 +39,8 @@ const saved = {
   sudoku: { givens: '052413100006520304340100065000003005', values: '652413134526520304340100065000003005' },
   memory: { deck: ['Sun', 'Fish', 'Key', 'Leaf', 'Heart', 'Sun', 'Moon', 'Mushroom', 'Fish', 'Boat', 'Leaf', 'Umbrella', 'Heart', 'Key', 'Mushroom', 'Umbrella', 'Moon', 'Boat'], found: ['Sun', 'Fish', 'Mushroom', 'Heart'], turns: 7 },
   sliding: { size: 3, tiles: [0, 1, 2, 4, 8, 5, 3, 6, 7], moves: 9, picture: 'Lighthouse' },
+  stackreader: { sample: 'PondNotes', name: 'Pond Notes' },
+  launch: [['Maps', 'https://maps.apple.com/'], ['Music', 'music:'], ['Recipes', 'https://example.com/'], ['Library', 'https://library.example.com/'], ['Shortcuts', 'shortcuts:']].map(([name, link]) => ({ name, link })),
   notes: [{ text: 'Groceries\nMilk, eggs, coffee\nLibrary books', bold: false }],
   stamps: [['Email', 'hello@example.com'], ['Address', '12 Harbour Street'], ['Thanks', 'Thank you!'], ['Sign-off', 'Best wishes']].map(([name, text]) => ({ name, text })),
   'weather.place': { name: 'Lisbon', latitude: 38.7, longitude: -9.1 },

@@ -28,6 +28,19 @@ export const icon = {
   sound: svg('<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z" fill="currentColor"/><path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', 'stroke-width="2"'),
   mute: svg('<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z" fill="currentColor"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>', 'stroke-width="2"'),
   stop: svg('<rect x="6" y="6" width="12" height="12" rx="1.500" fill="currentColor"/>'),
+  out: svg('<path d="M7 17L17 7M8 7h9v9"/>', 'stroke-width="2.6"'),
+  heart: svg('<path d="M12 20C4 14.500 3 11 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500c0 2.500-1 6-9 11.500z"/>', 'stroke-width="2"'),
+  note: svg('<path d="M9 18V5l10-2v13"/><ellipse cx="6.500" cy="18" rx="2.500" ry="2" fill="currentColor"/><ellipse cx="16.500" cy="16" rx="2.500" ry="2" fill="currentColor"/>', 'stroke-width="2.200"'),
+  tap: svg('<path d="M9 14V6.500a1.500 1.500 0 0 1 3 0V12l5.500 1.200c1.300.300 2 1.300 1.800 2.600L18.500 21h-8L6 15.500c-.700-1 .600-2.300 1.700-1.500zM6 8a4.800 4.800 0 1 1 9 0"/>'),
+  shuffle: svg('<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>', 'stroke-width="2"'),
+  globe: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/>'),
+  watch: svg('<circle cx="12" cy="14" r="7.500"/><path d="M12 14V10M9.500 2.500h5M12 2.500v4"/>', 'stroke-width="2"'),
+  wifi: svg('<path d="M2.500 9.500a14 14 0 0 1 19 0M6 13.500a9 9 0 0 1 12 0M9.300 17a4.200 4.200 0 0 1 5.400 0M12 20v.01"/>', 'stroke-width="2.400"'),
+  offline: svg('<path d="M2.500 9.500a14 14 0 0 1 4-2.600M11 5.800a14 14 0 0 1 10.500 3.700M6 13.500a9 9 0 0 1 4-2.200M9.300 17a4.200 4.200 0 0 1 5.400 0M12 20v.01M4 3l16 18"/>', 'stroke-width="2.200"'),
+  reply: svg('<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="M12 7v5l3 2" stroke="#0b2130"/>', 'stroke-width="2.400"'),
+  load: svg('<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="M12 7v9M8.500 12.500L12 16l3.500-3.500" stroke="#0b2130"/>', 'stroke-width="2.400"'),
+  offcam: svg('<path d="M3 3l18 18M8 6h6a2 2 0 0 1 2 2v5M16 16.500a2 2 0 0 1-2 1.500H5a2 2 0 0 1-2-2V8a2 2 0 0 1 1.500-2M16 11l5-3.500v9l-3-2"/>'),
+  flip: svg('<path d="M4 8h15M16 4.500L19.500 8 16 11.500M20 16H5M8 12.500L4.500 16 8 19.500"/>', 'stroke-width="2"'),
   sun: svg('<circle cx="12" cy="12" r="4.500" fill="currentColor"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M5 19l1.400-1.400M17.600 6.400L19 5"/>'),
   moon: svg('<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z" fill="currentColor"/>'),
 };
@@ -50,6 +63,9 @@ export function picture(node) {
   copy.querySelectorAll('canvas').forEach((canvas, i) => { if (drawings[i].width && drawings[i].height) canvas.getContext('2d').drawImage(drawings[i], 0, 0); });
   const fields = node.querySelectorAll('input,textarea,select');
   copy.querySelectorAll('input,textarea,select').forEach((field, i) => { field.value = fields[i].value; });
+  const text = node.querySelector('.prose');
+  // A clone also starts from the top.
+  if (text?.scrollTop) copy.querySelector('.prose').firstElementChild.style.marginTop = `-${text.scrollTop}px`;
   copy.inert = true;
   copy.setAttribute('aria-hidden', 'true');
   return copy;

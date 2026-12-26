@@ -1,14 +1,17 @@
-// Keeps the whole app on the phone, so it opens without a connection. `node web/release.mjs` writes the next four lines.
-const VERSION = '6cc987e083fc';
-const FILES = ["app.css","img/cards/bay.webp","img/cards/beatbox.webp","img/cards/blocks.webp","img/cards/btc.webp","img/cards/calc.webp","img/cards/clocks.webp","img/cards/convert.webp","img/cards/crossword.webp","img/cards/cryptogram.webp","img/cards/dice.webp","img/cards/eight.webp","img/cards/fortune.webp","img/cards/golf.webp","img/cards/honey.webp","img/cards/lava.webp","img/cards/life.webp","img/cards/memory.webp","img/cards/mempool.webp","img/cards/mines.webp","img/cards/mixer.webp","img/cards/moon.webp","img/cards/notepad.webp","img/cards/paint.webp","img/cards/paintchips.webp","img/cards/photos.webp","img/cards/pixels.webp","img/cards/qr.webp","img/cards/radio.webp","img/cards/rain.webp","img/cards/sliding.webp","img/cards/spin.webp","img/cards/stamps.webp","img/cards/sudoku.webp","img/cards/sweets.webp","img/cards/synth.webp","img/cards/tank.webp","img/cards/timer.webp","img/cards/tip.webp","img/cards/weather.webp","img/cards/zen.webp","img/cloud.webp","img/crushed-velvet.webp","img/damascus-steel.webp","img/gold-leaf.webp","img/icon-180.png","img/icon-192.png","img/icon-512.png","img/wood.jpg","index.html","js/app.js","js/arrange.js","js/backup.js","js/calm.js","js/cards/bay.js","js/cards/beatbox.js","js/cards/bitcoin.js","js/cards/blockfall.js","js/cards/calculator.js","js/cards/clocks.js","js/cards/converter.js","js/cards/crossword.js","js/cards/cryptogram.js","js/cards/dice.js","js/cards/eight.js","js/cards/fortune.js","js/cards/golf.js","js/cards/honey.js","js/cards/lava.js","js/cards/life.js","js/cards/memory.js","js/cards/mempool.js","js/cards/minefield.js","js/cards/mixer.js","js/cards/moon.js","js/cards/notepad.js","js/cards/paint.js","js/cards/paintchips.js","js/cards/photoframe.js","js/cards/pixels.js","js/cards/qrmaker.js","js/cards/radio.js","js/cards/rain.js","js/cards/sliding.js","js/cards/spin.js","js/cards/stamps.js","js/cards/sudoku.js","js/cards/sweets.js","js/cards/synth.js","js/cards/tank.js","js/cards/timer.js","js/cards/tip.js","js/cards/weather.js","js/cards/zen.js","js/gamekit.js","js/keep.js","js/net.js","js/order.js","js/overview.js","js/photos.js","js/puzzledata.js","js/puzzles.js","js/qr.js","js/sound.js","js/ui.js","js/workspaces.js","manifest.webmanifest","sound/bell.wav"];
+// Keeps the whole app on the phone, so it opens without a connection. `node web/release.mjs` writes the next five lines.
+const VERSION = 'c0932c0ee84c';
+const FILES = ["app.css","img/cards/bay.webp","img/cards/beatbox.webp","img/cards/blocks.webp","img/cards/btc.webp","img/cards/calc.webp","img/cards/clocks.webp","img/cards/convert.webp","img/cards/crossword.webp","img/cards/cryptogram.webp","img/cards/dice.webp","img/cards/eight.webp","img/cards/fortune.webp","img/cards/golf.webp","img/cards/honey.webp","img/cards/internet.webp","img/cards/launch.webp","img/cards/lava.webp","img/cards/life.webp","img/cards/memory.webp","img/cards/mempool.webp","img/cards/mines.webp","img/cards/mixer.webp","img/cards/moon.webp","img/cards/notepad.webp","img/cards/paint.webp","img/cards/paintchips.webp","img/cards/pepe.webp","img/cards/photos.webp","img/cards/pixels.webp","img/cards/qr.webp","img/cards/radio.webp","img/cards/rain.webp","img/cards/sahur.webp","img/cards/selfie.webp","img/cards/sliding.webp","img/cards/spin.webp","img/cards/stackreader.webp","img/cards/stamps.webp","img/cards/sudoku.webp","img/cards/sweets.webp","img/cards/synth.webp","img/cards/tank.webp","img/cards/timer.webp","img/cards/tip.webp","img/cards/weather.webp","img/cards/whitepaper.webp","img/cards/zen.webp","img/cloud.webp","img/crushed-velvet.webp","img/damascus-steel.webp","img/gold-leaf.webp","img/icon-180.png","img/icon-192.png","img/icon-512.png","img/sahur.webp","img/wood.jpg","index.html","js/app.js","js/arrange.js","js/backup.js","js/calm.js","js/cards/bay.js","js/cards/beatbox.js","js/cards/bitcoin.js","js/cards/blockfall.js","js/cards/calculator.js","js/cards/clocks.js","js/cards/converter.js","js/cards/crossword.js","js/cards/cryptogram.js","js/cards/dice.js","js/cards/eight.js","js/cards/fortune.js","js/cards/golf.js","js/cards/honey.js","js/cards/internet.js","js/cards/launch.js","js/cards/lava.js","js/cards/life.js","js/cards/memory.js","js/cards/mempool.js","js/cards/minefield.js","js/cards/mixer.js","js/cards/moon.js","js/cards/notepad.js","js/cards/paint.js","js/cards/paintchips.js","js/cards/pepe.js","js/cards/photoframe.js","js/cards/pixels.js","js/cards/qrmaker.js","js/cards/radio.js","js/cards/rain.js","js/cards/sahur.js","js/cards/selfie.js","js/cards/sliding.js","js/cards/spin.js","js/cards/stackreader.js","js/cards/stamps.js","js/cards/sudoku.js","js/cards/sweets.js","js/cards/synth.js","js/cards/tank.js","js/cards/timer.js","js/cards/tip.js","js/cards/weather.js","js/cards/whitepaper.js","js/cards/zen.js","js/gamekit.js","js/keep.js","js/net.js","js/order.js","js/overview.js","js/paperdata.js","js/pepedata.js","js/photos.js","js/puzzledata.js","js/puzzles.js","js/qr.js","js/sound.js","js/stackfile.js","js/stackpaint.js","js/ui.js","js/workspaces.js","manifest.webmanifest","sound/bell.wav","sound/knock.wav"];
 const STEMS = '63fe1dc64978';
 const MATERIALS = 'c5c8b682954f';
+const EXTRAS = '85330a7c8b6a';
 
 const cacheName = 'modules-' + VERSION;
 // Each tune is kept after it first plays, and stays when a new version changes nothing in it.
 const stemCache = 'stems-' + STEMS;
 // So is each theme's material, once someone picks the theme.
 const materialCache = 'materials-' + MATERIALS;
+// And the whitepaper's pages, sample stacks and other files that only one card needs.
+const extraCache = 'extras-' + EXTRAS;
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName)
@@ -18,7 +21,7 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys()
-    .then(names => Promise.all(names.filter(name => /^(modules|stems|materials)-/.test(name) && ![cacheName, stemCache, materialCache].includes(name)).map(name => caches.delete(name))))
+    .then(names => Promise.all(names.filter(name => /^(modules|stems|materials|extras)-/.test(name) && ![cacheName, stemCache, materialCache, extraCache].includes(name)).map(name => caches.delete(name))))
     .then(() => self.clients.claim()));
 });
 
@@ -26,8 +29,11 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   // Weather, prices and radio always go to their own services.
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  // Internet Monitor measures the connection, so its requests skip the kept copies.
+  if (new URL(request.url).searchParams.has('fresh')) return;
   if (new URL(request.url).pathname.includes('/stems/')) return event.respondWith(kept(request, stemCache));
   if (new URL(request.url).pathname.includes('/materials/')) return event.respondWith(kept(request, materialCache));
+  if (new URL(request.url).pathname.includes('/extras/')) return event.respondWith(kept(request, extraCache));
   event.respondWith(caches.open(cacheName)
     .then(cache => cache.match(request.mode === 'navigate' ? './' : request, { ignoreSearch: true }))
     .then(found => found ?? fetch(request)));

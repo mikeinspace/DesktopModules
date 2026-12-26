@@ -3,6 +3,7 @@ import { el, handOver } from './ui.js';
 import { photos } from './photos.js';
 import { station } from './cards/radio.js';
 import { spans } from './cards/bitcoin.js';
+import { address } from './cards/launch.js';
 
 const prefix = 'modules.';
 const kind = 'desktop-modules-web';
@@ -69,6 +70,14 @@ const shapes = {
   sudoku: value => text(value?.givens) && text(value.values),
   memory: value => list(value?.deck, text) && list(value.found, text) && number(value.turns),
   sliding: value => number(value?.size) && list(value.tiles, number) && number(value.moves) && text(value.picture),
+  whitepaper: value => Number.isInteger(value) && value >= 0,
+  stackreader: value => !!value && ['sample', 'name'].every(key => value[key] === undefined || text(value[key])),
+  'pepe.loved': value => list(value, text),
+  'sahur.taps': number,
+  'sahur.muted': flag,
+  'selfie.mirror': flag,
+  'selfie.delay': flag,
+  launch: value => list(value, item => text(item?.name) && !!item.name && text(item.link) && address(item.link) === item.link),
   ...Object.fromEntries(['sweets', 'blocks', 'golf', 'honey', 'bay'].map(game => [game + '.best', number])),
 };
 
