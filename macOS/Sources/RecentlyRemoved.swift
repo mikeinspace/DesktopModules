@@ -99,22 +99,23 @@ final class RecentlyRemoved: ObservableObject {
     }
 }
 
-/// Stands where a module was for a few seconds, with a way to bring it back.
+/// Says for a few seconds what just happened to a module, with a way to undo it.
 @MainActor
-final class RemovalNotice {
-    let item: UUID
+final class UndoNotice {
+    /// The removed item it can bring back, if any.
+    let item: UUID?
     private let panel: NSPanel
     private let undo: () -> Void
     private let closed: () -> Void
     private var timer: Timer?
 
-    /// Sits at the level of the module it replaces, so it never covers other apps.
-    init(item: UUID, name: String, frame: CGRect, level: NSWindow.Level, behavior: NSWindow.CollectionBehavior,
+    /// Sits in the middle of `frame` at the module's level, so it never covers other apps.
+    init(item: UUID? = nil, message text: String, maxWidth: CGFloat = 320, frame: CGRect, level: NSWindow.Level, behavior: NSWindow.CollectionBehavior,
          undo: @escaping () -> Void, closed: @escaping () -> Void) {
         self.item = item
         self.undo = undo
         self.closed = closed
-        let width = min(max(frame.width - 32, 210), 320)
+        let width = min(max(frame.width - 32, 210), maxWidth)
         let place = CGRect(x: (frame.midX - width / 2).rounded(), y: (frame.midY - 22).rounded(), width: width, height: 44)
         panel = NSPanel(contentRect: place, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
@@ -125,7 +126,7 @@ final class RemovalNotice {
         panel.level = level
         panel.collectionBehavior = behavior
 
-        let message = NSTextField(labelWithString: "Removed “\(name)”")
+        let message = NSTextField(labelWithString: text)
         message.font = .systemFont(ofSize: 13)
         message.lineBreakMode = .byTruncatingTail
         message.toolTip = message.stringValue

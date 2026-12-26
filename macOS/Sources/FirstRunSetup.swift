@@ -19,7 +19,7 @@ struct FirstRunChoice {
     static let cards: [ModuleCard] = [.worldClock, .notepad]
     static let filesSize = CGSize(width: 424, height: 262)
     /// Wide enough for two cards side by side at the Island's card width.
-    static let cardsSize = CGSize(width: IslandWidth.medium.card * 2 + 28, height: 216)
+    static let cardsSize = CGSize(width: ModulePlacement.width(columns: 2), height: 216)
 
     var desktop = Desktop.filesAndIsland
     var folder: URL

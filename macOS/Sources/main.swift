@@ -98,7 +98,8 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     private var islandItem: NSMenuItem?
     private var statusItem: NSStatusItem?
     private let removedMenu = NSMenu()
-    private var removalNotice: RemovalNotice?
+    private var undoNotice: UndoNotice?
+    private let cardPicker = CardPicker()
     private var soundWatch: AnyCancellable?
     private var visibilityItem: NSMenuItem?
     private var modulesVisible = true
@@ -303,17 +304,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         rebuildWorkspaces()
         menu.addItem(work)
         menu.addItem(menuItem("New Module…", #selector(createModule), "n"))
-        let cardModule = NSMenuItem(title: "New Card Module", action: nil, keyEquivalent: "")
-        let cardChoices = NSMenu()
-        cardChoices.addItem(menuItem("Empty Card Module…", #selector(createCardModule(_:)), ""))
-        cardChoices.addItem(.separator())
-        for card in ModuleCard.available {
-            let item = menuItem(card.rawValue, #selector(createCardModule(_:)), "")
-            item.representedObject = card.rawValue
-            cardChoices.addItem(item)
-        }
-        cardModule.submenu = cardChoices
-        menu.addItem(cardModule)
+        menu.addItem(menuItem("New Card Module…", #selector(chooseCards), ""))
         let islandAction = menuItem("Add Dynamic Island", #selector(toggleIslandModule), "")
         menu.addItem(islandAction)
         islandItem = islandAction
@@ -438,6 +429,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             controller.setName(name)
         }
         let id = module.id
+        controller.onAddCards = { [weak self] in self?.chooseMoreCards(for: id) }
         controller.onUndoDrop = { [weak self] batch in self?.undoMoveBatch(batch) }
         controller.onDelete = { [weak self] in self?.deleteModule(id) }
         controller.onBringBack = { [weak self] in self?.bringBack($0) }
@@ -803,31 +795,101 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         createPanel(module, defaults: defaults)
     }
 
-    @objc private func createCardModule(_ sender: NSMenuItem) {
-        let initial = (sender.representedObject as? String).flatMap(ModuleCard.init(rawValue:))
-        guard let name = initial?.rawValue ?? askName(title: "New Card Module") else { return }
+    @objc private func chooseCards() {
+        cardPicker.show(.create) { [weak self] choice in
+            switch choice {
+            case .cards(let cards): self?.createCardModule(name: cards.count == 1 ? cards[0].rawValue : "Cards", cards: cards)
+            case .set(let set): self?.add(set)
+            case .empty:
+                if let name = self?.askName(title: "New Card Module") { self?.createCardModule(name: name, cards: []) }
+            }
+        }
+    }
+
+    private func chooseMoreCards(for id: UUID) {
+        guard let module = modules.first(where: { $0.id == id }) else { return }
+        cardPicker.show(.add(to: module.name, has: module.cardSidebar?.cards ?? [])) { [weak self] choice in
+            if case .cards(let cards) = choice { self?.panels[id]?.addCards(cards) }
+        }
+    }
+
+    private func createCardModule(name: String, cards: [ModuleCard]) {
         revealModules()
         let defaults = UserDefaults.standard
         let count = panels.count
-        var frame = newFrame(at: count)
-        frame.size.width = IslandWidth.medium.card + 20
-        var module = DesktopModule.cardPanel(name: name, frame: frame, color: count % moduleColors.count,
-                                             initialCard: initial)
+        var module = DesktopModule.cardPanel(name: name, frame: freeFrame(for: ModulePlacement.size(cards: cards.count, scale: Readability.shared.cardScale)),
+                                             color: count % moduleColors.count)
+        cards.forEach { module.cardSidebar?.insert($0) }
         module.positionLocked = defaults.bool(forKey: "NewLocked")
         createPanel(module, defaults: defaults)
     }
 
-    private func createPanel(_ saved: DesktopModule, defaults: UserDefaults) {
-        var module = saved
-        if let theme = ModuleTheme(rawValue: defaults.string(forKey: "NewTheme") ?? "") {
-            var background = ModuleBackground()
-            background.applyTheme(theme)
-            module.background = background
+    private func add(_ set: CardSet) {
+        revealModules()
+        let defaults = UserDefaults.standard
+        // A stack is taller by its row of tabs, so leave room for it.
+        var size = set.size(scale: Readability.shared.cardScale)
+        let tabs: CGFloat = set.tabs.count > 1 ? ModuleStacks.tabHeight : 0
+        size.height += tabs
+        var frame = freeFrame(for: size)
+        frame.size.height -= tabs
+        let made = set.modules(in: frame, color: panels.count % moduleColors.count, locked: defaults.bool(forKey: "NewLocked"))
+        createPanels(made, defaults: defaults)
+        guard let panel = panels[made[0].id]?.panel else { return }
+        let ids = made.map(\.id)
+        // Below the new module, or over its lower edge at the bottom of the display.
+        let floor: CGFloat = panel.screen?.visibleFrame.minY ?? panel.frame.minY
+        let strip = CGRect(x: panel.frame.minX, y: max(floor + 6, panel.frame.minY - 52), width: panel.frame.width, height: 44)
+        undoNotice?.close()
+        undoNotice = UndoNotice(message: "\(set.name) added. Nothing else moved.", maxWidth: 360, frame: strip,
+                                level: panel.level, behavior: panel.collectionBehavior,
+                                undo: { [weak self] in self?.takeBack(ids) },
+                                closed: { [weak self] in self?.undoNotice = nil })
+    }
+
+    /// Room that no module covers, starting with the main display.
+    private func freeFrame(for size: CGSize) -> CGRect {
+        let main = NSScreen.main
+        let screens = [main].compactMap { $0 } + NSScreen.screens.filter { $0 != main }
+        var taken: [CGRect] = modules.filter { $0.kind == nil }.map { $0.stack?.frame ?? $0.frame }
+        // A module may be on show somewhere other than its saved place, for example after a display is unplugged.
+        taken += panels.values.filter(\.panel.isVisible).map(\.panel.frame)
+        // The Island rests just below the menu bar.
+        return ModulePlacement.frame(for: size, in: screens.map(\.visibleFrame), top: island == nil ? 30 : 60, avoiding: taken)
+            ?? newFrame(at: panels.count)
+    }
+
+    private func createPanel(_ saved: DesktopModule, defaults: UserDefaults) { createPanels([saved], defaults: defaults) }
+
+    private func createPanels(_ saved: [DesktopModule], defaults: UserDefaults) {
+        let theme = ModuleTheme(rawValue: defaults.string(forKey: "NewTheme") ?? "")
+        for var module in saved {
+            if let theme {
+                var background = ModuleBackground()
+                background.applyTheme(theme)
+                module.background = background
+            }
+            modules.append(module)
+            installPanel(module)
         }
-        modules.append(module)
-        installPanel(module)
         syncStackWindows()
         save()
+    }
+
+    /// Undoes adding modules a moment ago.
+    private func takeBack(_ ids: [UUID]) {
+        for id in ids { closePanel(id) }
+        ModuleStacks.normalize(&modules)
+        syncStackWindows()
+        save()
+    }
+
+    private func closePanel(_ id: UUID) {
+        guard let controller = panels.removeValue(forKey: id) else { return }
+        controller.closeAppearanceEditor()
+        controller.closeNotes()
+        controller.panel.close()
+        modules.removeAll { $0.id == id }
     }
 
     @objc private func toggleIslandHover(_ sender: NSMenuItem) {
@@ -874,7 +936,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     @objc private func toggleModules() {
-        removalNotice?.close()
+        undoNotice?.close()
         modulesVisible.toggle()
         visibilityItem?.title = modulesVisible ? "Hide Modules" : "Show Modules"
         refreshLinkedFolders()
@@ -895,6 +957,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         alert.buttons[1].hasDestructiveAction = true
         NSApp.activate()
         guard alert.runModal() == .alertSecondButtonReturn else { return }
+        // Closing its editors may save a last change, so do that before keeping a copy.
         controller.closeAppearanceEditor()
         controller.closeNotes()
         let panel = controller.panel
@@ -902,17 +965,12 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
             let mates = module.stack.map { stack in modules.filter { $0.stack?.id == stack.id && $0.id != id }.map(\.id) }
             let item = RemovedItem(removed: Date(), module: module, stackmates: mates)
             RecentlyRemoved.shared.add(item)
-            removalNotice?.close()
-            removalNotice = RemovalNotice(item: item.id, name: module.name, frame: panel.frame, level: panel.level, behavior: panel.collectionBehavior,
-                                          undo: { [weak self] in self?.bringBack(item.id) },
-                                          closed: { [weak self] in self?.removalNotice = nil })
+            undoNotice?.close()
+            undoNotice = UndoNotice(item: item.id, message: "Removed “\(module.name)”", frame: panel.frame, level: panel.level, behavior: panel.collectionBehavior,
+                                    undo: { [weak self] in self?.bringBack(item.id) },
+                                    closed: { [weak self] in self?.undoNotice = nil })
         }
-        panel.close()
-        panels.removeValue(forKey: id)
-        modules.removeAll { $0.id == id }
-        ModuleStacks.normalize(&modules)
-        syncStackWindows()
-        save()
+        takeBack([id])
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -938,13 +996,13 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     @objc private func clearRemoved() {
-        removalNotice?.close()
+        undoNotice?.close()
         RecentlyRemoved.shared.clear()
     }
 
     private func bringBack(_ id: UUID) {
         guard let item = RecentlyRemoved.shared.take(id) else { return }
-        if removalNotice?.item == id { removalNotice?.close() }
+        if undoNotice?.item == id { undoNotice?.close() }
         if let note = item.islandNote { IslandNotes.bringBack(note); return }
         revealModules()
         if let note = item.moduleNote, let owner = panels[note.owner] {

@@ -850,6 +850,7 @@ private final class DropArea: NSView {
     var onLeaveKeyboard: (() -> Void)?
     var onRename: (() -> Void)?
     var onDelete: (() -> Void)?
+    var onAddCards: (() -> Void)?
     var onBringBack: ((UUID) -> Void)?
     var transferMenu: (([URL]) -> NSMenu?)?
     var savedThemesMenu: (() -> NSMenu?)?
@@ -949,7 +950,7 @@ private final class DropArea: NSView {
         scratchpadButton.imagePosition = .imageOnly
         if module.isCardOnly {
             scratchpadButton.image = symbolImage("plus.circle", description: "Add Card")
-            scratchpadButton.action = #selector(showAddCardMenu(_:))
+            scratchpadButton.action = #selector(chooseCards)
             scratchpadButton.toolTip = "Add Card"
             scratchpadButton.setAccessibilityLabel("Add Card")
             viewPicker.isHidden = true
@@ -1378,26 +1379,10 @@ private final class DropArea: NSView {
         updateCardSidebar(open: true) { $0.showsCards = true }
     }
 
-    @objc private func addSidebarCard(_ sender: NSMenuItem) {
-        guard let name = sender.representedObject as? String, let card = ModuleCard(rawValue: name) else { return }
-        updateCardSidebar(open: true) { $0.insert(card) }
-    }
+    @objc private func chooseCards() { onAddCards?() }
 
-    private func cardChoicesMenu() -> NSMenu {
-        let choices = NSMenu()
-        for card in ModuleCard.available where module.cardSidebar?.cards.contains(card) != true {
-            choices.addItem(makeMenuItem(card.rawValue, action: #selector(addSidebarCard(_:)), value: card.rawValue))
-        }
-        return choices
-    }
-
-    @objc private func showAddCardMenu(_ sender: NSButton) {
-        let choices = cardChoicesMenu()
-        if choices.items.isEmpty {
-            choices.addItem(NSMenuItem(title: "All cards added", action: nil, keyEquivalent: ""))
-        }
-        choices.appearance = surface.effectiveAppearance
-        choices.popUp(positioning: nil, at: CGPoint(x: 0, y: sender.bounds.minY), in: sender)
+    func addCards(_ cards: [ModuleCard]) {
+        updateCardSidebar(open: true) { shelf in cards.forEach { shelf.insert($0) } }
     }
 
     private func updateCardContents(open: Bool, visible: Bool? = nil) {
@@ -3838,12 +3823,7 @@ private final class DropArea: NSView {
         menu.addItem(makeMenuItem(positionLocked ? "Unlock Module Position" : "Lock Module Position",
                                   action: #selector(togglePositionLock)))
         if module.isCardOnly {
-            let choices = cardChoicesMenu()
-            if !choices.items.isEmpty {
-                let add = NSMenuItem(title: "Add Card", action: nil, keyEquivalent: "")
-                add.submenu = choices
-                menu.addItem(add)
-            }
+            menu.addItem(makeMenuItem("Add Cards…", action: #selector(chooseCards)))
             menu.addItem(.separator())
             menu.addItem(makeMenuItem("Remove Module…", action: #selector(deleteModule)))
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.minY), in: sender)
@@ -3855,12 +3835,7 @@ private final class DropArea: NSView {
         let sidebarAction = module.scratchpad?.isOpen == true ? "Hide Sidebar" : "Show Sidebar"
         menu.addItem(makeMenuItem(sidebarAction, action: #selector(toggleScratchpad)))
         menu.addItem(makeMenuItem("Show Cards", action: #selector(showCardsSidebar)))
-        let choices = cardChoicesMenu()
-        if !choices.items.isEmpty {
-            let add = NSMenuItem(title: "Add Sidebar Card", action: nil, keyEquivalent: "")
-            add.submenu = choices
-            menu.addItem(add)
-        }
+        menu.addItem(makeMenuItem("Add Sidebar Cards…", action: #selector(chooseCards)))
         openNotesMenu(menu)
         menu.addItem(.separator())
         addCreationOptions(to: menu)

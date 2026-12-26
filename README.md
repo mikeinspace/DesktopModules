@@ -59,7 +59,7 @@ These are on the Mac, and backups are fuller on Windows too. The [release notes]
 
 ### Cards beside your files
 
-On the Mac, a file module's sidebar switches between **Scratchpad** and **Cards**. Drag a card by its grip from the expanded Island to copy it there, or choose **••• → Add Sidebar Card**. Drag the grip to reorder cards or to copy one to another module. Each module saves its own cards, and narrow modules place them below the files.
+On the Mac, a file module's sidebar switches between **Scratchpad** and **Cards**. Drag a card by its grip from the expanded Island to copy it there, or choose **••• → Add Sidebar Cards…**. Drag the grip to reorder cards or to copy one to another module. Each module saves its own cards, and narrow modules place them below the files.
 
 ![A Wisteria module with Playback and Calculator cards in its sidebar](docs/screenshots/macos-card-sidebar.png)
 
@@ -110,11 +110,13 @@ Press **⌥⌘M** in any app to move the keyboard to a module, and again for the
 
 ## Card modules on Mac
 
-Choose **New Card Module** from the menu bar and pick a card, or choose **Empty Card Module…** to start with a blank one. Card modules have no files or Scratchpad, and they work without the Island.
+Choose **New Card Module…** from the menu bar, click the cards you want and choose **Create Module**. The tabs group the cards by category, and the search looks through all of them. **Start Empty…** makes a blank one. Card modules have no files or Scratchpad, and they work without the Island.
+
+To start from a ready-made group, switch to **Card Sets** and choose Focus, Unwind, Markets, Play, Travel or Studio. A set arrives as a new module in free space and nothing you have arranged moves. **Undo** shows for a few seconds. Play comes as two tabs.
 
 ![A Deep Ocean card module with Weather at double size and World Clock, Playback, Calculator, Kitchen Timer and Battery around it](docs/screenshots/macos-card-module.png)
 
-- **Add cards.** Click **+**, or drag a card from the Island or another module.
+- **Add cards.** Click **+** and pick one or more, or drag a card from the Island or another module.
 - **Resize them together.** Cards keep their proportions and grow or shrink with the module. When there are too many to fit, they scroll.
 - **Make one bigger.** Choose **Double Size** in a card's menu to give it the space of four. The module needs room for two columns.
 - **Arrange them.** Drag a card's grip to reorder it. Use its menu to remove it.
@@ -160,14 +162,13 @@ There are 50 cards on the Mac. Each one works on the Island, in a file module's 
 
 | Group | Available cards |
 | --- | --- |
-| Your day | Calendar, Reminders, Notepad, World Clock, Weather, News |
-| Files and media | Quick Launch, Downloads, Quick Capture, Photo Frame, Playback, Sound Mixer, Pocket Radio, Beat Box, Stack Reader, Selfie Camera |
-| Mac and network | Battery, System Monitor, Internet Monitor |
-| Desk tools | Kitchen Timer, Rubber Stamps, Paint Chips, QR Maker, Moon Dial |
-| Numbers | Calculator, Tip Splitter, Unit Converter, BTC Price, mempool.space, Stock Watchlist |
-| Drawing and music | Paint, Pixel Pad, Spin Art, Pocket Synth |
-| Quiet pictures | Lava Lamp, Zen Garden, Rain Window, Fish Tank |
-| Games and simulations | Boiled Sweets, Blockfall, Pocket Golf, Minefield, Dice Tray, The Honey Road, Glimmer Bay, Game of Life, Lucky 8 Ball, Fortune Cookie, Tung Tung Tung Sahur, Rare Pepe of the Day |
+| Everyday | Weather, World Clock, Calendar, Reminders, Notepad, Kitchen Timer, Calculator, Unit Converter, Tip Splitter, News |
+| Mac | Battery, System Monitor, Internet Monitor, Quick Launch, Downloads, Quick Capture, Selfie Camera, Stack Reader |
+| Money | BTC Price, mempool.space, Stock Watchlist |
+| Music | Playback, Sound Mixer, Pocket Radio, Beat Box, Pocket Synth |
+| Games | Boiled Sweets, Blockfall, Pocket Golf, Minefield, Dice Tray, The Honey Road, Glimmer Bay, Lucky 8 Ball, Fortune Cookie, Tung Tung Tung Sahur, Rare Pepe of the Day |
+| Create | Photo Frame, Paint Chips, Paint, Pixel Pad, Spin Art, QR Maker, Rubber Stamps |
+| Calm | Moon Dial, Game of Life, Lava Lamp, Zen Garden, Rain Window, Fish Tank |
 
 ![Sound Mixer, Pocket Radio, Kitchen Timer, QR Maker, Paint Chips and Moon Dial on a two-row Island](docs/screenshots/macos-tools.png)
 

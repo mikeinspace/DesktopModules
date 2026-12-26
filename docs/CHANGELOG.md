@@ -20,6 +20,9 @@ These notes describe each version at the time it shipped. Settings and available
   - **Fortune Cookie**: One fortune a day, the same one the web app shows.
 - Paint, Pixel Pad and Spin Art can save a picture, copy it or send it to Photo Frame.
 - The menu bar's **Stop Mixer, Radio, Beat Box and Rain** also stops the rain.
+- **New Card Module…** opens a window with a picture of every card, grouped under Everyday, Mac, Money, Music, Games, Create and Calm, with a search. Pick several and they arrive in one module. The **+** on a card module, and **Add Cards…** and **Add Sidebar Cards…** in the **•••** menu, open the same window.
+- **Card Sets** in that window adds a ready-made module: Focus, Unwind, Markets, Play, Travel or Studio. It goes in free space without moving your other modules, with **Undo** for a few seconds.
+- New card modules look for free space instead of landing on top of other modules.
 
 ## macOS 0.20.50
 

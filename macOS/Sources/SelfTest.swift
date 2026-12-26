@@ -4,6 +4,84 @@ import SwiftUI
 import ImageIO
 import UniformTypeIdentifiers
 
+/// The picker's categories, pictures and ready-made sets, and where new card modules go.
+@MainActor
+private func testCardPicker() {
+    let grouped: [ModuleCard] = CardCategory.allCases.flatMap(\.cards)
+    precondition(grouped.count == Set(grouped).count && Set(grouped) == Set(ModuleCard.available), "Every available card needs one category")
+    for card in ModuleCard.available { precondition(card.picture != nil, "\(card.rawValue) has no picture for the card picker") }
+    precondition(CardCategory.calm.cards(matching: " MOON ") == [.moonDial] && CardCategory.mac.cards(matching: "moon").isEmpty)
+    precondition(CardCategory.music.cards(matching: "  ") == CardCategory.music.cards)
+    precondition(Set(CardSet.all.map(\.name)).count == CardSet.all.count)
+
+        precondition(ModulePlacement.size(cards: 0) == CGSize(width: 244, height: 210) && ModulePlacement.size(cards: 1).width == 244)
+    precondition(ModulePlacement.size(cards: 2) == FirstRunChoice.cardsSize && ModulePlacement.size(cards: 4) == CGSize(width: 495, height: 366))
+    precondition(ModulePlacement.size(cards: 5) == CGSize(width: 729, height: 366) && ModulePlacement.size(cards: 30) == ModulePlacement.size(cards: 9))
+    // Up to nine cards show in two or three columns without scrolling, with or without a scroll bar and with larger text.
+    for scale: CGFloat in [1, 1.15] {
+        for count in 2...9 {
+            let size = ModulePlacement.size(cards: count, scale: scale)
+            for bar: CGFloat in [0, 17] {
+                let room = CGSize(width: size.width - 20 - bar, height: size.height - 66)
+                let fit = CardFit.grid(count, in: room, inset: ModuleCardsView.listInset, usual: scale)
+                precondition(fit.columns == (count > 4 ? 3 : 2) && fit.scale >= scale - 0.001, "\(count) cards don't fit a new module")
+                precondition(CGFloat((count + fit.columns - 1) / fit.columns) * (CardFit.card.height * fit.scale + CardFit.spacing) <= room.height + 1)
+            }
+        }
+    }
+
+    let mine = DesktopModule(name: "Mine", frame: CGRect(x: 30, y: 500, width: 400, height: 300), color: 0)
+    for set in CardSet.all {
+        for tab in set.tabs { precondition(!tab.cards.isEmpty && tab.cards.count == Set(tab.cards).count && tab.cards.allSatisfy(ModuleCard.available.contains)) }
+        let frame = CGRect(origin: CGPoint(x: 600, y: 100), size: set.size())
+        let made = set.modules(in: frame, color: 2, locked: true)
+        precondition(made.map(\.name) == set.tabs.map(\.name) && made.map { $0.cardSidebar?.cards ?? [] } == set.tabs.map(\.cards))
+        precondition(made.allSatisfy { $0.isCardOnly && $0.positionLocked == true && $0.frame == frame })
+        precondition(set.tabs.count == 1 ? made[0].stack == nil : made.map { $0.stack?.selected } == [true] + made.dropFirst().map { _ in false })
+        if let stack = made[0].stack {
+            precondition(stack.locked && stack.frame.height == frame.height + ModuleStacks.tabHeight && stack.frame.origin == frame.origin)
+            precondition(made.allSatisfy { $0.stack?.id == stack.id })
+        }
+        var layout = [mine] + made
+        ModuleStacks.normalize(&layout)
+        precondition(layout.count == made.count + 1 && layout[0].id == mine.id && layout[0].frame == mine.frame && layout[0].stack == nil)
+    }
+
+    let display = CGRect(x: 0, y: 0, width: 1440, height: 860), second = CGRect(x: 1440, y: 0, width: 1920, height: 1080)
+    let size = CGSize(width: 476, height: 366)
+    func place(_ size: CGSize, _ displays: [CGRect], _ taken: [CGRect]) -> CGRect? { ModulePlacement.frame(for: size, in: displays, avoiding: taken) }
+    precondition(place(size, [display], []) == CGRect(x: 30, y: 464, width: 476, height: 366))
+    precondition(place(size, [], []) == nil)
+    // Beside what is already there, then below it.
+    let left = CGRect(x: 30, y: 464, width: 476, height: 366)
+    precondition(place(size, [display], [left]) == CGRect(x: 522, y: 464, width: 476, height: 366))
+    let row = CGRect(x: 0, y: 464, width: 1440, height: 396)
+    precondition(place(size, [display], [row]) == CGRect(x: 30, y: 82, width: 476, height: 366))
+    // The other display once the first is full, and the least covered place once both are.
+    precondition(place(size, [display, second], [display]) == CGRect(x: 1470, y: 684, width: 476, height: 366))
+    let covered = place(size, [display, second], [display.insetBy(dx: 0, dy: 100), second])
+    precondition(covered.map { display.contains($0) } == true)
+    // A module larger than the display shrinks to fit it.
+    precondition(place(CGSize(width: 5000, height: 5000), [display], []) == display.insetBy(dx: 30, dy: 30))
+    // Random desktops: a free place never touches a module, and one is found whenever a search point by point finds one.
+    var random = SystemRandomNumberGenerator()
+    for _ in 0..<40 {
+        let taken: [CGRect] = (0..<Int.random(in: 1...9, using: &random)).map { _ in
+            CGRect(x: CGFloat(Int.random(in: 0...1200, using: &random)), y: CGFloat(Int.random(in: 0...700, using: &random)),
+                   width: CGFloat(Int.random(in: 220...500, using: &random)), height: CGFloat(Int.random(in: 160...400, using: &random)))
+        }
+        func isFree(_ frame: CGRect) -> Bool { !taken.contains { $0.insetBy(dx: 1 - ModulePlacement.gap, dy: 1 - ModulePlacement.gap).intersects(frame) } }
+        guard let found = place(size, [display], taken) else { preconditionFailure("No place for a new module") }
+        precondition(display.insetBy(dx: 30, dy: 30).contains(found))
+        guard !isFree(found) else { continue }
+        for x in stride(from: CGFloat(30), through: 934, by: 8) {
+            for y in stride(from: CGFloat(30), through: 464, by: 8) {
+                precondition(!isFree(CGRect(x: x, y: y, width: size.width, height: size.height)), "Missed a free place at \(x), \(y)")
+            }
+        }
+    }
+}
+
 @MainActor
 func runSelfTest() throws {
     let fixture = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
@@ -940,6 +1018,7 @@ private func testModuleStacks(in fixture: URL) throws {
     precondition(cardStack.allSatisfy { $0.stack == nil } && cardStack[1].isCardOnly)
     let emptyCardPanel = DesktopModule.cardPanel(name: "Blank", frame: frame, color: 0)
     precondition(emptyCardPanel.isCardOnly && emptyCardPanel.cardSidebar?.cards.isEmpty == true)
+    MainActor.assumeIsolated { testCardPicker() }
 
     var sorted = studio
     precondition(sorted.usesFreePlacementLayout)
