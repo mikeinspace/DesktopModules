@@ -11,9 +11,10 @@ struct BackupSettings {
         self.domain = domain
     }
 
-    /// Leaves out what macOS and Sparkle keep in the same place, downloaded readings and the update check's own record.
+    /// Leaves out what macOS and Sparkle keep in the same place, downloaded readings, the update check's own record
+    /// and the pages open in the Web Browser card.
     static func belongs(_ key: String) -> Bool {
-        let passing = ["NS", "Apple", "com.apple.", "SU", "IslandWeatherLast", "IslandBitcoinLast-", "PreviewLast"]
+        let passing = ["NS", "Apple", "com.apple.", "SU", "IslandWeatherLast", "IslandBitcoinLast-", "PreviewLast", "BrowserTab"]
         return !passing.contains { key.hasPrefix($0) }
     }
 

@@ -331,6 +331,7 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case glimmerBay = "Glimmer Bay"
     case stackReader = "Stack Reader"
     case qrMaker = "QR Maker"
+    case browser = "Web Browser"
     case lavaLamp = "Lava Lamp"
     case zenGarden = "Zen Garden"
     case rainWindow = "Rain Window"
@@ -1375,8 +1376,9 @@ private struct IslandModuleView: View {
     }
 
     /// A double-size card is laid out at its usual width and magnified to fill its space.
+    /// The browser is laid out at its full size instead, because a magnified page would be blurry and miss clicks.
     private func cardScale(_ module: IslandDashboardModule) -> CGFloat {
-        state.doubled.contains(module) ? cardSize(module).width / state.expandedWidth.card : 1
+        module != .browser && state.doubled.contains(module) ? cardSize(module).width / state.expandedWidth.card : 1
     }
 
     private func cardRules(_ module: IslandDashboardModule) -> CardSurface {
@@ -1398,13 +1400,17 @@ private struct IslandModuleView: View {
         let ink = headerInk(module)
         return HStack(spacing: 0) {
             cardGrip(module, index: index)
-            Text(module.rawValue)
-                .font(.system(size: 13, weight: .semibold, design: cardRules(module).headerDesign))
-                .lineLimit(1).minimumScaleFactor(0.82)
-                .foregroundStyle(ink)
-                .layoutPriority(1)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
+            if module == .browser, state.doubled.contains(.browser) {
+                BrowserBar(ink: ink, wide: false, keepOpen: browse)
+            } else {
+                Text(module.rawValue)
+                    .font(.system(size: 13, weight: .semibold, design: cardRules(module).headerDesign))
+                    .lineLimit(1).minimumScaleFactor(0.82)
+                    .foregroundStyle(ink)
+                    .layoutPriority(1)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+            }
             if module == .playback { CassetteToggle(ink: ink) }
             Button {
                 chooser = chooser == module ? nil : module
@@ -1439,6 +1445,7 @@ private struct IslandModuleView: View {
                         }
                         .help(double ? "Return this card to its usual size" : "Enlarge this card to the space of four")
                         .accessibilityAddTraits(double ? .isSelected : [])
+                        if module == .browser { browserMenu }
                         if state.dashboardGroupCount > 1 { pageMenu(module) }
                         Button {
                             chooser = nil
@@ -1543,6 +1550,21 @@ private struct IslandModuleView: View {
             .accessibilityAction(named: "Move to Next Page") { moveCard(module, state.dashboardGroup + 1) }
     }
 
+    private var browserMenu: some View {
+        ForEach(BrowserSession.shared.actions) { action in
+            Button {
+                // Changing the text size often takes a few clicks.
+                if !action.title.hasSuffix("Page Text") { chooser = nil }
+                DispatchQueue.main.async { action.run() }
+            } label: {
+                Label(action.title, systemImage: action.icon)
+                    .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .disabled(!action.enabled)
+        }
+    }
+
     private func pageMenu(_ module: IslandDashboardModule) -> some View {
         Menu {
             ForEach(0..<state.dashboardGroupCount, id: \.self) { page in
@@ -1639,6 +1661,8 @@ private struct IslandModuleView: View {
         case .glimmerBay: GlimmerBayCard(session: state.bay, keepOpen: keepOpen)
         case .stackReader: StackReaderCard(interaction: interactionChanged)
         case .qrMaker: QRMakerCard(interaction: interactionChanged)
+        case .browser:
+            BrowserCard(live: state.doubled.contains(.browser), keepOpen: browse, enlarge: { toggleDoubleSize(.browser) })
         case .lavaLamp: LavaLampCard(interaction: interactionChanged)
         case .zenGarden: ZenGardenCard(interaction: interactionChanged)
         case .rainWindow: RainWindowCard(interaction: interactionChanged)
@@ -1661,6 +1685,11 @@ private struct IslandModuleView: View {
     }
 
     private func activateAndKeepOpen() {
+        NSApp.activate()
+        keepOpen()
+    }
+
+    private func browse() {
         NSApp.activate()
         keepOpen()
     }
@@ -2066,6 +2095,8 @@ final class IslandModuleController: NSObject {
         panel.contentView = hostingView
         panel.onScroll = { [weak hostingView, weak self] event in
             guard let self else { return false }
+            // A web page scrolls itself, and a sideways swipe goes back or forward in it.
+            if state.expanded, BrowserWebView.under(event) { return false }
             if !event.hasPreciseScrollingDeltas, event.scrollingDeltaY != 0,
                state.expanded, state.page == .status, state.dashboardGroupCount > 1, !interacting,
                !(panel.firstResponder is NSTextView) {
@@ -2078,7 +2109,7 @@ final class IslandModuleController: NSObject {
             return hostingView?.handleHorizontalScroll(event) ?? false
         }
         panel.onKey = { [weak self] event in
-            guard let self, state.expanded else { return false }
+            guard let self, state.expanded, BrowserWebView.holding(panel.firstResponder) == nil else { return false }
             let flags = event.modifierFlags.intersection([.control, .command, .option])
             if flags == .command, let n = Int(event.charactersIgnoringModifiers ?? ""), (1...4).contains(n) {
                 showPage(IslandPage.tabs[n-1]); return true

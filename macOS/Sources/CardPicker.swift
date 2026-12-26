@@ -16,7 +16,7 @@ enum CardCategory: String, CaseIterable, Identifiable {
 
     var cards: [ModuleCard] {
         switch self {
-        case .everyday: return [.weather, .worldClock, .calendar, .reminders, .notepad, .kitchenTimer, .calculator, .convert, .tipSplitter, .news]
+        case .everyday: return [.weather, .worldClock, .calendar, .reminders, .notepad, .kitchenTimer, .calculator, .convert, .tipSplitter, .news, .browser]
         case .mac: return [.battery, .monitor, .internet, .launch, .downloads, .capture, .selfieCamera, .stackReader]
         case .money: return [.bitcoin, .mempool, .stocks]
         case .music: return [.playback, .mixer, .radio, .beatBox, .pocketSynth]

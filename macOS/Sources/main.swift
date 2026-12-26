@@ -1259,6 +1259,7 @@ try MainActor.assumeIsolated {
         controller.checkShortCardList()
         PhotoHoverArea.TrackingView.checkHiddenWindow()
         ModuleCardsHost.checkCassetteHover()
+        ModuleCardsHost.checkBrowserSize()
         GlimmerBayCard.checkPointerLeaves()
         controller.checkFullScreen()
         controller.checkReadability()

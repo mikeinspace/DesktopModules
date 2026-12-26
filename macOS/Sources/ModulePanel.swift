@@ -1440,6 +1440,15 @@ private final class DropArea: NSView {
             menu.addItem(double)
             menu.addItem(.separator())
         }
+        if card == .browser {
+            for action in BrowserSession.shared.actions {
+                let item = makeMenuItem(action.title, action: #selector(BrowserSession.runAction(_:)), value: action.title)
+                item.target = BrowserSession.shared
+                item.isEnabled = action.enabled
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+        }
         menu.addItem(makeMenuItem("Remove Card", action: #selector(removeCard(_:)), value: card.rawValue))
         let area = slot.convert(slot.bounds, to: cardsView)
         menu.popUp(positioning: nil, at: NSPoint(x: area.minX + 24, y: cardsView.isFlipped ? area.minY + 30 : area.maxY - 30), in: cardsView)
@@ -1480,6 +1489,7 @@ private final class DropArea: NSView {
         // Focus that Tab has moved to a button belongs to that button, not to the game.
         let buttonFocused = panel.keyboardNavigating && panel.firstResponder !== panel
         guard event.type == .keyDown, !filesFocused, !buttonFocused, !(panel.firstResponder is NSTextView),
+              BrowserWebView.holding(panel.firstResponder) == nil,
               event.modifierFlags.isDisjoint(with: [.control, .command, .option]) else { return false }
         if blocks, cardSession.blocks.handle(event.keyCode, repeating: event.isARepeat) { return true }
         return bay && cardSession.bay.handle(event.keyCode, repeating: event.isARepeat)

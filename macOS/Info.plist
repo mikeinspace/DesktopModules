@@ -22,6 +22,11 @@
 	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+	</dict>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Desktop Modules reads and controls playback in Music, Spotify and VLC. If enabled, it checks the front tab in Safari or Chrome for YouTube titles.</string>
 	<key>NSAudioCaptureUsageDescription</key>

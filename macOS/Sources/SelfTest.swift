@@ -1694,6 +1694,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     checkSoundCards(preferences)
     try checkDeskCards(preferences)
     checkQRMaker(preferences)
+    checkBrowser(preferences)
     checkGames(preferences)
     checkBeatBox(preferences)
     checkRetroGames(preferences)
@@ -1773,7 +1774,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==50 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==51 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -2074,6 +2075,60 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(!radio.add(first) && radio.stations.count == RadioStation.limit)
     radio.remove(0)
     precondition(radio.stations.first == list)
+}
+
+@MainActor private func checkBrowser(_ preferences: UserDefaults) {
+    func address(_ text: String) -> String? { BrowserAddress.url(for: text)?.absoluteString }
+    precondition(address(" example.com ") == "https://example.com" && address("http://example.com/a") == "http://example.com/a")
+    precondition(address("localhost:3000") == "https://localhost:3000" && address("192.168.1.1") == "https://192.168.1.1")
+    precondition(address("example.com:8080/a?b=c.d") == "https://example.com:8080/a?b=c.d" && address("  ") == nil)
+    precondition(address("weather toronto") == "https://duckduckgo.com/?q=weather%20toronto")
+    precondition(address("c++") == "https://duckduckgo.com/?q=c%2B%2B" && address("3.14") == "https://duckduckgo.com/?q=3.14")
+    // Nothing typed can open a file or start another app.
+    for text in ["file:///etc/hosts", "javascript:alert(1)", "a@example.com"] {
+        precondition(BrowserAddress.url(for: text)?.host == "duckduckgo.com")
+    }
+    precondition(["file:///tmp/a", "javascript:alert(1)", "zoommtg://join"].allSatisfy { !BrowserAddress.allows(URL(string: $0)!) })
+    precondition(BrowserAddress.name(of: URL(string: "https://www.example.com/a")) == "example.com")
+    precondition(!BrowserCard.isLive(width: 224, doubled: false) && BrowserCard.isLive(width: 366, doubled: true)
+        && BrowserCard.isLive(width: 465, doubled: false))
+
+    // The grip and the menu arrow, 10 points in and 10 down, stay inside a corner of any size.
+    for corner in stride(from: CGFloat(16), through: 120, by: 8) {
+        let edge: CGFloat = corner - (corner * corner - (corner - 10) * (corner - 10)).squareRoot()
+        precondition(10 + BrowserCard.headerInset(corner: corner, usual: 16) > edge)
+    }
+
+    let session = BrowserSession(defaults: preferences, store: { .nonPersistent() })
+    precondition(session.tabs.count == 1 && session.current.isBlank && session.favorites == BrowserFavorite.starters)
+    session.go("example.com")
+    precondition(session.current.url?.host == "example.com" && session.current.web == nil && !session.isFavorite)
+    session.toggleFavorite()
+    precondition(session.isFavorite && session.favorites.count == 5)
+    for _ in 0..<8 { session.addTab() }
+    precondition(session.tabs.count == BrowserSession.tabLimit && session.index == 4 && !session.canAddTab)
+    session.select(1)
+    session.go("example.org")
+    session.close(0)
+    precondition(session.index == 0 && session.current.url?.host == "example.org" && session.tabs.count == 4)
+    session.changeZoom(9)
+    precondition(session.zoom == 2)
+
+    let first = UUID(), second = UUID()
+    session.claim(first)
+    session.release(second)
+    precondition(session.holder == first)
+    session.release(first)
+    precondition(session.holder == nil)
+
+    let reopened = BrowserSession(defaults: preferences, store: { .nonPersistent() })
+    precondition(reopened.tabs.map(\.url) == session.tabs.map(\.url) && reopened.index == 0 && reopened.zoom == 2)
+    precondition(reopened.favorites == session.favorites)
+    // Open pages stay out of backups. Favorites and the text size travel.
+    precondition(!BackupSettings.belongs("BrowserTabs") && !BackupSettings.belongs("BrowserTabIndex"))
+    precondition(BackupSettings.belongs("BrowserFavorites") && BackupSettings.belongs("BrowserZoom"))
+    for _ in 0..<4 { reopened.close(reopened.tabs.count - 1) }
+    precondition(reopened.tabs.count == 1 && reopened.current.isBlank && reopened.index == 0)
 }
 
 @MainActor private func checkQRMaker(_ preferences: UserDefaults) {

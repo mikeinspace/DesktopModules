@@ -6,7 +6,8 @@ These notes describe each version at the time it shipped. Settings and available
 
 ## Next macOS version
 
-- **11 new cards**, 50 in all:
+- **Web Browser**, a new card for looking things up without leaving the desktop. At double size, on the Island or in a module, it shows the live page with back, forward, address, reload and tabs in its header. In full screen the page has room for its full layout and a row of up to five tabs. At its usual size the card shows favorites or a picture of the page you left. It keeps its own logins and history, and can't download files or use **Sign in with Google**.
+- **11 new cards**, 51 in all with Web Browser:
   - **Lava Lamp**: Drag the wax to move it. Five waxes.
   - **Zen Garden**: Rake the sand and place up to seven stones. **Smooth** clears the sand, and **Undo** brings it back.
   - **Rain Window**: Wipe the fog off a window over a street at dusk. Light or heavy rain, with optional sound.
