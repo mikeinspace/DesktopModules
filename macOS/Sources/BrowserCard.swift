@@ -9,15 +9,17 @@ struct BrowserCard: View {
     /// Room for tabs beside the usual controls.
     static let wideWidth: CGFloat = 640
 
-    /// The controls are drawn at one size, so corners magnified to match other cards would cut into them.
-    static func headerInset(corner: CGFloat, usual: CGFloat) -> CGFloat { max(0, (corner - usual) * 0.6) }
+    /// The header is as large as the headers beside it, unless that leaves no room for the address.
+    static func headerScale(width: CGFloat, usual: CGFloat) -> CGFloat { min(usual, width / 360) }
+    /// Tabs, favorites and messages grow with the header, a little less so the page keeps its room.
+    static func innerScale(header: CGFloat) -> CGFloat { max(1, header * 0.7) }
 
     static func isLive(width: CGFloat, doubled: Bool) -> Bool { doubled || width >= liveWidth }
 
     let live: Bool
     var wide = false
-    /// Keeps the tabs clear of large rounded corners.
-    var inset: CGFloat = 0
+    /// How much larger than usual the tabs, favorites and messages are drawn.
+    var scale: CGFloat = 1
     var keepOpen: () -> Void = {}
     /// Makes the card large enough for a page. Without it, pages open in the owner's browser.
     var enlarge: (() -> Void)?
@@ -54,7 +56,7 @@ struct BrowserCard: View {
 
     private var page: some View {
         VStack(spacing: 0) {
-            if wide { BrowserTabStrip(session: session).padding(.horizontal, inset) }
+            if wide { BrowserTabStrip(session: session, scale: scale) }
             ZStack {
                 if session.holder != card {
                     elsewhere
@@ -73,32 +75,33 @@ struct BrowserCard: View {
     }
 
     private var favorites: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Favorites").font(.system(size: wide ? 17 : 13, weight: .semibold))
-            BrowserFavorites(session: session, size: wide ? 64 : 46, text: wide ? 14 : 12, visit: visit)
+        VStack(alignment: .leading, spacing: 14 * scale) {
+            Text("Favorites").font(.system(size: (wide ? 17 : 13) * scale, weight: .semibold))
+            BrowserFavorites(session: session, size: (wide ? 64 : 46) * scale, text: (wide ? 14 : 12) * scale, visit: visit)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, wide ? 90 : 30).padding(.top, wide ? 48 : 20)
+        .padding(.horizontal, (wide ? 90 : 30) * scale).padding(.top, (wide ? 48 : 20) * scale)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(.black.opacity(0.12))
     }
 
     private var elsewhere: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "macwindow.on.rectangle").font(.system(size: 26))
-            Text("The browser is open in another card.").font(.system(size: 13))
-            Button("Show Here") { session.claim(card) }.buttonStyle(.bordered)
+        VStack(spacing: 10 * scale) {
+            Image(systemName: "macwindow.on.rectangle").font(.system(size: 26 * scale))
+            Text("The browser is open in another card.").font(.system(size: 13 * scale))
+            Button { session.claim(card) } label: { Text("Show Here").font(.system(size: 13 * scale)) }.buttonStyle(.bordered)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func trouble(_ problem: String) -> some View {
-        VStack(spacing: 12) {
-            Text(problem).font(.system(size: 13)).multilineTextAlignment(.center).frame(maxWidth: 340)
+        VStack(spacing: 12 * scale) {
+            Text(problem).font(.system(size: 13 * scale)).multilineTextAlignment(.center).frame(maxWidth: 340 * scale)
             HStack {
-                Button("Try Again") { session.reload() }
-                Button("Open in \(BrowserSession.otherBrowser)") { session.openElsewhere() }
+                Button { session.reload() } label: { Text("Try Again").font(.system(size: 13 * scale)) }
+                Button { session.openElsewhere() } label: { Text("Open in \(BrowserSession.otherBrowser)").font(.system(size: 13 * scale)) }
             }
+            .buttonStyle(.bordered)
         }
         .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(white: 0.96)).environment(\.colorScheme, .light).foregroundStyle(.black)
@@ -322,34 +325,37 @@ struct BrowserBar: View {
 
 private struct BrowserTabStrip: View {
     @ObservedObject var session: BrowserSession
+    let scale: CGFloat
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 4 * scale) {
             ForEach(Array(session.tabs.enumerated()), id: \.element.id) { place, tab in chip(tab, place) }
             Button { session.addTab() } label: {
-                Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).frame(width: 26, height: 26).contentShape(Rectangle())
+                Image(systemName: "plus").font(.system(size: 12 * scale, weight: .semibold))
+                    .frame(width: 26 * scale, height: 26 * scale).contentShape(Rectangle())
             }
             .buttonStyle(.card).disabled(!session.canAddTab)
             .help(session.canAddTab ? "New Tab" : "Close a tab to open another").accessibilityLabel("New Tab")
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10).frame(height: 32)
+        .padding(.horizontal, 10 * scale).frame(height: 32 * scale)
     }
 
     private func chip(_ tab: BrowserTab, _ place: Int) -> some View {
         let front: Bool = place == session.index
         return HStack(spacing: 0) {
             Button { session.select(place) } label: {
-                Text(tab.name).font(.system(size: 12, weight: front ? .semibold : .regular)).lineLimit(1)
-                    .padding(.leading, 10).frame(maxWidth: .infinity, minHeight: 26, alignment: .leading).contentShape(Rectangle())
+                Text(tab.name).font(.system(size: 12 * scale, weight: front ? .semibold : .regular)).lineLimit(1)
+                    .padding(.leading, 10 * scale).frame(maxWidth: .infinity, minHeight: 26 * scale, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.card).accessibilityAddTraits(front ? .isSelected : [])
             Button { session.close(place) } label: {
-                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 24, height: 26).contentShape(Rectangle())
+                Image(systemName: "xmark").font(.system(size: 9 * scale, weight: .bold))
+                    .frame(width: 24 * scale, height: 26 * scale).contentShape(Rectangle())
             }
             .buttonStyle(.card).help("Close Tab").accessibilityLabel("Close \(tab.name)")
         }
-        .frame(maxWidth: 200)
-        .background(.primary.opacity(front ? 0.18 : 0.06), in: RoundedRectangle(cornerRadius: 7))
+        .frame(maxWidth: 200 * scale)
+        .background(.primary.opacity(front ? 0.18 : 0.06), in: RoundedRectangle(cornerRadius: 7 * scale))
     }
 }

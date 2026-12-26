@@ -483,6 +483,10 @@ extension ModuleCardsHost {
             precondition(page.bounds.width > 2 * CardFit.card.width && abs(area.width - page.bounds.width) < 0.5)
             let slots = host.visibleSlots.sorted { $0.index < $1.index }
             precondition(slots.count == 3 && abs(slots[0].frame.width - page.bounds.width) < 1)
+            // The header is as large as the ones beside it, and the tabs under it a little smaller.
+            let header: CGFloat = slots[1].frame.width / CardFit.card.width
+            let controls: CGFloat = IslandDashboardModule.headerHeight * header + 32 * BrowserCard.innerScale(header: header)
+            precondition(header > 1.5 && abs(slots[0].frame.height - page.bounds.height - controls) < 1.5)
             // The double-size card ends level with the two beside it.
             precondition(abs(slots[0].frame.maxY - slots[2].frame.maxY) < 1.5)
             // The far corner of the page takes clicks too.
@@ -651,7 +655,7 @@ struct ModuleCardsView: View {
     }
 
     /// The browser at its real size. A magnified page would be blurry, and macOS would send it the pointer only over
-    /// the card's original area. Its corners still match the magnified cards beside it.
+    /// the card's original area. Its corners and header still match the magnified cards beside it.
     private func livePage(index: Int, roomy: Bool, usual: CGFloat, width: CGFloat, fillsHeight: Bool = false) -> some View {
         ScaledCard(scale: 1, fillsHeight: fillsHeight) {
             cardView(.browser, index: index, roomy: roomy, enlargement: 1 / usual, liveWidth: width)
@@ -705,18 +709,18 @@ struct ModuleCardsView: View {
     private func cardBody(_ card: ModuleCard, index: Int, roomy: Bool, enlargement: CGFloat, liveWidth: CGFloat?) -> some View {
         let corner: CGFloat = radius(card) / enlargement
         let resting: Bool = card == .playback && cassetteAtRest
-        let headerHeight: CGFloat = card == .photos || resting ? 0 : IslandDashboardModule.headerHeight
+        let headerScale: CGFloat = liveWidth.map { BrowserCard.headerScale(width: $0, usual: 1 / enlargement) } ?? 1
+        let headerHeight: CGFloat = card == .photos || resting ? 0 : IslandDashboardModule.headerHeight * headerScale
         let height: CGFloat = liveWidth.map { $0 * CardFit.card.height / CardFit.card.width } ?? CardFit.card.height
         let contentHeight: CGFloat = height - headerHeight
         let showsHeader: Bool = !resting && (card != .photos || showsPhotoControls)
         let surface = surface(card)
-        let inset: CGFloat = liveWidth == nil ? 0 : BrowserCard.headerInset(corner: corner, usual: radius(card))
-        return cardContent(card, resting: resting, corner: IslandDashboardModule.cardRadius / enlargement, roomy: roomy, liveWidth: liveWidth, inset: inset)
+        return cardContent(card, resting: resting, corner: IslandDashboardModule.cardRadius / enlargement, roomy: roomy, liveWidth: liveWidth, headerScale: headerScale)
             .frame(minHeight: contentHeight, idealHeight: contentHeight, maxHeight: .infinity)
             .padding(.top, headerHeight)
             .frame(maxWidth: .infinity)
             .overlay(alignment: .top) {
-                cardHeader(card, index: index, roomy: roomy, liveWidth: liveWidth, inset: inset)
+                scaledHeader(card, index: index, roomy: roomy, liveWidth: liveWidth, scale: headerScale)
                     .opacity(showsHeader ? 1 : 0)
                     .allowsHitTesting(showsHeader)
                     .accessibilityHidden(!showsHeader)
@@ -741,11 +745,22 @@ struct ModuleCardsView: View {
             }
     }
 
-    @ViewBuilder private func cardContent(_ card: ModuleCard, resting: Bool, corner: CGFloat, roomy: Bool, liveWidth: CGFloat?, inset: CGFloat) -> some View {
+    /// Beside a page only the header is magnified, to match the headers of the cards around it.
+    @ViewBuilder private func scaledHeader(_ card: ModuleCard, index: Int, roomy: Bool, liveWidth: CGFloat?, scale: CGFloat) -> some View {
+        if let liveWidth {
+            magnified(cardHeader(card, index: index, roomy: roomy, liveWidth: liveWidth).frame(width: liveWidth / scale), by: scale)
+                .frame(width: liveWidth, height: IslandDashboardModule.headerHeight * scale, alignment: .topLeading)
+        } else {
+            cardHeader(card, index: index, roomy: roomy, liveWidth: nil)
+        }
+    }
+
+    @ViewBuilder private func cardContent(_ card: ModuleCard, resting: Bool, corner: CGFloat, roomy: Bool, liveWidth: CGFloat?, headerScale: CGFloat) -> some View {
         if card == .playback {
             playbackView(atRest: resting, corner: corner)
         } else if card == .browser {
-            BrowserCard(live: liveWidth != nil, wide: (liveWidth ?? 0) >= BrowserCard.wideWidth, inset: inset,
+            BrowserCard(live: liveWidth != nil, wide: (liveWidth ?? 0) >= BrowserCard.wideWidth,
+                        scale: BrowserCard.innerScale(header: headerScale),
                         keepOpen: { NSApp.activate() },
                         enlarge: roomy && !doubled.contains(.browser) ? { toggleDouble(.browser) } : nil)
         } else {
@@ -780,7 +795,7 @@ struct ModuleCardsView: View {
         return PhotoHoverArea(inside: hovered).onDisappear { playbackHovered = false }
     }
 
-    private func cardHeader(_ card: ModuleCard, index: Int, roomy: Bool, liveWidth: CGFloat?, inset: CGFloat) -> some View {
+    private func cardHeader(_ card: ModuleCard, index: Int, roomy: Bool, liveWidth: CGFloat?) -> some View {
         let surface = surface(card)
         let craft: ThemeCraft? = surface.craft
         let ink: Color = headerInk(card)
@@ -827,7 +842,6 @@ struct ModuleCardsView: View {
             .fixedSize()
             .accessibilityLabel("\(card.rawValue) card options")
         }
-        .padding(.horizontal, inset)
         .frame(height: IslandDashboardModule.headerHeight)
         .offset(y: ((craft?.headerBand ?? IslandDashboardModule.headerHeight) - IslandDashboardModule.headerHeight) / 2)
         .background(alignment: .top) {
