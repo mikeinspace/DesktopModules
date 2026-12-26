@@ -34,6 +34,11 @@ import eight from './cards/eight.js';
 import fortune from './cards/fortune.js';
 import photoframe from './cards/photoframe.js';
 import paintchips from './cards/paintchips.js';
+import crossword from './cards/crossword.js';
+import cryptogram from './cards/cryptogram.js';
+import sudoku from './cards/sudoku.js';
+import memory from './cards/memory.js';
+import sliding from './cards/sliding.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
 import { backupSheet, offerUndo } from './backup.js';
@@ -43,7 +48,7 @@ import { categories, workspaces } from './workspaces.js';
 // A first run starts with these. The rest wait in the picker.
 const starters = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice,
   beatbox, mixer, moon, stamps, mempool, bay, honey];
-const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth, tip, eight, fortune, photoframe, paintchips];
+const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth, tip, eight, fortune, photoframe, paintchips, crossword, cryptogram, sudoku, memory, sliding];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
 // The third value names a picture in materials/, with its swatch in img/.
 const themes = {

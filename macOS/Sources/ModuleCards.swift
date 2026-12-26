@@ -1089,6 +1089,11 @@ private struct SidebarCardContent: View {
             case .luckyBall: LuckyBallCard()
             case .fortuneCookie: FortuneCookieCard(now: now)
             case .whitePaper: WhitePaperCard()
+            case .crossword: MiniCrosswordCard(now: now, keepOpen: activate)
+            case .cryptogram: CryptogramCard(keepOpen: activate)
+            case .sudoku: MiniSudokuCard(keepOpen: activate)
+            case .memoryMatch: MemoryMatchCard()
+            case .slidingTiles: SlidingTilesCard(keepOpen: activate)
             case .wordClues: IslandWordCluesCard(day: IslandWordPuzzle.day(for: now), activateEditor: activate)
             }
         }

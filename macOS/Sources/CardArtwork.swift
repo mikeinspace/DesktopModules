@@ -48,6 +48,11 @@ enum CardArtwork {
         case .luckyBall: color(0xfff3e8)
         case .fortuneCookie: color(0xffe7b0)
         case .whitePaper: color(0x15181c)
+        case .crossword: color(0x15181c)
+        case .cryptogram: color(0xf1f3e4)
+        case .sudoku: color(0x24211a)
+        case .memoryMatch: color(0x4a0f27)
+        case .slidingTiles: color(0xe9fbf7)
         default: nil
         }
     }
@@ -65,7 +70,7 @@ enum CardArtwork {
 
     /// Artwork with dark text that stays the same over light and dark themes, so neither ink would suit it when faded.
     static func keepsPaper(_ module: IslandDashboardModule) -> Bool {
-        [.paintChips, .rubberStamps, .stackReader, .paint, .pocketSynth, .tipSplitter, .whitePaper].contains(module) && CardLayout.override(module)?.usesPanelStyle != false
+        [.paintChips, .rubberStamps, .stackReader, .paint, .pocketSynth, .tipSplitter, .whitePaper, .crossword, .sudoku, .memoryMatch].contains(module) && CardLayout.override(module)?.usesPanelStyle != false
     }
 
     static func headerDesign(_ module: IslandDashboardModule) -> Font.Design {
@@ -224,6 +229,11 @@ enum CardArtwork {
             RadialGradient(colors: [color(0xe2553d), color(0x8c1d22)], center: UnitPoint(x: 0.25, y: 0.6), startRadius: 0, endRadius: 190)
         case .fortuneCookie:
             LinearGradient(colors: [color(0xc8202c), color(0x8f0f1d)], startPoint: .top, endPoint: .bottom)
+        case .crossword: color(0xe9edf0)
+        case .cryptogram: color(0x35432a)
+        case .sudoku: color(0xffc83d)
+        case .memoryMatch: color(0xffb7a3)
+        case .slidingTiles: color(0x145459)
         default: fallback
         }
     }

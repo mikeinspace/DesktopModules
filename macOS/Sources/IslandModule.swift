@@ -344,6 +344,11 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case luckyBall = "Lucky 8 Ball"
     case fortuneCookie = "Fortune Cookie"
     case whitePaper = "Bitcoin Whitepaper"
+    case crossword = "Mini Crossword"
+    case cryptogram = "Cryptogram"
+    case sudoku = "Mini Sudoku"
+    case memoryMatch = "Memory Match"
+    case slidingTiles = "Sliding Tiles"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -1694,6 +1699,11 @@ private struct IslandModuleView: View {
         case .luckyBall: LuckyBallCard(interaction: interactionChanged)
         case .fortuneCookie: FortuneCookieCard(now: state.now)
         case .whitePaper: WhitePaperCard()
+        case .crossword: MiniCrosswordCard(now: state.now, keepOpen: activateAndKeepOpen)
+        case .cryptogram: CryptogramCard(keepOpen: activateAndKeepOpen)
+        case .sudoku: MiniSudokuCard(keepOpen: activateAndKeepOpen)
+        case .memoryMatch: MemoryMatchCard()
+        case .slidingTiles: SlidingTilesCard(keepOpen: activateAndKeepOpen)
         case .life:
             LifeCard(session: state.life, wide: isWide(.life))
         case .wordClues:

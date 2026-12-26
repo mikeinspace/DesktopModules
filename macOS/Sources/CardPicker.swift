@@ -21,7 +21,7 @@ enum CardCategory: String, CaseIterable, Identifiable {
         case .money: return [.bitcoin, .mempool, .stocks, .whitePaper]
         case .music: return [.playback, .mixer, .radio, .beatBox, .pocketSynth]
         case .games: return [.sweets, .blockfall, .golf, .minefield, .diceTray, .honeyRoad, .glimmerBay,
-                              .luckyBall, .fortuneCookie, .sahur, .rarePepe]
+                              .crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles, .luckyBall, .fortuneCookie, .sahur, .rarePepe]
         case .create: return [.photos, .paintChips, .paint, .pixelPad, .spinArt, .qrMaker, .rubberStamps]
         case .calm: return [.moonDial, .life, .lavaLamp, .zenGarden, .rainWindow, .fishTank]
         }

@@ -28,6 +28,13 @@ import { fill } from '../js/cards/paint.js';
 import { centsIn, split } from '../js/cards/tip.js';
 import { answers, shakes } from '../js/cards/eight.js';
 import { fortuneFor, fortunes } from '../js/cards/fortune.js';
+import { Crossword, entries, puzzleFor } from '../js/cards/crossword.js';
+import { Cryptogram, lettersOf, makeKey } from '../js/cards/cryptogram.js';
+import { makeSudoku, related, solutions, Sudoku } from '../js/cards/sudoku.js';
+import { MemoryBoard } from '../js/cards/memory.js';
+import { SlidingBoard } from '../js/cards/sliding.js';
+import { clues, grids, sayings, scenes, tiles } from '../js/puzzles.js';
+import puzzleData from '../js/puzzledata.js';
 import { tuneSamples } from '../js/gamekit.js';
 import { addCard, addPage, addPages, dropPage, find, findWorkspace, moveCard, movePage, nameLength, pageName, removeCard, renamePage, room, savedPages, startPage } from '../js/order.js';
 import { categories, workspaces } from '../js/workspaces.js';
@@ -264,6 +271,124 @@ test('naming and arranging pages', () => {
   assert.deepEqual(dropPage([page('a')], 0), [page('')]);
 });
 
+test('stored puzzles', () => {
+  assert.deepEqual(puzzleData, JSON.parse(readFileSync(new URL('../../macOS/Resources/Puzzles.json', import.meta.url), 'utf8')), 'the Mac has the same puzzles');
+  assert.equal(new Set(grids).size, 100);
+  for (const grid of grids) {
+    assert.match(grid, /^[A-Z#]{25}$/);
+    const words = entries(grid);
+    assert.ok(words.length >= 6 && words.every(({ word, clue }) => word.length > 2 && clue && !clue.toUpperCase().split(/[^A-Z]+/).includes(word)), grid);
+    assert.equal(new Set(words.map(({ word }) => word)).size, words.length, grid);
+    // Every square belongs to an answer.
+    assert.equal(new Set(words.flatMap(({ cells }) => cells)).size, [...grid].filter(letter => letter !== '#').length, grid);
+  }
+  assert.ok(Object.values(clues).every(clue => clue.length < 30));
+  assert.equal(new Set(sayings).size, 100);
+  for (const saying of sayings) assert.ok(/^[A-Z ]{1,14}\|[A-Z ]{1,14}$/.test(saying), saying);
+  // The Mac draws paths made from these commands only.
+  for (const { shapes } of [...tiles, ...scenes]) for (const shape of shapes) assert.match(shape, /^[\da-f]{6}\|\d+\|[MLHVCQTZmlhvcqtz\d\s.,-]+$/);
+});
+
+test('mini crossword', () => {
+  assert.equal(puzzleFor('1970-01-02'), 1);
+  assert.equal(puzzleFor('2026-12-27'), (puzzleFor('2026-12-26') + 1) % 100);
+  const grid = '##DIE#TONYWROTEHERO#YES##', game = new Crossword(grid);
+  assert.deepEqual(game.words.map(({ number, way, word }) => `${number}${way[0]} ${word}`),
+    ['1A DIE', '4A TONY', '5A WROTE', '6A HERO', '7A YES', '1D DOORS', '2D INTO', '3D EYE', '4D TREE', '5D WHY']);
+  assert.equal(game.cell, 2);
+  game.pick(2);
+  assert.equal(game.entry.word, 'DOORS');
+  game.put('X');
+  assert.equal(game.cell, 7);
+  assert.equal(game.check(), 1);
+  game.erase();
+  assert.deepEqual([game.cell, game.letters[2], game.wrong.size], [2, '', 0]);
+  game.move(0, -1);
+  game.move(1, 0);
+  assert.deepEqual([game.cell, game.entry.word], [3, 'DIE']);
+  game.go(-1);
+  assert.equal(game.entry.word, 'WHY');
+  for (const { cells, word } of game.words) cells.forEach((cell, i) => { game.pick(cell); game.put(word[i]); });
+  assert.ok(game.solved);
+  assert.deepEqual(new Crossword(grid, ['Z', 5, 'D', 'q']).letters.slice(0, 5), ['', '', 'D', '', '']);
+});
+
+test('cryptogram', () => {
+  for (let seed = 1; seed < 30; seed++) {
+    const key = makeKey(steady(seed));
+    assert.equal(new Set(key).size, 26);
+    assert.ok([...key].every((letter, i) => letter.charCodeAt(0) !== 65 + i));
+  }
+  const game = Cryptogram.deal(sayings[0], steady(4));
+  assert.notEqual(game.text, sayings[0]);
+  assert.ok(!game.solved && [2, 3].includes(game.letters.length - game.left));
+  assert.deepEqual(Cryptogram.read(JSON.parse(JSON.stringify(game.saved))).saved, game.saved);
+  const [first, second] = game.letters.filter(letter => !game.guesses[letter]);
+  game.put('Q', first);
+  game.put('Q', second);
+  assert.deepEqual([game.guesses[first], game.guesses[second]], [undefined, 'Q']);
+  while (!game.solved) game.hint();
+  assert.equal(game.left, 0);
+  assert.deepEqual(lettersOf('ALL|IN ALL'), ['A', 'L', 'I', 'N']);
+  for (const bad of [null, {}, { ...game.saved, key: 'ABC' }, { ...game.saved, text: 'constructor' }, { ...game.saved, guesses: { [game.letters[0]]: 'A', [game.letters[1]]: 'A' } }]) assert.equal(Cryptogram.read(bad), null);
+});
+
+test('mini sudoku', () => {
+  for (let seed = 1; seed < 15; seed++) {
+    const givens = makeSudoku(17, steady(seed));
+    assert.equal(solutions([...givens]), 1);
+    assert.ok(givens.filter(Boolean).length < 20);
+    const answer = [...givens];
+    solutions(answer, 1, undefined, true);
+    const game = new Sudoku(givens);
+    answer.forEach((digit, i) => { game.at = i; game.put(digit); });
+    assert.ok(game.solved);
+    assert.ok(Sudoku.read(game.saved).solved);
+  }
+  assert.ok(related(0, 8) && related(0, 5) && related(0, 30) && !related(0, 9) && !related(0, 12 + 1) && !related(4, 4));
+  const game = new Sudoku([1, ...Array(35).fill(0)]);
+  game.put(1);
+  assert.ok(game.clashes(0) && game.clashes(1));
+  game.put(1);
+  assert.equal(game.values[1], 0);
+  game.at = 0;
+  game.put(3);
+  assert.equal(game.values[0], 1, 'a given number stays');
+  for (const bad of [null, {}, { givens: '1', values: '1' }, game.saved]) assert.equal(Sudoku.read(bad), null);
+});
+
+test('memory match', () => {
+  const board = MemoryBoard.deal(steady(3)), { deck } = board, twin = deck.lastIndexOf(deck[0]), other = deck.findIndex(name => name !== deck[0]);
+  assert.equal(board.flip(0), 'first');
+  assert.equal(board.flip(0), null);
+  assert.equal(board.flip(other), 'miss');
+  assert.equal(board.flip(twin), null);
+  board.up = [];
+  board.flip(0);
+  assert.equal(board.flip(twin), 'pair');
+  assert.deepEqual([board.turns, board.found.size, board.shows(twin)], [2, 1, true]);
+  assert.deepEqual(MemoryBoard.read(board.saved).saved, board.saved);
+  for (const name of new Set(deck)) { board.flip(deck.indexOf(name)); board.flip(deck.lastIndexOf(name)); }
+  assert.ok(board.done);
+  for (const bad of [null, {}, { deck: ['constructor'], found: [], turns: 0 }, { ...board.saved, deck: Array(18).fill('Sun') }]) assert.equal(MemoryBoard.read(bad), null);
+});
+
+test('sliding tiles', () => {
+  for (const size of [3, 4]) for (let seed = 1; seed < 60; seed++) {
+    const board = SlidingBoard.shuffled(size, steady(seed));
+    assert.ok(!board.solved && board.moves === 0);
+    assert.ok(SlidingBoard.read(board), 'a shuffle can be solved');
+    const { tiles } = board, [a, b] = tiles.map((tile, i) => [tile, i]).filter(([tile]) => tile !== board.gap).map(([, i]) => i);
+    [tiles[a], tiles[b]] = [tiles[b], tiles[a]];
+    assert.equal(SlidingBoard.read(board), null, 'two swapped pieces can’t');
+  }
+  const board = new SlidingBoard(3, [0, 1, 2, 3, 4, 5, 8, 6, 7]);
+  assert.equal(board.slide(1), false);
+  assert.equal(board.slide(8), true);
+  assert.deepEqual([board.solved, board.moves, board.slide(0)], [true, 2, false]);
+  for (const bad of [undefined, {}, { size: 3, tiles: Array(9).fill(0) }, { size: 5, tiles: [] }]) assert.equal(SlidingBoard.read(bad), null);
+});
+
 test('every card has a picture for the picker', () => {
   for (const file of readdirSync(new URL('../js/cards/', import.meta.url))) {
     const [, id] = readFileSync(new URL(`../js/cards/${file}`, import.meta.url), 'utf8').match(/^\s+id: '([^']+)'/m);
@@ -487,15 +612,17 @@ test('drawings in backups', () => {
   const art = {
     paint: 'data:image/png;base64,AAAA', 'spin.paper': 'data:image/jpeg;base64,AAAA', pixels: Array(4).fill(Array(256).fill(null).with(3, 8)),
     zen: { marks: [{ wide: true, path: [[1, 2], [3.5, 4]] }, { ring: [5, 6, 7] }], stones: [{ x: -1, y: 2, r: 9, look: 0 }] },
-    tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' }, 'lava.wax': 'Lime', 'synth.octave': -2,
+    tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' },
+    crossword: { day: '2026-12-26', letters: Array(25).fill('') }, cryptogram: { text: 'A', key: 'B', guesses: {} }, sudoku: { givens: '1', values: '1' }, memory: { deck: ['Sun'], found: [], turns: 2 }, sliding: { size: 3, tiles: [0], moves: 4, picture: 'Cabin' }, 'lava.wax': 'Lime', 'synth.octave': -2,
   };
   assert.deepEqual(readBackup(backupText(shelf(art))).saved, art);
   const damaged = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: {
     paint: 'https://example.com/a.png', 'spin.paper': 5, pixels: [[1]], zen: { marks: [{}], stones: [] }, tip: { bill: 5 }, 'tank.fed': {}, fortune: { day: 'x' },
+    crossword: { day: '2026-12-26', letters: [] }, cryptogram: { text: 'A' }, sudoku: {}, memory: { deck: 5 }, sliding: { size: 3 },
     'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, theme: 'Pine',
   } }));
   assert.deepEqual(damaged.saved, { theme: 'Pine' });
-  assert.equal(damaged.skipped, 10);
+  assert.equal(damaged.skipped, 15);
 });
 
 test('damaged and foreign backups', () => {

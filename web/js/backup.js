@@ -64,6 +64,11 @@ const shapes = {
   tip: value => number(value?.bill) && number(value.rate) && Number.isInteger(value.people) && value.people > 0 && value.people <= 20 && flag(value.round),
   'eight.motion': flag,
   fortune: value => day(value?.day),
+  crossword: value => day(value?.day) && list(value.letters, text, 25),
+  cryptogram: value => text(value?.text) && text(value.key) && !!value.guesses && typeof value.guesses === 'object',
+  sudoku: value => text(value?.givens) && text(value.values),
+  memory: value => list(value?.deck, text) && list(value.found, text) && number(value.turns),
+  sliding: value => number(value?.size) && list(value.tiles, number) && number(value.moves) && text(value.picture),
   ...Object.fromEntries(['sweets', 'blocks', 'golf', 'honey', 'bay'].map(game => [game + '.best', number])),
 };
 

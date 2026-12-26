@@ -34,6 +34,11 @@ const saved = {
   // Every card, three to a page.
   pages: Object.values(categories).flat().reduce((pages, id, i) => { if (i % 3) pages.at(-1).cards.push(id); else pages.push({ name: '', cards: [id] }); return pages; }, []),
   tip: { bill: 8640, rate: 18, people: 3, round: false },
+  crossword: { day: now.toISOString().slice(0, 10), letters: [...'OWE  LAMP DRA  '].map(letter => letter.trim()) },
+  cryptogram: { text: 'LOOK BEFORE|YOU LEAP', key: 'XZNYKRBWGQHVJTMUCEPFOLASDI', guesses: { O: 'O', E: 'E', L: 'L' } },
+  sudoku: { givens: '052413100006520304340100065000003005', values: '652413134526520304340100065000003005' },
+  memory: { deck: ['Sun', 'Fish', 'Key', 'Leaf', 'Heart', 'Sun', 'Moon', 'Mushroom', 'Fish', 'Boat', 'Leaf', 'Umbrella', 'Heart', 'Key', 'Mushroom', 'Umbrella', 'Moon', 'Boat'], found: ['Sun', 'Fish', 'Mushroom', 'Heart'], turns: 7 },
+  sliding: { size: 3, tiles: [0, 1, 2, 4, 8, 5, 3, 6, 7], moves: 9, picture: 'Lighthouse' },
   notes: [{ text: 'Groceries\nMilk, eggs, coffee\nLibrary books', bold: false }],
   stamps: [['Email', 'hello@example.com'], ['Address', '12 Harbour Street'], ['Thanks', 'Thank you!'], ['Sign-off', 'Best wishes']].map(([name, text]) => ({ name, text })),
   'weather.place': { name: 'Lisbon', latitude: 38.7, longitude: -9.1 },

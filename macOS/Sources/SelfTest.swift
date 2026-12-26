@@ -1705,6 +1705,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     try checkPictureCards(preferences, in: folder)
     try checkDrawingCards(preferences, in: folder)
     checkSmallTools(preferences)
+    checkPuzzles(preferences)
     checkStackActions()
     try checkStackReader(preferences, in: folder)
     let cards=IslandDashboardModule.available
@@ -1778,7 +1779,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==52 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==57 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -2630,6 +2631,156 @@ private struct SteadySource: RandomNumberGenerator {
     guard let utc = TimeZone(identifier: "UTC"), let tokyo = TimeZone(identifier: "Asia/Tokyo") else { return }
     let evening = Date(timeIntervalSince1970: 1_798_318_800) // 2026-12-26 21:00 UTC
     precondition(CalendarDay.key(evening, in: utc) == "2026-12-26" && CalendarDay.key(evening, in: tokyo) == "2026-12-27")
+}
+
+@MainActor private func checkPuzzles(_ preferences: UserDefaults) {
+    let puzzles = PuzzleSet.shared
+    precondition(Set(puzzles.grids).count == 100 && Set(puzzles.sayings).count == 100 && puzzles.tiles.count == 12 && puzzles.scenes.count == 3)
+    for text in puzzles.grids {
+        let game = MiniCrossword(text)
+        precondition(text.count == 25 && game.entries.count >= 6 && Set(game.entries.map(\.word)).count == game.entries.count, text)
+        precondition(game.entries.allSatisfy { $0.word.count > 2 && puzzles.clues[$0.word]?.isEmpty == false }, text)
+        precondition(Set(game.entries.flatMap(\.cells)).count == text.filter { $0 != "#" }.count, text)
+    }
+    for picture in puzzles.tiles + puzzles.scenes {
+        let shapes = picture.shapes.compactMap(PuzzleShape.init)
+        precondition(shapes.count == picture.shapes.count && shapes.allSatisfy { !$0.path.isEmpty }, picture.name)
+    }
+
+    // The web app shows the same crossword on the same day.
+    precondition(MiniCrossword.index(day: "1970-01-02", count: 100) == 1 && MiniCrossword.index(day: "2026-12-26", count: 100) == 13)
+    precondition(MiniCrossword.index(day: "bad", count: 100) == 0 && MiniCrossword.index(day: "2026-12-26", count: 0) == 0)
+    let grid = "##DIE#TONYWROTEHERO#YES##"
+    var crossword = MiniCrossword(grid)
+    precondition(crossword.entries.map { $0.title + " " + $0.word } == ["1 Across DIE", "4 Across TONY", "5 Across WROTE", "6 Across HERO", "7 Across YES",
+                                                                       "1 Down DOORS", "2 Down INTO", "3 Down EYE", "4 Down TREE", "5 Down WHY"])
+    crossword.pick(2)
+    precondition(crossword.cell == 2 && crossword.current?.word == "DOORS")
+    crossword.put("X")
+    crossword.check()
+    precondition(crossword.cell == 7 && crossword.wrong == [2])
+    crossword.erase()
+    precondition(crossword.cell == 2 && crossword.letters[2] == nil && crossword.wrong.isEmpty)
+    crossword.move(0, -1)
+    crossword.move(1, 0)
+    precondition(crossword.cell == 3 && crossword.current?.word == "DIE")
+    crossword.choose(-1)
+    precondition(crossword.current?.word == "WHY")
+    for entry in crossword.entries {
+        for (cell, letter) in zip(entry.cells, entry.word) {
+            crossword.pick(cell)
+            crossword.put(letter)
+        }
+    }
+    precondition(crossword.solved && MiniCrossword(grid, letters: ["Z", "", "D", "q", "EE"]).letters.prefix(5) == [nil, nil, "D", nil, nil])
+    let daily = CrosswordSession(defaults: preferences)
+    daily.open(day: "2026-12-26")
+    let square = daily.game.cell
+    daily.reveal()
+    precondition(daily.game.letters[square] == daily.game.grid[square])
+    let again = CrosswordSession(defaults: preferences)
+    again.open(day: "2026-12-26")
+    precondition(again.game.letters == daily.game.letters)
+    again.open(day: "2026-12-27")
+    precondition(again.game.letters.allSatisfy { $0 == nil } && again.game.grid != daily.game.grid)
+
+    var source = SteadySource(state: 5)
+    for _ in 0..<40 {
+        let key = Array(Cryptogram.makeKey(using: &source))
+        precondition(Set(key).count == 26 && zip(key.map(String.init), Cryptogram.alphabet).allSatisfy { $0 != $1 })
+        let deal = Cryptogram.deal(puzzles.sayings, after: puzzles.sayings[0], using: &source)!
+        precondition(deal.fits(puzzles.sayings) && deal.text != puzzles.sayings[0] && [2, 3].contains(deal.guesses.count))
+        precondition(deal.rows.count == 2 && deal.rows.allSatisfy { (1...14).contains($0.count) })
+    }
+    var code = Cryptogram(text: "ALL IS|WELL", key: Cryptogram.makeKey(using: &source), guesses: ["A": "A"])
+    precondition(code.letters == ["A", "L", "I", "S", "W", "E"] && code.at == "L" && code.left == 5)
+    code.put("Q")
+    code.put("Q")
+    precondition(code.guesses == ["A": "A", "I": "Q"] && code.at == "S")
+    precondition(!code.fits(puzzles.sayings) && code.fits(["ALL IS|WELL"]))
+    for _ in 0..<5 { code.hint() }
+    precondition(code.solved)
+    let secret = CryptogramSession(defaults: preferences)
+    secret.hint()
+    precondition(CryptogramSession(defaults: preferences).game.guesses == secret.game.guesses)
+
+    for _ in 0..<12 {
+        var sudoku = MiniSudoku.make(using: &source)
+        precondition(sudoku.isSound && sudoku.givens.filter { $0 > 0 }.count < 20)
+        var answer = sudoku.givens
+        precondition(MiniSudoku.solutions(&answer, limit: 1, keep: true) == 1)
+        for (cell, digit) in answer.enumerated() where sudoku.values[cell] == 0 {
+            sudoku.pick(cell)
+            sudoku.put(digit)
+        }
+        precondition(sudoku.solved && sudoku.isSound && sudoku.placed(4))
+    }
+    precondition(MiniSudoku.related(0, 8) && MiniSudoku.related(0, 5) && MiniSudoku.related(0, 30) && !MiniSudoku.related(0, 9) && !MiniSudoku.related(4, 4))
+    var sudoku = MiniSudoku(givens: [1] + Array(repeating: 0, count: 35))
+    sudoku.put(1)
+    precondition(sudoku.at == 1 && sudoku.clashes(0) && sudoku.clashes(1) && !sudoku.isSound)
+    sudoku.put(1)
+    sudoku.pick(0)
+    sudoku.put(3)
+    precondition(sudoku.values == sudoku.givens)
+    let numbers = SudokuSession(defaults: preferences)
+    let started = numbers.game.at
+    numbers.press(.digit(2))
+    numbers.press(.digit(2))
+    precondition(numbers.game.values[started] == 2 && SudokuSession(defaults: preferences).game == numbers.game)
+    let old = numbers.game
+    numbers.restart()
+    precondition(numbers.game.givens != old.givens && numbers.replaced == old)
+    // Neither erasing an empty square nor a number on a printed one loses the last sudoku.
+    numbers.press(.erase)
+    numbers.pick(numbers.game.givens.firstIndex { $0 != 0 }!)
+    numbers.press(.digit(2))
+    precondition(numbers.replaced == old)
+    numbers.undoRestart()
+    precondition(numbers.game == old && numbers.replaced == nil)
+
+    let names = puzzles.tiles.map(\.name)
+    var memory = MemoryBoard(names: names, using: &source)
+    let twin = memory.deck.lastIndex(of: memory.deck[0])!, other = memory.deck.firstIndex { $0 != memory.deck[0] }!
+    precondition(memory.fits(names) && memory.flip(0) == .first && memory.flip(0) == nil && memory.flip(other) == .miss && memory.flip(twin) == nil)
+    memory.turnBack()
+    precondition(memory.flip(0) == .first && memory.flip(twin) == .pair && memory.turns == 2 && memory.shows(twin) && memory.up.isEmpty)
+    for name in Set(memory.deck) {
+        memory.flip(memory.deck.firstIndex(of: name)!)
+        memory.flip(memory.deck.lastIndex(of: name)!)
+    }
+    precondition(memory.done && memory.turns == 10 && !MemoryBoard(deck: Array(repeating: "Sun", count: 18)).fits(names))
+    let pairs = MemorySession(defaults: preferences)
+    pairs.flip(0)
+    pairs.flip(pairs.board.deck.lastIndex(of: pairs.board.deck[0])!)
+    precondition(MemorySession(defaults: preferences).board == pairs.board && pairs.board.found.count == 1)
+
+    for size in [3, 4] {
+        for _ in 0..<60 {
+            let board = SlidingBoard(shuffled: size, using: &source)
+            precondition(!board.solved && board.isSound && board.moves == 0)
+            // Two swapped pieces can never be put right.
+            var tiles = board.tiles
+            let places = tiles.indices.filter { tiles[$0] != board.gap }
+            tiles.swapAt(places[0], places[1])
+            precondition(!SlidingBoard(size: size, tiles: tiles).isSound)
+        }
+    }
+    var board = SlidingBoard(size: 3, tiles: [0, 1, 2, 3, 4, 5, 8, 6, 7])
+    precondition(!board.slide(1) && !board.push(1, 0) && board.push(-1, 0) && board.moves == 1 && board.push(1, 0))
+    precondition(board.slide(8) && board.solved && board.moves == 4 && !board.slide(0))
+    let sliding = SlidingSession(defaults: preferences)
+    precondition(sliding.image?.width == 960 && sliding.picture == "Lighthouse")
+    sliding.nextPicture()
+    sliding.shuffle(size: 4)
+    let kept = SlidingSession(defaults: preferences)
+    precondition(kept.board == sliding.board && kept.picture == "Balloon")
+
+    precondition(PuzzleKey(code: 0, characters: "a") == .letter("A") && PuzzleKey(code: 18, characters: "1") == .digit(1))
+    precondition(PuzzleKey(code: 123, characters: nil) == .move(-1, 0) && PuzzleKey(code: 51, characters: "\u{7f}") == .erase && PuzzleKey(code: 49, characters: " ") == nil)
+    for card in [IslandDashboardModule.crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles] {
+        precondition(card.keepsOwnArtwork && CardArtwork.ink(card) != nil && CardCategory.games.cards.contains(card))
+    }
 }
 
 @MainActor private func checkRetroGames(_ preferences: UserDefaults) {
