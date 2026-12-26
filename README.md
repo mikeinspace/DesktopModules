@@ -24,6 +24,8 @@ The app checks for updates once a day and links to the release page. You install
 
 ### New in recent releases
 
+- **Web Browser** is a card with live pages and up to five tabs.
+- **Card Sets** and a picture of every card make it quicker to start a card module.
 - **Three premium themes**, Gold Leaf, Crushed Velvet and Damascus Steel, for modules and the Island.
 - **Double-size cards** take the space of four, on the Island or in a card module.
 - **Full screen** works for any module on the Mac.
@@ -31,7 +33,7 @@ The app checks for updates once a day and links to the release page. You install
 - **Undo** brings back a removed module or a deleted note.
 - **Fuller backups** hold settings, workspaces and saved themes as well as modules.
 - **Larger text** and keyboard control work in modules, and panels and cards follow Increase Contrast.
-- **New cards** include QR Maker, Beat Box, Moon Dial, Stack Reader and five more games.
+- **New cards** include Lava Lamp, Fish Tank, Paint, Pocket Synth, QR Maker and Stack Reader.
 
 These are on the Mac, and backups are fuller on Windows too. The [release notes](docs/CHANGELOG.md) list every change.
 
