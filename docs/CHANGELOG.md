@@ -4,6 +4,11 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.53
+
+- **Web Browser:** In a full-screen module, scrolling a page down shrinks the controls and tabs to a slim strip with the site's name, so the page gets more room. Scroll up a little or click the strip to bring them back. They stay in place on short pages, and while you use VoiceOver or the keyboard to get around.
+- Text in enlarged cards is sharp again, in full screen, at double size and on the Island. In downloaded versions it was drawn at its usual size and stretched.
+
 ## macOS 0.20.52 and Windows 0.12.5
 
 - **Web Browser:** When a page can't be reached, the address box, **Try Again** and **Open in Safari** keep the address you asked for, instead of the page before it. **Back** closes the message and returns to that page.
