@@ -23,6 +23,7 @@ import bay from './cards/bay.js';
 import honey from './cards/honey.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
+import { backupSheet, offerUndo } from './backup.js';
 import { addCard, addPage, addPages, dropPage, find, findWorkspace, moveCard, movePage, nameLength, pageName, removeCard, renamePage, room, savedPages, startPage } from './order.js';
 import { categories, workspaces } from './workspaces.js';
 
@@ -486,7 +487,9 @@ function chooseTheme() {
     };
     grid.append(button);
   }
-  app.sheet('Themes', 'Cards with their own artwork keep it.', [grid]);
+  const backup = el('<button type="button" class="opt after">Backup and restore…</button>');
+  backup.onclick = () => backupSheet(app);
+  app.sheet('Themes', 'Cards with their own artwork keep it.', [grid, backup]);
 }
 
 /** Every measurement in the cards is in rem, a tenth of a card 22.4 rem wide. */
@@ -556,3 +559,5 @@ if (navigator.standalone === false && !installed && !store.get('hinted', false))
   store.set('hinted', true);
   app.toast('To install, tap Share, then Add to Home Screen', 'OK', () => {});
 }
+
+offerUndo(app);
