@@ -2,6 +2,77 @@ import AppKit
 import Combine
 import WebKit
 
+/// Whether the browser's header has shrunk to a strip in a full-screen module, which follows the page's scrolling.
+@MainActor
+final class BrowserTopBar: ObservableObject {
+    static let shared = BrowserTopBar()
+    /// How far to scroll one way before the header follows.
+    static let distance = 24.0
+    /// Resizing a page can scroll it, which isn't the owner's doing.
+    static let settling: TimeInterval = 0.5
+
+    /// Where a page is scrolled to, and how far it can go.
+    struct Place {
+        let top: Double
+        let height: Double
+        let room: Double
+        /// A different part of the page scrolls now.
+        var isNew = false
+    }
+
+    @Published private(set) var isTucked = false
+    /// The furthest the page went in the direction that changes nothing.
+    private var turn: Double?
+    private var changed = Date.distantPast
+
+    func show() {
+        turn = nil
+        if isTucked { isTucked = false }
+    }
+
+    func scrolled(to place: Place, at now: Date = .now) {
+        // A page can be pulled past its ends, and springs back.
+        let top = min(max(0, place.top), max(0, place.room))
+        guard top > 4 else { return show() }
+        guard !place.isNew, now.timeIntervalSince(changed) >= Self.settling, let turn else {
+            self.turn = top
+            return
+        }
+        let furthest = isTucked ? max(turn, top) : min(turn, top)
+        self.turn = furthest
+        guard abs(top - furthest) >= Self.distance else { return }
+        // A short page would no longer scroll in the larger space, and could not bring the header back.
+        guard isTucked || place.room > place.height / 2 else { return }
+        self.turn = nil
+        changed = now
+        isTucked.toggle()
+    }
+
+    /// Runs apart from the page's own scripts, which can't see it.
+    static let world = WKContentWorld.world(name: "TopBar")
+    static let messageName = "scrolled"
+    static let script = """
+    (() => {
+        let last = null, sent = 0, waiting = false;
+        addEventListener("scroll", event => {
+            const box = event.target === document ? document.scrollingElement : event.target;
+            if (waiting || !box) return;
+            waiting = true;
+            requestAnimationFrame(() => {
+                waiting = false;
+                // Menus and other small lists scroll too.
+                if (box.clientHeight * 2 < innerHeight) return;
+                const top = box.scrollTop, isNew = box !== last;
+                if (!isNew && top > 4 && Math.abs(top - sent) < 4) return;
+                last = box;
+                sent = top;
+                webkit.messageHandlers.scrolled.postMessage([top, box.clientHeight, box.scrollHeight - box.clientHeight, isNew ? 1 : 0]);
+            });
+        }, { capture: true, passive: true });
+    })();
+    """
+}
+
 /// What was typed in the address field: an address to open, or words to search for.
 enum BrowserAddress {
     static func url(for text: String) -> URL? {
@@ -144,7 +215,7 @@ final class BrowserSession: NSObject, ObservableObject {
     /// The card that shows the live page.
     @Published private(set) var holder: UUID?
     /// The address field is open, with the favorites below it.
-    @Published var editing = false
+    @Published var editing = false { didSet { if editing { BrowserTopBar.shared.show() } } }
 
     init(defaults: UserDefaults = .standard, store: (() -> WKWebsiteDataStore)? = nil) {
         self.defaults = defaults
@@ -171,6 +242,7 @@ final class BrowserSession: NSObject, ObservableObject {
     func release(_ card: UUID) {
         guard holder == card else { return }
         editing = false
+        BrowserTopBar.shared.show()
         holder = nil
         rest(current)
     }
@@ -220,7 +292,14 @@ final class BrowserSession: NSObject, ObservableObject {
     }
 
     private func makeView(_ configuration: WKWebViewConfiguration, store: WKWebsiteDataStore? = nil) -> BrowserWebView {
-        if let store { configuration.websiteDataStore = store }
+        // A window that a page opens already shares these with it.
+        if let store {
+            configuration.websiteDataStore = store
+            let scripts = configuration.userContentController
+            scripts.addUserScript(WKUserScript(source: BrowserTopBar.script, injectionTime: .atDocumentStart, forMainFrameOnly: true,
+                                               in: BrowserTopBar.world))
+            scripts.add(self, contentWorld: BrowserTopBar.world, name: BrowserTopBar.messageName)
+        }
         configuration.mediaTypesRequiringUserActionForPlayback = .all
         // Windows open only after a click, or one page could fill every tab.
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -266,6 +345,7 @@ final class BrowserSession: NSObject, ObservableObject {
         guard BrowserAddress.allows(url) else { return }
         objectWillChange.send()
         editing = false
+        BrowserTopBar.shared.show()
         let tab = current
         tab.clearProblem()
         tab.url = url
@@ -320,6 +400,7 @@ final class BrowserSession: NSObject, ObservableObject {
     func select(_ next: Int) {
         guard tabs.indices.contains(next), next != index else { return }
         editing = false
+        BrowserTopBar.shared.show()
         rest(current)
         index = next
         save()
@@ -335,6 +416,7 @@ final class BrowserSession: NSObject, ObservableObject {
         editing = false
         tabs.append(tab)
         if inFront {
+            BrowserTopBar.shared.show()
             rest(current)
             index = tabs.count - 1
         }
@@ -345,6 +427,7 @@ final class BrowserSession: NSObject, ObservableObject {
     func close(_ position: Int) {
         guard tabs.indices.contains(position) else { return }
         editing = false
+        if position == index { BrowserTopBar.shared.show() }
         unload(tabs[position], keepingHistory: false)
         if tabs.count == 1 {
             tabs = [BrowserTab()]
@@ -416,6 +499,7 @@ final class BrowserSession: NSObject, ObservableObject {
 
     func clear() {
         editing = false
+        BrowserTopBar.shared.show()
         for tab in tabs { unload(tab, keepingHistory: false) }
         index = 0
         tabs = [BrowserTab()]
@@ -458,6 +542,13 @@ final class BrowserSession: NSObject, ObservableObject {
     }
 }
 
+extension BrowserSession: WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.webView === current.web, current.problem == nil, let place = message.body as? [Double], place.count == 4 else { return }
+        BrowserTopBar.shared.scrolled(to: .init(top: place[0], height: place[1], room: place[2], isNew: place[3] == 1))
+    }
+}
+
 extension BrowserSession: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
@@ -495,6 +586,10 @@ extension BrowserSession: WKNavigationDelegate, WKUIDelegate {
         tab.clearProblem()
     }
 
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if webView === current.web { BrowserTopBar.shared.show() }
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let tab = tab(of: webView) else { return }
         Task { [weak self, weak tab, weak webView] in
@@ -529,6 +624,7 @@ extension BrowserSession: WKNavigationDelegate, WKUIDelegate {
     private func report(_ problem: String, for web: WKWebView, coversPage: Bool = false) {
         guard let tab = tab(of: web) else { return }
         objectWillChange.send()
+        if tab === current { BrowserTopBar.shared.show() }
         tab.clearProblem()
         tab.problem = problem
         tab.coversPage = coversPage && web.backForwardList.currentItem != nil

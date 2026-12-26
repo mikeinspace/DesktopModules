@@ -319,7 +319,7 @@ enum LayerSharpness {
         // A web page keeps its own layers.
         if let view = layer.delegate as? NSView, view is BrowserWebView { return false }
         // AppKit's controls already follow the magnification.
-        if !(layer.delegate is NSView), drawsItself(layer) {
+        if drawsItself(layer), !(layer.delegate is NSView) || isFromSwiftUI(layer) {
             magnified = layer.contentsScale != backing
             let origin: CGPoint = layer.convert(CGPoint.zero, to: root)
             let unit: CGPoint = layer.convert(CGPoint(x: 1, y: 0), to: root)
@@ -331,6 +331,11 @@ enum LayerSharpness {
         }
         for sublayer in layer.sublayers ?? [] where match(sublayer, in: root, backing: backing) { magnified = true }
         return magnified
+    }
+
+    /// In apps built with the macOS 15 SDK, as GitHub's are, SwiftUI puts a view behind every layer it draws.
+    private static func isFromSwiftUI(_ layer: CALayer) -> Bool {
+        Bundle(for: type(of: layer)).bundleIdentifier?.hasPrefix("com.apple.SwiftUI") == true
     }
 
     /// Redrawing a layer that was handed its contents would only erase them.
@@ -449,6 +454,45 @@ extension ModuleCardsHost {
 }
 
 extension ModuleCardsHost {
+    /// Whether everything SwiftUI drew has the pixels it covers. Checked by class, because the kind of owner a layer has
+    /// depends on the SDK the app was built with.
+    private var drawsSharply: Bool {
+        guard let root = layer, let backing = window?.backingScaleFactor else { return false }
+        var found = 0, wrong = 0
+        func look(_ layer: CALayer) {
+            if layer.delegate is BrowserWebView { return }
+            if ["CGDrawingLayer", "PaintShapeLayer"].contains(String(describing: type(of: layer))) {
+                let width: CGFloat = layer.convert(CGRect(x: 0, y: 0, width: 1, height: 1), to: root).width
+                found += 1
+                if abs(layer.contentsScale - backing * max(1, width)) > 0.01 { wrong += 1 }
+            }
+            layer.sublayers?.forEach(look)
+        }
+        look(root)
+        return found > 0 && wrong == 0
+    }
+
+    /// Lays out an enlarged card in a window that is never shown.
+    static func checkSharpness() {
+        let size = CGRect(x: 0, y: 0, width: 900, height: 600)
+        let panel = NSPanel(contentRect: size, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isReleasedWhenClosed = false
+        let host = ModuleCardsHost(rootView: ModuleCardsView(cards: [.calculator], session: ModuleCardSession(), move: { _, _ in },
+                                                             remove: { _ in }, standalone: true, expanded: true))
+        host.sizingOptions = []
+        host.frame = size
+        panel.contentView = host
+        let limit = Date().addingTimeInterval(3)
+        repeat {
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        } while !host.drawsSharply && Date() < limit
+        precondition(host.visibleSlots.first.map { $0.frame.width > 2 * CardFit.card.width } == true)
+        precondition(host.drawsSharply, "Text in enlarged cards is drawn too small and stretched")
+        panel.contentView = nil
+        panel.close()
+    }
+
     /// A live page is laid out at its real size among magnified cards, and only once.
     static func checkBrowserSize() {
         let name = "local.desktopmodules.browser-check.\(UUID().uuidString)"
@@ -487,10 +531,31 @@ extension ModuleCardsHost {
             let scale: CGFloat = slots[0].frame.width / CardFit.card.width
             let controls: CGFloat = (IslandDashboardModule.headerHeight + BrowserCard.tabHeight) * scale
             precondition(scale > 3 && abs(slots[0].frame.height - page.bounds.height - controls) < 1.5)
+            precondition(host.drawsSharply)
             // The double-size card ends level with the two beside it.
             precondition(abs(slots[0].frame.maxY - slots[2].frame.maxY) < 1.5)
             // The far corner of the page takes clicks too.
             precondition(BrowserWebView.holding(host.hitTest(host.superview!.convert(CGPoint(x: area.maxX - 30, y: area.minY + 30), from: nil))) === page)
+            // Scrolling down shrinks the header to a strip, and the page takes the room.
+            let start = Date(timeIntervalSinceReferenceDate: 0)
+            BrowserTopBar.shared.scrolled(to: .init(top: 100, height: 400, room: 2000), at: start)
+            BrowserTopBar.shared.scrolled(to: .init(top: 200, height: 400, room: 2000), at: start)
+            @MainActor func settle() { for _ in 0..<10 { host.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.05)) } }
+            settle()
+            // Someone who gets around by keyboard keeps the whole header.
+            let strip: CGFloat = NSApp.isFullKeyboardAccessEnabled ? controls : BrowserCard.stripHeight * scale
+            precondition(pages(in: host).first === page && abs(slots[0].frame.height - page.bounds.height - strip) < 1.5)
+            // A quick change of direction ends at the right size too.
+            BrowserTopBar.shared.show()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+            BrowserTopBar.shared.scrolled(to: .init(top: 100, height: 400, room: 2000), at: start + 1)
+            BrowserTopBar.shared.scrolled(to: .init(top: 200, height: 400, room: 2000), at: start + 1)
+            settle()
+            precondition(abs(slots[0].frame.height - page.bounds.height - strip) < 1.5 && page.frame == page.superview?.bounds)
+            session.editing = true
+            session.editing = false
+            settle()
+            precondition(abs(slots[0].frame.height - page.bounds.height - controls) < 1.5 && page.frame == page.superview?.bounds)
             // A page that can't be reached keeps its own address to try again, and Back returns to the page before it.
             let nowhere = URL(string: "http://127.0.0.1:59999/")!
             session.open(nowhere)
@@ -498,6 +563,8 @@ extension ModuleCardsHost {
             while session.current.problem == nil, Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
             RunLoop.main.run(until: Date().addingTimeInterval(0.2))
             precondition(session.current.problem != nil && session.current.address == nowhere && session.canGoBack)
+            // The new address is drawn as sharply as the first.
+            precondition(host.drawsSharply)
             session.back()
             precondition(session.current.problem == nil && session.current.address?.absoluteString == "about:blank" && !session.canGoBack)
             panel.contentView = nil
@@ -547,6 +614,7 @@ struct ModuleCardsView: View {
     @ObservedObject private var readability = Readability.shared
     @ObservedObject private var readings = DesktopCardReadings.shared
     @ObservedObject private var weather = DesktopCardReadings.shared.weather
+    @ObservedObject private var browserBar = BrowserTopBar.shared
     @AppStorage(PlaybackCassette.preference) private var cassetteMode = false
     @AppStorage("IslandMotion") private var motion = true
     @AppStorage("IslandAccent") private var accentName = "Orange"
@@ -583,6 +651,8 @@ struct ModuleCardsView: View {
     /// As on the Island, the cassette fills the card until the pointer reaches it.
     private var cassetteAtRest: Bool { cassetteMode && !playbackHovered && !playbackInteraction && !keepsHeaders }
     private var showsPhotoControls: Bool { photoHovered || keepsHeaders }
+    /// The browser's header makes way for the page in full screen, where it is at its largest.
+    private var browserTucked: Bool { expanded && browserBar.isTucked && !keepsHeaders }
 
     var body: some View {
         GeometryReader { area in
@@ -719,10 +789,12 @@ struct ModuleCardsView: View {
         let corner: CGFloat = radius(card) / enlargement
         let resting: Bool = card == .playback && cassetteAtRest
         let headerScale: CGFloat = liveWidth.map { BrowserCard.scale(width: $0) } ?? 1
-        let headerHeight: CGFloat = card == .photos || resting ? 0 : IslandDashboardModule.headerHeight * headerScale
+        let tucked: Bool = card == .browser && liveWidth != nil && browserTucked
+        let header: CGFloat = tucked ? BrowserCard.stripHeight : IslandDashboardModule.headerHeight
+        let headerHeight: CGFloat = card == .photos || resting ? 0 : header * headerScale
         let height: CGFloat = liveWidth.map { $0 * CardFit.card.height / CardFit.card.width } ?? CardFit.card.height
         let contentHeight: CGFloat = height - headerHeight
-        let showsHeader: Bool = !resting && (card != .photos || showsPhotoControls)
+        let showsHeader: Bool = !resting && !tucked && (card != .photos || showsPhotoControls)
         let surface = surface(card)
         return cardContent(card, resting: resting, corner: IslandDashboardModule.cardRadius / enlargement, roomy: roomy, liveWidth: liveWidth, headerScale: headerScale)
             .frame(minHeight: contentHeight, idealHeight: contentHeight, maxHeight: .infinity)
@@ -734,6 +806,10 @@ struct ModuleCardsView: View {
                     .allowsHitTesting(showsHeader)
                     .accessibilityHidden(!showsHeader)
             }
+            .overlay(alignment: .top) {
+                if tucked { BrowserStrip(ink: headerInk(card), scale: headerScale) }
+            }
+            .animation(motion && !reducedMotion ? .easeInOut(duration: 0.2) : nil, value: tucked)
             .craftInk(surface.craft)
             .background { background(card) }
             .background { if card == .playback { playbackHoverArea } }
@@ -769,7 +845,7 @@ struct ModuleCardsView: View {
             playbackView(atRest: resting, corner: corner)
         } else if card == .browser {
             BrowserCard(live: liveWidth != nil, wide: (liveWidth ?? 0) >= BrowserCard.wideWidth,
-                        scale: headerScale,
+                        tucked: liveWidth != nil && browserTucked, scale: headerScale,
                         keepOpen: { NSApp.activate() },
                         enlarge: roomy && !doubled.contains(.browser) ? { toggleDouble(.browser) } : nil)
         } else {

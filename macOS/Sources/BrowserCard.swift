@@ -14,11 +14,15 @@ struct BrowserCard: View {
     static func scale(width: CGFloat) -> CGFloat { width / CardFit.card.width }
     /// Tabs are smaller than the header, so the page keeps its room.
     static let tabHeight: CGFloat = 13
+    /// What is left of the header and tabs while a full-screen page scrolls down.
+    static let stripHeight: CGFloat = 9.5
 
     static func isLive(width: CGFloat, doubled: Bool) -> Bool { doubled || width >= liveWidth }
 
     let live: Bool
     var wide = false
+    /// The header has shrunk to a strip, and takes the tabs with it.
+    var tucked = false
     /// How far other cards of this size are magnified.
     var scale: CGFloat = 1
     var keepOpen: () -> Void = {}
@@ -55,9 +59,14 @@ struct BrowserCard: View {
 
     // MARK: Double size
 
+    /// How much taller the page is once the header has shrunk.
+    private var gain: CGFloat {
+        (IslandDashboardModule.headerHeight + (wide ? Self.tabHeight : 0) - Self.stripHeight) * scale
+    }
+
     private var page: some View {
         VStack(spacing: 0) {
-            if wide { BrowserTabStrip(session: session, scale: scale) }
+            if wide, !tucked { BrowserTabStrip(session: session, scale: scale) }
             ZStack {
                 if session.holder != card {
                     elsewhere
@@ -65,7 +74,7 @@ struct BrowserCard: View {
                     let covered: Bool = session.editing || session.current.isBlank
                     if !session.current.isBlank {
                         // Stays in place behind the favorites, so a video isn't cut off by a look at the address.
-                        BrowserPage(session: session, tab: session.current.id, keepOpen: keepOpen).background(.white)
+                        BrowserPage(session: session, tab: session.current.id, tucked: tucked, gain: gain, keepOpen: keepOpen).background(.white)
                             .opacity(covered ? 0 : 1).allowsHitTesting(!covered)
                     }
                     if covered { favorites } else if let problem = session.current.problem { trouble(problem) }
@@ -217,22 +226,76 @@ private struct BrowserFavorites: View {
 private struct BrowserPage: NSViewRepresentable {
     @ObservedObject var session: BrowserSession
     let tab: UUID
+    let tucked: Bool
+    let gain: CGFloat
     let keepOpen: () -> Void
 
-    func makeNSView(context: Context) -> NSView { NSView() }
+    func makeNSView(context: Context) -> BrowserPageFrame { BrowserPageFrame() }
 
-    func updateNSView(_ view: NSView, context: Context) {
-        guard let web = session.liveView() else { return }
-        web.onPress = keepOpen
-        guard web.superview !== view else { return }
-        view.subviews.forEach { $0.removeFromSuperview() }
-        web.frame = view.bounds
-        web.autoresizingMask = [.width, .height]
-        view.addSubview(web)
+    func updateNSView(_ view: BrowserPageFrame, context: Context) {
+        if let web = session.liveView() {
+            web.onPress = keepOpen
+            if web.superview !== view { view.hold(web) }
+        }
+        view.tuck(tucked, gain: gain)
     }
 
-    static func dismantleNSView(_ view: NSView, coordinator: ()) {
+    static func dismantleNSView(_ view: BrowserPageFrame, coordinator: ()) {
         view.subviews.forEach { $0.removeFromSuperview() }
+    }
+}
+
+/// Holds the page while the header shrinks or returns. A page draws a moment after it is resized, so it takes its
+/// taller size before the movement and gives it up after, and this view's lower edge hides the rest.
+private final class BrowserPageFrame: NSView {
+    private var tucked = false
+    private var settling: Task<Void, Never>?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        clipsToBounds = true
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func hold(_ web: BrowserWebView) {
+        subviews.forEach { $0.removeFromSuperview() }
+        addSubview(web)
+        settle()
+    }
+
+    func tuck(_ next: Bool, gain: CGFloat) {
+        guard next != tucked else { return }
+        tucked = next
+        // After a quick change of direction the page still has its taller size.
+        if next, settling == nil { place(bounds.height + gain) }
+        settleSoon()
+    }
+
+    override func resizeSubviews(withOldSize oldSize: NSSize) {
+        guard settling != nil, oldSize.width == bounds.width else { return settle() }
+        place(max(bounds.height, subviews.first?.frame.height ?? 0))
+        settleSoon()
+    }
+
+    /// Level with the top, where the page is scrolled from.
+    private func place(_ height: CGFloat) {
+        for view in subviews { view.frame = CGRect(x: 0, y: bounds.height - height, width: bounds.width, height: height) }
+    }
+
+    private func settle() {
+        settling?.cancel()
+        settling = nil
+        place(bounds.height)
+    }
+
+    /// Every step of the movement puts this off.
+    private func settleSoon() {
+        settling?.cancel()
+        settling = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.15))
+            if !Task.isCancelled { self?.settle() }
+        }
     }
 }
 
@@ -342,6 +405,31 @@ struct BrowserBar: View {
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
         .help("Tabs").accessibilityLabel("\(session.tabs.count) tabs")
+    }
+}
+
+/// The site's name in place of the header. A click brings the whole header back.
+struct BrowserStrip: View {
+    @ObservedObject private var session = BrowserSession.shared
+    let ink: Color
+    let scale: CGFloat
+
+    init(ink: Color, scale: CGFloat) {
+        self.ink = ink
+        self.scale = scale
+    }
+
+    var body: some View {
+        let secure: Bool = session.current.address?.scheme == "https"
+        Button { BrowserTopBar.shared.show() } label: {
+            HStack(spacing: 1.8 * scale) {
+                Image(systemName: secure ? "lock.fill" : "lock.slash.fill").font(.system(size: 3.8 * scale, weight: .semibold))
+                Text(BrowserAddress.name(of: session.current.address)).font(.system(size: 4.7 * scale, weight: .medium)).lineLimit(1)
+            }
+            .foregroundStyle(ink).padding(.horizontal, IslandDashboardModule.gripInset * scale)
+            .frame(maxWidth: .infinity).frame(height: BrowserCard.stripHeight * scale).contentShape(Rectangle())
+        }
+        .buttonStyle(.card).help("Show the address and tabs").accessibilityLabel("Show the address and tabs")
     }
 }
 

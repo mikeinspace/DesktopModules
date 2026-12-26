@@ -2099,6 +2099,36 @@ private struct SteadySource: RandomNumberGenerator {
     // The controls grow with the card, as on every other one.
     precondition(BrowserCard.scale(width: 224) == 1 && BrowserCard.scale(width: 1120) == 5)
 
+    // GitHub's build needs this most: its older SDK gives layers a different owner.
+    _ = NSApplication.shared
+    ModuleCardsHost.checkSharpness()
+
+    // The full-screen header follows deliberate scrolling, one way and the other.
+    let bar = BrowserTopBar()
+    var clock = Date(timeIntervalSinceReferenceDate: 0)
+    @MainActor func scroll(_ tops: Double..., height: Double = 500, room: Double = 2000) -> Bool {
+        for top in tops {
+            clock += 0.1
+            bar.scrolled(to: .init(top: top, height: height, room: room), at: clock)
+        }
+        return bar.isTucked
+    }
+    precondition(!scroll(10, 20, 30) && scroll(40))
+    // The page moves as it takes the room, which must not bring the header back.
+    precondition(scroll(200, 150, 100, 90))
+    clock += 1
+    precondition(scroll(300, 290, 280) && !scroll(270))
+    clock += 1
+    precondition(scroll(300, 400) && !scroll(0))
+    clock += 1
+    // A pull past the end springs back.
+    precondition(scroll(1900, 1990))
+    clock += 1
+    precondition(scroll(2080, 2000))
+    bar.show()
+    clock += 1
+    precondition(!scroll(20, 200, room: 240) && !bar.isTucked)
+
     let session = BrowserSession(defaults: preferences, store: { .nonPersistent() })
     precondition(session.tabs.count == 1 && session.current.isBlank && session.favorites == BrowserFavorite.starters)
     session.go("example.com")
