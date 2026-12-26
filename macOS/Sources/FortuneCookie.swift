@@ -60,12 +60,13 @@ struct FortuneCookieCard: View {
         let fortune = Fortune(day: today)
         ZStack(alignment: .top) {
             Button {
+                guard !open else { return }
                 GameSound.play(GameSound.Tune(notes: [320, 210, 150], voice: .pluck, gap: 0.025, length: 0.07))
                 withAnimation(motion && !reducedMotion ? .spring(duration: 0.55, bounce: 0.2) : nil) { opened = today }
             } label: {
                 CookiePicture(open: open).frame(width: 136, height: 84).contentShape(Rectangle())
             }
-            .buttonStyle(.card).disabled(open)
+            .buttonStyle(.card).allowsHitTesting(!open)
             .scaleEffect(open ? 0.55 : 1).offset(y: open ? 36 : -2)
             .help(open ? "" : "Crack open today’s cookie")
             .accessibilityLabel(open ? "Opened cookie" : "Crack open today’s cookie")
