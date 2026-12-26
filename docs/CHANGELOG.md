@@ -6,7 +6,13 @@ These notes describe each version at the time it shipped. Settings and available
 
 ## macOS 0.20.55
 
-- **Bitcoin Whitepaper**, a new card for reading Satoshi Nakamoto's 2008 paper, 52 cards in all. At its usual size it shows the paper's text, one section after another. At double size it shows the real pages, with their diagrams, sums and references. The arrows and menu lead to any section, and the card reopens where you stopped.
+- **Five puzzle cards** that work offline, 57 cards in all with Bitcoin Whitepaper. The iPhone web app has them too. Each keeps your progress, and at double size it shows more: all the crossword's clues, for example, or a letter pad for the cryptogram.
+  - **Mini Crossword**: A 5 × 5 crossword each day. The Mac and the web app have the same one.
+  - **Cryptogram**: A short saying in code, with a few letters filled in to start.
+  - **Mini Sudoku**: A 6 × 6 grid with one answer. **Undo** brings back the puzzle that **New** replaced.
+  - **Memory Match**: Nine pairs of drawn tiles.
+  - **Sliding Tiles**: 3 × 3 or 4 × 4, with three drawings or your own photos from Photo Frame.
+- **Bitcoin Whitepaper**, a new card for reading Satoshi Nakamoto's 2008 paper. At its usual size it shows the paper's text, one section after another. At double size it shows the real pages, with their diagrams, sums and references. The arrows and menu lead to any section, and the card reopens where you stopped.
 
 ## macOS 0.20.54
 

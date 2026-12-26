@@ -1,6 +1,6 @@
 # Desktop Modules
 
-**Make your desktop yours.** Desktop Modules puts your folders, notes and live cards in panels on the desktop. Group projects in tabs, fill the screen with one, or open the Island for quick tools and a file tray. It runs natively on macOS and Windows, and your layout stays on your computer.
+**Make your desktop yours.** Desktop Modules puts your folders, notes and live cards in panels on the desktop. Group projects in tabs, fill the screen with one, or open the Island for quick tools and a file tray. It runs natively on macOS and Windows, and your layout stays on your computer. Many of the cards also come as a [web app for iPhone](#web-app-for-iphone).
 
 ![The Island above a file module with cards in its sidebar, next to a module made only of cards](docs/screenshots/macos-cards-showcase.jpg)
 
@@ -13,29 +13,29 @@
 | [Mac · Apple silicon and Intel](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.54-win-0.12.5/Desktop-Modules-macOS.dmg) | Open the disk image and drag Desktop Modules to Applications. Requires macOS 14 or later. |
 | [Windows 11 · most PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.54-win-0.12.5/Desktop-Modules-win-x64-Setup.exe) | Run the installer, then open Desktop Modules from Start. |
 | [Windows 11 · Arm PCs](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.54-win-0.12.5/Desktop-Modules-win-arm64-Setup.exe) | Choose this installer if **Settings → System → About** lists an Arm-based processor. |
+| [iPhone · web app](https://mikeinspace.github.io/DesktopModules/) | Open the link in Safari, tap Share and choose **Add to Home Screen**. |
 
-These are preview builds. The Mac app is ad hoc signed and not notarized, and the Windows app has no publisher signature, so your system may show a warning. Portable ZIPs and checksums are on the [releases page](https://github.com/mikeinspace/DesktopModules/releases).
+The Mac and Windows downloads are preview builds. The Mac app is ad hoc signed and not notarized, and the Windows app has no publisher signature, so your system may show a warning. Portable ZIPs and checksums are on the [releases page](https://github.com/mikeinspace/DesktopModules/releases).
 
 The first time you open the app, one page sets up your desktop: choose a folder to show, whether to add the Island and cards, and a theme. Linking the folder moves no files. **Skip Setup** starts with two empty modules instead. To add more, choose **New Module…** from the Mac menu bar or the Windows notification area.
 
 The app checks for updates once a day and links to the release page. You install each update yourself. Turn this off with **Automatically Check for Updates** in the same menu.
 
-[File modules](#file-modules) · [Card modules](#card-modules-on-mac) · [The Island](#the-island-on-mac) · [Cards](#cards) · [Windows](#windows-preview) · [Build](#build) · [Release notes](docs/CHANGELOG.md)
+[File modules](#file-modules) · [Card modules](#card-modules-on-mac) · [The Island](#the-island-on-mac) · [Cards](#cards) · [Windows](#windows-preview) · [iPhone](#web-app-for-iphone) · [Build](#build) · [Release notes](docs/CHANGELOG.md)
 
 ### New in recent releases
 
+- **Five puzzle cards** work offline: Mini Crossword, Cryptogram, Mini Sudoku, Memory Match and Sliding Tiles. They are in the iPhone web app too.
+- **Bitcoin Whitepaper** is a card for reading Satoshi Nakamoto's paper.
 - **Web Browser** is a card with live pages and up to five tabs.
+- **Double-size cards** take the space of four, and their headers now line up with the cards beside them.
 - **Card Sets** and a picture of every card make it quicker to start a card module.
-- **Three premium themes**, Gold Leaf, Crushed Velvet and Damascus Steel, for modules and the Island.
-- **Double-size cards** take the space of four, on the Island or in a card module.
-- **Full screen** works for any module on the Mac.
+- **Three premium themes**, Gold Leaf, Crushed Velvet and Damascus Steel, work for modules and the Island.
+- **Full screen** works for any module.
 - **Find a File** is a search bar you can open from any app.
 - **Undo** brings back a removed module or a deleted note.
-- **Fuller backups** hold settings, workspaces and saved themes as well as modules.
-- **Larger text** and keyboard control work in modules, and panels and cards follow Increase Contrast.
-- **New cards** include Lava Lamp, Fish Tank, Paint, Pocket Synth, QR Maker and Stack Reader.
 
-These are on the Mac, and backups are fuller on Windows too. The [release notes](docs/CHANGELOG.md) list every change.
+Except for the puzzles, these are only on the Mac. The [release notes](docs/CHANGELOG.md) list every change.
 
 ## File modules
 
@@ -123,6 +123,8 @@ To start from a ready-made group, switch to **Card Sets** and choose Focus, Unwi
 - **Make one bigger.** Choose **Double Size** in a card's menu to give it the space of four. The module needs room for two columns.
 - **Arrange them.** Drag a card's grip to reorder it. Use its menu to remove it.
 
+![A light card module with a live web page at double size, and Notepad, Weather and other cards around it](docs/screenshots/macos-web-browser.png)
+
 Card modules can be themed, locked, stacked in tabs and shown in full screen like any other module.
 
 ## The Island on Mac
@@ -160,7 +162,7 @@ The footer opens four more pages:
 
 ## Cards
 
-There are 52 cards on the Mac. Each one works on the Island, in a file module's sidebar or in a card module.
+There are 57 cards on the Mac. Each one works on the Island, in a file module's sidebar or in a card module.
 
 | Group | Available cards |
 | --- | --- |
@@ -168,11 +170,13 @@ There are 52 cards on the Mac. Each one works on the Island, in a file module's 
 | Mac | Battery, System Monitor, Internet Monitor, Quick Launch, Downloads, Quick Capture, Selfie Camera, Stack Reader |
 | Money | BTC Price, mempool.space, Stock Watchlist, Bitcoin Whitepaper |
 | Music | Playback, Sound Mixer, Pocket Radio, Beat Box, Pocket Synth |
-| Games | Boiled Sweets, Blockfall, Pocket Golf, Minefield, Dice Tray, The Honey Road, Glimmer Bay, Lucky 8 Ball, Fortune Cookie, Tung Tung Tung Sahur, Rare Pepe of the Day |
+| Games | Boiled Sweets, Blockfall, Pocket Golf, Minefield, Dice Tray, The Honey Road, Glimmer Bay, Mini Crossword, Cryptogram, Mini Sudoku, Memory Match, Sliding Tiles, Lucky 8 Ball, Fortune Cookie, Tung Tung Tung Sahur, Rare Pepe of the Day |
 | Create | Photo Frame, Paint Chips, Paint, Pixel Pad, Spin Art, QR Maker, Rubber Stamps |
 | Calm | Moon Dial, Game of Life, Lava Lamp, Zen Garden, Rain Window, Fish Tank |
 
 ![Sound Mixer, Pocket Radio, Kitchen Timer, QR Maker, Paint Chips and Moon Dial on a two-row Island](docs/screenshots/macos-tools.png)
+
+![Bitcoin Whitepaper at double size, showing a page of the paper beside BTC Price and mempool.space](docs/screenshots/macos-whitepaper.png)
 
 <details>
 <summary>How each card works</summary>
@@ -212,6 +216,8 @@ There are 52 cards on the Mac. Each one works on the Island, in a file module's 
 
 ![Boiled Sweets, Pocket Golf, Blockfall, Glimmer Bay, Minefield and The Honey Road on a two-row Island](docs/screenshots/macos-games.png)
 
+![Mini Crossword at double size with Mini Sudoku, Cryptogram, Memory Match, Sliding Tiles and Fortune Cookie](docs/screenshots/macos-puzzles.png)
+
 <details>
 <summary>How to play</summary>
 
@@ -222,6 +228,11 @@ There are 52 cards on the Mac. Each one works on the Island, in a file module's 
 - **Dice Tray** — Roll one to five dice. Click a die to hold it for the next roll.
 - **The Honey Road** — Take five beehives 100 miles over the mountains before the first frost. Each day, walk, hurry or let the bees feed, and spend oats, honey and blankets on what you meet. The most hives brought to the valley is saved.
 - **Glimmer Bay** — Glims swoop down to steal the harbor's lamps. Move the pointer to steer and click or hold to fire, or use the arrow keys and Space. Clearing a wave wins back a lost lamp. The game pauses when the pointer leaves.
+- **Mini Crossword** — Click a square and type. Click it again to switch between Across and Down. **Check** crosses out wrong letters. A new puzzle arrives each day at local midnight, and the iPhone web app has the same one.
+- **Cryptogram** — Every letter stands for another one. Click a letter in the saying and type your guess, which fills in everywhere that letter appears. **Hint** fills in the selected one.
+- **Mini Sudoku** — Fill the 6 × 6 grid so that each row, column and box has 1 to 6. Click a square, then a number or its key. Numbers that clash turn red. After **New**, **Undo** brings back the puzzle you left until you place a number.
+- **Memory Match** — Turn over two tiles at a time to find nine pairs.
+- **Sliding Tiles** — Click a tile in line with the gap to slide it, or use the arrow keys. **Picture** steps through three drawings and then your photos from Photo Frame. **4 × 4** makes it harder.
 - **Lucky 8 Ball** — Think of a yes or no question, then click the ball or drag it about.
 - **Fortune Cookie** — Click to crack it. A new one arrives at local midnight.
 - **Game of Life** — Draw or erase cells, then press Play or advance a single generation. Reset returns to the starting pattern.
@@ -232,7 +243,7 @@ There are 52 cards on the Mac. Each one works on the Island, in a file module's 
 
 ## Windows preview
 
-The Windows app has file modules, tabs, notes, themes and card modules, with fewer cards and settings than the Mac. All the pictures on this page show the Mac app.
+The Windows app has file modules, tabs, notes, themes and card modules, with fewer cards and settings than the Mac. The pictures on this page show the Mac app, apart from the iPhone one.
 
 - **Cards.** Choose **New Card Module** from the notification area, or **Module options → Add Sidebar Card** in a file module. There are six: World Clock, Calculator, Notepad, Battery, System Monitor and Game of Life. Each card's menu reorders or removes it. Drag a card to another module to copy it there, or drag World Clock, Notepad, System or Game of Life from the Island by its grip.
 - **Themes.** Choose **Appearance… → Theme** for a module or **Island Theme** for the Island. Both include Pine, Wisteria, Merlot, Honey and Graphite.
@@ -257,6 +268,19 @@ Choose **Show Island** from the notification-area menu, then click it to expand 
 - You can set one reminder at a time. It runs while the Island is open and doesn't connect to an online calendar.
 - Clipboard history starts off. **Start history** keeps up to 20 text entries in memory and can capture sensitive information. Choose **Stop and clear** or close the Island to erase the list.
 - **Island At Rest** shows the clock, calendar or battery level. A running timer or a file drop temporarily takes its place.
+
+## Web app for iPhone
+
+[Open the web app](https://mikeinspace.github.io/DesktopModules/) in Safari, tap Share and choose **Add to Home Screen**. It has 40 of the cards, resized for a phone, and there is no account.
+
+![Three pages of the iPhone web app: puzzles, everyday cards and calm cards](docs/screenshots/iphone-web-app.jpg)
+
+*Drawn by the web app at iPhone size with sample data.*
+
+- **Pages.** Each page holds up to three cards and can have a name. Swipe between pages, or pinch in to see them all.
+- **Cards.** Add them one at a time from the picker, or start from a ready-made workspace such as Focus, Play or Travel. Drag a card by its grip to move it.
+- **Offline.** It opens without a connection. Weather, prices and radio need one, and each Sound Mixer tune downloads the first time you play it.
+- **Your data.** Notes, drawings and photos stay in the browser on your phone. To save them all to a file, open **Themes** and choose **Backup and restore…**. The web app and the Mac app don't sync.
 
 ## Build
 
