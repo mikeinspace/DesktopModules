@@ -263,7 +263,8 @@ struct ZenGardenCard: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            bed
+            // The sand comes first. The buttons take the width that is left.
+            bed.layoutPriority(1)
             VStack(spacing: 4) {
                 key(wide ? "Wide" : "Narrow", icon: "line.3.horizontal", help: wide ? "Change to the narrow rake" : "Change to the wide rake") { wide.toggle() }
                 key("Stone", icon: "plus", help: garden.hasRoom ? "Add a stone" : "Drag a stone off the sand to make room") { garden.addStone() }
@@ -271,7 +272,7 @@ struct ZenGardenCard: View {
                 key(garden.smoothed == nil ? "Smooth" : "Undo", icon: garden.smoothed == nil ? "wind" : "arrow.uturn.backward",
                     help: garden.smoothed == nil ? "Smooth the sand" : "Bring back what you raked") { garden.smooth() }
             }
-            .frame(maxWidth: 80)
+            .frame(minWidth: 48, maxWidth: 80)
         }
         .foregroundStyle(CardArtwork.color(0xf5e8cf))
         .padding(.leading, 8).padding(.trailing, 7).padding(.bottom, 8)
