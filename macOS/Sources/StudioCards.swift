@@ -109,6 +109,7 @@ struct FileShelf: View {
     @GestureState private var photoDrag: CGSize?
     @State private var loadingPhoto = false
     @Environment(\.macAccent) private var macAccent
+    @Environment(\.cardExtraHeight) private var extra
     private var downloadInk: Color {
         if macAccent != nil { return .primary }
         return darkDownloads ? .white : CardArtwork.color(0x123d6a)
@@ -425,14 +426,14 @@ struct FileShelf: View {
                                 VStack(spacing: 1) {
                                     if web {
                                         Image(systemName: "globe").font(.system(size: 21))
-                                            .foregroundStyle(macAccent ?? CardArtwork.color(0xa1ddff)).frame(height: 29)
+                                            .foregroundStyle(macAccent ?? CardArtwork.color(0xa1ddff)).frame(height: 29 + extra / 4)
                                     } else {
                                         Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                                            .resizable().frame(width: 29, height: 29)
+                                            .resizable().frame(width: 29 + extra / 4, height: 29 + extra / 4)
                                     }
                                     Text(title).font(.system(size: 11, weight: .medium)).minimumScaleFactor(0.8)
                                         .lineLimit(1).truncationMode(.tail).padding(.horizontal, 2)
-                                }.frame(maxWidth: .infinity, minHeight: 47)
+                                }.frame(maxWidth: .infinity, minHeight: 47 + extra / 2)
                                     .background(.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
                             }.help(title).contextMenu {
                                 Button("Remove from Quick Launch") { save(shortcuts.filter { $0.id != item.id }) }
@@ -443,11 +444,12 @@ struct FileShelf: View {
                             Button("Add website…", action: addWebsite)
                         } label: {
                             Image(systemName: "plus.circle.fill").font(.title3.bold())
-                                .frame(maxWidth: .infinity, minHeight: 47)
+                                .frame(maxWidth: .infinity, minHeight: 47 + extra / 2)
                                 .background(.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
                         }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                             .help("Add shortcut").accessibilityLabel("Add shortcut")
                     }
+                    .padding(.top, extra / 3)
                 }
             }
         }

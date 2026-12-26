@@ -176,6 +176,7 @@ struct IslandWeatherView: View {
     var native = false
     let activateEditor: () -> Void
     @Environment(\.themeCraft) private var craft
+    @Environment(\.cardExtraHeight) private var extra
     @FocusState private var cityFieldFocused: Bool
     @State private var editing = false
     @State private var query = ""
@@ -257,7 +258,7 @@ struct IslandWeatherView: View {
             }
         }
         .padding(.horizontal, 11)
-        .padding(.top, 3)
+        .padding(.top, 3 + extra / 4)
         .padding(.bottom, 9)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(alignment: .topTrailing) {
@@ -322,7 +323,7 @@ struct IslandWeatherView: View {
 
     private func conditions(_ forecast: IslandWeather.Forecast) -> some View {
         let days = forecast.daily.days
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 4 + extra / 2) {
             ViewThatFits(in: .horizontal) {
                 today(forecast, symbol: 1)
                 today(forecast, symbol: 0.7)
@@ -346,7 +347,7 @@ struct IslandWeatherView: View {
                 let outlook = day.code.map(Self.condition)
                 let high = day.high.map(Self.degrees)
                 let low = day.low.map(Self.degrees)
-                VStack(spacing: 2) {
+                VStack(spacing: 2 + extra / 8) {
                     Text(short ? String(title.prefix(2)) : title).lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1).fixedSize(horizontal: !shrinks, vertical: false)
                     Group {
                         if native, let outlook { WeatherSymbol(name: outlook.icon) }

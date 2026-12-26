@@ -117,7 +117,7 @@ enum CardArtwork {
             }
         case .calendar:
             VStack(spacing: 0) {
-                color(0xc43337).frame(height: IslandDashboardModule.headerHeight)
+                HeaderBand(color: color(0xc43337))
                 color(0xfff8ec)
             }
         case .reminders:

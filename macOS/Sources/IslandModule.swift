@@ -1295,7 +1295,7 @@ private struct IslandModuleView: View {
                 let cardCraft: ThemeCraft? = surface.cardTheme.craft
                 let radius: CGFloat = cardRadius(cardCraft)
                 let hidePlaybackHeader = module == .playback && cassetteAtRest
-                let headerHeight: CGFloat = module == .photos || hidePlaybackHeader ? 0 : IslandDashboardModule.headerHeight * pageScale(module)
+                let headerHeight: CGFloat = module == .photos || hidePlaybackHeader ? 0 : IslandDashboardModule.headerHeight * headerScale(module)
                 let lift: Double = hovering == module && !dragging ? 0.14 : 0
                 let edge: Double = dragging && !surface.themed ? 0.26 : surface.edge(system: systemScheme)
                 cardStyle(module, dashboardCard(module)
@@ -1305,6 +1305,7 @@ private struct IslandModuleView: View {
                     .background(alignment: .center) {
                         cardSurface(module)
                     }
+                    .environment(\.cardExtraHeight, IslandDashboardModule.extraHeight(headerScale: headerScale(module)))
                     .overlay(alignment: .top) {
                         let visible = !hidePlaybackHeader && (module != .photos || showsPhotoControls || chooser == module || dragging)
                         scaledHeader(module, index: index)
@@ -1375,21 +1376,19 @@ private struct IslandModuleView: View {
                       height: IslandDashboardModule.gridHeight(rows: double ? 2 : 1))
     }
 
-    /// A double-size card is laid out at its usual width and magnified to fill its space.
+    /// A double-size card is laid out at its usual width and magnified to fill its space. Its header is not.
     /// The browser is laid out at its full size instead, because a magnified page would be blurry and miss clicks.
     private func cardScale(_ module: IslandDashboardModule) -> CGFloat {
         module != .browser && state.doubled.contains(module) ? cardSize(module).width / state.expandedWidth.card : 1
     }
 
-    /// How far the browser's header is magnified over a live page, to match other double-size cards.
-    private func pageScale(_ module: IslandDashboardModule) -> CGFloat {
-        module == .browser && state.doubled.contains(module) ? BrowserCard.scale(width: cardSize(module).width) : 1
-    }
+    /// Shrinks the header of a magnified card, so its title, grip and arrow are as large as on any other card.
+    private func headerScale(_ module: IslandDashboardModule) -> CGFloat { 1 / cardScale(module) }
 
     @ViewBuilder private func scaledHeader(_ module: IslandDashboardModule, index: Int) -> some View {
-        let scale: CGFloat = pageScale(module)
-        if scale > 1 {
-            let width: CGFloat = cardSize(module).width
+        let scale: CGFloat = headerScale(module)
+        if scale < 1 {
+            let width: CGFloat = cardSize(module).width * scale
             cardHeader(module, index: index).frame(width: width / scale)
                 .transformEnvironment(\.displayScale) { (display: inout CGFloat) in display *= scale }
                 .scaleEffect(scale, anchor: .topLeading)
@@ -1680,7 +1679,7 @@ private struct IslandModuleView: View {
         case .stackReader: StackReaderCard(interaction: interactionChanged)
         case .qrMaker: QRMakerCard(interaction: interactionChanged)
         case .browser:
-            BrowserCard(live: state.doubled.contains(.browser), scale: pageScale(.browser), keepOpen: browse, enlarge: { toggleDoubleSize(.browser) })
+            BrowserCard(live: state.doubled.contains(.browser), scale: BrowserCard.scale(width: cardSize(.browser).width), keepOpen: browse, enlarge: { toggleDoubleSize(.browser) })
         case .lavaLamp: LavaLampCard(interaction: interactionChanged)
         case .zenGarden: ZenGardenCard(interaction: interactionChanged)
         case .rainWindow: RainWindowCard(interaction: interactionChanged)

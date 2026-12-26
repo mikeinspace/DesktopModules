@@ -211,3 +211,28 @@ struct IslandBatteryReadings: View {
         .accessibilityValue(battery.charging ? "Charging" : "")
     }
 }
+
+// MARK: - Double-size headers
+
+private struct CardExtraHeightKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+
+extension EnvironmentValues {
+    /// How much taller a card's contents may be than usual, in the card's own points. A double-size card's header stays
+    /// as large as its neighbors', so the enlarged contents get the rest of its height.
+    var cardExtraHeight: CGFloat {
+        get { self[CardExtraHeightKey.self] }
+        set { self[CardExtraHeightKey.self] = newValue }
+    }
+}
+
+extension IslandDashboardModule {
+    /// The extra height under a header drawn at `scale` of its usual size.
+    static func extraHeight(headerScale scale: CGFloat) -> CGFloat { max(0, headerHeight * (1 - scale)) }
+}
+
+/// Artwork behind a header, exactly as tall as the header.
+struct HeaderBand: View {
+    let color: Color
+    @Environment(\.cardExtraHeight) private var extra
+    var body: some View { color.frame(height: IslandDashboardModule.headerHeight - extra) }
+}

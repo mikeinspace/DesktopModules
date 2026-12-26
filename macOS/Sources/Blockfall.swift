@@ -193,6 +193,7 @@ struct BlockfallCard: View {
   @ObservedObject var session: BlockSession
   let wide: Bool
   let keepOpen: () -> Void
+  @Environment(\.cardExtraHeight) private var extra
   private let mint = CardArtwork.color(0x87f5ed)
   private var board: BlockBoard { session.board }
 
@@ -226,6 +227,8 @@ struct BlockfallCard: View {
           }.frame(width: 20, height: 12)
         }
         if wide { controls }
+        // Keeps Play level with the arrows on a taller card.
+        if extra > 0 { Spacer(minLength: 0) }
         Button(action: toggle) {
           HStack(spacing: 3) {
             Image(systemName: session.running ? "pause.fill" : "play.fill").font(.system(size: 9))

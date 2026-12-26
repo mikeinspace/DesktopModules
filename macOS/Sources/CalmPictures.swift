@@ -137,7 +137,12 @@ extension View {
     }
 
     /// Lets a card's picture run up behind its header.
-    func behindHeader() -> some View { padding(.top, -IslandDashboardModule.headerHeight) }
+    func behindHeader() -> some View { modifier(BehindHeader()) }
+}
+
+private struct BehindHeader: ViewModifier {
+    @Environment(\.cardExtraHeight) private var extra
+    func body(content: Content) -> some View { content.padding(.top, extra - IslandDashboardModule.headerHeight) }
 }
 
 // MARK: - Drawing into pictures

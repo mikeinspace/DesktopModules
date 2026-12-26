@@ -208,6 +208,7 @@ struct SoundMixerCard: View {
     @ObservedObject private var mixer = SoundMixer.shared
     @AppStorage("IslandMotion") private var motion = true
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.cardExtraHeight) private var extra
 
     var body: some View {
         GeometryReader { proxy in
@@ -282,7 +283,7 @@ struct SoundMixerCard: View {
                 Image(systemName: mixer.playing ? "stop.fill" : "play.fill").font(.system(size: 9))
                 if !narrow { Text(mixer.playing ? "Stop" : "Play").font(.system(size: 11, weight: .bold)) }
             }
-            .frame(maxWidth: .infinity, minHeight: 21)
+            .frame(maxWidth: .infinity, minHeight: 21 + extra / 3)
             .foregroundStyle(CardArtwork.color(0x1b1d1f))
             .background(CardArtwork.color(mixer.playing ? 0xffb454 : 0xe9e6df), in: RoundedRectangle(cornerRadius: 6))
         }
@@ -294,10 +295,11 @@ struct SoundMixerCard: View {
 
 private struct MixerNeedle: View {
     let value: Double
+    @Environment(\.cardExtraHeight) private var extra
 
     var body: some View {
         Canvas { context, size in
-            let pivot = CGPoint(x: size.width / 2, y: size.height - 5)
+            let pivot = CGPoint(x: size.width / 2, y: size.height - 5 - extra * 1.2)
             let radius: CGFloat = min(size.width / 2 - 5, size.height - 12)
             func point(_ degrees: Double, _ distance: CGFloat) -> CGPoint {
                 let angle = degrees * .pi / 180

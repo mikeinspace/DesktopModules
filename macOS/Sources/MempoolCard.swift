@@ -126,6 +126,7 @@ struct MempoolContent: View {
   let stale: Bool
   @AppStorage("IslandMotion") private var motion = true
   @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.cardExtraHeight) private var extra
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 5) {
@@ -133,9 +134,9 @@ struct MempoolContent: View {
         projected(0, title: "Next", color: 0x1ca36b)
         Path { path in
           path.move(to: .zero)
-          path.addLine(to: CGPoint(x: 0, y: 49))
+          path.addLine(to: CGPoint(x: 0, y: 49 + extra))
         }.stroke(.white.opacity(0.52), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(
-          width: 1, height: 49)
+          width: 1, height: 49 + extra)
         Link(destination: URL(string: "https://mempool.space/block/" + snapshot.block.id)!) {
           MempoolTile(
             title: snapshot.age(at: now), value: "#\(snapshot.block.height)", color: 0x6957c6)
@@ -190,6 +191,7 @@ private struct MempoolTile: View {
   let title: String
   let value: String
   let color: UInt32
+  @Environment(\.cardExtraHeight) private var extra
   var body: some View {
     let tint = CardArtwork.color(color)
     return ZStack {
@@ -220,6 +222,6 @@ private struct MempoolTile: View {
             Text(value).font(.system(size: 11, weight: .bold, design: .rounded))
           }.lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 2)
         }.padding(.top, 5).padding(.trailing, 6)
-    }.frame(height: 49).contentShape(Rectangle())
+    }.frame(height: 49 + extra).contentShape(Rectangle())
   }
 }

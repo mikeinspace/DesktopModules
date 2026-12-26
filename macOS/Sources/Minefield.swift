@@ -98,6 +98,7 @@ final class MineSession: ObservableObject {
 struct MinefieldCard: View {
     @ObservedObject var session: MineSession
     let wide: Bool
+    @Environment(\.cardExtraHeight) private var extra
     private let foam = CardArtwork.color(0xdff3ff)
     private var board: MineBoard { session.board }
 
@@ -173,17 +174,19 @@ struct MinefieldCard: View {
         GeometryReader { proxy in
             let columns = board.columns
             let cell: CGFloat = max(1, min((proxy.size.width - 4) / CGFloat(columns), (proxy.size.height - 4) / CGFloat(MineBoard.rows)))
+            // The width limits the squares, so a taller card stretches them to fill the field.
+            let tall: CGFloat = extra > 0 ? max(cell, (proxy.size.height - 4) / CGFloat(MineBoard.rows)) : cell
             VStack(spacing: 0) {
                 ForEach(0..<MineBoard.rows, id: \.self) { row in
                     HStack(spacing: 0) {
-                        ForEach(0..<columns, id: \.self) { column in square(row * columns + column, cell: cell) }
+                        ForEach(0..<columns, id: \.self) { column in square(row * columns + column, cell: cell, tall: tall) }
                     }
                 }
             }
             .overlay {
                 SecondaryClick { point in
                     let column = Int(point.x / cell)
-                    let row = Int(point.y / cell)
+                    let row = Int(point.y / tall)
                     guard (0..<columns).contains(column), (0..<MineBoard.rows).contains(row) else { return }
                     session.mark(row * columns + column)
                 }
@@ -193,7 +196,7 @@ struct MinefieldCard: View {
         .background(CardArtwork.color(0x071d2d), in: RoundedRectangle(cornerRadius: 7))
     }
 
-    private func square(_ index: Int, cell: CGFloat) -> some View {
+    private func square(_ index: Int, cell: CGFloat, tall: CGFloat) -> some View {
         let open: Bool = board.open.contains(index)
         let mine: Bool = board.outcome == .hit && board.mines.contains(index)
         let flag: Bool = board.flags.contains(index) && !mine
@@ -211,7 +214,7 @@ struct MinefieldCard: View {
                     Text("\(count)").font(.system(size: cell * 0.62, weight: .bold)).foregroundStyle(Self.ink(count))
                 }
             }
-            .padding(0.5).frame(width: cell, height: cell).contentShape(Rectangle())
+            .padding(0.5).frame(width: cell, height: tall).contentShape(Rectangle())
         }
         .accessibilityLabel((board.struck == index ? "Mine, the one you hit" : mine ? "Mine" : flag ? "Flagged" : !open ? "Covered" : count == 0 ? "Clear" : "\(count) nearby") + ", " + place)
         .accessibilityAction(named: "Flag") { session.mark(index) }

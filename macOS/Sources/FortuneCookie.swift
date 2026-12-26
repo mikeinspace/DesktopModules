@@ -52,6 +52,7 @@ struct FortuneCookieCard: View {
     @AppStorage("FortuneCookieDay") private var opened = ""
     @AppStorage("IslandMotion") private var motion = true
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.cardExtraHeight) private var extra
     private let gold = CardArtwork.color(0xffe7b0)
 
     var body: some View {
@@ -64,7 +65,8 @@ struct FortuneCookieCard: View {
                 GameSound.play(GameSound.Tune(notes: [320, 210, 150], voice: .pluck, gap: 0.025, length: 0.07))
                 withAnimation(motion && !reducedMotion ? .spring(duration: 0.55, bounce: 0.2) : nil) { opened = today }
             } label: {
-                CookiePicture(open: open).frame(width: 136, height: 84).contentShape(Rectangle())
+                let height: CGFloat = 84 + extra
+                CookiePicture(open: open).frame(width: height * 136 / 84, height: height).contentShape(Rectangle())
             }
             .buttonStyle(.card).allowsHitTesting(!open)
             .scaleEffect(open ? 0.55 : 1).offset(y: open ? 36 : -2)
@@ -93,7 +95,7 @@ struct FortuneCookieCard: View {
         .frame(maxWidth: 230, minHeight: 44)
         .background { Rectangle().fill(CardArtwork.color(0xfffdf4)).shadow(color: .black.opacity(0.4), radius: 2, y: 2) }
         .rotationEffect(.degrees(-1))
-        .padding(.top, 2)
+        .padding(.top, 2 + extra / 4)
         .accessibilityElement(children: .combine)
     }
 }

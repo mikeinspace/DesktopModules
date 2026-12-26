@@ -84,6 +84,7 @@ struct IslandCalculator {
 struct IslandCalculatorCard: View {
     @Binding var calculator: IslandCalculator
     @Environment(\.macAccent) private var macAccent
+    @Environment(\.cardExtraHeight) private var extra
     private var vintage: Bool { macAccent == nil && CardLayout.override(.calculator) == nil }
     private let keys = ["7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", "0", ".", "+", "="]
 
@@ -106,7 +107,7 @@ struct IslandCalculatorCard: View {
                 .monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.horizontal, 6)
-                .frame(height: 23)
+                .frame(height: 23 + extra / 5)
                 .foregroundStyle(CardArtwork.color(0x1f3024))
                 .tint(CardArtwork.color(0x1f3024))
                 .background(CardArtwork.color(0xc1d0aa), in: RoundedRectangle(cornerRadius: 4))
@@ -135,7 +136,7 @@ struct IslandCalculatorCard: View {
             Text(key)
                 .font(.system(size: 13, weight: .medium, design: .rounded))
                 .frame(maxWidth: .infinity)
-                .frame(height: 16)
+                .frame(height: 16 + extra / 5)
                 .foregroundStyle(bright ? Color.black : .primary)
                 .background(vintage || bright ? fill : .primary.opacity(operation ? 0.22 : 0.11),
                             in: RoundedRectangle(cornerRadius: 4))

@@ -311,6 +311,7 @@ struct BoiledSweetsCard: View {
     @State private var dragged = false
     @AppStorage("IslandMotion") private var motion = true
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    @Environment(\.cardExtraHeight) private var extra
     private let pink = CardArtwork.color(0xffd9e4)
 
     var body: some View {
@@ -379,8 +380,10 @@ struct BoiledSweetsCard: View {
             let columns = CGFloat(session.board.columns)
             let rows = CGFloat(SweetBoard.rows)
             let cell: CGFloat = max(1, min(proxy.size.width / columns, proxy.size.height / rows))
-            board(cell: cell)
-                .frame(width: cell * columns, height: cell * rows)
+            // The width limits the sweets, so a taller card sets their rows further apart.
+            let tall: CGFloat = max(cell, min(cell + extra / rows, proxy.size.height / rows))
+            board(cell: CGSize(width: cell, height: tall))
+                .frame(width: cell * columns, height: tall * rows)
                 .clipShape(RoundedRectangle(cornerRadius: 5))
                 .overlay { if session.over { summary } }
                 .frame(width: proxy.size.width, height: proxy.size.height)
@@ -389,25 +392,25 @@ struct BoiledSweetsCard: View {
         .help("Swap two neighbors to line up three or more. Drag a sweet, or click one and then the other.")
     }
 
-    private func board(cell: CGFloat) -> some View {
+    private func board(cell: CGSize) -> some View {
         let columns = session.board.columns
         return ZStack(alignment: .topLeading) {
             ForEach(Array(session.board.tiles.enumerated()), id: \.element.id) { index, tile in
                 sweet(tile, at: index, cell: cell)
-                    .position(x: (CGFloat(index % columns) + 0.5) * cell, y: (CGFloat(index / columns) + 0.5) * cell)
+                    .position(x: (CGFloat(index % columns) + 0.5) * cell.width, y: (CGFloat(index / columns) + 0.5) * cell.height)
             }
         }
         .contentShape(Rectangle())
         .gesture(swapGesture(cell: cell))
     }
 
-    private func sweet(_ tile: SweetBoard.Tile, at index: Int, cell: CGFloat) -> some View {
+    private func sweet(_ tile: SweetBoard.Tile, at index: Int, cell: CGSize) -> some View {
         let chosen: Bool = session.selected == index || pressed == index
         let scale: CGFloat = session.clearing.contains(index) ? 0.01 : chosen ? 1.08 : 1
         let place = "row \(index / session.board.columns + 1), column \(index % session.board.columns + 1)"
-        return SweetView(sweet: tile.sweet, size: cell * 0.9)
+        return SweetView(sweet: tile.sweet, size: cell.width * 0.9)
             .scaleEffect(scale)
-            .frame(width: cell, height: cell)
+            .frame(width: cell.width, height: cell.height)
             .background { if chosen { RoundedRectangle(cornerRadius: 4).fill(.white.opacity(0.34)) } }
             .transition(.move(edge: .top).combined(with: .opacity))
             .accessibilityElement()
@@ -416,7 +419,7 @@ struct BoiledSweetsCard: View {
             .accessibilityAction { session.tap(index) }
     }
 
-    private func swapGesture(cell: CGFloat) -> some Gesture {
+    private func swapGesture(cell: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { event in
                 if pressed == nil && !dragged {
@@ -425,7 +428,7 @@ struct BoiledSweetsCard: View {
                 }
                 guard let from = pressed, !dragged else { return }
                 let move = event.translation
-                guard max(abs(move.width), abs(move.height)) > cell * 0.55 else { return }
+                guard max(abs(move.width), abs(move.height)) > cell.width * 0.55 else { return }
                 dragged = true
                 pressed = nil
                 let columns = session.board.columns
@@ -445,9 +448,9 @@ struct BoiledSweetsCard: View {
             }
     }
 
-    private func position(_ point: CGPoint, cell: CGFloat) -> Int? {
-        let column = Int(point.x / cell)
-        let row = Int(point.y / cell)
+    private func position(_ point: CGPoint, cell: CGSize) -> Int? {
+        let column = Int(point.x / cell.width)
+        let row = Int(point.y / cell.height)
         guard (0..<session.board.columns).contains(column), (0..<SweetBoard.rows).contains(row) else { return nil }
         return row * session.board.columns + column
     }

@@ -9,8 +9,7 @@ struct BrowserCard: View {
     /// Room for tabs beside the usual controls.
     static let wideWidth: CGFloat = 640
 
-    /// How far a card this wide is magnified. Everything around the page is drawn that much larger, so the grip,
-    /// arrow and margins match any other card of the same size.
+    /// How far a card this wide is magnified. Its header is not, so the grip, arrow and title match every card beside it.
     static func scale(width: CGFloat) -> CGFloat { width / CardFit.card.width }
     /// Tabs are smaller than the header, so the page keeps its room.
     static let tabHeight: CGFloat = 13
@@ -23,8 +22,10 @@ struct BrowserCard: View {
     var wide = false
     /// The header has shrunk to a strip, and takes the tabs with it.
     var tucked = false
-    /// How far other cards of this size are magnified.
+    /// How far other cards of this size are magnified. Favorites and messages are drawn that much larger.
     var scale: CGFloat = 1
+    /// How far the header is magnified. The tabs match it.
+    var controls: CGFloat = 1
     var keepOpen: () -> Void = {}
     /// Makes the card large enough for a page. Without it, pages open in the owner's browser.
     var enlarge: (() -> Void)?
@@ -61,12 +62,12 @@ struct BrowserCard: View {
 
     /// How much taller the page is once the header has shrunk.
     private var gain: CGFloat {
-        (IslandDashboardModule.headerHeight + (wide ? Self.tabHeight : 0) - Self.stripHeight) * scale
+        (IslandDashboardModule.headerHeight + (wide ? Self.tabHeight : 0) - Self.stripHeight) * controls
     }
 
     private var page: some View {
         VStack(spacing: 0) {
-            if wide, !tucked { BrowserTabStrip(session: session, scale: scale) }
+            if wide, !tucked { BrowserTabStrip(session: session, scale: controls) }
             ZStack {
                 if session.holder != card {
                     elsewhere

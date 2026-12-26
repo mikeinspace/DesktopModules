@@ -202,6 +202,7 @@ struct PaintCard: View {
     @ObservedObject private var studio = PaintStudio.shared
     @AppStorage("PaintTool") private var tool = PaintTool.pencil
     @AppStorage("PaintColor") private var color = 4
+    @Environment(\.cardExtraHeight) private var extra
 
     static let colors: [(UInt32, String)] = [
         (0x000000, "Black"), (0xffffff, "White"), (0x7f7f7f, "Gray"), (0x8a4b22, "Brown"), (0xe8261c, "Red"), (0xff8a14, "Orange"),
@@ -240,8 +241,18 @@ struct PaintCard: View {
     }
 
     private var pots: some View {
+        // Where the card is taller, two rows keep the colors from turning into long strips.
+        let rows = extra > 0 ? 2 : 1
+        let columns = Self.colors.count / rows
+        return VStack(spacing: 1.2) {
+            ForEach(0..<rows, id: \.self) { row in potRow(row * columns..<(row + 1) * columns) }
+        }
+        .buttonStyle(.card)
+    }
+
+    private func potRow(_ colors: Range<Int>) -> some View {
         HStack(spacing: 1.2) {
-            ForEach(Self.colors.indices, id: \.self) { index in
+            ForEach(colors, id: \.self) { index in
                 let chosen: Bool = index == color
                 Button {
                     color = index
@@ -262,7 +273,6 @@ struct PaintCard: View {
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
-        .buttonStyle(.card)
     }
 
     private var kit: some View {

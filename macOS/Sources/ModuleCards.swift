@@ -489,8 +489,32 @@ extension ModuleCardsHost {
         } while !host.drawsSharply && Date() < limit
         precondition(host.visibleSlots.first.map { $0.frame.width > 2 * CardFit.card.width } == true)
         precondition(host.drawsSharply, "Text in enlarged cards is drawn too small and stretched")
+        host.rootView = ModuleCardsView(cards: [.calculator, .notepad, .minefield], session: ModuleCardSession(), move: { _, _ in },
+                                        remove: { _ in }, standalone: true, expanded: true, doubled: [.calculator])
+        for _ in 0..<10 {
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        host.checkHeaders()
         panel.contentView = nil
         panel.close()
+    }
+
+    /// Every card's grip is as large and as far from its corner as the others', at double size too.
+    private func checkHeaders() {
+        func grips(_ view: NSView) -> [IslandCardDragView] {
+            view.subviews.flatMap { ($0 as? IslandCardDragView).map { [$0] } ?? grips($0) }
+        }
+        let places: [CGRect] = grips(self).compactMap { grip in
+            guard let slot = CardSlotView.all(in: self).first(where: { $0.card == grip.card }) else { return nil }
+            let card = slot.convert(slot.bounds, to: nil), place = grip.convert(grip.bounds, to: nil)
+            return CGRect(x: place.minX - card.minX, y: card.maxY - place.maxY, width: place.width, height: place.height)
+        }
+        precondition(places.count == rootView.cards.count)
+        for place in places {
+            precondition(abs(place.minX - places[0].minX) < 0.5 && abs(place.minY - places[0].minY) < 0.5
+                && abs(place.width - places[0].width) < 0.5 && abs(place.height - places[0].height) < 0.5)
+        }
     }
 
     /// A live page is laid out at its real size among magnified cards, and only once.
@@ -527,11 +551,12 @@ extension ModuleCardsHost {
             precondition(page.bounds.width > 2 * CardFit.card.width && abs(area.width - page.bounds.width) < 0.5)
             let slots = host.visibleSlots.sorted { $0.index < $1.index }
             precondition(slots.count == 3 && abs(slots[0].frame.width - page.bounds.width) < 1)
-            // The header and tabs are magnified as far as any double-size card.
-            let scale: CGFloat = slots[0].frame.width / CardFit.card.width
+            // The header and tabs are as large as on the usual-size cards beside it.
+            let scale: CGFloat = slots[1].frame.width / CardFit.card.width
             let controls: CGFloat = (IslandDashboardModule.headerHeight + BrowserCard.tabHeight) * scale
-            precondition(scale > 3 && abs(slots[0].frame.height - page.bounds.height - controls) < 1.5)
+            precondition(scale > 1 && slots[0].frame.width > 2 * slots[1].frame.width && abs(slots[0].frame.height - page.bounds.height - controls) < 1.5)
             precondition(host.drawsSharply)
+            host.checkHeaders()
             // The double-size card ends level with the two beside it.
             precondition(abs(slots[0].frame.maxY - slots[2].frame.maxY) < 1.5)
             // The far corner of the page takes clicks too.
@@ -734,7 +759,7 @@ struct ModuleCardsView: View {
     }
 
     /// The browser at its real size. A magnified page would be blurry, and macOS would send it the pointer only over
-    /// the card's original area. Its corners and header still match magnified cards.
+    /// the card's original area. Its corners and header still match the other cards.
     private func livePage(index: Int, roomy: Bool, usual: CGFloat, width: CGFloat, fillsHeight: Bool = false) -> some View {
         ScaledCard(scale: 1, fillsHeight: fillsHeight) {
             cardView(.browser, index: index, roomy: roomy, enlargement: 1 / usual, liveWidth: width)
@@ -788,7 +813,10 @@ struct ModuleCardsView: View {
     private func cardBody(_ card: ModuleCard, index: Int, roomy: Bool, enlargement: CGFloat, liveWidth: CGFloat?) -> some View {
         let corner: CGFloat = radius(card) / enlargement
         let resting: Bool = card == .playback && cassetteAtRest
-        let headerScale: CGFloat = liveWidth.map { BrowserCard.scale(width: $0) } ?? 1
+        // As large as the headers of the usual-size cards beside it. A live page is laid out at its real size, so its
+        // enlargement is below 1 and this magnifies its header.
+        let headerScale: CGFloat = 1 / enlargement
+        let extra: CGFloat = liveWidth == nil ? IslandDashboardModule.extraHeight(headerScale: headerScale) : 0
         let tucked: Bool = card == .browser && liveWidth != nil && browserTucked
         let header: CGFloat = tucked ? BrowserCard.stripHeight : IslandDashboardModule.headerHeight
         let headerHeight: CGFloat = card == .photos || resting ? 0 : header * headerScale
@@ -812,6 +840,7 @@ struct ModuleCardsView: View {
             .animation(motion && !reducedMotion ? .easeInOut(duration: 0.2) : nil, value: tucked)
             .craftInk(surface.craft)
             .background { background(card) }
+            .environment(\.cardExtraHeight, extra)
             .background { if card == .playback { playbackHoverArea } }
             .clipShape(RoundedRectangle(cornerRadius: corner))
             // The same lit edge as a card on the Island.
@@ -830,11 +859,12 @@ struct ModuleCardsView: View {
             }
     }
 
-    /// Over a page only the header is magnified, to match the header of any other card this size.
+    /// The header at the size every card in the module shares, over a card or page that is not drawn at that size.
     @ViewBuilder private func scaledHeader(_ card: ModuleCard, index: Int, roomy: Bool, liveWidth: CGFloat?, scale: CGFloat) -> some View {
-        if let liveWidth {
-            magnified(cardHeader(card, index: index, roomy: roomy, liveWidth: liveWidth).frame(width: liveWidth / scale), by: scale)
-                .frame(width: liveWidth, height: IslandDashboardModule.headerHeight * scale, alignment: .topLeading)
+        if liveWidth != nil || scale < 1 {
+            let width: CGFloat = liveWidth ?? CardFit.card.width
+            magnified(cardHeader(card, index: index, roomy: roomy, liveWidth: liveWidth).frame(width: width / scale), by: scale)
+                .frame(width: width, height: IslandDashboardModule.headerHeight * scale, alignment: .topLeading)
         } else {
             cardHeader(card, index: index, roomy: roomy, liveWidth: nil)
         }
@@ -845,7 +875,7 @@ struct ModuleCardsView: View {
             playbackView(atRest: resting, corner: corner)
         } else if card == .browser {
             BrowserCard(live: liveWidth != nil, wide: (liveWidth ?? 0) >= BrowserCard.wideWidth,
-                        tucked: liveWidth != nil && browserTucked, scale: headerScale,
+                        tucked: liveWidth != nil && browserTucked, scale: BrowserCard.scale(width: liveWidth ?? CardFit.card.width), controls: headerScale,
                         keepOpen: { NSApp.activate() },
                         enlarge: roomy && !doubled.contains(.browser) ? { toggleDouble(.browser) } : nil)
         } else {
