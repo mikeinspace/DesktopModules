@@ -4,6 +4,11 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.54
+
+- **Double-size cards** keep the usual size for their title, grip and menu arrow, so they line up with the cards beside them, on the Island and in card modules. The rest of the card is still enlarged and gets the space this frees. Calculator, Weather, mempool.space, Minefield, Boiled Sweets, Blockfall, Sound Mixer, Paint, Quick Launch and Fortune Cookie are rearranged to fill it.
+- **Web Browser:** The controls and tabs in its header also stay the usual size, which leaves more room for the page.
+
 ## macOS 0.20.53
 
 - **Web Browser:** In a full-screen module, scrolling a page down shrinks the controls and tabs to a slim strip with the site's name, so the page gets more room. Scroll up a little or click the strip to bring them back. They stay in place on short pages, and while you use VoiceOver or the keyboard to get around.
