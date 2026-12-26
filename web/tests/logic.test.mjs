@@ -33,6 +33,8 @@ import { addCard, addPage, addPages, dropPage, find, findWorkspace, moveCard, mo
 import { categories, workspaces } from '../js/workspaces.js';
 import { Refresher } from '../js/net.js';
 import { backupText, collect, contentsOf, readBackup, replaceSaved } from '../js/backup.js';
+import { cropLimit, cropMove, readPhotos } from '../js/photos.js';
+import { colorText, keepChips, mainColors, readChips } from '../js/cards/paintchips.js';
 import { stamped } from '../release.mjs';
 
 const typed = keys => { const c = new Calculator(); [...keys].forEach(key => c.press(key)); return c; };
@@ -505,6 +507,46 @@ test('damaged and foreign backups', () => {
   assert.deepEqual(damaged.saved, { 'qr.note': 'Kept' });
   assert.equal(damaged.skipped, 8);
   assert.equal(damaged.date, null);
+});
+
+test('photo crops', () => {
+  // A square photo in a wide frame moves only up and down.
+  const limit = cropLimit({ width: 100, height: 100 }, { width: 224, height: 140 });
+  assert.deepEqual([limit.x, limit.y].map(Math.round), [0, 42]);
+  assert.deepEqual(cropMove({ x: 0.5, y: 0 }, { x: 30, y: 21 }, { x: 0, y: 42 }), { x: 0.5, y: 0.5 });
+  assert.deepEqual(cropMove({ x: 0, y: 0 }, { x: 0, y: -900 }, limit), { x: 0, y: -1 });
+  assert.deepEqual(readPhotos([{ id: 'a', x: 7, y: 'x' }, { x: 1 }, null]), [{ id: 'a', x: 1, y: 0 }]);
+  assert.deepEqual(readPhotos('x'), []);
+});
+
+test('paint chips', () => {
+  assert.equal(colorText(0x2e86ab, 'HEX'), '#2E86AB');
+  assert.equal(colorText(0x2e86ab, 'RGB'), 'rgb(46, 134, 171)');
+  assert.equal(colorText(0x2e86ab, 'HSL'), 'hsl(198, 58%, 43%)');
+  assert.equal(colorText(0x00000a, 'HEX'), '#00000A');
+  assert.equal(colorText(0x808080, 'HSL'), 'hsl(0, 0%, 50%)');
+  assert.equal(colorText(0xffffff, 'HSL'), 'hsl(0, 0%, 100%)');
+  assert.deepEqual(keepChips([1, 2, 3], [3, 9]), [3, 9, 1, 2]);
+  assert.equal(keepChips([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [11]).length, 10);
+  assert.deepEqual(readChips([5, 5, -1, 'x', 0x1000000]), [5]);
+  assert.equal(readChips(null).length, 5);
+  const area = (color, count) => Array.from({ length: count }, () => [color >> 16, color >> 8 & 255, color & 255, 255]).flat();
+  // A small bright spot still counts beside large quiet areas.
+  assert.deepEqual(mainColors([...area(0x204060, 500), ...area(0xe0d0c0, 300), ...area(0xff2010, 20)]).sort(), [0x204060, 0xe0d0c0, 0xff2010].sort());
+});
+
+test('photos in a backup', () => {
+  const frame = [{ id: 'a', x: 0, y: 0.5 }, { id: 'b', x: 0, y: 0 }];
+  const phone = shelf({ photos: frame, theme: 'Pine' });
+  const read = readBackup(backupText(phone, new Date(), [{ id: 'a', data: '/9j/4AAQ' }, { id: 'c', data: '/9j/4AAQ' }]));
+  // One has no picture, and one isn't in the frame.
+  assert.deepEqual(read.saved.photos, [frame[0]]);
+  assert.deepEqual(read.photos, [{ id: 'a', data: '/9j/4AAQ' }]);
+  assert.equal(read.skipped, 1);
+  assert.equal(contentsOf(read.saved), '0 notes, 0 stamps and 1 photo');
+  const bad = readBackup(backupText(phone, new Date(), [{ id: 'a', data: '<svg>' }, { id: 'b', data: '/9j/4AA' }]));
+  assert.deepEqual([bad.saved.photos, bad.photos, bad.skipped], [[], [], 2]);
+  assert.deepEqual(readBackup(backupText(shelf({ theme: 'Pine' }))).photos, []);
 });
 
 test('sw.js lists the current files', () => {

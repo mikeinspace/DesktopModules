@@ -4,7 +4,7 @@ export const categories = {
   Money: ['btc', 'mempool'],
   Music: ['radio', 'mixer', 'beatbox', 'synth'],
   Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey', 'eight', 'fortune'],
-  Create: ['paint', 'pixels', 'spin', 'qr', 'stamps'],
+  Create: ['photos', 'paintchips', 'paint', 'pixels', 'spin', 'qr', 'stamps'],
   Calm: ['lava', 'zen', 'rain', 'tank', 'moon', 'life'],
 };
 

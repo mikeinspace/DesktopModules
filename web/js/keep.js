@@ -1,6 +1,7 @@
 // What the drawing cards share: saving work on this phone, and handing over a finished picture.
 import { el, handOver, store } from './ui.js';
 import { layer } from './calm.js';
+import { photos } from './photos.js';
 
 /** Saves a drawing, and says so when it doesn't fit. */
 export function saveArt(app, key, value) {
@@ -27,5 +28,16 @@ export async function keep(app, canvas, name) {
   image.src = canvas.toDataURL('image/png');
   const share = el('<button type="button" class="opt">Save or share…</button>');
   share.onclick = async () => { if (await handOver(file) === 'downloaded') { app.close(); app.toast('Picture downloaded'); } };
-  app.sheet(name, 'Your drawing also stays on its card.', [image, share]);
+  const frame = el('<button type="button" class="opt">Send to Photo Frame</button>');
+  frame.onclick = async () => {
+    frame.disabled = true;
+    try {
+      const added = await photos.add(file);
+      if (!photos.save([...photos.list(), added])) throw new Error('full');
+    } catch { app.close(); app.toast('There isn’t enough room to add this picture'); return; }
+    app.close();
+    const shown = (store.get('pages', null) ?? []).some(({ cards }) => cards.includes('photos'));
+    app.toast(shown ? 'Added to Photo Frame' : 'Added. Tap + to put Photo Frame on a page.');
+  };
+  app.sheet(name, 'Your drawing also stays on its card.', [image, share, frame]);
 }

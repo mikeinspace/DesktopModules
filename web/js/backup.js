@@ -1,5 +1,6 @@
 // One file that holds everything saved on this phone, to keep somewhere safe or move to a new phone.
 import { el, handOver } from './ui.js';
+import { photos } from './photos.js';
 import { station } from './cards/radio.js';
 import { spans } from './cards/bitcoin.js';
 
@@ -46,6 +47,7 @@ const shapes = {
   'beat.tempo': number,
   'dice.count': number,
   'timer.last': number,
+  photos: value => list(value, photo => text(photo?.id) && Number.isFinite(photo.x) && Number.isFinite(photo.y)),
   'games.sound': flag,
   'lava.wax': name,
   zen: value => list(value?.marks, mark => mark?.ring ? points(mark.ring, 3) : list(mark?.path, point => points(point, 2)))
@@ -77,8 +79,8 @@ export function collect(storage) {
   return saved;
 }
 
-/** Photos won't fit beside the settings, so they get a `photos` list of their own in this file. */
-export const backupText = (storage, date = new Date()) => JSON.stringify({ kind, version, date: date.toISOString(), saved: collect(storage) }, null, 1);
+/** `saved.photos` has the order and crops. The pictures themselves are in `packed`, as text. */
+export const backupText = (storage, date = new Date(), packed = []) => JSON.stringify({ kind, version, date: date.toISOString(), saved: collect(storage), photos: packed }, null, 1);
 
 /** Reads a file's text. `problem` says why it can't be used, and `skipped` counts damaged values left out. */
 export function readBackup(contents) {
@@ -90,9 +92,15 @@ export function readBackup(contents) {
   if (file.version > version) return { problem: 'This backup is from a newer version. Update the app, then try again.' };
   const all = Object.entries(file.saved).filter(([key]) => !passing.includes(key) && prefix + key !== before);
   const good = all.filter(([key, value]) => !Object.hasOwn(shapes, key) || shapes[key](value));
+  const saved = Object.fromEntries(good);
+  // A photo needs both its place in the frame and its picture, which is always a JPEG.
+  const packed = (Array.isArray(file.photos) ? file.photos : []).filter(photo => text(photo?.id) && text(photo.data) && /^\/9j\/[\w+/]*={0,2}$/.test(photo.data) && photo.data.length % 4 === 0);
+  const listed = saved.photos ?? [];
+  if (saved.photos) saved.photos = listed.filter(({ id }) => packed.some(photo => photo.id === id));
+  const lost = listed.length - (saved.photos?.length ?? 0);
   if (!good.length) return { problem: 'There’s nothing in this backup to restore.' };
   const date = new Date(file.date);
-  return { saved: Object.fromEntries(good), skipped: all.length - good.length, date: Number.isNaN(date.getTime()) ? null : date };
+  return { saved, photos: packed.filter(({ id }) => saved.photos?.some(photo => photo.id === id)), skipped: all.length - good.length + lost, date: Number.isNaN(date.getTime()) ? null : date };
 }
 
 /** Replaces what is saved. Reports false, with nothing changed, when it doesn't fit. */
@@ -113,29 +121,37 @@ export function replaceSaved(storage, saved) {
 const count = (number, one) => `${number} ${one}${number === 1 ? '' : 's'}`;
 
 /** What a backup holds, in words. */
-export function contentsOf({ notes = [], stamps = [], pages, cards = pages?.flatMap(page => page.cards) }) {
+export function contentsOf({ notes = [], stamps = [], photos: frame = [], pages, cards = pages?.flatMap(page => page.cards) }) {
   const parts = [count(notes.filter(note => note.text).length, 'note'), count(stamps.filter(stamp => stamp.text).length, 'stamp')];
   if (cards) parts.push(count(new Set(cards).size, 'card'));
-  return parts.length > 2 ? `${parts[0]}, ${parts[1]} and ${parts[2]}` : parts.join(' and ');
+  if (frame.length) parts.push(count(frame.length, 'photo'));
+  return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 }
 
-async function save(app) {
-  const file = new File([backupText(localStorage)], `Desktop Modules ${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
+async function save(app, packed) {
+  const file = new File([backupText(localStorage, new Date(), packed)], `Desktop Modules ${new Date().toLocaleDateString('en-CA')}.json`, { type: 'application/json' });
   if (await handOver(file) !== 'downloaded') return;
   app.close();
   app.toast('Backup downloaded');
 }
 
-function confirmRestore(app, { saved, skipped, date }) {
+function confirmRestore(app, { saved, photos: packed, skipped, date }) {
   const made = date ? `This backup from ${date.toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}` : 'This backup';
   const left = skipped ? ` ${count(skipped, 'damaged item')} will be left out.` : '';
   const problem = el('<p class="problem" role="alert"></p>');
   const go = el('<button type="button" class="main wide">Replace and restore</button>');
-  go.onclick = () => {
+  go.onclick = async () => {
+    go.disabled = true;
     const old = collect(localStorage);
-    if (!replaceSaved(localStorage, saved)) { problem.textContent = 'There isn’t enough room to restore this backup. Nothing was changed.'; return; }
+    // The pictures here now stay until the app next opens without an Undo to offer. The empty list lets them go then.
+    const stored = await photos.unpack(packed).then(() => true, () => false);
+    if (!stored || !replaceSaved(localStorage, { photos: [], ...saved })) {
+      problem.textContent = 'There isn’t enough room to restore this backup. Nothing was changed.';
+      go.disabled = false;
+      return;
+    }
     // Undo waits in this tab until the app has reopened.
-    try { sessionStorage.setItem(before, JSON.stringify(old)); } catch { /* Too big to keep twice. */ }
+    try { sessionStorage.setItem(before, JSON.stringify({ photos: [], ...old })); } catch { /* Too big to keep twice. */ }
     // Cards read what is saved only when they start.
     location.reload();
   };
@@ -161,8 +177,20 @@ export function backupSheet(app) {
     if (!picker.isConnected || !app.busy()) return;
     if (read.problem) problem.textContent = read.problem; else confirmRestore(app, read);
   };
-  app.sheet('Backup', 'Notes, stamps, drawings, cards and settings are saved only on this phone. Keep a copy in iCloud Drive or Files, or use it to move to a new phone. Anyone who opens the file can read your notes.', [
-    problem, option('Save a backup…', () => save(app)), option('Restore from a backup…', () => { problem.textContent = ''; picker.click(); }), picker,
+  // A phone only opens its share sheet right after a tap, so the photos are read before then.
+  const keep = option('Save a backup…', () => save(app, packed));
+  let packed = [];
+  const { length } = photos.list();
+  if (length) {
+    keep.disabled = true;
+    photos.pack().then(all => {
+      packed = all;
+      keep.disabled = false;
+      if (all.length < length) problem.textContent = `${count(length - all.length, 'photo')} couldn’t be read and won’t be in the backup.`;
+    });
+  }
+  app.sheet('Backup', 'Notes, stamps, drawings, photos, cards and settings are saved only on this phone. Keep a copy in iCloud Drive or Files, or use it to move to a new phone. Anyone who opens the file can read your notes and see your photos.', [
+    problem, keep, option('Restore from a backup…', () => { problem.textContent = ''; picker.click(); }), picker,
   ]);
 }
 
@@ -173,7 +201,7 @@ export function offerUndo(app) {
     old = JSON.parse(sessionStorage.getItem(before));
     sessionStorage.removeItem(before);
   } catch { return; }
-  if (!old) return;
+  if (!old) { photos.tidy().catch(() => {}); return; }
   app.toast('Backup restored', 'Undo', () => {
     if (replaceSaved(localStorage, old)) location.reload(); else app.toast('The restore couldn’t be undone');
   });

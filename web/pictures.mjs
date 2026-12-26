@@ -49,6 +49,12 @@ await context.route(url => url.hostname !== '127.0.0.1', route => {
 const page = await context.newPage();
 await page.clock.setFixedTime(now);
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
+// Photo Frame gets one of the Mac app's sample backgrounds, never a personal photo.
+await page.evaluate(async data => {
+  const { photos } = await import('/js/photos.js');
+  photos.save([await photos.add(new Blob([Uint8Array.from(atob(data), letter => letter.charCodeAt(0))]))]);
+}, readFileSync(new URL('../macOS/Resources/Backgrounds/Ridgeline.jpg', here)).toString('base64'));
+await page.reload();
 // The install hint would cover a card.
 await page.addStyleTag({ content: '.toast{display:none!important}.card{border-radius:0!important}.card::after{display:none}' });
 const all = await page.locator('.card').evaluateAll(cards => cards.map(card => card.classList[1]));
