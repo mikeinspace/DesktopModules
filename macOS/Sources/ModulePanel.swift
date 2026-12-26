@@ -1724,7 +1724,7 @@ private final class DropArea: NSView {
         for card in [ModuleCard.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
                      .golf, .minefield, .beatBox, .diceTray, .moonDial, .honeyRoad, .glimmerBay, .stackReader,
                      .qrMaker, .lavaLamp, .zenGarden, .rainWindow, .fishTank, .paint, .pixelPad, .spinArt, .pocketSynth,
-                     .tipSplitter, .luckyBall, .fortuneCookie] {
+                     .tipSplitter, .luckyBall, .fortuneCookie, .whitePaper] {
             updateCardSidebar { $0.insert(card) }
         }
         updateCardContents(open: true, visible: true)

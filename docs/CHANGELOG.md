@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.55
+
+- **Bitcoin Whitepaper**, a new card for reading Satoshi Nakamoto's 2008 paper, 52 cards in all. At its usual size it shows the paper's text, one section after another. At double size it shows the real pages, with their diagrams, sums and references. The arrows and menu lead to any section, and the card reopens where you stopped.
+
 ## macOS 0.20.54
 
 - **Double-size cards** keep the usual size for their title, grip and menu arrow, so they line up with the cards beside them, on the Island and in card modules. The rest of the card is still enlarged and gets the space this frees. Calculator, Weather, mempool.space, Minefield, Boiled Sweets, Blockfall, Sound Mixer, Paint, Quick Launch and Fortune Cookie are rearranged to fill it.

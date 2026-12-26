@@ -770,6 +770,7 @@ struct ModuleCardsView: View {
     private func magnified<Card: View>(_ card: Card, by scale: CGFloat) -> some View {
         // Symbols that arrive as images are chosen for this scale. ModuleCardsHost sharpens the rest.
         card.transformEnvironment(\.displayScale) { (display: inout CGFloat) in display *= max(1, scale) }
+            .environment(\.cardMagnification, scale)
             .scaleEffect(scale, anchor: .topLeading)
     }
 
@@ -1087,6 +1088,7 @@ private struct SidebarCardContent: View {
             case .tipSplitter: TipSplitterCard(keepOpen: activate)
             case .luckyBall: LuckyBallCard()
             case .fortuneCookie: FortuneCookieCard(now: now)
+            case .whitePaper: WhitePaperCard()
             case .wordClues: IslandWordCluesCard(day: IslandWordPuzzle.day(for: now), activateEditor: activate)
             }
         }
