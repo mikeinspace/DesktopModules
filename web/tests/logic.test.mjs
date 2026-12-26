@@ -1,6 +1,6 @@
 // Run with: node --test web/tests/*.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { encodeQR } from '../js/qr.js';
 import { Calculator, tidy } from '../js/cards/calculator.js';
@@ -25,7 +25,7 @@ import { age, rate, readMempool } from '../js/cards/mempool.js';
 import { Bay } from '../js/cards/bay.js';
 import { events, Trail } from '../js/cards/honey.js';
 import { tuneSamples } from '../js/gamekit.js';
-import { moveCard, pagesOf, returnCard, savedOrder, swapCards } from '../js/order.js';
+import { addPage, dropPage, find, moveCard, movePage, pageName, removeCard, renamePage, savedPages, startPage } from '../js/order.js';
 import { Refresher } from '../js/net.js';
 import { stamped } from '../release.mjs';
 
@@ -164,7 +164,7 @@ test('readings', async () => {
   assert.equal(loads, 2);
 });
 
-test('radio, clocks, notes and pages', () => {
+test('radio, clocks and notes', () => {
   assert.equal(station('A', 'http://example.com/a.mp3'), null);
   assert.equal(station('A', 'not an address'), null);
   assert.deepEqual(station(' ', 'https://example.com/a.mp3'), ['example.com', 'https://example.com/a.mp3']);
@@ -172,15 +172,63 @@ test('radio, clocks, notes and pages', () => {
   assert.equal(cityName('America/New_York'), 'New York');
   assert.deepEqual(removeNote([1, 2, 3], 2), { notes: [1, 2], index: 1 });
   assert.equal(removeNote([{ text: 'x' }], 0).notes[0].text, '');
-  assert.deepEqual(savedOrder(['b', 'b', 'z'], ['a', 'b']), ['b']);
-  assert.deepEqual(savedOrder(null, ['a', 'b']), ['a', 'b']);
-  assert.deepEqual(swapCards(['a', 'b', 'c', 'd'], 2, 3), ['a', 'b', 'd', 'c']);
-  assert.deepEqual(moveCard(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd']);
-  assert.deepEqual(moveCard(['a', 'b', 'c', 'd'], 3, 0), ['d', 'a', 'b', 'c']);
-  assert.deepEqual(returnCard(['a', 'c', 'd'], 'b', 1), ['a', 'b', 'c', 'd']);
-  assert.deepEqual(returnCard(['a'], 'd', 3), ['a', 'd']);
-  assert.deepEqual(returnCard(['b', 'a'], 'b', 1), ['b', 'a']);
-  assert.deepEqual(pagesOf([]), [[]]);
+});
+
+const page = (cards, name = '') => ({ name, cards: [...cards] });
+
+test('saved pages', () => {
+  const known = [...'abcdefg'];
+  // Nothing saved is a first run, and an older version saved one list.
+  assert.deepEqual(savedPages(null, null, known), [page('abc'), page('def'), page('g')]);
+  assert.deepEqual(savedPages(null, ['b', 'b', 'z', 'a', 'd', 'c'], known), [page('bad'), page('c')]);
+  assert.deepEqual(savedPages(null, [], known), [page('')]);
+  // Saved pages win, and an empty page stays.
+  assert.deepEqual(savedPages([page('ab', 'Money'), page('')], ['c'], known), [page('ab', 'Money'), page('')]);
+  // Damaged ones are put right.
+  assert.deepEqual(savedPages([page('abcd', 'Games'), null, { name: 4 }, page('az')], null, known), [page('abc', 'Games'), page('d'), page(''), page('')]);
+  assert.deepEqual(savedPages([], null, known), [page('')]);
+});
+
+test('moving cards between pages', () => {
+  const pages = [page('abc', 'One'), page('de'), page('f')];
+  const before = structuredClone(pages);
+  assert.deepEqual(moveCard(pages, 'a', 0, 2)[0], page('bca', 'One'));
+  assert.deepEqual(moveCard(pages, 'c', 0, 0)[0], page('cab', 'One'));
+  // A page with room takes the card. Nothing on other pages moves up to fill the gap.
+  assert.deepEqual(moveCard(pages, 'a', 1, 1), [page('bc', 'One'), page('dae'), page('f')]);
+  // A full page trades.
+  assert.deepEqual(moveCard(pages, 'e', 0, 0), [page('ebc', 'One'), page('da'), page('f')]);
+  assert.deepEqual(moveCard(pages, 'f', 0, 9), [page('abf', 'One'), page('de'), page('c')]);
+  // A page left empty goes, unless it has a name.
+  assert.deepEqual(moveCard(pages, 'f', 1, 2), [page('abc', 'One'), page('def')]);
+  assert.deepEqual(removeCard([page('a', 'One'), page('b')], 'a'), [page('', 'One'), page('b')]);
+  assert.deepEqual(removeCard([page('a')], 'a'), [page('')]);
+  // New cards.
+  assert.deepEqual(moveCard(pages, 'g', 2, 1)[2], page('fg'));
+  assert.equal(moveCard(pages, 'g', 0, 1), pages);
+  assert.deepEqual(startPage(pages, 'g', 0), [page('abc', 'One'), page('g'), page('de'), page('f')]);
+  assert.deepEqual(startPage(pages, 'f', 0), [page('abc', 'One'), page('f'), page('de')]);
+  assert.deepEqual(startPage(pages, 'a', 1), [page('bc', 'One'), page('de'), page('a'), page('f')]);
+  assert.deepEqual(find(pages, 'e'), { page: 1, at: 1 });
+  assert.equal(find(pages, 'z'), null);
+  assert.deepEqual(pages, before);
+});
+
+test('naming and arranging pages', () => {
+  const pages = [page('a', 'One'), page('b')];
+  assert.equal(pageName(pages, 0), 'One');
+  assert.equal(pageName(pages, 1), 'Page 2');
+  assert.equal(renamePage(pages, 1, '  A name that is far too long to keep ')[1].name, 'A name that is far too l');
+  assert.deepEqual(movePage(pages, 1, 0), [page('b'), page('a', 'One')]);
+  assert.deepEqual(addPage(pages)[2], page(''));
+  assert.deepEqual(dropPage([page('a')], 0), [page('')]);
+});
+
+test('every card has a picture for the picker', () => {
+  for (const file of readdirSync(new URL('../js/cards/', import.meta.url))) {
+    const [, id] = readFileSync(new URL(`../js/cards/${file}`, import.meta.url), 'utf8').match(/^\s+id: '([^']+)'/m);
+    assert.ok(existsSync(new URL(`../img/cards/${id}.webp`, import.meta.url)), `${id} has no picture. Run node web/pictures.mjs`);
+  }
 });
 
 /** The same numbers every run. */

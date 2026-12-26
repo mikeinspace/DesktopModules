@@ -1,5 +1,6 @@
 // Dragging a card by its grip. The card menu offers the same moves without dragging.
 import { clamp, drag, icon, picture } from './ui.js';
+import { find, room } from './order.js';
 
 const edge = 30;
 const pause = 600;
@@ -13,8 +14,8 @@ function lift(node) {
 }
 
 /**
- * Lets a grip move its card. `shell` gives the current `order` and `page`, turns to a page with `go`, finds a card's
- * `node`, and `move`s a card to a place in the order.
+ * Lets a grip move its card. `shell` gives the current `pages` and `page`, turns to a page with `go`, finds a card's
+ * `node`, and `move`s a card to a place on a page.
  */
 export function arrange(grip, id, shell) {
   const { root, pager, dots } = shell;
@@ -22,27 +23,34 @@ export function arrange(grip, id, shell) {
 
   const mark = to => {
     if (to === target) return;
-    if (target !== null) shell.node(shell.order[target])?.classList.remove('landing');
+    target?.classList.remove('landing');
     target = to;
-    if (to !== null) shell.node(shell.order[to]).classList.add('landing');
+    to?.classList.add('landing');
   };
-  /** The place under the finger, or null where letting go changes nothing. */
+  /** The dot under the finger, or -1. Dots are small, so the whole height of the bar counts. */
+  const dotted = () => at.y <= pager.getBoundingClientRect().bottom ? -1 : [...dots.children].findIndex(dot => {
+    const box = dot.getBoundingClientRect();
+    return at.x >= box.left && at.x < box.right;
+  });
+  /** The place under the finger and what to light up there, or null where letting go changes nothing. */
   const place = () => {
-    const under = document.elementFromPoint(at.x, at.y), { order } = shell, from = order.indexOf(id);
-    const dot = [...dots.children].indexOf(under?.closest('.dots span'));
-    if (dot >= 0) return dot === Math.floor(from / 3) ? null : Math.min(dot * 3, order.length - 1);
-    const page = under?.closest('.page');
-    if (!page) return null;
+    const from = find(shell.pages, id), dot = dotted();
+    if (dot >= 0) return dot === from.page ? null : { page: dot, at: from.at, node: dots.children[dot] };
+    const under = document.elementFromPoint(at.x, at.y), section = under?.closest('.page');
+    if (!section) return null;
+    const page = [...pager.children].indexOf(section), { cards } = shell.pages[page];
     const card = under.closest('.card');
-    const to = card ? order.findIndex(other => shell.node(other) === card)
-      // Below the last card means the end.
-      : page === pager.lastElementChild && at.y > page.lastElementChild.getBoundingClientRect().bottom ? order.length - 1 : from;
-    return to < 0 || to === from ? null : to;
+    const to = card ? cards.findIndex(other => shell.node(other) === card)
+      // Below the last card, or on the empty place there, means the end.
+      : under.closest('.bare') || at.y > section.lastElementChild.getBoundingClientRect().bottom ? cards.length - (page === from.page) : -1;
+    if (to < 0 || page === from.page && to === from.at) return null;
+    // A full page has no end to join, only cards to trade with.
+    if (page !== from.page && to >= room) return null;
+    return { page, at: to, node: card ?? section.lastElementChild };
   };
   /** Where holding still turns to, or null. */
   const turning = () => {
-    const box = pager.getBoundingClientRect();
-    const dot = [...dots.children].indexOf(document.elementFromPoint(at.x, at.y)?.closest('.dots span'));
+    const box = pager.getBoundingClientRect(), dot = dotted();
     const to = dot >= 0 ? dot : at.y > box.bottom ? shell.page : at.x < box.left + edge ? shell.page - 1 : at.x > box.right - edge ? shell.page + 1 : shell.page;
     return to === shell.page || to < 0 || to >= dots.childElementCount ? null : to;
   };
@@ -54,7 +62,7 @@ export function arrange(grip, id, shell) {
     // Cards on a short phone can run past the bottom of the page.
     const box = pager.getBoundingClientRect(), page = pager.children[shell.page];
     if (at.y < box.bottom) page.scrollTop += at.y < box.top + 2 * edge ? -5 : at.y > box.bottom - 2 * edge ? 5 : 0;
-    mark(place());
+    mark(place()?.node ?? null);
     frame = requestAnimationFrame(follow);
   };
   const cancel = event => {
@@ -74,7 +82,7 @@ export function arrange(grip, id, shell) {
     // Letting go of a grip is not a press of the card's header.
     grip.dragged = true;
     setTimeout(() => { grip.dragged = false; }, 50);
-    if (to !== null) shell.move(id, to); else shell.go(Math.floor(shell.order.indexOf(id) / 3));
+    if (to) shell.move(id, to.page, to.at); else shell.go(find(shell.pages, id).page);
   };
   drag(grip, event => { start = at = { x: event.clientX, y: event.clientY }; }, event => {
     if (!start) return;

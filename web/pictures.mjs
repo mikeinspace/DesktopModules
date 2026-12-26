@@ -1,0 +1,73 @@
+// Draws the card picker's pictures from the cards themselves, with sample readings. Run it after adding a card or
+// changing how one looks: node web/pictures.mjs [card id ...]. It needs Playwright, which the app itself doesn't use.
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const here = new URL('./', import.meta.url);
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png' };
+/** Sharp in two columns on a phone with three pixels to a point. */
+const width = 540;
+const now = new Date('2026-10-20T14:09:30Z');
+
+const server = createServer((request, response) => {
+  const path = new URL(request.url, 'http://localhost').pathname.slice(1) || 'index.html';
+  try {
+    const file = readFileSync(new URL(path, here));
+    response.writeHead(200, { 'content-type': types[path.split('.').pop()] ?? 'application/octet-stream' }).end(file);
+  } catch { response.writeHead(404).end(); }
+});
+await new Promise(ready => { server.listen(0, '127.0.0.1', ready); });
+
+const days = Array.from({ length: 7 }, (_, i) => new Date(now.getTime() + i * 86_400_000).toISOString().slice(0, 10));
+const answers = [
+  ['api.open-meteo.com', { current: { temperature_2m: 18, weather_code: 2, is_day: 1 }, daily: { time: days, temperature_2m_max: [21, 19, 17, 18, 22, 23, 20], temperature_2m_min: [12, 11, 10, 9, 12, 14, 13], weather_code: [2, 3, 61, 2, 0, 0, 80] } }],
+  ['api.kraken.com', { error: [], result: { XXBTZCAD: Array.from({ length: 720 }, (_, i) => [now / 1000 - (719 - i) * 300, '', '', '', String(100_000 + i * 9 + Math.sin(i / 20) * 900 + Math.sin(i / 7) * 300), '', '', 1]), last: 1 } }],
+  ['api.frankfurter.dev', { rate: 1.4, date: days[0] }],
+  ['mempool-blocks', [{ medianFee: 6.2 }, { medianFee: 3.1 }]],
+  ['fees/recommended', { fastestFee: 8, halfHourFee: 5, hourFee: 3 }],
+  ['mempool.space', [{ id: '0'.repeat(20) + 'a'.repeat(44), height: 965_000, timestamp: now / 1000 - 540 }]],
+];
+const saved = {
+  notes: [{ text: 'Groceries\nMilk, eggs, coffee\nLibrary books', bold: false }],
+  stamps: [['Email', 'hello@example.com'], ['Address', '12 Harbour Street'], ['Thanks', 'Thank you!'], ['Sign-off', 'Best wishes']].map(([name, text]) => ({ name, text })),
+  'weather.place': { name: 'Lisbon', latitude: 38.7, longitude: -9.1 },
+};
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 393, height: 780 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, locale: 'en-CA', timezoneId: 'America/Toronto', serviceWorkers: 'block' });
+await context.addInitScript(values => { for (const [key, value] of Object.entries(values)) localStorage.setItem('modules.' + key, JSON.stringify(value)); }, saved);
+await context.route(url => url.hostname !== '127.0.0.1', route => {
+  const answer = answers.find(([part]) => route.request().url().includes(part));
+  return answer ? route.fulfill({ json: answer[1], headers: { 'access-control-allow-origin': '*' } }) : route.abort();
+});
+const page = await context.newPage();
+await page.clock.setFixedTime(now);
+await page.goto(`http://127.0.0.1:${server.address().port}/`);
+// The install hint would cover a card.
+await page.addStyleTag({ content: '.toast{display:none!important}.card{border-radius:0!important}.card::after{display:none}' });
+const all = await page.locator('.card').evaluateAll(cards => cards.map(card => card.classList[1]));
+const wanted = process.argv.slice(2);
+mkdirSync(new URL('img/cards/', here), { recursive: true });
+for (const id of wanted.length ? wanted : all) {
+  const card = page.locator(`.card.${id}`);
+  await card.evaluate(node => node.scrollIntoView({ behavior: 'instant', inline: 'start', block: 'nearest' }));
+  await page.waitForTimeout(700);
+  const shot = (await card.screenshot()).toString('base64');
+  const webp = await page.evaluate(async ([shot, width]) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + shot;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = Math.round(width / 1.6);
+    const context = canvas.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/webp', 0.82).split(',')[1];
+  }, [shot, width]);
+  writeFileSync(new URL(`img/cards/${id}.webp`, here), Buffer.from(webp, 'base64'));
+}
+await browser.close();
+server.close();

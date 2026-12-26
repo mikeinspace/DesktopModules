@@ -23,7 +23,7 @@ import bay from './cards/bay.js';
 import honey from './cards/honey.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
-import { moveCard, swapCards, pagesOf, returnCard, savedOrder } from './order.js';
+import { addPage, dropPage, find, moveCard, movePage, nameLength, pageName, removeCard, renamePage, room, savedPages, startPage } from './order.js';
 
 const cards = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice,
   beatbox, mixer, moon, stamps, mempool, bay, honey];
@@ -44,12 +44,16 @@ const root = document.querySelector('.app');
 const $ = q => root.querySelector(q);
 const pager = $('.pages'), dots = $('.dots'), sheet = $('.sheet'), toast = $('.toast');
 const live = new Map();
-let order = savedOrder(store.get('cards', null), cards.map(card => card.id));
+// Versions before named pages kept one list of cards.
+let pages = savedPages(store.get('pages', null), store.get('cards', null), cards.map(card => card.id));
 let page = 0;
 let back = null;
 let paused = false;
 
 const hook = (id, name) => { const card = live.get(id); try { card?.hooks[name]?.(); } catch (error) { console.error(id, error); } };
+
+/** Every card on a page, in order. */
+const placed = () => pages.flatMap(({ cards }) => cards);
 
 const app = {
   busy: () => root.classList.contains('open'),
@@ -57,8 +61,10 @@ const app = {
     if (!app.busy()) return;
     if (sheet.contains(document.activeElement)) document.activeElement.blur();
     root.classList.remove('open');
-    $('.main-view').inert = false;
+    $('.main-view').inert = all.shown;
+    all.behind = false;
     if (back?.isConnected) back.focus({ preventScroll: true });
+    else if (all.shown) all.focus(page);
   },
   sheet(title, note, nodes) {
     if (!app.busy()) back = document.activeElement;
@@ -71,8 +77,9 @@ const app = {
     sheet.scrollTop = 0;
     root.classList.add('open');
     // A game would play on unseen.
-    for (const id of order) hook(id, 'cover');
+    for (const id of placed()) hook(id, 'cover');
     $('.main-view').inert = true;
+    all.behind = true;
     sheet.focus({ preventScroll: true });
   },
   /** A short form. `done` returns a message when an answer won't do. */
@@ -103,6 +110,7 @@ const app = {
   },
   toast(text, action, run) {
     clearTimeout(app.hiding);
+    app.undoing = false;
     const words = el('<span></span>');
     words.textContent = text;
     const button = el('<button type="button"></button>');
@@ -113,7 +121,7 @@ const app = {
     app.hiding = setTimeout(() => { toast.hidden = true; }, run ? 8000 : 5000);
   },
   /** Brings a card's page into view. */
-  reveal(id) { const at = order.indexOf(id); if (at >= 0) go(Math.floor(at / 3)); },
+  reveal(id) { const at = find(pages, id); if (at) go(at.page); },
 };
 
 function go(to, smooth = true) {
@@ -122,20 +130,27 @@ function go(to, smooth = true) {
 
 /** Tells cards when they come into view or leave it, so nothing loads or plays on out of sight. */
 function settle(force) {
-  const count = dots.childElementCount;
+  const count = pages.length;
   const now = Math.min(count - 1, Math.max(0, Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth))));
   if (now === page && !force) return;
   page = now;
   store.set('page', page);
   [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i === page));
-  dots.setAttribute('aria-label', `Page ${page + 1} of ${count}, show all pages`);
-  order.forEach((id, i) => hook(id, Math.floor(i / 3) === page && !paused ? 'show' : 'hide'));
+  title();
+  pages.forEach(({ cards }, i) => { for (const id of cards) hook(id, i === page && !paused ? 'show' : 'hide'); });
+}
+
+/** Shows the page's name over the dots. */
+function title() {
+  const name = pageName(pages, page);
+  $('.where b').textContent = name;
+  $('.where').setAttribute('aria-label', `${name}, page ${page + 1} of ${pages.length}, show all pages`);
 }
 
 /** What dragging a card and the page overview need to know. */
 const shell = {
   root, pager, dots, go,
-  get order() { return order; },
+  get pages() { return pages; },
   get page() { return page; },
   node: id => live.get(id)?.node,
   name: id => byId[id].name,
@@ -143,10 +158,12 @@ const shell = {
   leave: to => go(to, false),
   opened() { paused = true; settle(true); },
   closed() { paused = false; settle(true); },
-  move(id, to) { change(moveCard(order, order.indexOf(id), to), Math.floor(to / 3)); },
+  move: (id, to, at) => put(moveCard(pages, id, to, at), id),
+  edit: editPage,
+  begin() { change(addPage(pages), pages.length); editPage(pages.length - 1); },
 };
 
-const all = overview(shell, pagesOf);
+const all = overview(shell);
 
 function build(card) {
   const node = el(`<article class="card ${card.id}"><button type="button" class="head">${gripMark}<h2>${card.name}</h2>${icon.chevron}</button>${card.html}</article>`);
@@ -159,24 +176,25 @@ function build(card) {
   return node;
 }
 
-/** Shows the saved order. Cards that stay keep their state. */
+/** Shows the saved pages. Cards that stay keep their state. */
 function layout(show = page) {
+  const wanted = placed();
   for (const [id, card] of live) {
-    if (order.includes(id)) continue;
+    if (wanted.includes(id)) continue;
     try { card.hooks.remove?.(); } catch (error) { console.error(id, error); }
     card.node.remove();
     live.delete(id);
   }
-  const pages = pagesOf(order);
-  pager.replaceChildren(...pages.map((ids, i) => {
-    const section = el(`<section class="page" aria-label="Page ${i + 1} of ${pages.length}"></section>`);
+  pager.replaceChildren(...pages.map(({ cards: ids }, i) => {
+    const section = el('<section class="page"></section>');
+    section.setAttribute('aria-label', pageName(pages, i));
     for (const id of ids) {
       if (!live.has(id)) live.set(id, { node: build(byId[id]), hooks: {} });
       section.append(live.get(id).node);
     }
-    if (!ids.length) {
+    if (ids.length < room) {
       const empty = el('<button type="button" class="bare">Add a card</button>');
-      empty.onclick = addCards;
+      empty.onclick = () => addCards();
       section.append(empty);
     }
     return section;
@@ -188,53 +206,140 @@ function layout(show = page) {
     try { card.hooks = byId[id].run(card.node, app) ?? {}; } catch (error) { console.error(id, error); }
   }
   dots.replaceChildren(...pages.map(() => el('<span><i></i></span>')));
-  dots.classList.toggle('many', pages.length > 6);
   go(Math.min(show, pages.length - 1), false);
   settle(true);
 }
 
 function change(next, show) {
-  order = next;
-  store.set('cards', order);
+  // Undo would lose what has changed since.
+  if (app.undoing) { toast.hidden = true; app.undoing = false; }
+  pages = next;
+  // The older list goes only once the pages that replace it are saved.
+  if (store.set('pages', pages)) store.remove('cards');
   layout(show);
+  all.refresh();
+}
+
+/** Changes the pages and goes to where a card ended up. */
+const put = (next, id) => change(next, find(next, id).page);
+
+/** Says what a change did, and offers to put the pages back. */
+function offerBack(words, before, at) {
+  app.toast(words, 'Undo', () => change(before, at));
+  app.undoing = true;
+}
+
+function option(title, off, run, stays) {
+  const button = el('<button type="button" class="opt"></button>');
+  button.textContent = title;
+  button.disabled = off;
+  button.onclick = () => { if (!stays) app.close(); run(); };
+  return button;
 }
 
 function menu(card) {
-  const at = order.indexOf(card.id);
-  const option = (title, off, run, stays) => {
-    const button = el('<button type="button" class="opt"></button>');
-    button.textContent = title;
-    button.disabled = off;
-    button.onclick = () => { if (!stays) app.close(); run(); };
-    return button;
-  };
-  const move = by => () => {
-    const next = swapCards(order, at, by);
-    change(next, Math.floor(next.indexOf(card.id) / 3));
-  };
-  const remove = () => {
-    change(order.filter(id => id !== card.id));
-    // Other cards may have come or moved before Undo.
-    app.toast(card.name + ' removed', 'Undo', () => change(returnCard(order, card.id, at)));
-  };
+  const { page: on, at } = find(pages, card.id), { cards: beside } = pages[on];
+  const move = (to, place) => () => put(moveCard(pages, card.id, to, Math.min(place, pages[to].cards.length)), card.id);
+  const before = on > 0 ? pageName(pages, on - 1) : 'the page before';
+  const after = on < pages.length - 1 ? pageName(pages, on + 1) : 'the next page';
   app.sheet(card.name, '', [
     ...(live.get(card.id).hooks.options?.() ?? []).map(([title, run]) => option(title, false, run, true)),
-    option('Move up', at === 0, move(-1)),
-    option('Move down', at === order.length - 1, move(1)),
-    option('Move to the page before', at < 3, move(-3)),
-    option('Move to the next page', Math.floor(at / 3) === Math.floor((order.length - 1) / 3), move(3)),
-    option('Remove card', false, remove),
+    option('Move up', at === 0, move(on, at - 1)),
+    option('Move down', at === beside.length - 1, move(on, at + 1)),
+    option(`Move to ${before}`, on === 0, move(on - 1, at)),
+    option(`Move to ${after}`, on === pages.length - 1, move(on + 1, at)),
+    option('Move to a new page', beside.length === 1, () => put(startPage(pages, card.id, on), card.id)),
+    option('Remove card', false, () => {
+      const old = pages;
+      change(removeCard(pages, card.id));
+      offerBack(`${card.name} removed`, old, on);
+    }),
   ]);
 }
 
-function addCards() {
-  const rest = cards.filter(card => !order.includes(card.id));
-  app.sheet('Add a card', rest.length ? 'New cards go on the last page.' : 'Every card is already on a page. Remove one from its own menu.', rest.map(card => {
-    const button = el('<button type="button" class="opt"></button>');
-    button.textContent = card.name;
-    button.onclick = () => { app.close(); change([...order, card.id], Math.floor(order.length / 3)); };
-    return button;
-  }));
+/** Pictures of every card, to put on the page in view, another with room, or a new one. */
+function addCards(to = pages[page].cards.length < room ? page : null) {
+  const chips = el('<div class="chips" role="group" aria-label="Page"></div>');
+  const spots = pages.flatMap(({ cards }, i) => cards.length < room ? [[pageName(pages, i), i]] : []);
+  for (const [name, i] of [...spots, ['New page', null]]) {
+    const chip = el('<button type="button"></button>');
+    chip.textContent = name;
+    chip.setAttribute('aria-pressed', i === to);
+    chip.onclick = () => {
+      to = i;
+      for (const other of chips.children) other.setAttribute('aria-pressed', other === chip);
+    };
+    chips.append(chip);
+  }
+  const add = card => {
+    const old = pages, at = page, from = find(pages, card.id);
+    app.close();
+    if (from && from.page === to) { go(to); return; }
+    put(to === null ? startPage(pages, card.id, page) : moveCard(pages, card.id, to, pages[to].cards.length), card.id);
+    offerBack(`${card.name} ${from ? 'moved' : 'added'} to ${to === null ? 'a new page' : pageName(old, to)}`, old, at);
+  };
+  const gallery = list => {
+    const grid = el('<div class="gallery"></div>');
+    for (const card of list) {
+      const from = find(pages, card.id);
+      const button = el('<button type="button"><img alt=""><span></span></button>');
+      button.firstElementChild.src = `img/cards/${card.id}.webp`;
+      button.lastElementChild.textContent = card.name;
+      if (from) {
+        const on = el('<small></small>');
+        on.textContent = `On ${pageName(pages, from.page)}`;
+        button.append(on);
+      }
+      button.onclick = () => add(card);
+      grid.append(button);
+    }
+    return grid;
+  };
+  const rest = cards.filter(card => !find(pages, card.id)), used = cards.filter(card => find(pages, card.id));
+  app.sheet('Add a card', to === null ? `${pageName(pages, page)} is full, so the card starts a new page after it.` : 'Choose where it goes, then a card.', [
+    chips,
+    ...(rest.length ? [gallery(rest)] : []),
+    ...(used.length ? [el('<h4>Already on a page</h4>'), el('<p>Choosing one moves it.</p>'), gallery(used)] : []),
+  ]);
+}
+
+/** A page's name, place and removal, from the view of all pages. */
+function editPage(i) {
+  const input = el(`<input class="rename" aria-label="Page name" autocomplete="off" enterkeyhint="done" maxlength="${nameLength}">`);
+  input.placeholder = `Page ${i + 1}`;
+  input.value = pages[i].name;
+  const rename = () => {
+    pages = renamePage(pages, i, input.value);
+    if (store.set('pages', pages)) store.remove('cards');
+    pager.children[i].setAttribute('aria-label', pageName(pages, i));
+    title();
+    all.retitle(i);
+  };
+  input.oninput = rename;
+  input.onkeydown = event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    // The same press would open the name that focus returns to.
+    event.preventDefault();
+    app.close();
+  };
+  const chips = el('<div class="chips" role="group" aria-label="Suggested names"></div>');
+  for (const name of ['Everyday', 'Money', 'Music', 'Games', 'Tools']) {
+    const chip = el('<button type="button"></button>');
+    chip.textContent = name;
+    chip.onclick = () => { input.value = name; rename(); };
+    chips.append(chip);
+  }
+  const shift = by => () => { change(movePage(pages, i, i + by), i + by); editPage(i + by); };
+  app.sheet('Page name', '', [
+    input, chips,
+    option('Move page earlier', i === 0, shift(-1), true),
+    option('Move page later', i === pages.length - 1, shift(1), true),
+    option('Remove page', pages.length === 1, () => {
+      const old = pages, name = pageName(pages, i);
+      change(dropPage(pages, i), Math.max(0, i - 1));
+      offerBack(`${name} removed`, old, i);
+    }),
+  ]);
 }
 
 function paint(name) {
@@ -277,7 +382,7 @@ function fit() {
   // Centers a full page. Pages with fewer cards start from the same place.
   root.style.setProperty('--lead', Math.max(0, beside ? (width - card * 3 - 24) / 2 : (height - card / 1.6 * 3 - 22) / 2) + 'px');
   go(page, false);
-  for (const id of order) hook(id, 'resize');
+  for (const id of placed()) hook(id, 'resize');
   all.size();
 }
 
@@ -285,24 +390,24 @@ function fit() {
 if (!themes[store.get('theme', 'Default')]) store.set('theme', 'Default');
 paint(store.get('theme', 'Default'));
 $('.th').onclick = chooseTheme;
-$('.add').onclick = addCards;
-dots.onclick = all.open;
+$('.add').onclick = () => addCards();
+$('.where').onclick = all.open;
 $('.shade').onclick = app.close;
 root.addEventListener('keydown', event => {
   if (event.key === 'Escape') return app.close();
   const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
   if (by && !app.busy() && !event.target.closest('input,textarea,select')) go(page + by);
 });
-page = store.get('page', 0);
+page = Math.min(pages.length - 1, store.get('page', 0));
 layout();
 new ResizeObserver(fit).observe(pager);
 fit();
 let resting;
 pager.addEventListener('scroll', () => { clearTimeout(resting); resting = setTimeout(settle, 90); }, { passive: true });
 document.addEventListener('visibilitychange', () => {
-  order.forEach((id, i) => { if (Math.floor(i / 3) === page && !paused) hook(id, document.hidden ? 'hide' : 'show'); });
+  if (!paused) for (const id of pages[page].cards) hook(id, document.hidden ? 'hide' : 'show');
 });
-setInterval(() => { if (!document.hidden && !paused) order.slice(page * 3, page * 3 + 3).forEach(id => { if (['weather', 'btc', 'moon', 'mempool'].includes(id)) hook(id, 'show'); }); }, 30_000);
+setInterval(() => { if (!document.hidden && !paused) pages[page].cards.forEach(id => { if (['weather', 'btc', 'moon', 'mempool'].includes(id)) hook(id, 'show'); }); }, 30_000);
 
 // The keyboard covers the bottom of the screen, so forms move up by its height.
 window.visualViewport?.addEventListener('resize', () => {
