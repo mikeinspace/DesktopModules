@@ -3,7 +3,7 @@ export const categories = {
   Everyday: ['weather', 'clocks', 'timer', 'notepad', 'calc', 'convert', 'tip'],
   Money: ['btc', 'mempool'],
   Music: ['radio', 'mixer', 'beatbox', 'synth'],
-  Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey', 'eight', 'fortune'],
+  Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey', 'eight', 'fortune', 'crossword', 'cryptogram', 'sudoku', 'memory', 'sliding'],
   Create: ['photos', 'paintchips', 'paint', 'pixels', 'spin', 'qr', 'stamps'],
   Calm: ['lava', 'zen', 'rain', 'tank', 'moon', 'life'],
 };

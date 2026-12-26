@@ -305,6 +305,45 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .slipway{position:absolute;z-index:1;inset:0.3rem 0 auto;pointer-events:none}.fortune-slip{min-height:4.4rem;padding:0.55rem 0.9rem;background:#fffdf4;color:#7c1420;box-shadow:0 0.2rem 0.4rem #0006;text-align:center;font-size:1.25rem;font-weight:600;line-height:1.25;display:flex;flex-direction:column;justify-content:center;gap:0.2rem;opacity:0;transform:translateY(3rem) scaleX(.2);transition:transform .55s .15s cubic-bezier(.2,.8,.2,1),opacity .2s .15s;text-wrap:balance}
 .fortune-slip small{white-space:pre;font:600 1rem ui-monospace,Menlo,monospace;color:#7c1420}.open-cookie .fortune-slip{opacity:1;transform:rotate(-1deg)}
 .when{position:absolute;left:0;right:0;bottom:0;text-align:center;font-weight:600;white-space:pre-line}
+/* The puzzle cards. */
+.unseen{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;font-size:16px;outline:0}
+.squares{flex:none;position:relative;width:10.2rem;height:10.2rem;overflow:hidden;border-radius:0.5rem;display:grid}.squares button{display:grid;place-items:center;background:#fff;font-weight:700;line-height:1}
+.squares button:focus-visible{outline-offset:-2px;outline-color:#000}
+:is(.crossword,.sudoku,.memory,.sliding) .side{flex:1;display:flex;flex-direction:column}
+
+.crossword{--card:#e9edf0;--ink:#15181c}.crossword .body{gap:0.7rem}
+.crossword .squares{padding:0.1rem;gap:0.1rem;background:#15181c;grid-template:repeat(5,1fr)/repeat(5,1fr);font-size:1.35rem}.crossword .squares :disabled{visibility:hidden}
+.crossword .squares .near{background:#fff0ad}.crossword .squares .at{background:#ffc400}.crossword .squares .wrong{color:#c4161c;text-decoration:line-through}.crossword.solved .squares button{background:#c9f0cf}
+.crossword p{margin-top:0.2rem;font-size:1.2rem;line-height:1.25}.crossword .do{margin-top:auto}.crossword .key{flex:none;width:2.2rem;height:2.6rem;background:#cfd6dc}.crossword .key svg{width:1.2rem}.crossword .check{flex:1;background:#15181c;color:#fff;white-space:nowrap}
+
+.cryptogram{--card:#35432a;--ink:#f1f3e4}.cryptogram .body{flex-direction:column;justify-content:space-between}
+.strips{position:relative;display:grid;gap:0.4rem;justify-items:center}.strip-row{display:flex;padding:0.2rem;border-radius:0.3rem;background:#f6efd6;box-shadow:0 0.1rem 0.3rem #00000059}.strip-row>*{width:var(--cell);height:2.95rem}
+.strip-row button{display:flex;flex-direction:column;align-items:center;border-radius:0.25rem;color:#1d2312}.strip-row .at{background:#f3c55b}.strip-row b{width:80%;height:1.6rem;border-bottom:0.1rem solid #6d6a55;font-size:1.35rem;line-height:1.55rem;text-align:center}
+.strip-row span{font:600 1.1rem/1.3rem ui-monospace,Menlo,monospace;color:#5b563f}.cryptogram.solved .strip-row b{color:#1f6b2e}
+.cryptogram .row{gap:0.4rem}.cryptogram .row>span{flex:1}.cryptogram .key{flex:none;width:4.2rem;height:2.6rem;background:#55683a;color:#fff}.cryptogram .fresh-one{background:#f3c55b;color:#28301b}
+
+.sudoku{--card:#ffc83d;--ink:#24211a}.sudoku .body{gap:0.8rem}
+.sudoku .squares{padding:0.15rem;gap:0.08rem;background:#24211a;grid-template:repeat(6,1fr)/repeat(6,1fr);font-size:1.2rem;color:#1746b8}
+.sudoku .squares button:nth-child(6n+3){margin-right:0.05rem}.sudoku .squares button:nth-child(6n+4){margin-left:0.05rem}.sudoku .squares button:nth-child(12n+7),.sudoku .squares button:nth-child(12n+8),.sudoku .squares button:nth-child(12n+9),.sudoku .squares button:nth-child(12n+10),.sudoku .squares button:nth-child(12n+11),.sudoku .squares button:nth-child(12n){margin-bottom:0.1rem}.sudoku .squares button:nth-child(n+31){margin-bottom:0}
+.sudoku .squares .given{color:#24211a}.sudoku .squares .near{background:#fff0bf}.sudoku .squares .clash{background:#ffd3cc;color:#b8180c}.sudoku .squares .at{background:#1746b8;color:#fff}.sudoku.solved .squares button{background:#d3f2d2}
+.sudoku .pad{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:0.4rem;margin-bottom:0.4rem}.sudoku .pad .key{height:100%;font-size:1.5rem;background:#fff8e0;color:#1746b8}.sudoku .pad .placed{background:#e9ae1c;color:#5c4300}
+.sudoku .do .key{height:2.6rem;background:#24211a;color:#fff}
+
+.memory{--card:#ffb7a3;--ink:#4a0f27}.memory .body{gap:0.8rem}
+.pairs{flex:none;width:15.6rem;display:grid;grid-template:repeat(3,1fr)/repeat(6,1fr);gap:0.3rem}.pairs button{position:relative}
+.hid,.art{position:absolute;inset:0;border-radius:0.45rem;display:grid;place-items:center;transition:transform .3s,visibility 0s .15s}
+.hid{background:#7d1b42;box-shadow:inset 0 0 0 0.1rem #9c3560,0 0.1rem 0.15rem #4a0f2766;transform:perspective(30rem) rotateY(0)}.hid svg{width:1.5rem}
+.art{visibility:hidden;background:#fff;box-shadow:0 0.1rem 0.25rem #4a0f2773;transform:perspective(30rem) rotateY(-180deg)}.art svg{width:2rem}
+.pairs .turned .hid{visibility:hidden;transform:perspective(30rem) rotateY(180deg)}.pairs .turned .art{visibility:visible;transform:perspective(30rem) rotateY(0)}.pairs .found .art{background:#ffd9cd;box-shadow:inset 0 0 0 0.1rem #e98f78}
+.memory .side b{font-size:1.7rem;line-height:1.9rem}.memory .key{flex:none;margin-top:auto;height:2.6rem;background:#5b1230;color:#fff}
+
+.sliding{--card:#145459;--ink:#e9fbf7}.sliding .body{gap:0.8rem}
+.jigsaw{flex:none;position:relative;width:10.2rem;height:10.2rem;border:0.15rem solid #0a2f33;border-radius:0.5rem;background:#0a2f33;overflow:hidden}
+.jigsaw button{position:absolute;left:0;top:0;padding:0.05rem;transition:transform .14s}.jigsaw i{display:block;width:100%;height:100%;border-radius:0.3rem;background-image:var(--picture);box-shadow:0 0.1rem 0.2rem #00000080}
+.solved .jigsaw{background:var(--picture) 0 0/100%}.solved .jigsaw i{opacity:0;transition:opacity .15s .14s}
+.goal-row{display:flex;gap:0.7rem;margin-bottom:auto}.goal-row b{display:block;font-size:1.8rem;line-height:2.2rem}.whole-one{flex:none;width:4.6rem;height:4.6rem;border-radius:0.5rem;background:var(--picture) 0 0/100%}
+.sliding .do{gap:0.4rem;margin-bottom:0.4rem}.sliding .key{height:2.4rem;background:#2b7f83;color:#fff}.sliding .mix{flex:none;background:#ffe08a;color:#12393c}
+
 .photos{--card:linear-gradient(135deg,#6c4237,#33222a);--ink:#fff}.photos .body{inset:0}
 .photos img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .photos .face{position:absolute;inset:0;width:100%}.photos.empty .face,.photos.empty .turn,.photos.empty .count,.photos:not(.empty) .none{display:none}
