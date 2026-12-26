@@ -241,6 +241,26 @@ input[type=range]:focus-visible{outline:2px solid #fff;border-radius:0.4rem}
 
 .themed .weather,.themed .btc{--card:#ffffff1c}.themed .cloud{display:none}
 
+/* Materials keep one scale: three of the picture's pixels to a point, which is an iPhone's own resolution. */
+.material,.material .overview{background-size:960px!important}
+.material{--shade:#0000006b;--glass:#ffffff1c;--rim:#fff3;--text:#fff1ee}
+[data-material=damascus-steel]{--shade:#0000008c;--text:#f1f5f8}
+[data-material=gold-leaf]{--shade:#0000;--glass:#fffcf0a6;--rim:#ffffffad;--text:#2a1a0c}
+.material :is(.weather,.btc,.clocks,.calc,.notepad,.convert){--card:linear-gradient(var(--glass),var(--glass)),linear-gradient(var(--shade),var(--shade));--ink:var(--text)}
+.material :is(.weather,.btc,.clocks,.calc,.notepad,.convert)::after{box-shadow:inset 0 0 0 0.1rem var(--rim)}
+.material .clocks .stars,.material .convert::before{display:none}.material .clocks h2{font-family:inherit}.material .clocks .body{color:inherit}
+.material .notepad{color-scheme:dark}.material .notepad .body{background:none}.material .notepad textarea::placeholder{color:inherit;opacity:.75}
+.material .convert output{color:inherit}
+/* Gold Leaf is the one light theme. iPhones draw the clock and battery in white, so they get a shade behind them. */
+[data-material=gold-leaf]::before,[data-material=gold-leaf] .overview::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:calc(env(safe-area-inset-top)*1.25);background:linear-gradient(#2a1a0cb8,#2a1a0c80 60%,#2a1a0c00)}
+[data-material=gold-leaf] :is(.bar,.bare,.overview,.overview .done){color:var(--text)}[data-material=gold-leaf] .bare{border-color:#2a1a0c99}
+[data-material=gold-leaf] :is(.sheet,.toast){--accent:#f0cf7a}
+[data-material=gold-leaf] .notepad{color-scheme:light}[data-material=gold-leaf] .now{text-shadow:none}
+[data-material=gold-leaf] .btc .g:not(.when){color:#17662e}[data-material=gold-leaf] .btc .g.down{color:#a32012}
+[data-material=gold-leaf] .chart [stroke="#40e869"]{stroke:#17662e}[data-material=gold-leaf] .chart [stroke="#ff5959"]{stroke:#a32012}
+[data-material=gold-leaf] .convert :is(select,.row button){background:#2a1a0c1a}[data-material=gold-leaf] .convert input{background:#2a1a0c1f;box-shadow:inset 0 0 0 0.08rem #2a1a0c59}
+[data-material=gold-leaf] .place span svg{color:#46568c}[data-material=gold-leaf] .day span svg{color:#a85f00}
+
 .shade{position:absolute;inset:0;background:#0007;opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
 .sheet{position:absolute;left:0;right:0;bottom:var(--keyboard,0);max-width:560px;margin:auto;max-height:min(82%,calc(100% - var(--keyboard,0px) - env(safe-area-inset-top) - 10px));overflow:auto;overscroll-behavior:contain;z-index:6;background:#1d2026;border-radius:26px 26px 0 0;padding:20px 18px max(24px,env(safe-area-inset-bottom));transform:translateY(102%);visibility:hidden;outline:0;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility .3s}
 .open .shade{opacity:1;pointer-events:auto}.open .sheet{transform:none;visibility:visible}

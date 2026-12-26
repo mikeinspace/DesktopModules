@@ -28,12 +28,16 @@ import { moveCard, swapCards, pagesOf, returnCard, savedOrder } from './order.js
 const cards = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice,
   beatbox, mixer, moon, stamps, mempool, bay, honey];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
+// The third value names a picture in materials/, with its swatch in img/.
 const themes = {
   Default: ['#08090c', '#ff9f0a'],
   'Deep Ocean': ['linear-gradient(135deg,#132a49,#126270)', '#63e4da'],
   Pine: ['linear-gradient(135deg,#0c302f,#28614e)', '#78e5b1'],
   Vaporwave: ['linear-gradient(135deg,#263882,#4e277f 50%,#903568)', '#c0ff60'],
   Merlot: ['linear-gradient(135deg,#32172d,#792d48)', '#ffa5bc'],
+  'Gold Leaf': ['#d2a748', '#7a2216', 'gold-leaf'],
+  'Crushed Velvet': ['#48131e', '#f0c98a', 'crushed-velvet'],
+  'Damascus Steel': ['#343b43', '#8fcaf7', 'damascus-steel'],
 };
 
 const root = document.querySelector('.app');
@@ -234,19 +238,21 @@ function addCards() {
 }
 
 function paint(name) {
-  const [background, accent] = themes[name];
-  root.style.setProperty('--bg', background);
+  const [background, accent, material = ''] = themes[name];
+  root.style.setProperty('--bg', background + (material && ` url(materials/${material}.webp) 50% 0`));
   root.style.setProperty('--accent', accent);
   root.style.setProperty('--barink', name === 'Default' ? '#fff' : accent);
   root.classList.toggle('themed', name !== 'Default');
+  root.classList.toggle('material', !!material);
+  root.dataset.material = material;
 }
 
 function chooseTheme() {
   const grid = el('<div class="sw"></div>');
   const now = store.get('theme', 'Default');
-  for (const [name, [background]] of Object.entries(themes)) {
+  for (const [name, [background, , material]] of Object.entries(themes)) {
     const button = el('<button type="button"><i></i><span></span></button>');
-    button.firstElementChild.style.background = background;
+    button.firstElementChild.style.background = material ? `url(img/${material}.webp)` : background;
     button.lastElementChild.textContent = name;
     button.setAttribute('aria-pressed', name === now);
     button.onclick = () => {

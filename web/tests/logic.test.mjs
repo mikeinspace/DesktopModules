@@ -296,6 +296,20 @@ test('The Honey Road', () => {
   assert.ok(arrivals < 400);
 });
 
+test('theme materials', () => {
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const worker = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const names = [...app.matchAll(/'#\w{6}', '#\w{6}', '([\w-]+)'\]/g)].map(match => match[1]);
+  assert.equal(names.length, 3);
+  for (const name of names) {
+    // Three pixels to a point across 960 points covers the longest iPhone without enlarging.
+    const picture = readFileSync(new URL(`../materials/${name}.webp`, import.meta.url));
+    assert.deepEqual([picture.readUInt16LE(26) & 0x3fff, picture.readUInt16LE(28) & 0x3fff], [2880, 2880]);
+    assert.ok(worker.includes(`"img/${name}.webp"`), 'The swatch comes with the app');
+    assert.ok(!worker.includes(`materials/${name}`), 'The material downloads when it is picked');
+  }
+});
+
 test('sw.js lists the current files', () => {
   assert.equal(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), stamped(), 'Run node web/release.mjs');
 });

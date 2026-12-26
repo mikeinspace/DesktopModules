@@ -103,6 +103,7 @@ Paths below are relative to `macOS/Sources/`.
 - `js/net.js` loads JSON, `js/qr.js` makes QR codes, `js/sound.js` rings the timer and keeps the radio, mixer and beat box to one at a time, and `js/gamekit.js` plays the small games' notes. A new data service must also be listed in the Content-Security-Policy in `index.html` and allow requests from web pages.
 - `stems/` copies `macOS/Resources/Stems`, and a test checks that they match. Each tune downloads when it first plays, not with the app.
 - Everything the owner enters stays in `localStorage` under `modules.` keys. Keep those keys and card IDs stable. Never save a Wi-Fi password.
+- `materials/` holds the pictures behind Gold Leaf, Crushed Velvet and Damascus Steel, drawn by `macOS/WebMaterials.py` (it needs NumPy and Pillow) at 2880 pixels square for 3 pixels to a point. Keep that scale, so they stay sharp on the largest iPhones. Each downloads when its theme is picked.
 - `sw.js` keeps the app working offline. Run `node web/release.mjs` after any change, or phones keep the old version, then `node --test web/tests/*.mjs`.
 - `.github/workflows/pages.yml` publishes `web/` to https://mikeinspace.github.io/DesktopModules/ when a push to `main` changes it. That is separate from a Mac or Windows release, so never use `[preview]` for a web-only change. `[skip ci]` also skips this workflow; run it by hand then.
 
