@@ -156,7 +156,7 @@ The footer opens four more pages:
 
 ## Cards
 
-There are 39 cards on the Mac. Each one works on the Island, in a file module's sidebar or in a card module.
+There are 50 cards on the Mac. Each one works on the Island, in a file module's sidebar or in a card module.
 
 | Group | Available cards |
 | --- | --- |
@@ -164,8 +164,10 @@ There are 39 cards on the Mac. Each one works on the Island, in a file module's 
 | Files and media | Quick Launch, Downloads, Quick Capture, Photo Frame, Playback, Sound Mixer, Pocket Radio, Beat Box, Stack Reader, Selfie Camera |
 | Mac and network | Battery, System Monitor, Internet Monitor |
 | Desk tools | Kitchen Timer, Rubber Stamps, Paint Chips, QR Maker, Moon Dial |
-| Numbers | Calculator, Unit Converter, BTC Price, mempool.space, Stock Watchlist |
-| Games and simulations | Boiled Sweets, Blockfall, Pocket Golf, Minefield, Dice Tray, The Honey Road, Glimmer Bay, Game of Life, Tung Tung Tung Sahur, Rare Pepe of the Day |
+| Numbers | Calculator, Tip Splitter, Unit Converter, BTC Price, mempool.space, Stock Watchlist |
+| Drawing and music | Paint, Pixel Pad, Spin Art, Pocket Synth |
+| Quiet pictures | Lava Lamp, Zen Garden, Rain Window, Fish Tank |
+| Games and simulations | Boiled Sweets, Blockfall, Pocket Golf, Minefield, Dice Tray, The Honey Road, Glimmer Bay, Game of Life, Lucky 8 Ball, Fortune Cookie, Tung Tung Tung Sahur, Rare Pepe of the Day |
 
 ![Sound Mixer, Pocket Radio, Kitchen Timer, QR Maker, Paint Chips and Moon Dial on a two-row Island](docs/screenshots/macos-tools.png)
 
@@ -185,6 +187,16 @@ There are 39 cards on the Mac. Each one works on the Island, in a file module's 
 - **Beat Box** — Click pads to place kick, snare, hat and clap hits on an eight-step bar, then press Play. The slider sets the tempo and the trash button clears every pad. It keeps playing when the Island closes. Stop it from the card or the menu bar.
 - **Moon Dial** — Shows the moon's phase and the approximate date of the next full moon, worked out on your Mac. Slide to look up to 15 days ahead or back. The picture is drawn as seen from the northern hemisphere.
 - **QR Maker** — Choose **Link**, **Wi-Fi** or **Note**, then click the text box to fill it in. Scan the code from the screen, or click **Copy picture** to paste it elsewhere. Codes are made on your Mac. The link and note are saved as plain text. The Wi-Fi name and password are forgotten when the app quits, but anyone who scans that code can read them.
+- **Tip Splitter** — Type the bill, then choose a tip and how many people share it. Shares round up to the cent, or to a whole amount with **Round up shares**, and the extra goes to the tip.
+- **Paint** — Drag to draw. The left side has the tools, Undo and Clear.
+- **Pixel Pad** — Drag to color squares. The four small pictures are the frames of a loop.
+- **Spin Art** — Hold the pointer over the paper to drip paint. The slider sets how fast it spins.
+- **Keeping a picture** — The arrow button on Paint, Pixel Pad and Spin Art saves the picture, copies it or sends it to Photo Frame. Photo Frame gets its own copy, kept in `~/Library/Application Support/Desktop Modules/Pictures`. Removing it from the frame leaves that file in place.
+- **Pocket Synth** — Press a key or drag across them. It plays along with the mixer, radio and beat box.
+- **Lava Lamp** — Drag the wax, and choose its color at the bottom.
+- **Zen Garden** — Drag to rake or to move a stone. Drag a stone off the edge to take it out.
+- **Rain Window** — Drag to wipe the glass, which fogs up again. The rain's sound keeps playing when the Island closes. Stop it from the card or the menu bar.
+- **Fish Tank** — Click the water to feed the fish. Right-click to add a fish or take one out.
 - **Stack Reader** — Click **Open** to choose a HyperCard 2 stack, then turn its pages, follow buttons that lead to other cards and read its scripts. **Enlarge** opens a window with search. The same menu lists four samples: a pond notebook, Bitcoin in six cards, a lighthouse to explore and a winter star chart. It never changes your files. Other scripts and add-ons don't run, and password-protected stacks, HyperCard 1 stacks, disk images and archives can't be opened. Icons appear only if the file kept them when it was copied.
 - **Photo Frame** — Right-click to add photos, pause or resume the slideshow, center a photo or remove it. Hover for navigation and drag a photo to adjust its crop.
 - **Weather and News** — Choose a city for the Open-Meteo forecast. Switch news feeds or enter a custom HTTPS RSS feed. Click a headline to open the story.
@@ -205,6 +217,8 @@ There are 39 cards on the Mac. Each one works on the Island, in a file module's 
 - **Dice Tray** — Roll one to five dice. Click a die to hold it for the next roll.
 - **The Honey Road** — Take five beehives 100 miles over the mountains before the first frost. Each day, walk, hurry or let the bees feed, and spend oats, honey and blankets on what you meet. The most hives brought to the valley is saved.
 - **Glimmer Bay** — Glims swoop down to steal the harbor's lamps. Move the pointer to steer and click or hold to fire, or use the arrow keys and Space. Clearing a wave wins back a lost lamp. The game pauses when the pointer leaves.
+- **Lucky 8 Ball** — Think of a yes or no question, then click the ball or drag it about.
+- **Fortune Cookie** — Click to crack it. A new one arrives at local midnight.
 - **Game of Life** — Draw or erase cells, then press Play or advance a single generation. Reset returns to the starting pattern.
 - **Rare Pepe of the Day** — A new card appears at local midnight. All 1,774 cards in [Series 1–36](https://rarepepes.com/search/) appear once per shuffle. The catalog and 31 artworks are bundled. Other cards load their original artwork when online. Use **View card** to open the collection entry. Click the heart to save a favorite and right-click it to browse saved cards.
 - **Tung Tung Tung Sahur** — Tap the village scene to count taps and hear a wooden knock. The top-left play button opens a floating player with a random clip from a saved selection by [@creativestorydiy](https://www.tiktok.com/@creativestorydiy). Skip, shuffle, pause, mute or unpin the player. If the embed fails, the same pop-up opens the clip on TikTok. Use the page’s own playback controls there. The app retains TikTok cookies and site data between sessions. The arrow opens the clip in your browser. Right-click Play for browser playback or the full TikTok profile. Click the music note to toggle the built-in night loop. Right-click the note to choose a local audio file. The loop stops when you leave the card. The speaker mutes card audio.

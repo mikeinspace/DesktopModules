@@ -1618,6 +1618,9 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     checkGames(preferences)
     checkBeatBox(preferences)
     checkRetroGames(preferences)
+    try checkPictureCards(preferences, in: folder)
+    try checkDrawingCards(preferences, in: folder)
+    checkSmallTools(preferences)
     checkStackActions()
     try checkStackReader(preferences, in: folder)
     let cards=IslandDashboardModule.available
@@ -1691,7 +1694,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==39 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==50 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -2220,6 +2223,214 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(beat.pattern == 0 && beat.tempo == 160)
     let saved = BeatBox(defaults: preferences)
     precondition(saved.pattern == 0 && saved.tempo == 160)
+}
+
+@MainActor private func checkPictureCards(_ preferences: UserDefaults, in folder: URL) throws {
+    precondition(Path(drawing: "M0 0C0 10 20 10 20 0z").contains(CGPoint(x: 10, y: 6)))
+    precondition(Path(drawing: "M5 5c0 10 20 10 20 0z").currentPoint == CGPoint(x: 5, y: 5))
+    var clock = CalmClock()
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    precondition(clock.step(to: start) == 0 && abs(clock.step(to: start.addingTimeInterval(0.02)) - 0.02) < 0.001)
+    precondition(clock.step(to: start.addingTimeInterval(60)) == 0.05 && clock.step(to: start) == 0)
+    let fit = SceneFit(CGSize(width: 224, height: 140), filling: CGSize(width: 448, height: 300))
+    precondition(fit.scene(CGPoint(x: 224, y: 150)) == CGPoint(x: 112, y: 70))
+
+    // Wax, rain and fish stay in their pictures however long they run.
+    var lamp = LavaLamp()
+    lamp.grab(CGPoint(x: 900, y: -900))
+    for step in 0..<3_000 {
+        if step == 600 { lamp.letGo() }
+        lamp.advance(0.05)
+    }
+    precondition(lamp.held == nil && lamp.blobs.allSatisfy { (0...LavaLamp.width).contains($0.x) && (0...LavaLamp.height).contains($0.y) })
+    for wax in LavaWax.allCases { precondition(lamp.picture(wax)?.width == LavaLamp.columns) }
+    var rain = RainGlass()
+    var trails = 0
+    for _ in 0..<2_000 { trails += rain.advance(0.05, heavy: true).count }
+    precondition(trails > 0 && rain.drops.count == 110 && rain.drops.allSatisfy { $0.y <= RainGlass.height + 5 && $0.radius <= 3.4 })
+    var stillRain = RainGlass()
+    precondition(RainSession.shared.frame(at: start, heavy: false).fog != nil && stillRain.advance(0, heavy: true).isEmpty)
+    for loop in [RainSound.washLoop(), RainSound.patterLoop()] {
+        precondition(loop.count > Int(RainSound.rate) && loop.allSatisfy { $0.isFinite && abs($0) <= 1 } && loop.contains { abs($0) > 0.02 })
+    }
+    var tank = FishTank(count: 99)
+    precondition(tank.fish.count == FishTank.most && FishTank(count: -3).fish.count == 1)
+    tank.tap(CGPoint(x: -500, y: 900))
+    tank.tap(CGPoint(x: 112, y: 20))
+    var eaten = 0
+    for _ in 0..<1_200 { eaten += tank.advance(0.05) }
+    precondition(eaten > 0 && tank.food.isEmpty)
+    precondition(tank.fish.allSatisfy { (10...FishTank.width - 10).contains($0.x) && (30...FishTank.floor).contains($0.y) })
+    let keeper = TankSession(defaults: preferences)
+    keeper.stock(1)
+    keeper.record(meals: 2, on: start)
+    keeper.record(meals: 1, on: start)
+    precondition(keeper.count == 6 && keeper.fed(on: start) == 3 && keeper.fed(on: start.addingTimeInterval(90_000)) == 0)
+    precondition(TankSession(defaults: preferences).count == 6 && TankSession(defaults: preferences).fed(on: start) == 3)
+
+    // Raked sand and its stones come back.
+    let garden = ZenGarden(defaults: preferences)
+    let raked = garden.tray.marks.count
+    garden.press(CGPoint(x: 5, y: 95), wide: true)
+    for x in stride(from: 10.0, through: 90, by: 8) { garden.move(to: CGPoint(x: x, y: 95)) }
+    garden.release()
+    precondition(garden.tray.marks.count == raked + 1 && garden.lines != nil)
+    garden.press(garden.tray.stones[0].center, wide: true)
+    precondition(garden.held == 0)
+    garden.move(to: CGPoint(x: 300, y: 40))
+    garden.release()
+    precondition(garden.held == nil && garden.tray.stones.count == 1)
+    for _ in 0..<20 { garden.addStone() }
+    precondition(!garden.hasRoom && garden.tray.stones.count == ZenTray.mostStones)
+    let before = garden.tray
+    garden.smooth()
+    precondition(garden.tray.marks.isEmpty && ZenGarden(defaults: preferences).tray == garden.tray)
+    garden.smooth()
+    precondition(garden.tray == before && ZenGarden(defaults: preferences).tray == before)
+    var long = ZenTray(marks: (0..<100).map { _ in ZenTray.Mark(path: Array(repeating: .zero, count: 100)) })
+    long.trim()
+    precondition(long.marks.count == 59)
+}
+
+@MainActor private func checkDrawingCards(_ preferences: UserDefaults, in folder: URL) throws {
+    var sheet = PaintSheet()
+    let white = sheet
+    sheet.line(CGPoint(x: 0, y: 40), CGPoint(x: 303, y: 40), 1, 0)
+    sheet.fill(10, 10, 0x1fb4e8)
+    let blue = PaintSheet.packed(0x1fb4e8)
+    precondition(sheet.pixels[10 * PaintSheet.width + 300] == blue && sheet.pixels[100 * PaintSheet.width + 10] == PaintSheet.packed(0xffffff))
+    let filled = sheet
+    sheet.fill(-1, 400, 0)
+    sheet.fill(10, 10, 0x1fb4e8)
+    sheet.line(.zero, CGPoint(x: 1e9, y: 0), 1, 0)
+    precondition(sheet == filled)
+    guard let picture = sheet.image, let data = CardPicture.png(picture) else { preconditionFailure("No picture") }
+    precondition(PaintSheet(png: data) == sheet && PaintSheet(png: Data([1, 2, 3])) == nil)
+
+    let studio = PaintStudio(defaults: preferences)
+    precondition(!studio.canUndo && studio.sheet == .sample)
+    studio.clear()
+    studio.press(CGPoint(x: 20, y: 20), tool: .brush, color: 0xe8261c)
+    studio.move(to: CGPoint(x: 80, y: 60))
+    studio.release()
+    precondition(studio.sheet != white && PaintStudio(defaults: preferences).sheet == studio.sheet)
+    studio.undo()
+    precondition(studio.sheet == white)
+    studio.undo()
+    precondition(studio.sheet == .sample && !studio.canUndo)
+    for _ in 0..<40 { studio.clear() }
+    var undone = 0
+    while studio.canUndo { studio.undo(); undone += 1 }
+    precondition(undone == PaintStudio.mostUndo && studio.finished?.width == PaintSheet.width * 4)
+
+    precondition(PixelPad.valid(PixelPad.sample) && !PixelPad.valid([]) && !PixelPad.valid(Array(repeating: [9], count: 4)))
+    let pad = PixelPad(defaults: preferences)
+    pad.clear(all: true)
+    precondition(PixelPad.next(after: 2, in: pad.frames) == 2)
+    pad.press(CGPoint(x: 0.5, y: 3.5), ink: 4)
+    pad.move(to: CGPoint(x: 900, y: 3.5), ink: 4)
+    pad.release()
+    precondition(pad.frames[0].filter { $0 == 4 }.count == PixelPad.side && pad.cleared == nil)
+    pad.show(1)
+    pad.copyPrevious()
+    precondition(pad.frames[1] == pad.frames[0] && PixelPad.next(after: 1, in: pad.frames) == 0)
+    pad.clear()
+    precondition(pad.frames[1] == PixelPad.blank)
+    pad.undoClear()
+    precondition(pad.frames[1] == pad.frames[0] && PixelPad(defaults: preferences).frames == pad.frames && pad.finished?.width == 640)
+
+    // Dripped paint flies outward and leaves the paper.
+    var paint = SpinPaint()
+    paint.spin(toward: 12, 1)
+    paint.drip(at: CGPoint(x: 60, y: 0), count: 400, color: 0)
+    precondition(paint.drips.count == 260)
+    var marks = 0
+    for _ in 0..<1_200 {
+        paint.spin(toward: 12, 1 / 60)
+        marks += paint.flow(1 / 60).count
+    }
+    precondition(marks > 260 && paint.drips.isEmpty)
+    let spinner = SpinArt(defaults: preferences)
+    spinner.press(CGPoint(x: 30, y: 30), color: 0xff2f4e)
+    precondition(spinner.running)
+    spinner.release()
+    spinner.rest()
+    precondition(!spinner.running && preferences.data(forKey: "SpinArtPaper") != nil && spinner.finished != nil)
+
+    // Photo Frame keeps its photos and shows the new one.
+    let own = FileLink(url: folder)
+    preferences.set(try JSONEncoder().encode([own]), forKey: "ShelfPhotos")
+    try CardPicture.addToFrame(picture, name: "Paint picture", folder: folder.appendingPathComponent("Pictures"), defaults: preferences)
+    let photos = try JSONDecoder().decode([FileLink].self, from: preferences.data(forKey: "ShelfPhotos") ?? Data())
+    precondition(photos.count == 2 && photos[0].id == own.id && preferences.string(forKey: "ShelfPhotoSelection") == photos[1].id.uuidString)
+    let copies = try FileManager.default.contentsOfDirectory(at: folder.appendingPathComponent("Pictures"), includingPropertiesForKeys: nil)
+    let copied = try Data(contentsOf: copies[0])
+    precondition(copies.count == 1 && PaintSheet(png: copied) == sheet)
+    // A list that can't be read is never replaced.
+    preferences.set(Data([1]), forKey: "ShelfPhotos")
+    precondition((try? CardPicture.addToFrame(picture, name: "Lost", folder: folder.appendingPathComponent("Pictures"), defaults: preferences)) == nil)
+    precondition(preferences.data(forKey: "ShelfPhotos") == Data([1]))
+    preferences.removeObject(forKey: "ShelfPhotos")
+}
+
+@MainActor private func checkSmallTools(_ preferences: UserDefaults) {
+    for voice in SynthVoice.allCases {
+        for key in [0, 12] {
+            var note = SynthNote(voice, pitch: PocketSynth.pitch(key, octave: key == 0 ? -2 : 2))
+            let held = (0..<8_000).map { _ in note.next() }
+            precondition(held.allSatisfy { $0.isFinite && abs($0) < 1.2 } && held.contains { abs($0) > 0.03 } && !note.finished)
+            note.release()
+            let tail = (0..<150_000).map { _ in note.next() }
+            precondition(note.finished && abs(tail.last ?? 1) < 0.001)
+        }
+    }
+    precondition(abs(PocketSynth.pitch(9, octave: 0) - 440) < 0.1)
+    precondition(PocketSynth.key(at: 0.01, 0.9) == 0 && PocketSynth.key(at: 0.125, 0.3) == 1 && PocketSynth.key(at: 0.125, 0.8) == 2)
+    precondition(PocketSynth.key(at: 5, 0.9) == 12 && PocketSynth.key(at: -5, 0.9) == 0)
+    let desk = SynthDesk()
+    var out = [Float](repeating: 0, count: 2_048)
+    desk.press(0, SynthNote(.organ, pitch: 262))
+    out.withUnsafeMutableBufferPointer { desk.render(into: $0.baseAddress!, count: $0.count) }
+    precondition(!desk.silent && desk.wave.count == SynthDesk.shown && desk.wave.last == out.last && out.contains { abs($0) > 0.05 })
+    desk.reset()
+    precondition(desk.silent)
+    let synth = PocketSynth(defaults: preferences)
+    synth.choose(.bells)
+    for _ in 0..<9 { synth.shift(1) }
+    precondition(synth.octave == 2 && PocketSynth(defaults: preferences).octave == 2 && PocketSynth(defaults: preferences).voice == .bells)
+
+    let split = TipSplit(bill: 8_640, rate: 18, people: 3, whole: false)
+    precondition(split.tip == 1_557 && split.total == 10_197 && split.share == 3_399 && split.percent == 18)
+    let even = TipSplit(bill: 8_640, rate: 18, people: 3, whole: true)
+    precondition(even.share == 3_400 && even.total == 10_200 && even.tip == 1_560)
+    let nothing = TipSplit(bill: -5, rate: 20, people: 0, whole: true)
+    precondition(nothing.total == 0 && nothing.share == 0 && nothing.percent == nil)
+    for (text, cents) in [("86.40", 8_640), ("$1,234.5", 123_450), ("86,40", 8_640), ("1,234", 123_400), ("", 0), (".", 0), ("abc", 0), (".5", 50),
+                          ("99999999999", TipSplit.mostBill)] {
+        precondition(TipSplit.cents(text) == cents, text)
+    }
+
+    var last: Int?
+    for _ in 0..<500 {
+        let next = LuckyAnswer.next(after: last)
+        precondition(next != last && LuckyAnswer.all.indices.contains(next))
+        last = next
+    }
+    precondition(LuckyAnswer.all.count == 20 && LuckyAnswer.sentence(13) == "Who’s asking?" && LuckyAnswer.sentence(16) == "Nope.")
+
+    // The web app shows the same fortunes on the same days.
+    let days: [(String, String, [Int])] = [
+        ("2026-12-26", "Luck likes people who show up twice.", [1, 20, 28, 34, 37]),
+        ("2027-01-01", "Rest is part of the work.", [2, 15, 19, 45, 47]),
+        ("2027-03-14", "Rest is part of the work.", [7, 29, 37, 48, 49])
+    ]
+    for (day, text, lucky) in days {
+        let fortune = Fortune(day: day)
+        precondition(fortune.text == text && fortune.lucky == lucky, day)
+    }
+    guard let utc = TimeZone(identifier: "UTC"), let tokyo = TimeZone(identifier: "Asia/Tokyo") else { return }
+    let evening = Date(timeIntervalSince1970: 1_798_318_800) // 2026-12-26 21:00 UTC
+    precondition(CalendarDay.key(evening, in: utc) == "2026-12-26" && CalendarDay.key(evening, in: tokyo) == "2026-12-27")
 }
 
 @MainActor private func checkRetroGames(_ preferences: UserDefaults) {

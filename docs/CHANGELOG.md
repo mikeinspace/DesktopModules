@@ -4,6 +4,23 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Next macOS version
+
+- **11 new cards**, 50 in all:
+  - **Lava Lamp**: Drag the wax to move it. Five waxes.
+  - **Zen Garden**: Rake the sand and place up to seven stones. **Smooth** clears the sand, and **Undo** brings it back.
+  - **Rain Window**: Wipe the fog off a window over a street at dusk. Light or heavy rain, with optional sound.
+  - **Fish Tank**: Click the water to feed one to eight fish.
+  - **Paint**: A pencil, brush, spray can, fill and eraser in 12 colors, with 25 steps of undo.
+  - **Pixel Pad**: Draw four small frames and play them as a loop.
+  - **Spin Art**: Drip paint on spinning paper.
+  - **Pocket Synth**: A small keyboard with four voices over five octaves.
+  - **Tip Splitter**: Splits a bill and its tip on a printed receipt.
+  - **Lucky 8 Ball**: Shake it for one of 20 answers.
+  - **Fortune Cookie**: One fortune a day, the same one the web app shows.
+- Paint, Pixel Pad and Spin Art can save a picture, copy it or send it to Photo Frame.
+- The menu bar's **Stop Mixer, Radio, Beat Box and Rain** also stops the rain.
+
 ## macOS 0.20.50
 
 - **Stock Watchlist** keeps a stock's last price when a refresh fails, instead of removing it. The price turns fainter and the card says **Last available price** until a refresh works. Point at the row to see when the price is from.

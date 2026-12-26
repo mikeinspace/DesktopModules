@@ -38,6 +38,15 @@ enum CardArtwork {
         case .glimmerBay: color(0xd3ecff)
         case .stackReader: color(0x1d2f2b)
         case .qrMaker: color(0xf0fffb)
+        case .lavaLamp, .rainWindow, .fishTank: .white
+        case .zenGarden: color(0xf5e8cf)
+        case .paint: color(0x17181b)
+        case .pixelPad: color(0xf0ebff)
+        case .spinArt: color(0xeafff8)
+        case .pocketSynth: color(0x25231e)
+        case .tipSplitter: color(0x0d3a30)
+        case .luckyBall: color(0xfff3e8)
+        case .fortuneCookie: color(0xffe7b0)
         default: nil
         }
     }
@@ -55,7 +64,7 @@ enum CardArtwork {
 
     /// Artwork with dark text that stays the same over light and dark themes, so neither ink would suit it when faded.
     static func keepsPaper(_ module: IslandDashboardModule) -> Bool {
-        [.paintChips, .rubberStamps, .stackReader].contains(module) && CardLayout.override(module)?.usesPanelStyle != false
+        [.paintChips, .rubberStamps, .stackReader, .paint, .pocketSynth, .tipSplitter].contains(module) && CardLayout.override(module)?.usesPanelStyle != false
     }
 
     static func headerDesign(_ module: IslandDashboardModule) -> Font.Design {
@@ -197,6 +206,22 @@ enum CardArtwork {
         case .glimmerBay: color(0x0b2145)
         case .stackReader: color(0xc3d2ca)
         case .qrMaker: color(0x0f6e63)
+        // The next three draw their own picture up to the edges.
+        case .lavaLamp: color(0x3a0a2e)
+        case .rainWindow: color(0x1c2444)
+        case .fishTank: color(0x0f6f9c)
+        case .zenGarden:
+            LinearGradient(colors: [color(0x4a3527), color(0x2e2018)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .paint: color(0xc3c6cb)
+        case .pixelPad: color(0x2b2358)
+        case .spinArt: color(0x14514f)
+        case .pocketSynth:
+            LinearGradient(colors: [color(0xe9e4d6), color(0xc9c2b0)], startPoint: .top, endPoint: .bottom)
+        case .tipSplitter: color(0x8fd3bd)
+        case .luckyBall:
+            RadialGradient(colors: [color(0xe2553d), color(0x8c1d22)], center: UnitPoint(x: 0.25, y: 0.6), startRadius: 0, endRadius: 190)
+        case .fortuneCookie:
+            LinearGradient(colors: [color(0xc8202c), color(0x8f0f1d)], startPoint: .top, endPoint: .bottom)
         default: fallback
         }
     }

@@ -206,6 +206,7 @@ final class BeatBox: ObservableObject {
         stop()
         SoundMixer.shared.stop()
         RadioTuner.shared.turnOff()
+        RainSound.shared.stop()
         guard start() else { return }
         clock.run(true)
         playing = true

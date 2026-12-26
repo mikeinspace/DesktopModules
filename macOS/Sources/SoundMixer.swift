@@ -136,6 +136,7 @@ final class SoundMixer: ObservableObject {
         stop()
         RadioTuner.shared.turnOff()
         BeatBox.shared.stop()
+        RainSound.shared.stop()
         playing = true
         failed = false
         let tune = tune

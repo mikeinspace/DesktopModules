@@ -77,7 +77,7 @@ struct GameSoundButton: View {
 }
 
 extension Path {
-    /// Reads the drawing commands M, L, H, V, Q, T and Z, in either case, for the cards' fixed artwork.
+    /// Reads the drawing commands M, L, H, V, C, Q, T and Z, in either case, for the cards' fixed artwork.
     init(drawing: String) {
         self.init()
         var numbers: [CGFloat] = []
@@ -105,7 +105,7 @@ extension Path {
                 control = at
                 return
             }
-            let size = kind == "Q" ? 4 : kind == "H" || kind == "V" ? 1 : 2
+            let size = kind == "C" ? 6 : kind == "Q" ? 4 : kind == "H" || kind == "V" ? 1 : 2
             var first = true
             while numbers.count >= size {
                 switch kind {
@@ -122,6 +122,11 @@ extension Path {
                     at.y = relative ? at.y + numbers[0] : numbers[0]
                     addLine(to: at)
                     control = at
+                case "C":
+                    let first = point(0), second = point(2)
+                    at = point(4)
+                    control = at
+                    addCurve(to: at, control1: first, control2: second)
                 case "Q":
                     let bend = point(0)
                     at = point(2)

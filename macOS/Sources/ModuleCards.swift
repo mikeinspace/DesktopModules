@@ -859,6 +859,17 @@ private struct SidebarCardContent: View {
                 })
             case .stackReader: StackReaderCard()
             case .qrMaker: QRMakerCard()
+            case .lavaLamp: LavaLampCard()
+            case .zenGarden: ZenGardenCard()
+            case .rainWindow: RainWindowCard()
+            case .fishTank: FishTankCard(now: now)
+            case .paint: PaintCard(keepOpen: activate)
+            case .pixelPad: PixelPadCard(keepOpen: activate)
+            case .spinArt: SpinArtCard(keepOpen: activate)
+            case .pocketSynth: PocketSynthCard()
+            case .tipSplitter: TipSplitterCard(keepOpen: activate)
+            case .luckyBall: LuckyBallCard()
+            case .fortuneCookie: FortuneCookieCard(now: now)
             case .wordClues: IslandWordCluesCard(day: IslandWordPuzzle.day(for: now), activateEditor: activate)
             }
         }

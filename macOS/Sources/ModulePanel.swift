@@ -1728,7 +1728,8 @@ private final class DropArea: NSView {
         cardSession.calculator.press("7")
         for card in [ModuleCard.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
                      .golf, .minefield, .beatBox, .diceTray, .moonDial, .honeyRoad, .glimmerBay, .stackReader,
-                     .qrMaker] {
+                     .qrMaker, .lavaLamp, .zenGarden, .rainWindow, .fishTank, .paint, .pixelPad, .spinArt, .pocketSynth,
+                     .tipSplitter, .luckyBall, .fortuneCookie] {
             updateCardSidebar { $0.insert(card) }
         }
         updateCardContents(open: true, visible: true)
@@ -1757,6 +1758,7 @@ private final class DropArea: NSView {
         precondition(cardSession.mines.board == mines && !mines.open.isEmpty && cardSession.dice.dice == dice)
         precondition(cardSession.trail.trail.mile == mile && cardSession.bay.mode == .paused)
         precondition(!SoundMixer.shared.playing && RadioTuner.shared.current == nil && !BeatBox.shared.playing && !KitchenTimer.shared.running)
+        precondition(!RainSound.shared.playing && !PocketSynth.shared.sounding && !PixelPad.shared.playing && !SpinArt.shared.running)
     }
 
     /// Switches the text size and contrast, then follows the keyboard through the panel's own controls.

@@ -331,6 +331,17 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case glimmerBay = "Glimmer Bay"
     case stackReader = "Stack Reader"
     case qrMaker = "QR Maker"
+    case lavaLamp = "Lava Lamp"
+    case zenGarden = "Zen Garden"
+    case rainWindow = "Rain Window"
+    case fishTank = "Fish Tank"
+    case paint = "Paint"
+    case pixelPad = "Pixel Pad"
+    case spinArt = "Spin Art"
+    case pocketSynth = "Pocket Synth"
+    case tipSplitter = "Tip Splitter"
+    case luckyBall = "Lucky 8 Ball"
+    case fortuneCookie = "Fortune Cookie"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -1628,6 +1639,17 @@ private struct IslandModuleView: View {
         case .glimmerBay: GlimmerBayCard(session: state.bay, keepOpen: keepOpen)
         case .stackReader: StackReaderCard(interaction: interactionChanged)
         case .qrMaker: QRMakerCard(interaction: interactionChanged)
+        case .lavaLamp: LavaLampCard(interaction: interactionChanged)
+        case .zenGarden: ZenGardenCard(interaction: interactionChanged)
+        case .rainWindow: RainWindowCard(interaction: interactionChanged)
+        case .fishTank: FishTankCard(now: state.now, interaction: interactionChanged)
+        case .paint: PaintCard(keepOpen: keepOpen, interaction: interactionChanged)
+        case .pixelPad: PixelPadCard(keepOpen: keepOpen, interaction: interactionChanged)
+        case .spinArt: SpinArtCard(keepOpen: keepOpen, interaction: interactionChanged)
+        case .pocketSynth: PocketSynthCard(interaction: interactionChanged)
+        case .tipSplitter: TipSplitterCard(keepOpen: activateAndKeepOpen)
+        case .luckyBall: LuckyBallCard(interaction: interactionChanged)
+        case .fortuneCookie: FortuneCookieCard(now: state.now)
         case .life:
             LifeCard(session: state.life, wide: isWide(.life))
         case .wordClues:
@@ -1636,6 +1658,11 @@ private struct IslandModuleView: View {
                 keepOpen()
             }
         }
+    }
+
+    private func activateAndKeepOpen() {
+        NSApp.activate()
+        keepOpen()
     }
 
     private func selfieCamera(horizontalInset: CGFloat = 10) -> some View {
