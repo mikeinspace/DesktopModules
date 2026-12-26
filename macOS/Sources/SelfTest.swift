@@ -2093,15 +2093,8 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(!BrowserCard.isLive(width: 224, doubled: false) && BrowserCard.isLive(width: 366, doubled: true)
         && BrowserCard.isLive(width: 465, doubled: false))
 
-    // Beside other cards the header matches theirs. A large card that isn't doubled keeps room for the address.
-    precondition(BrowserCard.headerScale(width: 1690, usual: 3.75) == 3.75 && BrowserCard.headerScale(width: 458, usual: 1) == 1)
-    precondition(BrowserCard.headerScale(width: 840, usual: 3.75) == 840.0 / 360)
-    // The grip and the menu arrow, 10 points in and 10 down, stay inside a corner magnified to match the other cards.
-    for usual in stride(from: CGFloat(1.8), through: 7.5, by: 0.3) {
-        let corner: CGFloat = 16 * usual
-        let place: CGFloat = 10 * BrowserCard.headerScale(width: CardFit.card.width * usual, usual: usual)
-        precondition(place > corner - (corner * corner - (corner - place) * (corner - place)).squareRoot())
-    }
+    // The controls grow with the card, as on every other one.
+    precondition(BrowserCard.scale(width: 224) == 1 && BrowserCard.scale(width: 1120) == 5)
 
     let session = BrowserSession(defaults: preferences, store: { .nonPersistent() })
     precondition(session.tabs.count == 1 && session.current.isBlank && session.favorites == BrowserFavorite.starters)

@@ -9,16 +9,17 @@ struct BrowserCard: View {
     /// Room for tabs beside the usual controls.
     static let wideWidth: CGFloat = 640
 
-    /// The header is as large as the headers beside it, unless that leaves no room for the address.
-    static func headerScale(width: CGFloat, usual: CGFloat) -> CGFloat { min(usual, width / 360) }
-    /// Tabs, favorites and messages grow with the header, a little less so the page keeps its room.
-    static func innerScale(header: CGFloat) -> CGFloat { max(1, header * 0.7) }
+    /// How far a card this wide is magnified. Everything around the page is drawn that much larger, so the grip,
+    /// arrow and margins match any other card of the same size.
+    static func scale(width: CGFloat) -> CGFloat { width / CardFit.card.width }
+    /// Tabs are smaller than the header, so the page keeps its room.
+    static let tabHeight: CGFloat = 13
 
     static func isLive(width: CGFloat, doubled: Bool) -> Bool { doubled || width >= liveWidth }
 
     let live: Bool
     var wide = false
-    /// How much larger than usual the tabs, favorites and messages are drawn.
+    /// How far other cards of this size are magnified.
     var scale: CGFloat = 1
     var keepOpen: () -> Void = {}
     /// Makes the card large enough for a page. Without it, pages open in the owner's browser.
@@ -75,33 +76,44 @@ struct BrowserCard: View {
     }
 
     private var favorites: some View {
-        VStack(alignment: .leading, spacing: 14 * scale) {
-            Text("Favorites").font(.system(size: (wide ? 17 : 13) * scale, weight: .semibold))
-            BrowserFavorites(session: session, size: (wide ? 64 : 46) * scale, text: (wide ? 14 : 12) * scale, visit: visit)
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 5 * scale) {
+            Text("Favorites").font(.system(size: 6.5 * scale, weight: .semibold))
+                .offset(x: -0.25 * scale)  // The F has room of its own before it. This puts it level with the tiles.
+            BrowserFavorites(session: session, size: 22 * scale, text: max(11, 6 * scale), aligned: true, visit: visit)
         }
-        .padding(.horizontal, (wide ? 90 : 30) * scale).padding(.top, (wide ? 48 : 20) * scale)
+        .fixedSize(horizontal: true, vertical: false).padding(.top, 9 * scale)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(.black.opacity(0.12))
     }
 
+    private var message: CGFloat { scale / 2 }
+
+    /// The system's buttons keep their small margins at every size, and a theme's accent can be too pale to read here.
+    private func messageButton(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 13 * message, weight: .medium)).lineLimit(1)
+                .padding(.horizontal, 12 * message).padding(.vertical, 5 * message)
+                .background(.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 7 * message)).contentShape(Rectangle())
+        }
+        .buttonStyle(.card)
+    }
+
     private var elsewhere: some View {
-        VStack(spacing: 10 * scale) {
-            Image(systemName: "macwindow.on.rectangle").font(.system(size: 26 * scale))
-            Text("The browser is open in another card.").font(.system(size: 13 * scale))
-            Button { session.claim(card) } label: { Text("Show Here").font(.system(size: 13 * scale)) }.buttonStyle(.bordered)
+        VStack(spacing: 10 * message) {
+            Image(systemName: "macwindow.on.rectangle").font(.system(size: 26 * message))
+            Text("The browser is open in another card.").font(.system(size: 13 * message))
+            messageButton("Show Here") { session.claim(card) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func trouble(_ problem: String) -> some View {
-        VStack(spacing: 12 * scale) {
-            Text(problem).font(.system(size: 13 * scale)).multilineTextAlignment(.center).frame(maxWidth: 340 * scale)
-            HStack {
-                Button { session.reload() } label: { Text("Try Again").font(.system(size: 13 * scale)) }
-                Button { session.openElsewhere() } label: { Text("Open in \(BrowserSession.otherBrowser)").font(.system(size: 13 * scale)) }
+        VStack(spacing: 12 * message) {
+            Text(problem).font(.system(size: 13 * message)).multilineTextAlignment(.center).frame(maxWidth: 340 * message)
+            HStack(spacing: 8 * message) {
+                messageButton("Try Again") { session.reload() }
+                messageButton("Open in \(BrowserSession.otherBrowser)") { session.openElsewhere() }
             }
-            .buttonStyle(.bordered)
         }
         .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(white: 0.96)).environment(\.colorScheme, .light).foregroundStyle(.black)
@@ -157,6 +169,8 @@ private struct BrowserFavorites: View {
     let size: CGFloat
     let text: CGFloat
     var most = BrowserFavorite.limit
+    /// Starts the first tile at the edge, under a heading.
+    var aligned = false
     let visit: (URL) -> Void
 
     private static let colors: [UInt32] = [0x1d4e6e, 0x1f6f78, 0x8a3b2a, 0x3d6b35, 0x5b4a8a, 0x8a5a12, 0x7a2f5c, 0x3b4c5a]
@@ -164,9 +178,11 @@ private struct BrowserFavorites: View {
     var body: some View {
         if session.favorites.isEmpty {
             Text("Open a page, then choose Add to Favorites in the card’s menu.").font(.system(size: max(11, text)))
-                .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                .multilineTextAlignment(aligned ? .leading : .center).frame(width: aligned ? size * 5.5 : nil, alignment: .leading)
+                .frame(maxWidth: aligned ? nil : .infinity)
         } else {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: size > 40 ? 4 : 0), count: 4), spacing: size > 40 ? 12 : 6) {
+            let column: GridItem = aligned ? GridItem(.fixed(size), spacing: size / 2) : GridItem(.flexible(), spacing: 0)
+            LazyVGrid(columns: Array(repeating: column, count: 4), spacing: aligned ? size / 4 : 6) {
                 ForEach(Array(session.favorites.prefix(most).enumerated()), id: \.element.id) { place, favorite in
                     Button { visit(favorite.url) } label: { tile(favorite, color: Self.colors[place % Self.colors.count]) }
                         .buttonStyle(.card).help(favorite.url.absoluteString)
@@ -180,14 +196,15 @@ private struct BrowserFavorites: View {
     }
 
     private func tile(_ favorite: BrowserFavorite, color: UInt32) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: aligned ? size / 12 : 4) {
             Text(favorite.name.prefix(1).uppercased()).font(.system(size: size * 0.5, weight: .bold, design: .rounded))
                 .foregroundStyle(.white).frame(width: size, height: size)
                 .background(CardArtwork.color(color), in: RoundedRectangle(cornerRadius: size * 0.25))
                 .accessibilityHidden(true)
             Text(favorite.name).font(.system(size: text)).lineLimit(1).allowsTightening(true)
+                .frame(width: aligned ? size * 1.4 : nil)
         }
-        .frame(maxWidth: .infinity).contentShape(Rectangle())
+        .frame(width: aligned ? size : nil).frame(maxWidth: aligned ? nil : .infinity).contentShape(Rectangle())
     }
 
     private func rename(_ favorite: BrowserFavorite) {
@@ -220,6 +237,7 @@ private struct BrowserPage: NSViewRepresentable {
 }
 
 /// The controls in a live card's header, between the grip and the card menu.
+/// Sizes are for a header at the usual size, which is magnified with it.
 struct BrowserBar: View {
     @ObservedObject private var session = BrowserSession.shared
     let ink: Color
@@ -237,19 +255,15 @@ struct BrowserBar: View {
     private var web: BrowserWebView? { session.current.web }
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 1) {
             key("chevron.left", "Back") { session.back() }.disabled(web?.canGoBack != true)
             key("chevron.right", "Forward") { session.forward() }.disabled(web?.canGoForward != true)
-            address.padding(.horizontal, 4)
+            address.padding(.horizontal, 3)
             let loading: Bool = web?.isLoading == true
             key(loading ? "xmark" : "arrow.clockwise", loading ? "Stop" : "Reload") { session.reload() }
                 .disabled(session.current.isBlank)
-            if wide {
-                key("arrow.up.right.square", "Open in \(BrowserSession.otherBrowser)") { session.openElsewhere() }
-                    .disabled(session.current.isBlank)
-            } else {
-                tabs
-            }
+            // With room for a row of tabs, the menu is not needed.
+            if !wide { tabs }
         }
         .foregroundStyle(ink)
         .onChange(of: session.editing) { _, editing in if editing { begin() } }
@@ -265,28 +279,32 @@ struct BrowserBar: View {
 
     private func key(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 12, weight: .semibold)).frame(width: 24, height: 24).contentShape(Rectangle())
+            Image(systemName: icon).font(.system(size: 8.5, weight: .semibold)).frame(width: 17, height: 20).contentShape(Rectangle())
         }
         .buttonStyle(.card).help(label).accessibilityLabel(label)
     }
 
     @ViewBuilder private var address: some View {
         if session.editing {
-            TextField("Search or enter address", text: $text).textFieldStyle(.plain).font(.system(size: 12))
+            TextField("Search or enter address", text: $text).textFieldStyle(.plain).font(.system(size: 8.5))
                 .focused($focused)
                 .onSubmit { session.go(text) }
                 .onExitCommand { session.editing = false }
-                .padding(.horizontal, 8).frame(height: 22)
-                .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 7))
-                .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(ink.opacity(0.6)) }
+                .padding(.horizontal, 5).frame(height: 16)
+                .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 5))
+                .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(ink.opacity(0.6), lineWidth: 0.7) }
         } else {
             Button { session.editing = true } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: icon).font(.system(size: 10, weight: .semibold))
-                    Text(label).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                HStack(spacing: 3) {
+                    Image(systemName: icon).font(.system(size: 7, weight: .semibold))
+                    ViewThatFits(in: .horizontal) {
+                        Text(label).lineLimit(1)
+                        Text(shortLabel).lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    .font(.system(size: 8.5, weight: .medium))
                 }
-                .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 22)
-                .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 7)).contentShape(Rectangle())
+                .padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 16)
+                .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
             }
             .buttonStyle(.card).help(session.current.url?.absoluteString ?? "Search or enter address")
             .accessibilityLabel("Address and search")
@@ -296,13 +314,17 @@ struct BrowserBar: View {
 
     private var icon: String {
         if session.current.isBlank { return "magnifyingglass" }
-        return session.current.url?.scheme == "https" ? "lock.fill" : "lock.open.fill"
+        return session.current.url?.scheme == "https" ? "lock.fill" : "lock.slash.fill"
     }
 
     private var label: String {
         if session.current.isBlank { return "Search or enter address" }
         let name = BrowserAddress.name(of: session.current.url)
         return session.current.url?.scheme == "http" ? name + " — Not Secure" : name
+    }
+
+    private var shortLabel: String {
+        session.current.isBlank ? "Search" : BrowserAddress.name(of: session.current.url)
     }
 
     private var tabs: some View {
@@ -315,8 +337,8 @@ struct BrowserBar: View {
             Button("Close Tab") { session.close(session.index) }
         } label: {
             // The count is an image, because a menu keeps only the text or image of its label.
-            Image(systemName: "\(session.tabs.count).square").font(.system(size: 14, weight: .medium))
-                .foregroundStyle(ink).frame(width: 24, height: 24).contentShape(Rectangle())
+            Image(systemName: "\(session.tabs.count).square").font(.system(size: 10, weight: .medium))
+                .foregroundStyle(ink).frame(width: 17, height: 20).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
         .help("Tabs").accessibilityLabel("\(session.tabs.count) tabs")
@@ -328,34 +350,36 @@ private struct BrowserTabStrip: View {
     let scale: CGFloat
 
     var body: some View {
-        HStack(spacing: 4 * scale) {
+        HStack(spacing: 2 * scale) {
             ForEach(Array(session.tabs.enumerated()), id: \.element.id) { place, tab in chip(tab, place) }
             Button { session.addTab() } label: {
-                Image(systemName: "plus").font(.system(size: 12 * scale, weight: .semibold))
-                    .frame(width: 26 * scale, height: 26 * scale).contentShape(Rectangle())
+                Image(systemName: "plus").font(.system(size: 5 * scale, weight: .semibold))
+                    .frame(width: 10.5 * scale, height: 10.5 * scale).contentShape(Rectangle())
             }
             .buttonStyle(.card).disabled(!session.canAddTab)
             .help(session.canAddTab ? "New Tab" : "Close a tab to open another").accessibilityLabel("New Tab")
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10 * scale).frame(height: 32 * scale)
+        .padding(.horizontal, IslandDashboardModule.gripInset * scale)
+        // The tabs are nearer the address than the page, so they read as part of the header.
+        .frame(height: BrowserCard.tabHeight * scale, alignment: .top)
     }
 
     private func chip(_ tab: BrowserTab, _ place: Int) -> some View {
         let front: Bool = place == session.index
         return HStack(spacing: 0) {
             Button { session.select(place) } label: {
-                Text(tab.name).font(.system(size: 12 * scale, weight: front ? .semibold : .regular)).lineLimit(1)
-                    .padding(.leading, 10 * scale).frame(maxWidth: .infinity, minHeight: 26 * scale, alignment: .leading).contentShape(Rectangle())
+                Text(tab.name).font(.system(size: 5 * scale, weight: front ? .semibold : .regular)).lineLimit(1)
+                    .padding(.leading, 4 * scale).frame(maxWidth: .infinity, minHeight: 10.5 * scale, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.card).accessibilityAddTraits(front ? .isSelected : [])
             Button { session.close(place) } label: {
-                Image(systemName: "xmark").font(.system(size: 9 * scale, weight: .bold))
-                    .frame(width: 24 * scale, height: 26 * scale).contentShape(Rectangle())
+                Image(systemName: "xmark").font(.system(size: 3.6 * scale, weight: .bold))
+                    .frame(width: 10 * scale, height: 10.5 * scale).contentShape(Rectangle())
             }
             .buttonStyle(.card).help("Close Tab").accessibilityLabel("Close \(tab.name)")
         }
-        .frame(maxWidth: 200 * scale)
-        .background(.primary.opacity(front ? 0.18 : 0.06), in: RoundedRectangle(cornerRadius: 7 * scale))
+        .frame(maxWidth: 80 * scale)
+        .background(.primary.opacity(front ? 0.18 : 0.06), in: RoundedRectangle(cornerRadius: 3 * scale))
     }
 }
