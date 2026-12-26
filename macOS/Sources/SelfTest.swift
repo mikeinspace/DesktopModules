@@ -1698,6 +1698,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     try checkDeskCards(preferences)
     checkQRMaker(preferences)
     checkBrowser(preferences)
+    checkWhitePaper()
     checkGames(preferences)
     checkBeatBox(preferences)
     checkRetroGames(preferences)
@@ -1777,7 +1778,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==51 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==52 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -2159,6 +2160,40 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(BackupSettings.belongs("BrowserFavorites") && BackupSettings.belongs("BrowserZoom"))
     for _ in 0..<4 { reopened.close(reopened.tabs.count - 1) }
     precondition(reopened.tabs.count == 1 && reopened.current.isBlank && reopened.index == 0)
+}
+
+/// The text on small cards has to be the paper's own, and each section has to lead to its heading.
+@MainActor private func checkWhitePaper() {
+    guard let paper = WhitePaper.shared, let document = WhitePaper.document else { preconditionFailure("The whitepaper is missing.") }
+    precondition(document.pageCount == 9 && paper.ends.count == 9 && paper.sections.count == 14 && paper.readable == 0..<13)
+    precondition(paper.title(0) == "Abstract" && paper.title(4) == "4. Proof-of-Work" && paper.title(13) == "References")
+    func letters(_ text: String) -> String { String(String.UnicodeScalarView(text.unicodeScalars.filter(CharacterSet.alphanumerics.contains))) }
+    let printed = (0..<9).map { letters(document.page(at: $0)?.string ?? "") }.joined()
+    for section in paper.sections {
+        for words in section.text {
+            // The page's own text may hold a list's numbers apart from its items.
+            let unnumbered: String = words.replacingOccurrences(of: #"^\d\. "#, with: "", options: .regularExpression)
+            precondition(printed.contains(letters(unnumbered)), "Not in the paper: \(words.prefix(60))")
+        }
+        guard let page = document.page(at: section.page) else { preconditionFailure("\(section.name) has no page") }
+        let height = page.bounds(for: .mediaBox).height
+        let heading = page.selection(for: CGRect(x: 100, y: height - section.top - 14, width: 420, height: 16))?.string ?? ""
+        precondition(section.name == "Abstract" || letters(heading).contains(letters(section.name)), "\(section.name) is not at its place")
+    }
+    let steps: [String] = paper.sections[5].text.filter { $0.first?.isNumber == true }.map { String($0.prefix(3)) }
+    precondition(steps == ["1. ", "2. ", "3. ", "4. ", "5. ", "6. "])
+    let tops = paper.pageTops
+    precondition(tops.count == 14 && zip(tops, tops.dropFirst()).allSatisfy(<))
+    precondition(WhitePaper.section(at: 0, tops: tops, end: 9000, chosen: 5) == 0)
+    precondition(WhitePaper.section(at: tops[4], tops: tops, end: 9000, chosen: 0) == 4)
+    precondition(WhitePaper.section(at: tops[4] - 40, tops: tops, end: 9000, chosen: 4) == 3)
+    precondition(WhitePaper.section(at: tops[11], tops: tops, end: tops[11], chosen: 13) == 13)
+    // Ink on the page, and none at its cropped edge.
+    guard let picture = WhitePaper.picture(3, height: paper.pageHeight(3), pixels: 404), let data = picture.dataProvider?.data as Data? else {
+        preconditionFailure("The whitepaper can't be drawn")
+    }
+    precondition(picture.width == 404 && data.contains { $0 < 60 })
+    precondition((0..<picture.height).allSatisfy { data[$0 * picture.bytesPerRow] > 250 && data[$0 * picture.bytesPerRow + 403] > 250 })
 }
 
 @MainActor private func checkQRMaker(_ preferences: UserDefaults) {

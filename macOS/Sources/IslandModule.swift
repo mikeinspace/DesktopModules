@@ -343,6 +343,7 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case tipSplitter = "Tip Splitter"
     case luckyBall = "Lucky 8 Ball"
     case fortuneCookie = "Fortune Cookie"
+    case whitePaper = "Bitcoin Whitepaper"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -1315,6 +1316,7 @@ private struct IslandModuleView: View {
                     })
                     // Symbols that arrive as images are chosen for this scale. IslandHostingView sharpens the rest.
                     .transformEnvironment(\.displayScale) { (display: inout CGFloat) in display *= scale }
+                    .environment(\.cardMagnification, scale)
                     .scaleEffect(scale, anchor: .topLeading)
                     .frame(width: size.width, height: size.height, alignment: .topLeading)
                     // Corners and edges stay the same on a double-size card.
@@ -1691,6 +1693,7 @@ private struct IslandModuleView: View {
         case .tipSplitter: TipSplitterCard(keepOpen: activateAndKeepOpen)
         case .luckyBall: LuckyBallCard(interaction: interactionChanged)
         case .fortuneCookie: FortuneCookieCard(now: state.now)
+        case .whitePaper: WhitePaperCard()
         case .life:
             LifeCard(session: state.life, wide: isWide(.life))
         case .wordClues:

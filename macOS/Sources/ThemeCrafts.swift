@@ -59,7 +59,7 @@ extension IslandDashboardModule {
         case .golf, .minefield, .beatBox, .diceTray, .moonDial: true
         case .honeyRoad, .glimmerBay, .stackReader, .qrMaker: true
         case .lavaLamp, .zenGarden, .rainWindow, .fishTank, .paint, .pixelPad, .spinArt: true
-        case .pocketSynth, .tipSplitter, .luckyBall, .fortuneCookie: true
+        case .pocketSynth, .tipSplitter, .luckyBall, .fortuneCookie, .whitePaper: true
         default: false
         }
     }

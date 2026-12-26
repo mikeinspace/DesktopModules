@@ -160,13 +160,13 @@ The footer opens four more pages:
 
 ## Cards
 
-There are 51 cards on the Mac. Each one works on the Island, in a file module's sidebar or in a card module.
+There are 52 cards on the Mac. Each one works on the Island, in a file module's sidebar or in a card module.
 
 | Group | Available cards |
 | --- | --- |
 | Everyday | Weather, World Clock, Calendar, Reminders, Notepad, Kitchen Timer, Calculator, Unit Converter, Tip Splitter, News, Web Browser |
 | Mac | Battery, System Monitor, Internet Monitor, Quick Launch, Downloads, Quick Capture, Selfie Camera, Stack Reader |
-| Money | BTC Price, mempool.space, Stock Watchlist |
+| Money | BTC Price, mempool.space, Stock Watchlist, Bitcoin Whitepaper |
 | Music | Playback, Sound Mixer, Pocket Radio, Beat Box, Pocket Synth |
 | Games | Boiled Sweets, Blockfall, Pocket Golf, Minefield, Dice Tray, The Honey Road, Glimmer Bay, Lucky 8 Ball, Fortune Cookie, Tung Tung Tung Sahur, Rare Pepe of the Day |
 | Create | Photo Frame, Paint Chips, Paint, Pixel Pad, Spin Art, QR Maker, Rubber Stamps |
@@ -201,6 +201,7 @@ There are 51 cards on the Mac. Each one works on the Island, in a file module's 
 - **Rain Window** — Drag to wipe the glass, which fogs up again. The rain's sound keeps playing when the Island closes. Stop it from the card or the menu bar.
 - **Fish Tank** — Click the water to feed the fish. Right-click to add a fish or take one out.
 - **Stack Reader** — Click **Open** to choose a HyperCard 2 stack, then turn its pages, follow buttons that lead to other cards and read its scripts. **Enlarge** opens a window with search. The same menu lists four samples: a pond notebook, Bitcoin in six cards, a lighthouse to explore and a winter star chart. It never changes your files. Other scripts and add-ons don't run, and password-protected stacks, HyperCard 1 stacks, disk images and archives can't be opened. Icons appear only if the file kept them when it was copied.
+- **Bitcoin Whitepaper** — Scroll, use the arrows or choose a section from the menu between them. The usual size shows the paper’s text. Double size, or a large card in a module, shows its real pages with every diagram and sum. The paper comes with the app, so it works offline, and the card reopens at the section you were reading.
 - **Photo Frame** — Right-click to add photos, pause or resume the slideshow, center a photo or remove it. Hover for navigation and drag a photo to adjust its crop.
 - **Web Browser** — Click the address box or a favorite. The card grows to double size, where the page is live and its controls are in the header. In a large full-screen module it also shows your tabs, up to five, and scrolling down shrinks the controls to a strip with the site’s name. Scroll up or click the strip to bring them back. In a sidebar, or on its own in a small module, there is no room for a page, so favorites open in your usual browser. Favorites, text size and **Clear Browsing Data…** are in the card's arrow menu. Words you type are searched with DuckDuckGo. The card keeps its own logins, apart from Safari's. It has no downloads, extensions or saved passwords, and Google doesn't allow **Sign in with Google** in cards like this. Pages pause when the card is out of view, and unload after ten minutes. Open tabs are left out of backups.
 - **Weather and News** — Choose a city for the Open-Meteo forecast. Switch news feeds or enter a custom HTTPS RSS feed. Click a headline to open the story.

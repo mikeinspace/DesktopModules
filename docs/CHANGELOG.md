@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Next macOS version
+
+- **Bitcoin Whitepaper**, a new card for reading Satoshi Nakamoto's 2008 paper, 52 cards in all. At its usual size it shows the paper's text, one section after another. At double size it shows the real pages, with their diagrams, sums and references. The arrows and menu lead to any section, and the card reopens where you stopped.
+
 ## macOS 0.20.53
 
 - **Web Browser:** In a full-screen module, scrolling a page down shrinks the controls and tabs to a slim strip with the site's name, so the page gets more room. Scroll up a little or click the strip to bring them back. They stay in place on short pages, and while you use VoiceOver or the keyboard to get around.

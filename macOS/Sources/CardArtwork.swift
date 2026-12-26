@@ -47,6 +47,7 @@ enum CardArtwork {
         case .tipSplitter: color(0x0d3a30)
         case .luckyBall: color(0xfff3e8)
         case .fortuneCookie: color(0xffe7b0)
+        case .whitePaper: color(0x15181c)
         default: nil
         }
     }
@@ -64,7 +65,7 @@ enum CardArtwork {
 
     /// Artwork with dark text that stays the same over light and dark themes, so neither ink would suit it when faded.
     static func keepsPaper(_ module: IslandDashboardModule) -> Bool {
-        [.paintChips, .rubberStamps, .stackReader, .paint, .pocketSynth, .tipSplitter].contains(module) && CardLayout.override(module)?.usesPanelStyle != false
+        [.paintChips, .rubberStamps, .stackReader, .paint, .pocketSynth, .tipSplitter, .whitePaper].contains(module) && CardLayout.override(module)?.usesPanelStyle != false
     }
 
     static func headerDesign(_ module: IslandDashboardModule) -> Font.Design {
@@ -205,6 +206,7 @@ enum CardArtwork {
         case .honeyRoad: color(0x43204a)
         case .glimmerBay: color(0x0b2145)
         case .stackReader: color(0xc3d2ca)
+        case .whitePaper: color(0xdde1e6)
         case .qrMaker: color(0x0f6e63)
         // The next three draw their own picture up to the edges.
         case .lavaLamp: color(0x3a0a2e)
