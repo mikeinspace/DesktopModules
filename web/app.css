@@ -244,7 +244,7 @@ input[type=range]:focus-visible{outline:2px solid #fff;border-radius:0.4rem}
 .honey .key{height:2.4rem;padding:0 0.4rem;background:#ffe3b8;color:#43204a;display:block;white-space:nowrap;overflow:hidden}
 
 /* Calm, drawing and fun cards. */
-.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .pill{height:2.8rem;padding:0 1.1rem;border-radius:1.4rem;background:#0a1024b8;color:#fff;font-weight:600;display:flex;align-items:center;gap:0.4rem}.pill svg{width:1.4rem}
 .inks{display:grid;grid-auto-rows:1fr;grid-template-columns:repeat(5,1fr);gap:0.35rem}.inks button{border-radius:0.5rem;box-shadow:inset 0 0 0 0.08rem #ffffff40;display:grid;place-items:center}.inks [aria-pressed=true]{box-shadow:0 0 0 0.12rem var(--card),0 0 0 0.3rem #fff}.inks svg{width:1.3rem}
 

@@ -46,6 +46,7 @@ export default {
       const lit = Math.round(moon.fraction * 100) + '% lit';
       $('.date').textContent = date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
       $('.side b').textContent = moon.name;
+      fitText($('.side b'), 1.3);
       $('.lit').textContent = lit;
       $('.full').textContent = fullMoon(date);
       fitText($('.full'));
