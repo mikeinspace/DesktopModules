@@ -4,6 +4,14 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.52 and Windows 0.12.5
+
+- **Web Browser:** When a page can't be reached, the address box, **Try Again** and **Open in Safari** keep the address you asked for, instead of the page before it. **Back** closes the message and returns to that page.
+- **Web Browser:** Pages can open new tabs only after you click something. If a page keeps showing messages, you can tell it to stop.
+- **Spin Art** keeps dripping while you hold still, also with **Reduce Motion** on.
+- **Mac and Windows:** Automatic update checks no longer stop when the last check was saved with the clock set ahead.
+- **Windows:** Renaming a folder inside a linked folder keeps the order and icon positions of the items in it.
+
 ## macOS 0.20.51
 
 - **Web Browser**, a new card for looking things up without leaving the desktop. At double size, on the Island or in a module, it shows the live page with back, forward, address, reload and tabs in its header. In full screen the page has room for its full layout and a row of up to five tabs. At its usual size the card shows favorites or a picture of the page you left. It keeps its own logins and history, and can't download files or use **Sign in with Google**.
