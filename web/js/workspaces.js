@@ -1,0 +1,19 @@
+// How the picker groups cards, and the ready-made workspaces. A test checks that every card has one category.
+export const categories = {
+  Everyday: ['weather', 'clocks', 'timer', 'notepad', 'calc', 'convert'],
+  Money: ['btc', 'mempool'],
+  Music: ['radio', 'mixer', 'beatbox'],
+  Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey'],
+  Create: ['qr', 'stamps'],
+  Calm: ['moon', 'life'],
+};
+
+/** Each adds its pages after the owner's own. */
+export const workspaces = [
+  { name: 'Focus', note: 'Set a timer, jot things down, do the sums.', pages: [{ name: 'Focus', cards: ['timer', 'notepad', 'calc'] }] },
+  { name: 'Unwind', note: 'The moon, a slow mix and quiet patterns.', pages: [{ name: 'Unwind', cards: ['moon', 'mixer', 'life'] }] },
+  { name: 'Markets', note: 'Bitcoin, the next blocks and currency rates.', pages: [{ name: 'Markets', cards: ['btc', 'mempool', 'convert'] }] },
+  { name: 'Play', note: 'Quick games on one page, longer ones on the next.', pages: [{ name: 'Play', cards: ['blocks', 'golf', 'mines'] }, { name: 'Adventures', cards: ['bay', 'honey', 'sweets'] }] },
+  { name: 'Travel', note: 'The weather, the time back home and conversions.', pages: [{ name: 'Travel', cards: ['weather', 'clocks', 'convert'] }] },
+  { name: 'Studio', note: 'Program a beat, mix a tune or find a station.', pages: [{ name: 'Studio', cards: ['beatbox', 'mixer', 'radio'] }] },
+];

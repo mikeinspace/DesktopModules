@@ -25,7 +25,8 @@ import { age, rate, readMempool } from '../js/cards/mempool.js';
 import { Bay } from '../js/cards/bay.js';
 import { events, Trail } from '../js/cards/honey.js';
 import { tuneSamples } from '../js/gamekit.js';
-import { addPage, dropPage, find, moveCard, movePage, pageName, removeCard, renamePage, savedPages, startPage } from '../js/order.js';
+import { addCard, addPage, addPages, dropPage, find, findWorkspace, moveCard, movePage, nameLength, pageName, removeCard, renamePage, room, savedPages, startPage } from '../js/order.js';
+import { categories, workspaces } from '../js/workspaces.js';
 import { Refresher } from '../js/net.js';
 import { stamped } from '../release.mjs';
 
@@ -185,33 +186,65 @@ test('saved pages', () => {
   // Saved pages win, and an empty page stays.
   assert.deepEqual(savedPages([page('ab', 'Money'), page('')], ['c'], known), [page('ab', 'Money'), page('')]);
   // Damaged ones are put right.
-  assert.deepEqual(savedPages([page('abcd', 'Games'), null, { name: 4 }, page('az')], null, known), [page('abc', 'Games'), page('d'), page(''), page('')]);
+  assert.deepEqual(savedPages([page('abcd', 'Games'), null, { name: 4 }, page('az')], null, known), [page('abc', 'Games'), page('d'), page(''), page('a')]);
   assert.deepEqual(savedPages([], null, known), [page('')]);
+  // A card can be on several pages, but only once on each.
+  assert.deepEqual(savedPages([page('aba'), page('ca')], null, known), [page('ab'), page('ca')]);
 });
 
 test('moving cards between pages', () => {
   const pages = [page('abc', 'One'), page('de'), page('f')];
   const before = structuredClone(pages);
-  assert.deepEqual(moveCard(pages, 'a', 0, 2)[0], page('bca', 'One'));
-  assert.deepEqual(moveCard(pages, 'c', 0, 0)[0], page('cab', 'One'));
+  assert.deepEqual(moveCard(pages, 'a', 0, 0, 2)[0], page('bca', 'One'));
+  assert.deepEqual(moveCard(pages, 'c', 0, 0, 0)[0], page('cab', 'One'));
   // A page with room takes the card. Nothing on other pages moves up to fill the gap.
-  assert.deepEqual(moveCard(pages, 'a', 1, 1), [page('bc', 'One'), page('dae'), page('f')]);
+  assert.deepEqual(moveCard(pages, 'a', 0, 1, 1), [page('bc', 'One'), page('dae'), page('f')]);
   // A full page trades.
-  assert.deepEqual(moveCard(pages, 'e', 0, 0), [page('ebc', 'One'), page('da'), page('f')]);
-  assert.deepEqual(moveCard(pages, 'f', 0, 9), [page('abf', 'One'), page('de'), page('c')]);
+  assert.deepEqual(moveCard(pages, 'e', 1, 0, 0), [page('ebc', 'One'), page('da'), page('f')]);
+  assert.deepEqual(moveCard(pages, 'f', 2, 0, 9), [page('abf', 'One'), page('de'), page('c')]);
   // A page left empty goes, unless it has a name.
-  assert.deepEqual(moveCard(pages, 'f', 1, 2), [page('abc', 'One'), page('def')]);
-  assert.deepEqual(removeCard([page('a', 'One'), page('b')], 'a'), [page('', 'One'), page('b')]);
-  assert.deepEqual(removeCard([page('a')], 'a'), [page('')]);
+  assert.deepEqual(moveCard(pages, 'f', 2, 1, 2), [page('abc', 'One'), page('def')]);
+  assert.deepEqual(removeCard([page('a', 'One'), page('b')], 'a', 0), [page('', 'One'), page('b')]);
+  assert.deepEqual(removeCard([page('a')], 'a', 0), [page('')]);
   // New cards.
-  assert.deepEqual(moveCard(pages, 'g', 2, 1)[2], page('fg'));
-  assert.equal(moveCard(pages, 'g', 0, 1), pages);
+  assert.deepEqual(addCard(pages, 'g', 2)[2], page('fg'));
+  assert.equal(addCard(pages, 'g', 0), pages);
   assert.deepEqual(startPage(pages, 'g', 0), [page('abc', 'One'), page('g'), page('de'), page('f')]);
-  assert.deepEqual(startPage(pages, 'f', 0), [page('abc', 'One'), page('f'), page('de')]);
-  assert.deepEqual(startPage(pages, 'a', 1), [page('bc', 'One'), page('de'), page('a'), page('f')]);
-  assert.deepEqual(find(pages, 'e'), { page: 1, at: 1 });
-  assert.equal(find(pages, 'z'), null);
+  assert.deepEqual(startPage(pages, 'f', 0, 2), [page('abc', 'One'), page('f'), page('de')]);
+  assert.deepEqual(startPage(pages, 'a', 1, 0), [page('bc', 'One'), page('de'), page('a'), page('f')]);
+  assert.equal(find(pages, 'e'), 1);
+  assert.equal(find(pages, 'z'), -1);
   assert.deepEqual(pages, before);
+});
+
+test('a card on several pages', () => {
+  const pages = [page('abc', 'One'), page('ad'), page('a')];
+  // Adding leaves the card where it was, and removing takes it off one page only.
+  assert.deepEqual(addCard(pages, 'b', 1), [page('abc', 'One'), page('adb'), page('a')]);
+  assert.equal(addCard(pages, 'a', 1), pages);
+  assert.deepEqual(removeCard(pages, 'a', 0), [page('bc', 'One'), page('ad'), page('a')]);
+  // Moving to a page that has the card leaves it there once, even when that page is full.
+  assert.deepEqual(moveCard(pages, 'a', 2, 1, 1), [page('abc', 'One'), page('da')]);
+  assert.deepEqual(moveCard(pages, 'a', 1, 0, 2), [page('bca', 'One'), page('d'), page('a')]);
+  // A trade never gives a page a card it already has.
+  assert.deepEqual(moveCard(pages, 'd', 1, 0, 0), [page('dbc', 'One'), page('a'), page('a')]);
+});
+
+test('categories and workspaces', () => {
+  const ids = readdirSync(new URL('../js/cards/', import.meta.url)).map(file => readFileSync(new URL(`../js/cards/${file}`, import.meta.url), 'utf8').match(/^\s+id: '([^']+)'/m)[1]);
+  assert.deepEqual(Object.values(categories).flat().sort(), ids.sort(), 'Every card has one category');
+  for (const { pages } of workspaces) {
+    for (const { name, cards } of pages) {
+      assert.ok(name && name.length <= nameLength);
+      assert.ok(cards.length <= room && new Set(cards).size === cards.length && cards.every(id => ids.includes(id)), name);
+    }
+  }
+  const [focus] = workspaces, mine = [page(''), { name: 'Desk', cards: ['timer'] }];
+  assert.deepEqual(addPages(mine, focus.pages), [...mine, ...focus.pages]);
+  assert.deepEqual(addPages([page('')], focus.pages), focus.pages);
+  assert.equal(findWorkspace(mine, focus), -1);
+  assert.equal(findWorkspace([{ name: 'Focus', cards: ['radio'] }], focus), -1);
+  assert.equal(findWorkspace(addPages(mine, focus.pages), focus), 2);
 });
 
 test('naming and arranging pages', () => {

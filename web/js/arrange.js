@@ -1,6 +1,6 @@
 // Dragging a card by its grip. The card menu offers the same moves without dragging.
 import { clamp, drag, icon, picture } from './ui.js';
-import { find, room } from './order.js';
+import { room } from './order.js';
 
 const edge = 30;
 const pause = 600;
@@ -15,7 +15,7 @@ function lift(node) {
 
 /**
  * Lets a grip move its card. `shell` gives the current `pages` and `page`, turns to a page with `go`, finds a card's
- * `node`, and `move`s a card to a place on a page.
+ * `node` and the `home` page that has it, and `move`s a card from there to a place on a page.
  */
 export function arrange(grip, id, shell) {
   const { root, pager, dots } = shell;
@@ -34,13 +34,17 @@ export function arrange(grip, id, shell) {
   });
   /** The place under the finger and what to light up there, or null where letting go changes nothing. */
   const place = () => {
-    const from = find(shell.pages, id), dot = dotted();
+    const home = shell.home(id), from = { page: home, at: shell.pages[home].cards.indexOf(id) }, dot = dotted();
     if (dot >= 0) return dot === from.page ? null : { page: dot, at: from.at, node: dots.children[dot] };
     const under = document.elementFromPoint(at.x, at.y), section = under?.closest('.page');
     if (!section) return null;
     const page = [...pager.children].indexOf(section), { cards } = shell.pages[page];
-    const card = under.closest('.card');
-    const to = card ? cards.findIndex(other => shell.node(other) === card)
+    // A still picture of a card is inert, so it is never what is under the finger.
+    const card = under.closest('.card') ?? [...section.querySelectorAll('.still')].find(still => {
+      const box = still.getBoundingClientRect();
+      return at.x >= box.left && at.x < box.right && at.y >= box.top && at.y < box.bottom;
+    });
+    const to = card ? [...section.children].indexOf(card)
       // Below the last card, or on the empty place there, means the end.
       : under.closest('.bare') || at.y > section.lastElementChild.getBoundingClientRect().bottom ? cards.length - (page === from.page) : -1;
     if (to < 0 || page === from.page && to === from.at) return null;
@@ -82,7 +86,7 @@ export function arrange(grip, id, shell) {
     // Letting go of a grip is not a press of the card's header.
     grip.dragged = true;
     setTimeout(() => { grip.dragged = false; }, 50);
-    if (to) shell.move(id, to.page, to.at); else shell.go(find(shell.pages, id).page);
+    if (to) shell.move(id, to.page, to.at); else shell.go(shell.home(id));
   };
   drag(grip, event => { start = at = { x: event.clientX, y: event.clientY }; }, event => {
     if (!start) return;
