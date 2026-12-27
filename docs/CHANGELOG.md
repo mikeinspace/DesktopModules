@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## macOS 0.20.56
+
+- **Bhagavad Gita**, a new card that retells the 18 chapters in plain words, 58 cards in all. Arjuna asks a question and Krishna answers, over an old Indian painting for each chapter. At double size the painting stands beside a longer answer. The iPhone web app has it too.
+
 ## macOS 0.20.55
 
 - **Five puzzle cards** that work offline, 57 cards in all with Bitcoin Whitepaper. The iPhone web app has them too. Each keeps your progress, and at double size it shows more: all the crossword's clues, for example, or a letter pad for the cryptogram.

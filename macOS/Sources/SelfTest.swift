@@ -1699,6 +1699,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     checkQRMaker(preferences)
     checkBrowser(preferences)
     checkWhitePaper()
+    checkGita(preferences)
     checkGames(preferences)
     checkBeatBox(preferences)
     checkRetroGames(preferences)
@@ -1779,7 +1780,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==57 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==58 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -2161,6 +2162,34 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(BackupSettings.belongs("BrowserFavorites") && BackupSettings.belongs("BrowserZoom"))
     for _ in 0..<4 { reopened.close(reopened.tabs.count - 1) }
     precondition(reopened.tabs.count == 1 && reopened.current.isBlank && reopened.index == 0)
+}
+
+@MainActor private func checkGita(_ preferences: UserDefaults) {
+    guard let book = GitaBook.shared else { preconditionFailure("The Gita's chapters are missing.") }
+    precondition(book.chapters.count == 18)
+    for (index, chapter) in book.chapters.enumerated() {
+        // Longer lines would be cut off on a card at its usual size.
+        precondition(!chapter.title.isEmpty && chapter.question.count <= 48 && chapter.answer.count <= 76, "Chapter \(index + 1) is too long")
+        precondition(chapter.telling.count > chapter.answer.count && chapter.telling.count <= 225, "Chapter \(index + 1) has no fitting longer answer")
+        guard let wide = GitaBook.picture(GitaBook.wide(index), pixels: 1100), let tall = GitaBook.picture(GitaBook.tall(index), pixels: 670) else {
+            preconditionFailure("Chapter \(index + 1) has no painting")
+        }
+        precondition(wide.width > wide.height && tall.height > tall.width)
+    }
+    precondition(["Arjuna", "Krishna"].allSatisfy { GitaBook.picture($0, pixels: 240) != nil })
+    precondition(GitaBook.turned(17, by: 1, of: 18) == 0 && GitaBook.turned(0, by: -1, of: 18) == 17 && GitaBook.turned(3, by: 1, of: 0) == 0)
+    preferences.removeObject(forKey: GitaReader.preference)
+    let reader = GitaReader(defaults: preferences)
+    precondition(reader.chapter == 0)
+    reader.turn(-1)
+    reader.listing = true
+    reader.open(4)
+    precondition(reader.chapter == 4 && !reader.listing && GitaReader(defaults: preferences).chapter == 4)
+    reader.open(18)
+    precondition(reader.chapter == 4)
+    preferences.set(99, forKey: GitaReader.preference)
+    precondition(GitaReader(defaults: preferences).chapter == 17)
+    preferences.removeObject(forKey: GitaReader.preference)
 }
 
 /// The text on small cards has to be the paper's own, and each section has to lead to its heading.

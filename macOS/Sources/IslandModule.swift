@@ -349,6 +349,7 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case sudoku = "Mini Sudoku"
     case memoryMatch = "Memory Match"
     case slidingTiles = "Sliding Tiles"
+    case gita = "Bhagavad Gita"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -1436,6 +1437,7 @@ private struct IslandModuleView: View {
                 Spacer(minLength: 0)
             }
             if module == .playback { CassetteToggle(ink: ink) }
+            if module == .gita, !state.doubled.contains(.gita) { GitaTurns() }
             Button {
                 chooser = chooser == module ? nil : module
             } label: {
@@ -1699,6 +1701,7 @@ private struct IslandModuleView: View {
         case .luckyBall: LuckyBallCard(interaction: interactionChanged)
         case .fortuneCookie: FortuneCookieCard(now: state.now)
         case .whitePaper: WhitePaperCard()
+        case .gita: GitaCard()
         case .crossword: MiniCrosswordCard(now: state.now, keepOpen: activateAndKeepOpen)
         case .cryptogram: CryptogramCard(keepOpen: activateAndKeepOpen)
         case .sudoku: MiniSudokuCard(keepOpen: activateAndKeepOpen)

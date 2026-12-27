@@ -46,6 +46,7 @@ import sahur from './cards/sahur.js';
 import selfie from './cards/selfie.js';
 import launch from './cards/launch.js';
 import internet from './cards/internet.js';
+import gita from './cards/gita.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
 import { backupSheet, offerUndo } from './backup.js';
@@ -56,7 +57,7 @@ import { categories, workspaces } from './workspaces.js';
 const starters = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice,
   beatbox, mixer, moon, stamps, mempool, bay, honey];
 const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth, tip, eight, fortune, photoframe, paintchips, crossword, cryptogram, sudoku, memory, sliding,
-  whitepaper, stackreader, pepe, sahur, selfie, launch, internet];
+  whitepaper, stackreader, pepe, sahur, selfie, launch, internet, gita];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
 // The third value names a picture in materials/, with its swatch in img/.
 const themes = {

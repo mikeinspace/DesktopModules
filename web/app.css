@@ -388,6 +388,21 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .stackpage.large{border-radius:6px}.large .reader-note,.large .reader-text pre{font-size:15px}
 .reader-keys{gap:10px;margin:14px 0}.reader-keys button,.theater-keys button{flex:none;min-width:52px;height:46px;padding:0 14px;border-radius:12px;background:#ffffff1f;font-weight:600;display:grid;place-items:center}.reader-keys button:last-child{margin-left:auto}.reader-keys svg,.theater-keys button svg{width:18px}
 
+.gita{--card:#1d2a4d}.scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.gita::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(#141d38f0 12%,#141d3861 30%,#141d3861 71%,#141d38b3);pointer-events:none}
+.gita .head,.gita .body{z-index:1}.gita .head h2{padding-right:6.4rem}.gita .body{inset:3rem 1.2rem 0.6rem}
+.turns{position:absolute;z-index:2;top:0;right:2.6rem;display:flex}.turns button{display:flex;align-items:center;justify-content:center;gap:0.3rem;height:3rem;padding:0 0.15rem}
+.turns button::before{content:"";position:absolute;z-index:-1;height:2.2rem;border-radius:0.6rem;background:#ffffff2e}.turns .chapter,.turns .chapter::before{width:3.2rem}.turns .turn-on,.turns .turn-on::before{width:2.2rem}.turns .turn-on{margin-left:0.4rem}
+.turns b{font-size:1.15rem}.turns .chapter svg{width:0.7rem}.turns .turn-on svg{width:1.2rem}
+.talk{flex:1;display:flex;flex-direction:column;justify-content:center;gap:0.6rem;text-align:left}
+.line{display:flex;align-items:center;gap:0.7rem}.line img{flex:none;width:2.9rem;height:2.9rem;border-radius:50%;object-fit:cover;box-shadow:0 0 0 0.15rem #e8b23a}
+.line span{flex:1;padding:0.4rem 0.7rem;border-radius:0.8rem;background:#fff;color:#17203c;font-weight:600;line-height:1.3rem}.line.arjuna span{background:#f6d98a;color:#2b1a10}
+.talk .line>*{filter:drop-shadow(0 0.1rem 0.25rem #0006)}
+.chapters{flex:1;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(6,minmax(0,1fr));gap:0.3rem;padding:0.1rem 0 0.2rem}
+.chapters button{position:relative;overflow:hidden;border-radius:0.6rem}.chapters img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}.chapters b{position:absolute;left:0;bottom:0;min-width:1.7rem;padding:0 0.2rem;border-radius:0 0.5rem 0 0;background:#000000c7;line-height:1.5rem;text-align:center}
+.chapters [aria-current]::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 0.2rem #ffd257}
+.gita-scene{display:block;width:100%;border-radius:14px;margin-bottom:16px}.sheet .line{align-items:flex-start;gap:12px;margin-bottom:14px}.sheet .line img{width:44px;height:44px;margin:3px;box-shadow:0 0 0 2px #e8b23a}.sheet .line span{padding:11px 14px;border-radius:16px;font-size:17px;line-height:1.35}
+
 .pepe{--card:linear-gradient(135deg,#1a3c2d,#071814);--ink:#fff2cf}.medal{position:absolute;inset:0;width:100%;height:100%}
 .pepe .body{gap:1.2rem;inset:2.9rem 1rem 1.1rem 1.2rem}
 .portrait{flex:none;display:grid;width:7.4rem;height:10rem;padding:0.2rem;border-radius:0.4rem;box-shadow:0 0 0 0.07rem #f7c96bb8,0 0.2rem 0.5rem #0007}.pepe img{width:100%;height:100%;min-height:0;object-fit:contain}.pepe .retry{width:100%;height:100%;padding:0.5rem;font-weight:600}

@@ -53,6 +53,7 @@ enum CardArtwork {
         case .sudoku: color(0x24211a)
         case .memoryMatch: color(0x4a0f27)
         case .slidingTiles: color(0xe9fbf7)
+        case .gita: .white
         default: nil
         }
     }
@@ -234,6 +235,7 @@ enum CardArtwork {
         case .sudoku: color(0xffc83d)
         case .memoryMatch: color(0xffb7a3)
         case .slidingTiles: color(0x145459)
+        case .gita: color(0x1d2a4d)
         default: fallback
         }
     }
