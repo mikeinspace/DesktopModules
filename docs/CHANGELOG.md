@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Unreleased
+
+- **Moving cards** use about a third of the processor time they did. Fish Tank, Lava Lamp, Rain Window, Kaleidoscope and Art Gallery each kept one processor core busy while in view. They look and move the same.
+
 ## macOS 0.20.58
 
 - **Eight fidget cards**, 74 cards in all. They have no goal and work offline. Find them under **Fidget** in the card picker. The iPhone web app has them too.
