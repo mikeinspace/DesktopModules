@@ -2826,7 +2826,12 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(Typewriter(defaults: preferences).page.isBlank)
 
     precondition(TypewriterFont.ready && NSFont(name: TypewriterFont.name, size: 12) != nil)
-    precondition(kept.picture?.width == Int(TypewriterSize.big.sheet.width * 4))
+    let paper = TypewriterSize.big.sheet
+    guard let picture = kept.picture, let bytes = picture.dataProvider?.data as Data? else { preconditionFailure("The typed page has no picture.") }
+    precondition(picture.width == Int(paper.width * 4) && picture.height == Int((paper.height * 4).rounded(.up)))
+    // Black letters on the first line, and blank paper below it.
+    let line = picture.bytesPerRow * Int(TypewriterSize.big.head + TypewriterSize.big.letter.height) * 4
+    precondition(bytes.prefix(line).contains { $0 < 90 } && !bytes[(line * 2)...].contains { $0 < 200 })
     for size in [TypewriterSize.usual, .big] {
         let half = size.key / 2
         precondition(size.places.allSatisfy { $0.at.x > half && $0.at.x < size.card.width - half && $0.at.y > size.top + half && $0.at.y + half < size.low - size.lowHeight / 2 + 2 })

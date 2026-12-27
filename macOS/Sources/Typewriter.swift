@@ -238,12 +238,7 @@ final class Typewriter: ObservableObject {
     }
 
     /// The finished page, large enough to print.
-    var picture: CGImage? {
-        let size = TypewriterSize.big
-        let renderer = ImageRenderer(content: TypedSheet(page: page, size: size, hint: false).environment(\.colorScheme, .light))
-        renderer.scale = 4
-        return renderer.cgImage
-    }
+    var picture: CGImage? { TypedSheet(page: page, size: .big, hint: false).picture(scale: 4) }
 
     private func settle(_ move: TypedPage.Move, key: Character) {
         switch move {
@@ -330,6 +325,10 @@ enum TypewriterFont {
     static func font(_ size: CGFloat) -> Font {
         ready ? .custom(name, fixedSize: size) : .system(size: size, design: .monospaced)
     }
+
+    static func pictureFont(_ size: CGFloat) -> NSFont {
+        (ready ? NSFont(name: name, size: size) : nil) ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+    }
 }
 
 /// The page and its letters, each a little out of line.
@@ -342,24 +341,63 @@ struct TypedSheet: View, Equatable {
         Canvas { context, _ in
             context.fill(Path(CGRect(origin: .zero, size: size.sheet)), with: .color(CardArtwork.color(0xfffaf0)))
             let font = TypewriterFont.font(size.font)
-            func place(_ row: Int, _ column: Int) -> CGPoint {
-                CGPoint(x: size.edge + (CGFloat(column) + 0.5) * size.letter.width, y: size.head + (CGFloat(row) + 0.5) * size.letter.height)
-            }
             if hint, page.isBlank {
                 context.draw(Text("Click to type").font(font).foregroundStyle(CardArtwork.color(0x77705f)),
-                             at: CGPoint(x: size.edge, y: place(0, 0).y), anchor: .leading)
+                             at: CGPoint(x: size.edge, y: size.head + size.letter.height / 2), anchor: .leading)
             }
             for (index, mark) in page.marks.enumerated() {
-                let chance = Self.chance(mark, index)
+                let ink: Print = print(mark, index)
                 var copy = context
-                copy.opacity = 0.8 + chance * 0.2
-                let at = place(mark.row, mark.column)
-                copy.translateBy(x: at.x, y: at.y + (chance * 10).truncatingRemainder(dividingBy: 1) * size.font * 0.07)
-                copy.rotate(by: .degrees((chance - 0.5) * 3))
-                copy.draw(Text(mark.letter).font(font).foregroundStyle(CardArtwork.color(mark.red ? 0xc2261d : 0x22252b)), at: .zero)
+                copy.opacity = ink.opacity
+                copy.translateBy(x: ink.at.x, y: ink.at.y)
+                copy.rotate(by: .degrees(ink.tilt))
+                copy.draw(Text(mark.letter).font(font).foregroundStyle(CardArtwork.color(ink.color)), at: .zero)
             }
         }
         .frame(width: size.sheet.width, height: size.sheet.height)
+    }
+
+    /// The same sheet as a picture. Drawn without SwiftUI's renderer, which needs a graphics processor and stops the app on a Mac without one.
+    func picture(scale: CGFloat) -> CGImage? {
+        let width = Int((size.sheet.width * scale).rounded(.up)), height = Int((size.sheet.height * scale).rounded(.up))
+        guard let context = Bitmap.context(width, height) else { return nil }
+        context.setFillColor(Bitmap.color(0xfffaf0))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.scaleBy(x: scale, y: scale)
+        let font: NSFont = TypewriterFont.pictureFont(size.font)
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        for (index, mark) in page.marks.enumerated() {
+            let ink: Print = print(mark, index)
+            let color: NSColor = NSColor(cgColor: Bitmap.color(ink.color, CGFloat(ink.opacity))) ?? .black
+            let letter = NSAttributedString(string: mark.letter, attributes: [.font: font, .foregroundColor: color])
+            let room: CGSize = letter.size()
+            context.saveGState()
+            context.translateBy(x: ink.at.x, y: ink.at.y)
+            context.rotate(by: CGFloat(ink.tilt) * CGFloat.pi / 180)
+            // From the baseline, because the measured height is rounded up.
+            letter.draw(with: CGRect(x: -room.width / 2, y: (font.ascender + font.descender) / 2, width: 0, height: 0), options: [])
+            context.restoreGState()
+        }
+        return context.makeImage()
+    }
+
+    private struct Print {
+        /// The middle of the letter.
+        let at: CGPoint
+        let tilt: Double, opacity: Double
+        let color: UInt32
+    }
+
+    /// Where and how strongly a letter lands.
+    private func print(_ mark: TypedPage.Mark, _ index: Int) -> Print {
+        let chance: Double = Self.chance(mark, index)
+        let drop: Double = (chance * 10).truncatingRemainder(dividingBy: 1) * 0.07
+        let x: CGFloat = size.edge + (CGFloat(mark.column) + 0.5) * size.letter.width
+        let y: CGFloat = size.head + (CGFloat(mark.row) + 0.5) * size.letter.height
+        return Print(at: CGPoint(x: x, y: y + CGFloat(drop) * size.font), tilt: (chance - 0.5) * 3, opacity: 0.8 + chance * 0.2,
+                     color: mark.red ? 0xc2261d : 0x22252b)
     }
 
     /// From 0 to 1, and the same each time the letter is drawn.
