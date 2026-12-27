@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Copies what the web app's Bitcoin Whitepaper, Stack Reader, Rare Pepe, Sahur, Bhagavad Gita and Art Gallery cards need from Resources into web/.
+"""Copies what the web app's Bitcoin Whitepaper, Stack Reader, Rare Pepe, Sahur, Bhagavad Gita, Art Gallery, Zen Garden, Fish Tank
+and Fortune Cookie cards need from Resources into web/.
 Run it after changing any of those. Needs Pillow and Poppler (pdftoppm)."""
 import json, pathlib, shutil, subprocess, tempfile
 from PIL import Image
@@ -42,6 +43,12 @@ def paper():
 def stacks():
     folder = fresh("stacks")
     for file in sorted(MAC.glob("*.stack")):
+        shutil.copyfile(file, folder / file.name)
+
+
+def scenes():
+    folder = fresh("scenes")
+    for file in sorted((MAC / "Scenes").glob("*.webp")):
         shutil.copyfile(file, folder / file.name)
 
 
@@ -105,6 +112,7 @@ def art():
 if __name__ == "__main__":
     paper()
     stacks()
+    scenes()
     pepes()
     sahur()
     gita()

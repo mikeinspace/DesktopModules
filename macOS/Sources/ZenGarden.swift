@@ -42,58 +42,185 @@ struct ZenTray: Codable, Equatable {
     }
 }
 
-@MainActor
-final class ZenGarden: ObservableObject {
-    static let shared = ZenGarden()
-    private static let fine: CGFloat = 4
-
-    /// A rake on its way across the sand. Each tine carries on from where it was.
-    private struct Rake {
+/// Sand as a height at every point, lit from the upper left. `web/js/cards/zen.js` works the same way.
+struct SandBed {
+    /// A rake on its way across the sand.
+    struct Rake {
         let wide: Bool
         var from: CGPoint
-        var tines: [CGPoint] = []
         var side: CGVector?
     }
 
+    /// A part of the sand in pixels, up to but not including its far edges.
+    struct Box { var left: Int, top: Int, right: Int, bottom: Int }
+
+    static let fine: CGFloat = 6
+    static let width = Int(ZenTray.size.width * fine), height = Int(ZenTray.size.height * fine)
+    static let whole = Box(left: 0, top: 0, right: width, bottom: height)
+    private static let gap: Float = 3.4, deep: Float = 0.5
+
+    private static let grain: [Float] = {
+        var seed: UInt32 = 7
+        return (0..<width * height).map { _ in
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            return Float(seed) / Float(UInt32.max)
+        }
+    }()
+
+    /// Smooth sand, with the faint swells a hand leaves.
+    private static let level: [Float] = {
+        var sand = [Float](repeating: 0, count: width * height)
+        for y in 0..<height {
+            let down = Float(y) / Float(height)
+            for x in 0..<width {
+                let across = Float(x) / Float(width)
+                sand[y * width + x] = 0.16 * sin(across * 7 + down * 3) * cos(down * 6 - across * 2)
+            }
+        }
+        return sand
+    }()
+
+    private(set) var heights = SandBed.level
+    private var pixels = [UInt32](repeating: 0, count: SandBed.width * SandBed.height)
+
+    /// The pixels within `reach` of a line, kept on the tray.
+    private static func box(_ a: CGPoint, _ b: CGPoint, reach: CGFloat) -> Box {
+        func pixel(_ value: CGFloat, _ most: Int) -> Int { min(most, max(0, Int(value.rounded(.down)))) }
+        return Box(left: pixel((min(a.x, b.x) - reach) * fine, width), top: pixel((min(a.y, b.y) - reach) * fine, height),
+                   right: pixel((max(a.x, b.x) + reach) * fine + 1, width), bottom: pixel((max(a.y, b.y) + reach) * fine + 1, height))
+    }
+
+    private static func ease(_ t: Float) -> Float { t * t * (3 - 2 * t) }
+
+    /// Rakes on to a point. Returns what changed, or nothing until the rake has gone far enough to leave a mark.
+    mutating func pull(_ rake: inout Rake, to point: CGPoint) -> Box? {
+        let dx = Float(point.x - rake.from.x), dy = Float(point.y - rake.from.y)
+        let far = hypot(dx, dy)
+        guard far >= 1.5 else { return nil }
+        let straight = CGVector(dx: CGFloat(-dy / far), dy: CGFloat(dx / far))
+        let old = rake.side ?? straight
+        var side = straight
+        if rake.side != nil {
+            // The rake turns with a little drag.
+            side = CGVector(dx: old.dx * 0.55 + side.dx * 0.45, dy: old.dy * 0.55 + side.dy * 0.45)
+            let length = hypot(side.dx, side.dy)
+            side = length > 0.001 ? CGVector(dx: side.dx / length, dy: side.dy / length) : old
+        }
+        let tines = rake.wide ? 5 : 3
+        let half = Float(tines) * Self.gap / 2, edge = half + 1.6
+        let shift: Float = tines % 2 == 0 ? 0.5 : 0
+        let earliest: Float = rake.side == nil ? -0.25 : -0.06
+        let ox = Float(old.dx), oy = Float(old.dy), nx = Float(side.dx), ny = Float(side.dy)
+        let ax = Float(rake.from.x), ay = Float(rake.from.y), fine = Float(Self.fine), width = Self.width
+        let area = Self.box(rake.from, point, reach: CGFloat(edge))
+        heights.withUnsafeMutableBufferPointer { sand in
+            for y in area.top..<max(area.top, area.bottom) {
+                let uy = Float(y) / fine - ay
+                for x in area.left..<max(area.left, area.right) {
+                    let ux = Float(x) / fine - ax
+                    var t = (ux * dx + uy * dy) / (far * far)
+                    guard t >= earliest, t <= 1.05 else { continue }
+                    t = max(0, min(1, t))
+                    let across = (ux - dx * t) * (ox + (nx - ox) * t) + (uy - dy * t) * (oy + (ny - oy) * t)
+                    let off = abs(across)
+                    guard off <= edge else { continue }
+                    let groove: Float = off < half ? -Self.deep * cos(2 * .pi * (across / Self.gap + shift)) : Self.deep
+                    let pull: Float = off < half ? 1 : Self.ease(1 - (off - half) / 1.6)
+                    sand[y * width + x] += (groove - sand[y * width + x]) * pull
+                }
+            }
+        }
+        rake.from = point
+        rake.side = side
+        return area
+    }
+
+    /// Four rings round a stone. Returns what changed.
+    mutating func ring(_ stone: ZenTray.Stone) -> Box {
+        let cx = Float(stone.x), cy = Float(stone.y), radius = Float(stone.radius)
+        let end = radius + Self.gap * 4, edge = radius + 15.2, fine = Float(Self.fine), width = Self.width
+        let area = Self.box(stone.center, stone.center, reach: CGFloat(edge))
+        heights.withUnsafeMutableBufferPointer { sand in
+            for y in area.top..<max(area.top, area.bottom) {
+                for x in area.left..<max(area.left, area.right) {
+                    let far = hypot(Float(x) / fine - cx, Float(y) / fine - cy)
+                    guard far <= edge else { continue }
+                    let groove: Float = far < radius - 1 ? -0.4 : -Self.deep * cos(2 * .pi * (far - radius - 1.6) / Self.gap)
+                    let pull: Float = far < end ? 1 : Self.ease(1 - (far - end) / (edge - end))
+                    sand[y * width + x] += (groove - sand[y * width + x]) * pull
+                }
+            }
+        }
+        return area
+    }
+
+    /// Lights a part of the sand again.
+    mutating func light(_ box: Box) {
+        // The light on a pixel depends on its neighbors too.
+        let left = max(0, box.left - 2), top = max(0, box.top - 2)
+        let right = min(Self.width, box.right + 2), bottom = min(Self.height, box.bottom + 2)
+        guard left < right, top < bottom else { return }
+        let width = Self.width, height = Self.height, slope = Float(Self.fine) * 0.5
+        heights.withUnsafeBufferPointer { sand in
+            Self.grain.withUnsafeBufferPointer { grain in
+                pixels.withUnsafeMutableBufferPointer { pixels in
+                    for y in top..<bottom {
+                        for x in left..<right {
+                            let here = y * width + x
+                            let west = x > 0 ? here - 1 : here, east = x < width - 1 ? here + 1 : here
+                            let north = y > 0 ? here - width : here, south = y < height - 1 ? here + width : here
+                            let sx: Float = (sand[east] - sand[west]) * slope + (grain[east] - grain[west]) * 0.42
+                            let sy: Float = (sand[south] - sand[north]) * slope + (grain[south] - grain[north]) * 0.42
+                            let facing: Float = max(0, 0.6 * sx + 0.52 * sy + 0.62)
+                            let lit: Float = facing / (1 + sx * sx + sy * sy).squareRoot()
+                            let open: Float = min(1, max(0, sand[here] + 0.7))
+                            let shade: Float = (0.42 + 0.74 * lit) * (0.8 + 0.2 * open)
+                            // A few dark and pale grains among the rest.
+                            let speck = grain[(here * 7 + 13) % grain.count]
+                            let tone: Float = speck > 0.985 ? 0.62 : speck > 0.95 ? 0.82 : speck < 0.05 ? 1.1 : 0.95 + 0.08 * grain[here]
+                            let red = UInt32(min(255, (243 * shade + 10) * tone))
+                            let green = UInt32(min(255, (219 * shade + 9) * tone))
+                            let blue = UInt32(min(255, (174 * shade + 14) * tone))
+                            pixels[here] = red | green << 8 | blue << 16 | 0xff00_0000
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    mutating func smooth() { heights = Self.level }
+
+    var picture: CGImage? { Bitmap.image(pixels, width: Self.width, height: Self.height) }
+}
+
+@MainActor
+final class ZenGarden: ObservableObject {
+    static let shared = ZenGarden()
+
     @Published private(set) var tray: ZenTray
-    @Published private(set) var lines: CGImage?
+    @Published private(set) var sand: CGImage?
     @Published private(set) var held: Int?
     /// The rakings before Smooth, until something else changes the sand.
     @Published private(set) var smoothed: [ZenTray.Mark]?
     private let defaults: UserDefaults
-    private let sheet: CGContext?
-    private var rake: Rake?
+    private var bed = SandBed()
+    private var rake: SandBed.Rake?
     private var path: [CGPoint] = []
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let saved = defaults.data(forKey: "ZenGarden").flatMap { try? JSONDecoder().decode(ZenTray.self, from: $0) }
         tray = saved ?? .sample
-        sheet = Bitmap.context(Int(ZenTray.size.width * Self.fine), Int(ZenTray.size.height * Self.fine))
-        sheet?.scaleBy(x: Self.fine, y: Self.fine)
-        sheet?.setLineCap(.round)
         redraw()
     }
-
-    static let sand: CGImage? = {
-        let width = Int(ZenTray.size.width * fine), height = Int(ZenTray.size.height * fine)
-        guard let context = Bitmap.context(width, height) else { return nil }
-        context.setFillColor(Bitmap.color(0xe6d6b2))
-        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        let grains = [Bitmap.color(0xc9b48a, 0.4), Bitmap.color(0xfff6dd, 0.53), Bitmap.color(0xa98f64, 0.27)]
-        for index in 0..<8200 {
-            context.setFillColor(grains[index % grains.count])
-            context.fill(CGRect(x: .random(in: 0..<CGFloat(width)), y: .random(in: 0..<CGFloat(height)), width: 2, height: 2))
-        }
-        return context.makeImage()
-    }()
 
     // MARK: Pointer
 
     func press(_ point: CGPoint, wide: Bool) {
         held = tray.stones.lastIndex { hypot($0.x - point.x, $0.y - point.y) < $0.radius + 4 }
         guard held == nil else { return }
-        rake = Rake(wide: wide, from: point)
+        rake = SandBed.Rake(wide: wide, from: point)
         path = [point]
     }
 
@@ -103,7 +230,6 @@ final class ZenGarden: ObservableObject {
             tray.stones[held].y = point.y
         } else if rake != nil, pull(to: point) {
             path.append(CGPoint(x: (point.x * 10).rounded() / 10, y: (point.y * 10).rounded() / 10))
-            lines = sheet?.makeImage()
         }
     }
 
@@ -154,8 +280,8 @@ final class ZenGarden: ObservableObject {
     private func settle(_ stone: ZenTray.Stone) {
         tray.marks.append(ZenTray.Mark(ring: stone))
         smoothed = nil
-        ring(stone)
-        lines = sheet?.makeImage()
+        bed.light(bed.ring(stone))
+        sand = bed.picture
         save()
     }
 
@@ -167,92 +293,26 @@ final class ZenGarden: ObservableObject {
     // MARK: Drawing
 
     private func redraw() {
-        sheet?.clear(CGRect(origin: .zero, size: ZenTray.size))
+        bed.smooth()
         for mark in tray.marks {
             if let stone = mark.ring {
-                ring(stone)
+                _ = bed.ring(stone)
             } else if let first = mark.path.first {
-                rake = Rake(wide: mark.wide, from: first)
-                for point in mark.path.dropFirst() { _ = pull(to: point) }
+                var rake = SandBed.Rake(wide: mark.wide, from: first)
+                for point in mark.path.dropFirst() { _ = bed.pull(&rake, to: point) }
             }
         }
-        rake = nil
-        lines = sheet?.makeImage()
+        bed.light(SandBed.whole)
+        sand = bed.picture
     }
-
-    /// Each groove has a lit edge and a shaded one.
-    private static let strokes: [(color: CGColor, shift: CGFloat, width: CGFloat)] = [
-        (Bitmap.color(0xfffaeb), 0.75, 0.9), (Bitmap.color(0xa98d5f), 0, 1.05)
-    ]
 
     /// Rakes on to a point. False until the pointer has gone far enough to leave a mark.
     private func pull(to point: CGPoint) -> Bool {
-        guard var run = rake else { return false }
-        let dx = point.x - run.from.x, dy = point.y - run.from.y
-        let far = hypot(dx, dy)
-        guard far >= 1.5 else { return false }
-        var side = CGVector(dx: -dy / far, dy: dx / far)
-        if let last = run.side {
-            // The rake turns with a little drag.
-            side = CGVector(dx: last.dx * 0.55 + side.dx * 0.45, dy: last.dy * 0.55 + side.dy * 0.45)
-            let length = hypot(side.dx, side.dy)
-            side = length > 0.001 ? CGVector(dx: side.dx / length, dy: side.dy / length) : last
-        }
-        let count = run.wide ? 5 : 3
-        let gap: CGFloat = 3.4
-        let half = CGFloat(count - 1) / 2 * gap
-        let now: [CGPoint] = (0..<count).map { tine in
-            let across = CGFloat(tine) * gap - half
-            return CGPoint(x: point.x + side.dx * across, y: point.y + side.dy * across)
-        }
-        let old: [CGPoint] = run.tines.isEmpty ? now.map { CGPoint(x: $0.x - dx, y: $0.y - dy) } : run.tines
-        let spread = 1 + 1.7 / half
-        func outer(_ tine: CGPoint, _ center: CGPoint) -> CGPoint {
-            CGPoint(x: center.x + (tine.x - center.x) * spread, y: center.y + (tine.y - center.y) * spread)
-        }
-        if let sheet {
-            // Clear the sand under the rake first.
-            sheet.setBlendMode(.clear)
-            sheet.beginPath()
-            sheet.addLines(between: [outer(old[0], run.from), outer(now[0], point), outer(now[count - 1], point), outer(old[count - 1], run.from)])
-            sheet.closePath()
-            sheet.fillPath()
-            sheet.setBlendMode(.normal)
-            for tine in 0..<count {
-                for stroke in Self.strokes {
-                    sheet.setStrokeColor(stroke.color)
-                    sheet.setLineWidth(stroke.width)
-                    sheet.beginPath()
-                    sheet.move(to: CGPoint(x: old[tine].x + stroke.shift, y: old[tine].y + stroke.shift))
-                    sheet.addLine(to: CGPoint(x: now[tine].x + stroke.shift, y: now[tine].y + stroke.shift))
-                    sheet.strokePath()
-                }
-            }
-        }
-        run.from = point
-        run.tines = now
-        run.side = side
+        guard var run = rake, let changed = bed.pull(&run, to: point) else { return false }
         rake = run
+        bed.light(changed)
+        sand = bed.picture
         return true
-    }
-
-    private func ring(_ stone: ZenTray.Stone) {
-        guard let sheet else { return }
-        func oval(_ across: CGFloat, _ down: CGFloat, shift: CGFloat = 0) -> CGRect {
-            CGRect(x: stone.x - across + shift, y: stone.y - down + shift, width: 2 * across, height: 2 * down)
-        }
-        let reach = stone.radius + 14
-        sheet.setBlendMode(.clear)
-        sheet.fillEllipse(in: oval(reach, reach))
-        sheet.setBlendMode(.normal)
-        for turn in 0..<4 {
-            let radius = stone.radius + 2.5 + CGFloat(turn) * 3.4
-            for stroke in Self.strokes {
-                sheet.setStrokeColor(stroke.color)
-                sheet.setLineWidth(stroke.width)
-                sheet.strokeEllipse(in: oval(radius, radius * 0.92, shift: stroke.shift))
-            }
-        }
     }
 }
 
@@ -260,9 +320,10 @@ struct ZenGardenCard: View {
     var interaction: (Bool) -> Void = { _ in }
     @ObservedObject private var garden = ZenGarden.shared
     @AppStorage("ZenRakeWide") private var wide = true
+    private static let lip: CGFloat = 4
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             // The sand comes first. The buttons take the width that is left.
             bed.layoutPriority(1)
             VStack(spacing: 4) {
@@ -274,8 +335,8 @@ struct ZenGardenCard: View {
             }
             .frame(minWidth: 48, maxWidth: 80)
         }
-        .foregroundStyle(CardArtwork.color(0xf5e8cf))
-        .padding(.leading, 8).padding(.trailing, 7).padding(.bottom, 8)
+        .foregroundStyle(CardArtwork.color(0xf7ead0))
+        .padding(.leading, 7).padding(.trailing, 6).padding(.bottom, 7)
     }
 
     private func key(_ title: String, icon: String, help: String, action: @escaping () -> Void) -> some View {
@@ -285,62 +346,80 @@ struct ZenGardenCard: View {
                     .rotationEffect(.degrees(icon == "line.3.horizontal" ? 90 : 0))
                 Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
             }
+            .shadow(color: .black.opacity(0.6), radius: 0.5, y: 0.5)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(CardArtwork.color(0x6a4e3a), in: RoundedRectangle(cornerRadius: 6))
+            .background {
+                let wood = LinearGradient(colors: [CardArtwork.color(0x60422c).opacity(0.92), CardArtwork.color(0x3e281a).opacity(0.94)],
+                                          startPoint: .top, endPoint: .bottom)
+                let edge = LinearGradient(colors: [CardArtwork.color(0xffe1be).opacity(0.3), .clear], startPoint: .top, endPoint: .center)
+                RoundedRectangle(cornerRadius: 5).fill(wood)
+                    .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(edge, lineWidth: 0.5) }
+                    .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.card).help(help).accessibilityLabel(help)
     }
 
     private var bed: some View {
+        sand
+            .padding(Self.lip)
+            .background {
+                let light = LinearGradient(colors: [CardArtwork.color(0xffdcb4).opacity(0.4), .clear, .black.opacity(0.4)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                PocketRadioCard.surface
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(light, lineWidth: 0.7) }
+                    .shadow(color: .black.opacity(0.6), radius: 2, y: 1.5)
+            }
+    }
+
+    private var sand: some View {
         GeometryReader { proxy in
             let fit = SceneFit(ZenTray.size, filling: proxy.size)
             Canvas { context, _ in
                 fit.apply(to: &context)
                 let whole = CGRect(origin: .zero, size: ZenTray.size)
-                if let sand = ZenGarden.sand { context.draw(Image(decorative: sand, scale: 1), in: whole) }
-                if let lines = garden.lines { context.draw(Image(decorative: lines, scale: 1), in: whole) }
+                if let sand = garden.sand { context.draw(Image(decorative: sand, scale: 1), in: whole) }
                 for (index, stone) in garden.tray.stones.enumerated() { draw(stone, lifted: index == garden.held, in: context) }
             }
             .pressing(active: interaction, down: { garden.press(fit.scene($0), wide: wide) },
                       moved: { garden.move(to: fit.scene($0)) }, up: { garden.release() })
         }
         .aspectRatio(ZenTray.size, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(CardArtwork.color(0x1c120c), lineWidth: 1.2) }
+        .overlay { TrayShadow().allowsHitTesting(false) }
+        .clipShape(RoundedRectangle(cornerRadius: 1.5))
         .help("Drag to rake the sand, or drag a stone. Drag a stone off the edge to take it out.")
         .accessibilityElement().accessibilityLabel("Sand garden with \(garden.tray.stones.count) stones")
     }
 
-    private static let looks: [(UInt32, UInt32)] = [(0x6f716c, 0xa9aba4), (0x4d5356, 0x878e90), (0x7b6a5c, 0xb5a493)]
-    /// A pebble of radius 1.
-    private static let pebble = Path { path in
-        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-        path.move(to: at(-1, 0.1))
-        path.addCurve(to: at(0.2, -0.8), control1: at(-1, -0.75), control2: at(-0.3, -0.85))
-        path.addCurve(to: at(0.9, 0.35), control1: at(0.9, -0.7), control2: at(1.05, 0))
-        path.addCurve(to: at(-1, 0.1), control1: at(0.6, 0.85), control2: at(-0.9, 0.9))
-        path.closeSubpath()
-    }
+    /// The pictures hold each stone's shadow too, so they reach past the stone.
+    private static let reach: CGFloat = 2.4
+    private static let stones: [Image?] = (0..<4).map { ScenePicture.image("Stone\($0)") }
 
     private func draw(_ stone: ZenTray.Stone, lifted: Bool, in context: GraphicsContext) {
-        let lift: CGFloat = lifted ? 3 : 0
-        let r = stone.radius
-        let look = Self.looks[max(0, stone.look) % Self.looks.count]
-        func placed(_ dx: CGFloat, _ dy: CGFloat) -> Path {
-            Self.pebble.applying(CGAffineTransform(translationX: stone.x + dx, y: stone.y + dy).scaledBy(x: r, y: r))
+        guard let picture = Self.stones[max(0, stone.look) % Self.stones.count] else {
+            let plain = CGRect(x: stone.x - stone.radius, y: stone.y - stone.radius, width: 2 * stone.radius, height: 2 * stone.radius)
+            return context.fill(Path(ellipseIn: plain), with: .color(CardArtwork.color(0x5d6467)))
         }
-        context.fill(placed(2 + lift, 3 + lift), with: .color(CardArtwork.color(0x5b431f).opacity(0.4)))
-        let body = placed(0, -lift)
-        let shade = Gradient(colors: [CardArtwork.color(look.1), CardArtwork.color(look.0)])
-        context.fill(body, with: .radialGradient(shade, center: CGPoint(x: stone.x - r * 0.3, y: stone.y - r * 0.4 - lift),
-                                                 startRadius: r * 0.1, endRadius: r * 1.25))
-        var vein = context
-        vein.clip(to: body)
-        let line = Path { path in
-            path.move(to: CGPoint(x: stone.x - r, y: stone.y - r * 0.1 - lift))
-            path.addQuadCurve(to: CGPoint(x: stone.x + r, y: stone.y + r * 0.1 - lift), control: CGPoint(x: stone.x, y: stone.y - r * 0.5 - lift))
+        let half = stone.radius * Self.reach * (lifted ? 1.06 : 1)
+        context.draw(picture, in: CGRect(x: stone.x - half, y: stone.y - half - (lifted ? 2 : 0), width: 2 * half, height: 2 * half))
+    }
+}
+
+/// The shadow that a tray's upper and left sides cast on what is in it.
+private struct TrayShadow: View {
+    var body: some View {
+        Canvas { context, size in
+            let hole = CGRect(origin: .zero, size: size)
+            let frame = Path { path in
+                path.addRect(hole.insetBy(dx: -30, dy: -30))
+                path.addRect(hole)
+            }
+            var soft = context
+            soft.addFilter(.shadow(color: CardArtwork.color(0x321c08).opacity(0.75), radius: 2.5, x: 2, y: 2.5))
+            soft.fill(frame, with: .color(CardArtwork.color(0x1e1006)), style: FillStyle(eoFill: true))
+            context.stroke(Path(hole), with: .color(CardArtwork.color(0x1e1006).opacity(0.7)), lineWidth: 1)
         }
-        vein.stroke(line, with: .color(.white.opacity(0.2)), lineWidth: r * 0.09)
     }
 }

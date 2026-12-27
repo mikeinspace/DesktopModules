@@ -29,6 +29,8 @@ import { fill } from '../js/cards/paint.js';
 import { centsIn, split } from '../js/cards/tip.js';
 import { answers, shakes } from '../js/cards/eight.js';
 import { fortuneFor, fortunes } from '../js/cards/fortune.js';
+import { pose } from '../js/cards/tank.js';
+import { Sand } from '../js/cards/zen.js';
 import { Crossword, entries, puzzleFor } from '../js/cards/crossword.js';
 import { Cryptogram, lettersOf, makeKey } from '../js/cards/cryptogram.js';
 import { makeSudoku, related, solutions, Sudoku } from '../js/cards/sudoku.js';
@@ -692,6 +694,26 @@ test('tip splitter', () => {
   }
 });
 
+test('raked sand and turning fish', () => {
+  const sand = new Sand(), run = { wide: true };
+  assert.equal(sand.pull(run, 20, 50), undefined);
+  assert.equal(sand.pull(run, 21, 50), undefined, 'too short to leave a mark');
+  const [x0, y0, x1, y1] = sand.pull(run, 60, 50), at = (x, y) => sand.height[y * 4 * 172 * 4 + x * 4];
+  assert.ok(x0 < 80 && x1 > 240 && y0 < 200 && y1 > 200);
+  assert.ok(Math.abs(at(40, 50) + 0.5) < 0.01, 'a groove under the middle tine');
+  assert.ok(sand.height[(50 * 4 + 7) * 688 + 160] > 0.4, 'a ridge beside it');
+  const before = at(150, 20);
+  sand.ring([100, 50, 10]);
+  assert.equal(at(150, 20), before, 'sand out of reach stays as it was');
+  assert.ok(Math.abs(at(100, 50) + 0.4) < 0.01);
+  const bytes = new Uint8ClampedArray(688 * 408 * 4);
+  sand.light([0, 0, 688, 408], bytes);
+  assert.ok(bytes[0] > bytes[2] && bytes[3] === 255);
+  // Off the edge of the tray.
+  assert.doesNotThrow(() => { sand.ring([-90, 300, 14]); const off = { wide: false }; sand.pull(off, -80, -80); sand.pull(off, 400, 300); });
+  assert.deepEqual([0, 45, 90, 135, 180].map(pose), [{ mirrored: false, row: 0 }, { mirrored: false, row: 3 }, { mirrored: false, row: 6 }, { mirrored: true, row: 3 }, { mirrored: true, row: 0 }]);
+});
+
 test('eight ball and fortunes', () => {
   assert.ok(answers.every(lines => lines.length <= 3 && lines.every(line => line.length <= 11)), 'Answers fit the triangle');
   const shake = shakes();
@@ -848,6 +870,9 @@ test('files copied from the Mac app are current', () => {
   const same = (copy, original) => assert.ok(readFileSync(web(copy)).equals(readFileSync(mac(original))), `${copy} is old. Run macOS/WebExtras.py`);
   for (const name of Object.keys(samples)) same(`extras/stacks/${name}.stack`, `Resources/${name}.stack`);
   assert.equal(readdirSync(web('extras/stacks/')).length, Object.keys(samples).length);
+  const scenes = readdirSync(mac('Resources/Scenes/')).filter(name => name.endsWith('.webp'));
+  assert.deepEqual(readdirSync(web('extras/scenes/')).sort(), scenes.sort());
+  for (const name of scenes) same(`extras/scenes/${name}`, `Resources/Scenes/${name}`);
   same('sound/knock.wav', 'Resources/Sahur.wav');
   same('extras/night/SahurNight.wav', 'Resources/SahurNight.wav');
   assert.deepEqual(paper, JSON.parse(readFileSync(mac('Resources/WhitePaper/paper.json'), 'utf8')));
