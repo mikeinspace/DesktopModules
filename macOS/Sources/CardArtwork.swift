@@ -57,6 +57,7 @@ enum CardArtwork {
         case .metronome: color(0x10293a)
         case .starMap: color(0xf4e7c4)
         case .sunClock, .threePeaks, .kaleidoscope, .musicBox, .artGallery: .white
+        case .typewriter: color(0x3a2204)
         default: nil
         }
     }
@@ -74,7 +75,7 @@ enum CardArtwork {
 
     /// Artwork with dark text that stays the same over light and dark themes, so neither ink would suit it when faded.
     static func keepsPaper(_ module: IslandDashboardModule) -> Bool {
-        [.paintChips, .rubberStamps, .stackReader, .paint, .pocketSynth, .tipSplitter, .whitePaper, .crossword, .sudoku, .memoryMatch, .metronome].contains(module) && CardLayout.override(module)?.usesPanelStyle != false
+        [.paintChips, .rubberStamps, .stackReader, .paint, .pocketSynth, .tipSplitter, .whitePaper, .crossword, .sudoku, .memoryMatch, .metronome, .typewriter].contains(module) && CardLayout.override(module)?.usesPanelStyle != false
     }
 
     static func headerDesign(_ module: IslandDashboardModule) -> Font.Design {
@@ -246,6 +247,7 @@ enum CardArtwork {
         case .kaleidoscope: color(0x22103a)
         case .musicBox: color(0xa62a52)
         case .artGallery: color(0x15171a) // The painting covers it.
+        case .typewriter: color(0xf2b63c)
         default: fallback
         }
     }

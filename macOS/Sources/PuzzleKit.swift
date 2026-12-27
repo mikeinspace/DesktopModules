@@ -165,6 +165,8 @@ final class PuzzleKeys: ObservableObject {
 
 struct PuzzleKeyCatcher: NSViewRepresentable {
     let keys: PuzzleKeys
+    /// Sees every key first, and reports whether it used it. The typewriter needs capitals, spaces and signs.
+    var typed: ((NSEvent) -> Bool)?
     let press: (PuzzleKey) -> Void
 
     func makeNSView(context: Context) -> PuzzleKeyView {
@@ -180,6 +182,7 @@ struct PuzzleKeyCatcher: NSViewRepresentable {
 
     func updateNSView(_ view: PuzzleKeyView, context: Context) {
         view.press = press
+        view.typed = typed
         keys.view = view
     }
 }
@@ -188,6 +191,7 @@ struct PuzzleKeyCatcher: NSViewRepresentable {
 /// Otherwise the arrow keys would turn the Island's pages.
 final class PuzzleKeyView: NSTextView {
     var press: ((PuzzleKey) -> Void)?
+    var typed: ((NSEvent) -> Bool)?
 
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { false }
@@ -196,6 +200,7 @@ final class PuzzleKeyView: NSTextView {
     override func resetCursorRects() {}
 
     override func keyDown(with event: NSEvent) {
+        if let typed, event.heldModifiers.isDisjoint(with: [.control, .command]), typed(event) { return }
         if event.heldModifiers.isDisjoint(with: [.control, .command, .option]),
            let key = PuzzleKey(code: event.keyCode, characters: event.charactersIgnoringModifiers) {
             press?(key)

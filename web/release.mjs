@@ -8,7 +8,7 @@ const walk = folder => readdirSync(new URL(folder, here), { withFileTypes: true 
   .flatMap(entry => entry.isDirectory() ? walk(folder + entry.name + '/') : [folder + entry.name]);
 
 export function stamped() {
-  const files = [...walk('img/'), ...walk('js/'), ...walk('sound/'), 'app.css', 'index.html', 'manifest.webmanifest'].filter(name => !name.includes('/.')).sort();
+  const files = [...walk('fonts/').filter(name => name.endsWith('.woff2')), ...walk('img/'), ...walk('js/'), ...walk('sound/'), 'app.css', 'index.html', 'manifest.webmanifest'].filter(name => !name.includes('/.')).sort();
   const worker = readFileSync(new URL('sw.js', here), 'utf8').replace(/^const VERSION = .*$/m, "const VERSION = '';").replace(/^const FILES = .*$/m, 'const FILES = [];').replace(/^const STEMS = .*$/m, "const STEMS = '';").replace(/^const MATERIALS = .*$/m, "const MATERIALS = '';").replace(/^const EXTRAS = .*$/m, "const EXTRAS = '';");
   const digest = (hash, names) => {
     for (const name of names) hash.update('\0' + name + '\0').update(readFileSync(new URL(name, here)));

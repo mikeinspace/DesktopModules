@@ -4,7 +4,7 @@ export const categories = {
   Money: ['btc', 'mempool', 'whitepaper'],
   Music: ['radio', 'mixer', 'beatbox', 'synth', 'metronome', 'musicbox'],
   Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey', 'eight', 'fortune', 'crossword', 'cryptogram', 'sudoku', 'memory', 'sliding', 'peaks', 'sahur', 'pepe', 'stackreader'],
-  Create: ['photos', 'selfie', 'paintchips', 'paint', 'pixels', 'spin', 'qr', 'stamps'],
+  Create: ['photos', 'selfie', 'paintchips', 'paint', 'pixels', 'spin', 'typewriter', 'qr', 'stamps'],
   Calm: ['lava', 'zen', 'rain', 'tank', 'moon', 'sunclock', 'starmap', 'kaleido', 'artcard', 'life', 'gita'],
 };
 

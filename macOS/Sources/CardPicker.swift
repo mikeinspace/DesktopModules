@@ -22,7 +22,7 @@ enum CardCategory: String, CaseIterable, Identifiable {
         case .music: return [.playback, .mixer, .radio, .beatBox, .pocketSynth, .metronome, .musicBox]
         case .games: return [.sweets, .blockfall, .golf, .minefield, .diceTray, .honeyRoad, .glimmerBay,
                               .crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles, .threePeaks, .luckyBall, .fortuneCookie, .sahur, .rarePepe]
-        case .create: return [.photos, .paintChips, .paint, .pixelPad, .spinArt, .qrMaker, .rubberStamps]
+        case .create: return [.photos, .paintChips, .paint, .pixelPad, .spinArt, .typewriter, .qrMaker, .rubberStamps]
         case .calm: return [.moonDial, .sunClock, .starMap, .kaleidoscope, .artGallery, .life, .lavaLamp, .zenGarden, .rainWindow, .fishTank, .gita]
         }
     }

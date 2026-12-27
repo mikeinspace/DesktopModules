@@ -42,6 +42,7 @@ const saved = {
   stackreader: { sample: 'PondNotes', name: 'Pond Notes' },
   'sky.city': 'Europe/Lisbon',
   peaks: { table: [3, 17, 45, 8, 22, 36, 50, 11, 30, 40, 6, 19, 28, 33, 47, 1, 14, 25, null, 9, 31, 20, 48, 38, 4, 15, null, null], stock: [0, 2, 5, 7, 10, 12, 13, 16, 18, 21, 23, 24, 26], waste: 44 },
+  typewriter: { marks: ['Dear Ada,', 'The harbor was loud', 'all night. Send tea,', 'and soon'].flatMap((line, row) => [...line].flatMap((letter, column) => letter === ' ' ? [] : [[row, column, letter, row === 3 && column > 3 ? 1 : 0]])), row: 3, column: 8 },
   launch: [['Maps', 'https://maps.apple.com/'], ['Music', 'music:'], ['Recipes', 'https://example.com/'], ['Library', 'https://library.example.com/'], ['Shortcuts', 'shortcuts:']].map(([name, link]) => ({ name, link })),
   notes: [{ text: 'Groceries\nMilk, eggs, coffee\nLibrary books', bold: false }],
   stamps: [['Email', 'hello@example.com'], ['Address', '12 Harbour Street'], ['Thanks', 'Thank you!'], ['Sign-off', 'Best wishes']].map(([name, text]) => ({ name, text })),

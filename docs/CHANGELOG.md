@@ -6,7 +6,11 @@ These notes describe each version at the time it shipped. Settings and available
 
 ## Next macOS version
 
-- **Art Gallery**, a new card, 65 in all: paintings by nine artists, from Leonardo da Vinci to Paul Klee, that fill the card and change every seven seconds. Click the artist's name to choose another. It works offline. The iPhone web app has it too, and downloads each painting when it first shows it.
+- **Art Gallery** is a new card, 66 in all with Typewriter. It shows paintings by nine artists, from Leonardo da Vinci to Paul Klee, that fill the card and change every seven seconds. Click the artist's name to choose another. It works offline. The iPhone web app has it too, and downloads each painting when it first shows it.
+- **Typewriter** is a new card. Click it and type, or press its keys. The carriage slides along, a bell rings near the end of the line, and a space there starts the next one. The iPhone web app has it too.
+  - **Delete** steps back so you can type over a mistake. Nothing is erased, as on a real typewriter.
+  - The ribbon is black or red. **Page** takes the page out, to copy its text, save it as a picture, send it to Photo Frame or start another.
+  - Your page stays in the typewriter between launches. Its sounds share the small games' switch.
 
 ## macOS 0.20.56
 
