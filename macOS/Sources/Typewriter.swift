@@ -118,35 +118,45 @@ enum TypeSound: String, CaseIterable {
         player.play()
     }
 
-    /// Each knock is a start time, a loudness, a pitch and how quickly it dies away.
-    private nonisolated static func knocks(_ sound: TypeSound) -> [(at: Double, level: Double, pitch: Double, fade: Double)] {
+    /// A start time, a loudness, a pitch and how quickly it dies away.
+    private struct Knock {
+        let at, level, pitch, fade: Double
+    }
+
+    private nonisolated static func knocks(_ sound: TypeSound) -> [Knock] {
         switch sound {
-        case .key: return [(0, 0.5, 1_700, 150), (0.012, 0.35, 420, 90)]
-        case .space: return [(0, 0.35, 600, 110)]
+        case .key: return [Knock(at: 0, level: 0.5, pitch: 1_700, fade: 150), Knock(at: 0.012, level: 0.35, pitch: 420, fade: 90)]
+        case .space: return [Knock(at: 0, level: 0.35, pitch: 600, fade: 110)]
         case .line:
             // The ratchet, then the carriage reaching its stop.
-            var knocks: [(at: Double, level: Double, pitch: Double, fade: Double)] = (0..<7).map { step in
-                (at: Double(step) * 0.032, level: 0.14, pitch: 1_300 + Double(step) * 90, fade: 190)
+            var knocks: [Knock] = []
+            for step in 0..<7 {
+                let count = Double(step)
+                knocks.append(Knock(at: count * 0.032, level: 0.14, pitch: 1_300 + count * 90, fade: 190))
             }
-            knocks.append((at: 0.24, level: 0.5, pitch: 320, fade: 60))
+            knocks.append(Knock(at: 0.24, level: 0.5, pitch: 320, fade: 60))
             return knocks
         }
     }
 
     nonisolated static func samples(_ sound: TypeSound) -> [Int16] {
-        let knocks = knocks(sound)
-        let length = (knocks.last?.at ?? 0) + 0.09
+        let knocks: [Knock] = knocks(sound)
+        let length: Double = (knocks.last?.at ?? 0) + 0.09
         var noise: UInt32 = 1
-        return (0..<Int(length * rate)).map { frame in
-            let time = Double(frame) / rate
+        return (0..<Int(length * rate)).map { (frame: Int) -> Int16 in
+            let time: Double = Double(frame) / rate
             noise = noise &* 1_664_525 &+ 1_013_904_223
-            let hiss = Double(noise >> 16) / 32_768 - 1
+            let hiss: Double = Double(noise >> 16) / 32_768 - 1
             var value = 0.0
             for knock in knocks where time >= knock.at {
-                let since = time - knock.at
-                value += knock.level * exp(-since * knock.fade) * (0.6 * hiss + 0.4 * sin(2 * .pi * knock.pitch * since))
+                let since: Double = time - knock.at
+                let tone: Double = sin(2 * Double.pi * knock.pitch * since)
+                let mix: Double = 0.6 * hiss + 0.4 * tone
+                value += knock.level * exp(-since * knock.fade) * mix
             }
-            return Int16(max(-1, min(1, value * min(1, (length - time) * 200))) * 32_767)
+            let ending: Double = min(1, (length - time) * 200)
+            let level: Double = max(-1, min(1, value * ending))
+            return Int16(level * 32_767)
         }
     }
 }
