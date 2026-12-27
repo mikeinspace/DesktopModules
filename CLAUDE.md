@@ -2,7 +2,7 @@
 
 This is the working guide for Claude and other coding agents maintaining Desktop Modules. Read it before changing code. The repository is [mikeinspace/DesktopModules](https://github.com/mikeinspace/DesktopModules), default branch `main`. The owner builds the product iteratively and cares about faithful visual implementation, preserving existing layouts, and distributing working downloads rather than just pushing source.
 
-**Baseline reviewed: 2026-12-27.** Published preview: macOS **0.20.59** / Windows **0.12.5**. Release tag: `preview-0.20.59-win-0.12.5`; release commit `c966ca54088ea8a1167ead3616ec744833038ade`. [Successful release workflow](https://github.com/mikeinspace/DesktopModules/actions/runs/52140390153). Check current source, versions, and releases before relying on these numbers.
+**Baseline reviewed: 2026-12-27.** Published preview: macOS **0.20.60** / Windows **0.12.5**. Release tag: `preview-0.20.60-win-0.12.5`; release commit `e69570ac78dd8b93e139b5fdd6f872e5b3ac9d3b`. [Successful release workflow](https://github.com/mikeinspace/DesktopModules/actions/runs/52157794788). Check current source, versions, and releases before relying on these numbers.
 
 - `README.md` is the user guide and public download landing page; `docs/CHANGELOG.md` records behavior by version. Source and tests are authoritative if older documentation disagrees.
 - Keep changes focused. Do not change user layouts, install an app, push, or publish a release unless the owner requests that action. Use generated sample fixtures for UI captures, not the owner's real files, clipboard, account data, or desktop. Do not publish private mockups without permission.
@@ -243,10 +243,10 @@ The workflow is `.github/workflows/build.yml` (**Build desktop apps**). It build
 9. Report source commit, workflow outcome, release page, appropriate download(s) (portable ZIP when requested), and untested hardware/OS behavior. Never label a queued or failed workflow as released. Do not install on the user's machine unless asked; verify the installed app's executable version after any requested installation.
 
 Latest verified downloads at this baseline (check for newer releases first):
-- [Release page](https://github.com/mikeinspace/DesktopModules/releases/tag/preview-0.20.59-win-0.12.5)
-- [Mac DMG](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.59-win-0.12.5/Desktop-Modules-macOS.dmg)
-- [Windows x64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.59-win-0.12.5/Desktop-Modules-Windows-x64-0.12.5.zip)
-- [Windows ARM64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.59-win-0.12.5/Desktop-Modules-Windows-arm64-0.12.5.zip)
+- [Release page](https://github.com/mikeinspace/DesktopModules/releases/tag/preview-0.20.60-win-0.12.5)
+- [Mac DMG](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.60-win-0.12.5/Desktop-Modules-macOS.dmg)
+- [Windows x64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.60-win-0.12.5/Desktop-Modules-Windows-x64-0.12.5.zip)
+- [Windows ARM64 ZIP](https://github.com/mikeinspace/DesktopModules/releases/download/preview-0.20.60-win-0.12.5/Desktop-Modules-Windows-arm64-0.12.5.zip)
 
 ### Safe automatic updates and future signed distribution
 
