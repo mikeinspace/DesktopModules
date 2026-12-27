@@ -842,19 +842,19 @@ struct ModuleCardsView: View {
     /// A double-size card is magnified by its enlargement, so its corners and edge are drawn that much finer to match the others.
     private func cardBody(_ card: ModuleCard, index: Int, roomy: Bool, enlargement: CGFloat, liveWidth: CGFloat?) -> some View {
         let corner: CGFloat = radius(card) / enlargement
-        let resting: Bool = card == .playback && cassetteAtRest
+        let atRest: Bool = card == .playback && cassetteAtRest
         // As large as the headers of the usual-size cards beside it. A live page is laid out at its real size, so its
         // enlargement is below 1 and this magnifies its header.
         let headerScale: CGFloat = 1 / enlargement
         let extra: CGFloat = liveWidth == nil ? IslandDashboardModule.extraHeight(headerScale: headerScale) : 0
         let tucked: Bool = card == .browser && liveWidth != nil && browserTucked
         let header: CGFloat = tucked ? BrowserCard.stripHeight : IslandDashboardModule.headerHeight
-        let headerHeight: CGFloat = card == .photos || resting ? 0 : header * headerScale
+        let headerHeight: CGFloat = card == .photos || atRest ? 0 : header * headerScale
         let height: CGFloat = liveWidth.map { $0 * CardFit.card.height / CardFit.card.width } ?? CardFit.card.height
         let contentHeight: CGFloat = height - headerHeight
-        let showsHeader: Bool = !resting && !tucked && (card != .photos || showsPhotoControls)
+        let showsHeader: Bool = !atRest && !tucked && (card != .photos || showsPhotoControls)
         let surface = surface(card)
-        return cardContent(card, resting: resting, corner: IslandDashboardModule.cardRadius / enlargement, roomy: roomy, liveWidth: liveWidth, headerScale: headerScale)
+        return cardContent(card, atRest: atRest, corner: IslandDashboardModule.cardRadius / enlargement, roomy: roomy, liveWidth: liveWidth, headerScale: headerScale)
             .frame(minHeight: contentHeight, idealHeight: contentHeight, maxHeight: .infinity)
             .padding(.top, headerHeight)
             .frame(maxWidth: .infinity)
@@ -900,11 +900,11 @@ struct ModuleCardsView: View {
         }
     }
 
-    @ViewBuilder private func cardContent(_ card: ModuleCard, resting: Bool, corner: CGFloat, roomy: Bool, liveWidth: CGFloat?, headerScale: CGFloat) -> some View {
+    @ViewBuilder private func cardContent(_ card: ModuleCard, atRest: Bool, corner: CGFloat, roomy: Bool, liveWidth: CGFloat?, headerScale: CGFloat) -> some View {
         if resting, !card.restsInPlace {
             Color.clear
         } else if card == .playback {
-            playbackView(atRest: resting, corner: corner)
+            playbackView(atRest: atRest, corner: corner)
         } else if card == .browser {
             BrowserCard(live: liveWidth != nil, wide: (liveWidth ?? 0) >= BrowserCard.wideWidth,
                         tucked: liveWidth != nil && browserTucked, scale: BrowserCard.scale(width: liveWidth ?? CardFit.card.width), controls: headerScale,
