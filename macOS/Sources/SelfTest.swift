@@ -2102,6 +2102,17 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(!BrowserCard.isLive(width: 224, doubled: false) && BrowserCard.isLive(width: 366, doubled: true)
         && BrowserCard.isLive(width: 465, doubled: false))
 
+    // Over a web page, only a gesture that starts sideways turns the Island's page.
+    func swipe(_ deltas: [(CGFloat, CGFloat)], precise: Bool = true) -> Bool? {
+        var direction = SwipeDirection()
+        for delta in deltas { direction.add(CGSize(width: delta.0, height: delta.1), precise: precise) }
+        return direction.isSideways
+    }
+    precondition(swipe([(0, 0), (1, 0), (2, 1)]) == nil)
+    precondition(swipe([(0, 0), (-3, 1), (-9, 2), (0, 30)]) == true && swipe([(6, 0)]) == true)
+    precondition(swipe([(1, 5), (40, 0)]) == false && swipe([(5, 5)]) == false)
+    precondition(swipe([(1, 0)], precise: false) == true && swipe([(0, 1)], precise: false) == false)
+
     // The controls grow with the card, as on every other one.
     precondition(BrowserCard.scale(width: 224) == 1 && BrowserCard.scale(width: 1120) == 5)
 
