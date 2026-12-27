@@ -2511,13 +2511,40 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(keeper.count == 6 && keeper.fed(on: start) == 3 && keeper.fed(on: start.addingTimeInterval(90_000)) == 0)
     precondition(TankSession(defaults: preferences).count == 6 && TankSession(defaults: preferences).fed(on: start) == 3)
 
+    // A fish that heads the other way turns through its angles.
+    precondition(tank.fish.allSatisfy { (0...180).contains($0.turn) && (0...1).contains($0.near) })
+    if Bundle.main.bundleURL.pathExtension == "app" {
+        let scenes = FishTank.kinds.map(\.picture) + ["Reef", "GrassLeft", "GrassRight", "Anemone", "Stone0", "Stone1", "Stone2", "Stone3",
+                                                      "CookieWhole", "CookieLeft", "CookieRight", "RedCloth"]
+        for name in scenes { precondition(ScenePicture.load(name) != nil, "Missing scene \(name)") }
+        precondition(ScenePicture.pieces("Clownfish", across: 8, down: 7).count == 56)
+        let strips = ScenePicture.pieces("Anemone", across: 1, down: 20, overlap: 1)
+        precondition(strips.count == 20 && strips.last.map { abs($0.top + $0.height - 1) < 0.001 } == true)
+    }
+
+    // A rake leaves grooves and ridges. Sand out of its reach stays as it was.
+    var bed = SandBed()
+    func height(_ x: Int, _ y: Int) -> Float { bed.heights[y * Int(SandBed.fine) * SandBed.width + x * Int(SandBed.fine)] }
+    let far = height(150, 20)
+    var rake = SandBed.Rake(wide: true, from: CGPoint(x: 20, y: 50))
+    precondition(bed.pull(&rake, to: CGPoint(x: 21, y: 50)) == nil)
+    let changed = bed.pull(&rake, to: CGPoint(x: 60, y: 50))
+    precondition(changed.map { $0.left < 120 && $0.right > 360 && $0.top < 300 && $0.bottom > 300 } == true)
+    precondition(abs(height(40, 50) + 0.5) < 0.01 && height(150, 20) == far)
+    let ringed = bed.ring(ZenTray.Stone(x: 100, y: 50, radius: 10, look: 0))
+    precondition(ringed.left < ringed.right && abs(height(100, 50) + 0.4) < 0.01 && height(150, 20) == far)
+    bed.light(bed.ring(ZenTray.Stone(x: -90, y: 300, radius: 14, look: 0)))
+    var lost = SandBed.Rake(wide: false, from: CGPoint(x: -80, y: -80))
+    if let outside = bed.pull(&lost, to: CGPoint(x: 400, y: 300)) { bed.light(outside) }
+    precondition(bed.heights.allSatisfy(\.isFinite) && bed.picture?.width == SandBed.width)
+
     // Raked sand and its stones come back.
     let garden = ZenGarden(defaults: preferences)
     let raked = garden.tray.marks.count
     garden.press(CGPoint(x: 5, y: 95), wide: true)
     for x in stride(from: 10.0, through: 90, by: 8) { garden.move(to: CGPoint(x: x, y: 95)) }
     garden.release()
-    precondition(garden.tray.marks.count == raked + 1 && garden.lines != nil)
+    precondition(garden.tray.marks.count == raked + 1 && garden.sand != nil)
     garden.press(garden.tray.stones[0].center, wide: true)
     precondition(garden.held == 0)
     garden.move(to: CGPoint(x: 300, y: 40))

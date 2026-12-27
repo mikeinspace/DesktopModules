@@ -1,15 +1,49 @@
 import { drag, fitCanvas, store } from '../ui.js';
-import { between, calm, dayKey, spot } from '../calm.js';
+import { between, calm, dayKey, layer, spot } from '../calm.js';
 
 const W = 224, H = 140, floor = 119;
+/** Clownfish, yellow tang, blue tang, anthias and chromis. The order is what a saved tank counts on. */
 const kinds = [
-  { body: '#ff8a2b', back: '#e2571b', stripe: '#fff4e2', size: 12 },
-  { body: '#ffd83d', back: '#f0a51f', stripe: '#3c3a66', size: 10 },
-  { body: '#5fb4ff', back: '#2b62d9', stripe: '#d9f3ff', size: 9 },
-  { body: '#ff7fa8', back: '#cf3f7a', stripe: '#ffd9e6', size: 11 },
-  { body: '#b9f06a', back: '#55b04a', stripe: '#f6ffd9', size: 7 },
+  { file: 'Clownfish', size: 12 },
+  { file: 'YellowTang', size: 11.5 },
+  { file: 'BlueTang', size: 11 },
+  { file: 'Anthias', size: 11 },
+  { file: 'Chromis', size: 7.5 },
 ];
-const make = i => ({ kind: i % kinds.length, x: between(30, 194), y: between(45, 105), vx: between(-8, 8), vy: 0, face: 1, fat: 0, turn: Math.random() * 9, goal: null, dart: 0 });
+/** How near the glass each fish keeps, from 0 to 1. */
+const near = [1, 0.62, 0.2, 0.8, 0.4, 0.1, 0.9, 0.5];
+/** A fish's picture has eight strokes of the tail across and seven angles down, from side on to head on. */
+export const strokes = 8, angles = 7;
+/** Which angle to draw, and whether to mirror it, for a fish turned from 0 (facing right) to 180 (left). */
+export const pose = turn => ({ mirrored: turn > 90, row: Math.min(angles - 1, Math.round((turn > 90 ? 180 - turn : turn) / 15)) });
+/** Plants sway in strips, more toward the top. Their places match the reef's picture. */
+const plants = [
+  { file: 'Anemone', x: 56.17, y: 82.67, width: 50.17, height: 21.83, sway: 1.5, strips: 20 },
+  { file: 'GrassLeft', x: 1.17, y: 59.5, width: 56.17, height: 68, sway: 3.4, strips: 40 },
+  { file: 'GrassRight', x: 167.17, y: 56, width: 56.83, height: 72.17, sway: 3.4, strips: 40 },
+];
+const rays = [[18, 20, 0.16], [66, 34, 0.12], [128, 16, 0.17], [176, 28, 0.11]];
+const make = i => ({ kind: i % kinds.length, near: near[i % near.length], x: between(30, 194), y: between(45, 105), vx: between(-8, 8), vy: 0, turn: Math.random() < 0.5 ? 0 : 180, fat: 0, wag: Math.random() * 6, goal: null, dart: 0 });
+
+/** The bright net that ripples cast on the sand. It repeats without a seam. */
+function ripples() {
+  const n = 256, tile = layer(n, n), c = tile.getContext('2d'), image = c.createImageData(n, n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const px = i / n * 2 * Math.PI - 250, py = j / n * 2 * Math.PI - 250;
+    let a = px, b = py, sum = 1;
+    for (let k = 0; k < 5; k++) {
+      const t = 3 * (1 - 3.5 / (k + 1)), next = px + Math.cos(t - a) + Math.sin(t + b);
+      b = py + Math.sin(t - b) + Math.cos(t + a);
+      a = next;
+      sum += 1 / Math.hypot(px / (Math.sin(a + t) / 0.005), py / (Math.cos(b + t) / 0.005));
+    }
+    const light = Math.min(255, 255 * Math.abs(1.17 - (sum / 5) ** 1.4) ** 8), o = (j * n + i) * 4;
+    image.data[o] = image.data[o + 1] = image.data[o + 2] = light;
+    image.data[o + 3] = 255;
+  }
+  c.putImageData(image, 0, 0);
+  return tile;
+}
 
 export default {
   id: 'tank', name: 'Fish Tank',
@@ -17,84 +51,131 @@ export default {
   run(card, app) {
     const canvas = card.querySelector('canvas'), fed = card.querySelector('.fed');
     let count = Math.min(8, Math.max(1, Math.round(store.get('tank.fish', 5))));
-    let fish = Array.from({ length: count }, (_, i) => make(i)), food = [], bubbles = [], clock = 0;
+    let fish = Array.from({ length: count }, (_, i) => make(i)), food = [], bubbles = [], clock = 0, tile = null;
+    const net = layer(256, 256), strip = layer(512, 34), pictures = {};
     const today = () => { const saved = store.get('tank.fed', null); return saved?.day === dayKey() ? saved.count : 0; };
     const label = () => { const eaten = today(); fed.textContent = eaten ? `${eaten} ${eaten === 1 ? 'flake' : 'flakes'} eaten today` : 'Tap the water to feed them'; };
-    const weeds = [[14, 52, '#1f8a5b'], [22, 36, '#37b36c'], [31, 58, '#1c7a58'], [188, 44, '#2fa565'], [197, 66, '#1b7552'], [207, 40, '#3cbf74']];
+    const ready = name => pictures[name]?.naturalWidth > 0;
+    /** The pictures download the first time the card shows. Any that failed get another try the next time. */
+    const load = () => {
+      for (const name of ['Reef', ...plants.map(plant => plant.file), ...kinds.map(kind => kind.file)]) {
+        if (!pictures[name] || (pictures[name].complete && !ready(name))) pictures[name] = Object.assign(new Image(), { onload: () => motion.drawn(), src: `extras/scenes/${name}.webp` });
+      }
+    };
 
     const swim = (one, time) => {
-      const { size } = kinds[one.kind];
-      const near = food.reduce((best, bit) => { const far = Math.hypot(bit.x - one.x, bit.y - one.y); return far < best[1] ? [bit, far] : best; }, [null, 130]);
-      let speed = 11;
-      if (near[0] && one.dart <= 0) {
-        one.goal = [near[0].x - one.face * size * 0.8, near[0].y]; speed = 46;
-        if (near[1] < size * 1.15) {
-          food.splice(food.indexOf(near[0]), 1); one.fat = Math.min(1, one.fat + 0.22);
+      const { size } = kinds[one.kind], face = one.turn < 90 ? 1 : -1;
+      const close = food.reduce((best, bit) => { const far = Math.hypot(bit.x - one.x, bit.y - one.y); return far < best[1] ? [bit, far] : best; }, [null, 130]);
+      let speed = 9;
+      if (close[0] && one.dart <= 0) {
+        one.goal = [close[0].x - face * size * 0.8, close[0].y]; speed = 46;
+        if (close[1] < size * 1.15) {
+          food.splice(food.indexOf(close[0]), 1); one.fat = Math.min(1, one.fat + 0.22);
           store.set('tank.fed', { day: dayKey(), count: today() + 1 }); label();
         }
-      } else if (!one.goal || Math.hypot(one.goal[0] - one.x, one.goal[1] - one.y) < 8 || Math.random() < time * 0.12) one.goal = [between(18, W - 18), between(36, floor - 12)];
+      } else if (!one.goal || Math.hypot(one.goal[0] - one.x, one.goal[1] - one.y) < 8 || Math.random() < time * 0.1) one.goal = [between(20, W - 20), between(42, floor - 13)];
       if (one.dart > 0) { one.dart -= time; speed = 95; }
       const dx = one.goal[0] - one.x, dy = one.goal[1] - one.y, far = Math.hypot(dx, dy) || 1;
-      one.vx += (dx / far * speed - one.vx) * time * 2.2; one.vy += (dy / far * speed * 0.7 - one.vy) * time * 2.2;
-      one.x = Math.min(W - 10, Math.max(10, one.x + one.vx * time)); one.y = Math.min(floor - 6, Math.max(30, one.y + one.vy * time));
-      if (Math.abs(one.vx) > 1.5) one.face += (Math.sign(one.vx) - one.face) * Math.min(1, time * 6);
-      one.turn += time * (4 + Math.hypot(one.vx, one.vy) * 0.28);
+      one.vx += (dx / far * speed - one.vx) * time * 2; one.vy += (dy / far * speed * 0.65 - one.vy) * time * 2;
+      one.x = Math.min(W - 12, Math.max(12, one.x + one.vx * time)); one.y = Math.min(floor - 8, Math.max(34, one.y + one.vy * time));
+      if (Math.abs(one.vx) > 1.5) { const left = (one.vx > 0 ? 0 : 180) - one.turn; one.turn += Math.sign(left) * Math.min(Math.abs(left), time * (one.dart > 0 ? 560 : 260)); }
+      one.wag += time * (5 + Math.hypot(one.vx, one.vy) * 0.34);
       one.fat = Math.max(0, one.fat - time * 0.012);
-      if (Math.random() < time * 0.12) bubbles.push([one.x + one.face * size, one.y, between(0.8, 1.7)]);
+      if (Math.random() < time * 0.06) bubbles.push([one.x + face * size, one.y, between(0.6, 1.2)]);
     };
     const sketch = (c, one) => {
-      const { body, back, stripe, size: s } = kinds[one.kind], wag = Math.sin(one.turn) * 0.32, tall = 0.56 + one.fat * 0.16;
-      c.save(); c.translate(one.x, one.y); c.rotate(Math.max(-0.4, Math.min(0.4, one.vy / 70)) * Math.sign(one.face)); c.scale(Math.abs(one.face) < 0.15 ? (one.face < 0 ? -0.15 : 0.15) : one.face, 1);
-      c.fillStyle = back;
-      c.beginPath(); c.moveTo(-s * 0.75, 0); c.quadraticCurveTo(-s * 1.2, -s * 0.2, -s * 1.6, -s * (0.62 + wag * 0.4)); c.quadraticCurveTo(-s * 1.35, wag * s * 0.5, -s * 1.6, s * (0.62 - wag * 0.4)); c.quadraticCurveTo(-s * 1.2, s * 0.2, -s * 0.75, 0); c.fill();
-      c.beginPath(); c.moveTo(-s * 0.5, -s * tall * 0.75); c.quadraticCurveTo(-s * 0.1, -s * (tall + 0.5), s * 0.35, -s * tall * 0.8); c.fill();
-      c.beginPath(); c.moveTo(-s * 0.25, s * tall * 0.8); c.quadraticCurveTo(-s * 0.35, s * (tall + 0.35), s * 0.1, s * tall * 0.85); c.fill();
-      const shade = c.createLinearGradient(0, -s * tall, 0, s * tall); shade.addColorStop(0, back); shade.addColorStop(0.45, body); shade.addColorStop(1, body);
-      c.fillStyle = shade; c.beginPath(); c.moveTo(s, 0); c.bezierCurveTo(s * 0.7, -s * tall * 1.35, -s * 0.5, -s * tall * 1.25, -s, 0); c.bezierCurveTo(-s * 0.5, s * tall * 1.25, s * 0.7, s * tall * 1.35, s, 0); c.fill();
-      c.save(); c.clip(); c.fillStyle = stripe;
-      for (const x of [0.22, -0.42]) { c.beginPath(); c.ellipse(s * x, 0, s * 0.1, s, 0.08, 0, 7); c.fill(); }
+      const { file, size } = kinds[one.kind];
+      if (!ready(file)) return;
+      const sheet = pictures[file], wide = sheet.naturalWidth / strokes, high = sheet.naturalHeight / angles, { mirrored, row } = pose(one.turn);
+      const across = size * 3.55 * (0.86 + 0.2 * one.near), down = across * high / wide;
+      c.save(); c.translate(one.x, one.y); if (mirrored) c.scale(-1, 1);
+      c.rotate(Math.max(-0.45, Math.min(0.45, one.vy / (Math.abs(one.vx) + 14))) * Math.abs(Math.cos(one.turn * Math.PI / 180)));
+      c.scale(1, 1 + one.fat * 0.14);
+      // A pixel in from each side keeps the next frame out.
+      c.drawImage(sheet, Math.floor(one.wag / (2 * Math.PI) * strokes) % strokes * wide + 1, row * high + 1, wide - 2, high - 2, -across / 2, -down / 2, across, down);
       c.restore();
-      c.fillStyle = back; c.beginPath(); c.ellipse(-s * 0.05, s * 0.14, s * 0.28, s * 0.14, 0.5 + wag, 0, 7); c.fill();
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(s * 0.6, -s * 0.12, s * 0.17, 0, 7); c.fill();
-      c.fillStyle = '#14172b'; c.beginPath(); c.arc(s * 0.64, -s * 0.12, s * 0.09, 0, 7); c.fill();
-      c.restore();
+    };
+    const sway = (c, { file, x, y, width, height, sway, strips }) => {
+      if (!ready(file)) return;
+      const picture = pictures[file], tall = picture.naturalHeight / strips, step = height / strips;
+      for (let i = 0; i < strips; i++) {
+        const up = 1 - i / strips, more = i < strips - 1 ? 1 : 0;
+        const by = sway * up ** 1.5 * (Math.sin(clock * 0.9 + x + up * 1.6) + 0.4 * Math.sin(clock * 1.7 + x * 2 + up * 3));
+        c.drawImage(picture, 0, i * tall, picture.naturalWidth, tall + more, x + by, y + i * step, width, step + more * step / tall);
+      }
+    };
+    /** Two nets drift across each other, and light shows where both are bright. They shrink toward the back. */
+    const shimmer = c => {
+      tile ??= ripples();
+      const n = net.getContext('2d'), wrap = (x, y) => { x = (x % 256 + 256) % 256; y = (y % 256 + 256) % 256; for (const i of [0, -256]) for (const j of [0, -256]) n.drawImage(tile, x + i, y + j); };
+      n.globalCompositeOperation = 'source-over'; wrap(clock * 7, clock * 5);
+      n.globalCompositeOperation = 'darken'; wrap(90 - clock * 6, 40 + clock * 8);
+      const s = strip.getContext('2d');
+      s.clearRect(0, 0, 512, 34);
+      for (let i = 0; i < 34; i++) {
+        const wide = 512 / (0.5 + i / 40);
+        s.globalAlpha = Math.min(1, i / 14);
+        for (let x = 256 - wide * 1.5; x < 512; x += wide) if (x > -wide) s.drawImage(net, 0, i * 6 % 250, 256, 3, x, i, wide, 1);
+      }
+      c.save(); c.globalCompositeOperation = 'overlay'; c.globalAlpha = 0.5; c.drawImage(strip, 0, 0, 512, 34, 0, 106, W, 34); c.restore();
     };
     const draw = time => {
       clock += time;
       for (const one of fish) swim(one, time);
-      food = food.filter(bit => { bit.age += time; if (bit.y < floor - 1) { bit.y += 9 * time; bit.x += Math.sin(bit.age * 3 + bit.r * 9) * 4 * time; } return bit.age < 24; });
-      if (Math.random() < time * 1.6) bubbles.push([168 + between(-1, 1), floor - 8, between(0.7, 1.8)]);
-      bubbles = bubbles.filter(b => { b[1] -= (14 + b[2] * 7) * time; b[0] += Math.sin(b[1] / 5) * 3 * time; return b[1] > 25; });
+      food = food.filter(bit => { bit.age += time; if (bit.y < bit.floor) { bit.y += 9 * time; bit.x += Math.sin(bit.age * 3 + bit.r * 9) * 4 * time; } return bit.age < 24; });
+      // The air stone sits behind the pot.
+      if (Math.random() < time * 2) bubbles.push([171 + between(-1.5, 1.5), 104, between(0.8, 2.1)]);
+      bubbles = bubbles.filter(b => { b[1] -= (14 + b[2] * 7) * time; b[0] += Math.sin(b[1] / 4 + b[2] * 9) * 3 * time; return b[1] > 3; });
       const c = fitCanvas(canvas, W, H);
-      const water = c.createLinearGradient(0, 0, 0, H); water.addColorStop(0, '#2aa7c4'); water.addColorStop(0.5, '#0f6f9c'); water.addColorStop(1, '#0a3d6b');
-      c.fillStyle = water; c.fillRect(0, 0, W, H);
-      c.fillStyle = '#ffffff12';
-      for (const x of [20, 84, 150]) { const by = Math.sin(clock * 0.4 + x) * 6; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 26, 0); c.lineTo(x + 62 + by, H); c.lineTo(x + 14 + by, H); c.fill(); }
-      c.fillStyle = '#0b2f55'; c.beginPath(); c.moveTo(0, floor); c.bezierCurveTo(40, 92, 74, 118, 104, 110); c.bezierCurveTo(140, 98, 180, 122, W, 100); c.lineTo(W, H); c.lineTo(0, H); c.fill();
-      const leaf = ([x, high, color]) => {
-        const by = Math.sin(clock * 1.1 + x) * 5; c.fillStyle = color;
-        c.beginPath(); c.moveTo(x - 3, floor + 4); c.bezierCurveTo(x - 7, floor - high * 0.4, x + by - 3, floor - high * 0.6, x + by * 1.6, floor - high); c.bezierCurveTo(x + by + 5, floor - high * 0.5, x + 6, floor - high * 0.35, x + 3, floor + 4); c.fill();
-      };
-      weeds.forEach(leaf);
-      const sandy = c.createLinearGradient(0, floor, 0, H); sandy.addColorStop(0, '#f0d49a'); sandy.addColorStop(1, '#b98d55');
-      c.fillStyle = sandy; c.beginPath(); c.moveTo(0, floor + 2); c.quadraticCurveTo(60, floor - 5, 120, floor + 1); c.quadraticCurveTo(180, floor + 6, W, floor - 2); c.lineTo(W, H); c.lineTo(0, H); c.fill();
-      // A clay pot, with the air stone behind it.
-      c.fillStyle = '#a8512f'; c.beginPath(); c.moveTo(128, floor + 5); c.lineTo(133, floor - 15); c.lineTo(157, floor - 15); c.lineTo(162, floor + 5); c.fill();
-      c.fillStyle = '#c96a3f'; c.fillRect(130, floor - 19, 30, 6); c.fillStyle = '#3a1a18'; c.beginPath(); c.arc(145, floor + 1, 7, Math.PI, 0); c.lineTo(152, floor + 5); c.lineTo(138, floor + 5); c.fill();
-      for (const one of fish) sketch(c, one);
-      for (const bit of food) { c.fillStyle = bit.color; c.globalAlpha = Math.min(1, (24 - bit.age) / 3); c.fillRect(bit.x - bit.r, bit.y - bit.r * 0.6, bit.r * 2, bit.r * 1.2); }
-      c.globalAlpha = 1;
-      c.lineWidth = 0.6; c.strokeStyle = '#ffffffb0'; c.fillStyle = '#ffffff26';
-      for (const [x, y, r] of bubbles) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); }
+      c.imageSmoothingQuality = 'high';
+      if (ready('Reef')) c.drawImage(pictures.Reef, 0, 0, W, H);
+      else { const water = c.createLinearGradient(0, 0, 0, H); water.addColorStop(0, '#1b87ad'); water.addColorStop(1, '#0a4a72'); c.fillStyle = water; c.fillRect(0, 0, W, H); }
+      shimmer(c);
+      c.save(); c.globalCompositeOperation = 'screen';
+      for (const [x, wide, light] of rays) {
+        const by = Math.sin(clock * 0.35 + x) * 7, beam = c.createLinearGradient(0, 0, 0, 118);
+        beam.addColorStop(0, `rgba(170,235,245,${light * (0.4 + 0.14 * Math.sin(clock * 0.8 + x * 2))})`); beam.addColorStop(1, 'rgba(120,210,235,0)');
+        c.fillStyle = beam;
+        for (const inset of [0, 3, 6]) { c.beginPath(); c.moveTo(x + inset, -2); c.lineTo(x + wide - inset, -2); c.lineTo(x + wide * 1.7 + 26 + by - inset * 2, 118); c.lineTo(x + 20 + by + inset * 2, 118); c.fill(); }
+      }
+      c.restore();
+      for (const one of fish) {
+        // A soft shadow on the sand, fainter as the fish swims higher.
+        const high = Math.max(0, (floor + 5 * one.near - one.y) / 80), r = kinds[one.kind].size * (1 + high * 0.6), dark = c.createRadialGradient(0, 0, 0, 0, 0, r);
+        dark.addColorStop(0, `rgba(20,30,40,${Math.max(0, 0.34 * (1 - high * 0.75))})`); dark.addColorStop(1, 'rgba(20,30,40,0)');
+        c.save(); c.translate(one.x + 5, 112 + 12 * one.near); c.scale(1, 0.2); c.fillStyle = dark; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.restore();
+      }
+      const order = [...fish].sort((a, b) => a.near - b.near);
+      sway(c, plants[0]);
+      for (const one of order) if (one.near < 0.5) sketch(c, one);
+      sway(c, plants[1]); sway(c, plants[2]);
+      for (const [x, y, r] of bubbles) {
+        const skin = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+        skin.addColorStop(0, '#ffffff47'); skin.addColorStop(0.7, '#beebfa1a'); skin.addColorStop(0.93, '#ebfcffbf'); skin.addColorStop(1, '#ebfcff1a');
+        c.fillStyle = skin; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+        c.fillStyle = '#fffffff2'; c.beginPath(); c.arc(x - r * 0.38, y - r * 0.42, r * 0.2, 0, 7); c.fill();
+      }
+      for (const one of order) if (one.near >= 0.5) sketch(c, one);
+      for (const bit of food) {
+        c.save(); c.globalAlpha = Math.min(1, (24 - bit.age) / 3); c.translate(bit.x, bit.y); c.rotate(bit.age * 1.3 + bit.r * 9); c.scale(1, 0.35 + 0.6 * Math.abs(Math.sin(bit.age * 2 + bit.r * 5)));
+        c.fillStyle = bit.color; c.beginPath();
+        for (let i = 0; i < 7; i++) { const far = bit.r * (0.75 + 0.35 * Math.sin(i * 2.4 + bit.r * 20)); c.lineTo(Math.cos(i * 0.9) * far, Math.sin(i * 0.9) * far); }
+        c.fill(); c.restore();
+      }
+      // Darker at the top, so the title stays easy to read.
+      const top = c.createLinearGradient(0, 0, 0, 34); top.addColorStop(0, '#031e348c'); top.addColorStop(1, '#031e3400');
+      c.fillStyle = top; c.fillRect(0, 0, W, 34);
     };
-    const motion = calm(draw);
+    const moving = calm(draw);
+    let shown = false;
+    const motion = { ...moving, show() { shown = true; load(); moving.show(); }, hide() { shown = false; moving.hide(); }, drawn() { if (shown) draw(0); } };
     drag(canvas, event => {
       const [x, y] = spot(event, canvas, W, H);
       motion.poke();
-      const hit = fish.find(one => Math.hypot(one.x - x, one.y - y) < kinds[one.kind].size);
-      if (hit) { hit.dart = 0.6; hit.goal = [x < W / 2 ? W - 20 : 20, between(40, 105)]; return; }
+      const hit = fish.find(one => Math.hypot(one.x - x, (one.y - y) * 1.4) < kinds[one.kind].size * 1.2);
+      if (hit) { hit.dart = 0.6; hit.goal = [x < W / 2 ? W - 20 : 20, between(45, 104)]; return; }
       if (food.length > 40) return;
-      for (let i = 0; i < 5; i++) food.push({ x: Math.min(W - 6, Math.max(6, x + between(-9, 9))), y: Math.max(30, Math.min(y, 100)) + between(-4, 4), r: between(1, 1.7), age: 0, color: ['#ff9f43', '#ffd66b', '#e2553d'][i % 3] });
+      for (let i = 0; i < 5; i++) food.push({ x: Math.min(W - 6, Math.max(6, x + between(-9, 9))), y: Math.max(30, Math.min(y, 100)) + between(-4, 4), floor: between(116, 124), r: between(1, 1.8), age: 0, color: ['#d9742c', '#e6b352', '#b8402c'][i % 3] });
     }, () => {});
     const stock = by => () => { count += by; store.set('tank.fish', count); if (by > 0) fish.push(make(count - 1)); else fish.pop(); app.close(); motion.show(); };
     label();

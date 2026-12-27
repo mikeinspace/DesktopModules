@@ -174,8 +174,8 @@ enum Bitmap {
                        shouldInterpolate: true, intent: .defaultIntent)
     }
 
-    static func image(_ pixels: [UInt32], width: Int, height: Int) -> CGImage? {
-        image(pixels.withUnsafeBufferPointer { Data(buffer: $0) }, width: width, height: height, alpha: .noneSkipLast)
+    static func image(_ pixels: [UInt32], width: Int, height: Int, alpha: CGImageAlphaInfo = .noneSkipLast) -> CGImage? {
+        image(pixels.withUnsafeBufferPointer { Data(buffer: $0) }, width: width, height: height, alpha: alpha)
     }
 
     /// Larger, with every pixel still a square.
@@ -184,6 +184,44 @@ enum Bitmap {
         context.interpolationQuality = .none
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width * scale, height: image.height * scale))
         return context.makeImage()
+    }
+}
+
+// MARK: - Bundled scenes
+
+/// The rendered pictures behind Zen Garden, Fish Tank and Fortune Cookie, in `Resources/Scenes`.
+enum ScenePicture {
+    /// A picture, unpacked so that parts of it can be drawn at once.
+    static func load(_ name: String) -> CGImage? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "webp", subdirectory: "Scenes"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let packed = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              let context = Bitmap.context(packed.width, packed.height, flipped: false) else { return nil }
+        context.draw(packed, in: CGRect(x: 0, y: 0, width: packed.width, height: packed.height))
+        return context.makeImage()
+    }
+
+    static func image(_ name: String) -> Image? { load(name).map { Image(decorative: $0, scale: 1) } }
+
+    /// Part of a picture, with its top and height as shares of the whole.
+    struct Piece {
+        let image: Image
+        let top: CGFloat, height: CGFloat
+    }
+
+    /// A picture cut into equal pieces, row by row. `overlap` adds pixels to the bottom of all but the last row.
+    static func pieces(_ name: String, across: Int, down: Int, overlap: Int = 0) -> [Piece] {
+        guard let whole = load(name) else { return [] }
+        let width = whole.width / across, tall = CGFloat(whole.height)
+        return (0..<down).flatMap { row -> [Piece] in
+            let top = whole.height * row / down
+            let height = min(whole.height, whole.height * (row + 1) / down + overlap) - top
+            return (0..<across).compactMap { column -> Piece? in
+                let part = CGRect(x: column * width, y: top, width: width, height: height)
+                guard let cut = whole.cropping(to: part) else { return nil }
+                return Piece(image: Image(decorative: cut, scale: 1), top: CGFloat(top) / tall, height: CGFloat(height) / tall)
+            }
+        }
     }
 }
 

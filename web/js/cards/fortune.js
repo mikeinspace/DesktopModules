@@ -1,4 +1,4 @@
-import { stillness, store } from '../ui.js';
+import { store } from '../ui.js';
 import { dayKey } from '../calm.js';
 import { playTune } from '../gamekit.js';
 
@@ -11,18 +11,17 @@ export const fortuneFor = key => {
   for (let n = start, i = 1; lucky.size < 5; i++) { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d) + i * 7919 | 0; lucky.add((n >>> 8) % 49 + 1); }
   return { text: fortunes[start % fortunes.length], lucky: [...lucky].sort((a, b) => a - b) };
 };
-const crack = '100 -4 105 12 95 24 106 38 96 50 104 60 100 130';
-const half = `<path d="M101 12C52 0 6 36 12 86c2 18 20 24 34 12C62 84 78 62 101 64z" fill="url(#cookie-a)"/><path d="M12 86c2 18 20 24 34 12C62 84 78 62 101 64V46C74 38 34 44 12 86z" fill="#b86a22"/><path d="M12 86C34 44 74 38 101 46" fill="none" stroke="#ffe2a6" stroke-width="3"/><path d="M27 52C38 30 60 20 84 22" fill="none" stroke="#fff3cf" stroke-width="6" stroke-linecap="round" opacity=".55"/><g fill="#8f4b12" opacity=".45"><circle cx="62" cy="34" r="2"/><circle cx="46" cy="46" r="1.600"/><circle cx="82" cy="34" r="1.700"/><circle cx="36" cy="82" r="1.800"/><circle cx="72" cy="58" r="1.600"/></g>`;
-const cookie = `${half}<g transform="matrix(-1 0 0 1 200 0)">${half}</g>`;
+const part = (name, file) => `<img class="${name}" src="extras/scenes/${file}.webp" alt="" draggable="false">`;
 
 export default {
   id: 'fortune', name: 'Fortune Cookie',
-  html: `<div class="body"><div class="slipway"><div class="fortune-slip" role="status"><span></span><small></small></div></div><button type="button" class="cookie"><svg viewBox="0 0 200 124" aria-hidden="true"><defs><linearGradient id="cookie-a" x2="0" y2="1"><stop offset="0" stop-color="#ffd58a"/><stop offset=".6" stop-color="#eda94a"/><stop offset="1" stop-color="#c97c2a"/></linearGradient><clipPath id="cookie-l"><polygon points="0 -4 ${crack} 0 130"/></clipPath><clipPath id="cookie-r"><polygon points="200 -4 ${crack} 200 130"/></clipPath></defs><g class="lefty"><g clip-path="url(#cookie-l)">${cookie}</g></g><g class="righty"><g clip-path="url(#cookie-r)">${cookie}</g></g><g class="whole">${cookie}</g></svg></button><p class="when"></p></div>`,
+  html: `<div class="body">${part('whole', 'CookieWhole')}${part('lefty', 'CookieLeft')}${part('righty', 'CookieRight')}<div class="fortune-slip" role="status"><svg viewBox="0 0 408 96" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fortune-paper" x2="1" y2=".08"><stop stop-color="#cfc6b2"/><stop offset=".07" stop-color="#f3eddd"/><stop offset=".22" stop-color="#fffdf6"/><stop offset=".5" stop-color="#f4eee0"/><stop offset=".74" stop-color="#fffcf3"/><stop offset=".94" stop-color="#eae2cf"/><stop offset="1" stop-color="#bfb59f"/></linearGradient></defs><path d="M1 8Q100-3 204 4T406 2L408 88Q306 95 204 89T2 95z" fill="url(#fortune-paper)"/></svg><span></span><small></small></div><button type="button" class="cookie"></button><p class="when"></p></div>`,
   run(card) {
     const $ = q => card.querySelector(q);
     const draw = () => {
       const open = store.get('fortune', null)?.day === dayKey(), { text, lucky } = fortuneFor(dayKey());
       card.classList.toggle('open-cookie', open);
+      if (!open) card.classList.remove('cracking');
       $('.fortune-slip span').textContent = open ? text : '';
       $('.fortune-slip small').textContent = open ? 'Lucky numbers ' + lucky.join('  ') : '';
       $('.cookie').setAttribute('aria-label', open ? 'Opened cookie' : 'Crack open today’s cookie');
@@ -32,8 +31,9 @@ export default {
     $('.cookie').onclick = () => {
       store.set('fortune', { day: dayKey() });
       playTune({ notes: [320, 210, 150], voice: 'pluck', gap: 0.025, length: 0.07 });
+      // The halves fly apart only now, not each time the card comes back into view.
+      card.classList.add('cracking');
       draw();
-      if (!stillness()) $('.cookie svg').animate([0, -4, 4, -2, 0].map(x => ({ transform: `rotate(${x}deg)` })), 260);
     };
     draw();
     return { show: draw };

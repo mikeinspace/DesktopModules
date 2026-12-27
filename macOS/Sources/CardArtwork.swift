@@ -39,14 +39,14 @@ enum CardArtwork {
         case .stackReader: color(0x1d2f2b)
         case .qrMaker: color(0xf0fffb)
         case .lavaLamp, .rainWindow, .fishTank: .white
-        case .zenGarden: color(0xf5e8cf)
+        case .zenGarden: color(0xf7ead0)
         case .paint: color(0x17181b)
         case .pixelPad: color(0xf0ebff)
         case .spinArt: color(0xeafff8)
         case .pocketSynth: color(0x25231e)
         case .tipSplitter: color(0x0d3a30)
         case .luckyBall: color(0xfff3e8)
-        case .fortuneCookie: color(0xffe7b0)
+        case .fortuneCookie: color(0xffe9bb)
         case .whitePaper: color(0x15181c)
         case .crossword: color(0x15181c)
         case .cryptogram: color(0xf1f3e4)
@@ -221,8 +221,7 @@ enum CardArtwork {
         case .lavaLamp: color(0x3a0a2e)
         case .rainWindow: color(0x1c2444)
         case .fishTank: color(0x0f6f9c)
-        case .zenGarden:
-            LinearGradient(colors: [color(0x4a3527), color(0x2e2018)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .zenGarden: PocketRadioCard.surface.overlay(color(0x0e0703).opacity(0.35))
         case .paint: color(0xc3c6cb)
         case .pixelPad: color(0x2b2358)
         case .spinArt: color(0x14514f)
@@ -232,7 +231,7 @@ enum CardArtwork {
         case .luckyBall:
             RadialGradient(colors: [color(0xe2553d), color(0x8c1d22)], center: UnitPoint(x: 0.25, y: 0.6), startRadius: 0, endRadius: 190)
         case .fortuneCookie:
-            LinearGradient(colors: [color(0xc8202c), color(0x8f0f1d)], startPoint: .top, endPoint: .bottom)
+            color(0x8f0f1d).overlay { FortuneCookieCard.cloth?.resizable().scaledToFill() }.clipped()
         case .crossword: color(0xe9edf0)
         case .cryptogram: color(0x35432a)
         case .sudoku: color(0xffc83d)

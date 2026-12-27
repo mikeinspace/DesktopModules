@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Unreleased
+
+- **Zen Garden, Fish Tank and Fortune Cookie** look more realistic, on the Mac and in the iPhone web app. The rake leaves grooves and ridges with their own light and shadow in a walnut tray, around polished stones. The tank has five recognizable kinds of fish that turn as they swim, swaying sea grass, an anemone and light rippling over the sand. The cookie rests on red cloth, breaks into two halves and leaves a curled paper slip. Your garden, fish and fortunes stay as they were.
+
 ## macOS 0.20.56
 
 - **Bhagavad Gita**, a new card that retells the 18 chapters in plain words. Arjuna asks a question and Krishna answers, over an old Indian painting for each chapter. At double size the painting stands beside a longer answer. The iPhone web app has it too.
