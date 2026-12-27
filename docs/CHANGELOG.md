@@ -4,6 +4,18 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Next macOS version
+
+- **Six new cards** that work offline, 63 in all. The iPhone web app has them too.
+  - **Sun Clock**: Sunrise, golden hour and sunset. Slide through the day and the sky changes with the sun.
+  - **Star Map**: The sky over your city tonight, with 30 star patterns, north and south. **Next** finds each one that is up, or click near one.
+  - **Metronome**: 40 to 208 beats a minute. Use **Tap** to find a speed.
+  - **Music Box**: Punch holes in a paper strip and play them as a tune.
+  - **Three Peaks**: A quick solitaire game. Clear cards one higher or one lower than the last. **Undo** also brings back the game that **New** replaced.
+  - **Kaleidoscope**: Drag to turn the glass, and save any pattern as a picture.
+- Sun Clock and Star Map follow your Mac's time zone, or the city in Weather when it is in the same time. Click the city's name to choose another. They don't use the internet.
+- The menu bar item that stops card music is now **Stop Card Sounds**. It also stops the metronome and music box.
+
 ## macOS 0.20.55
 
 - **Five puzzle cards** that work offline, 57 cards in all with Bitcoin Whitepaper. The iPhone web app has them too. Each keeps your progress, and at double size it shows more: all the crossword's clues, for example, or a letter pad for the cryptogram.

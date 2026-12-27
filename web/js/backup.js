@@ -77,6 +77,12 @@ const shapes = {
   'sahur.muted': flag,
   'selfie.mirror': flag,
   'selfie.delay': flag,
+  'sky.city': text,
+  metronome: number,
+  peaks: value => list(value?.table, card => card === null || number(card), 28) && list(value.stock, number) && number(value.waste),
+  kaleido: value => name(value?.glass) && number(value.seed) && Number.isFinite(value.angle),
+  'musicbox.paper': value => list(value, number, 12),
+  'musicbox.speed': number,
   launch: value => list(value, item => text(item?.name) && !!item.name && text(item.link) && address(item.link) === item.link),
   ...Object.fromEntries(['sweets', 'blocks', 'golf', 'honey', 'bay'].map(game => [game + '.best', number])),
 };

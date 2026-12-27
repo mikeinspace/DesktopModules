@@ -204,9 +204,7 @@ final class BeatBox: ObservableObject {
 
     func play() {
         stop()
-        SoundMixer.shared.stop()
-        RadioTuner.shared.turnOff()
-        RainSound.shared.stop()
+        CardSound.stopAll(except: .beatBox)
         guard start() else { return }
         clock.run(true)
         playing = true

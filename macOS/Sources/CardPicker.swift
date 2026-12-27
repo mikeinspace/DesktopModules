@@ -19,11 +19,11 @@ enum CardCategory: String, CaseIterable, Identifiable {
         case .everyday: return [.weather, .worldClock, .calendar, .reminders, .notepad, .kitchenTimer, .calculator, .convert, .tipSplitter, .news, .browser]
         case .mac: return [.battery, .monitor, .internet, .launch, .downloads, .capture, .selfieCamera, .stackReader]
         case .money: return [.bitcoin, .mempool, .stocks, .whitePaper]
-        case .music: return [.playback, .mixer, .radio, .beatBox, .pocketSynth]
+        case .music: return [.playback, .mixer, .radio, .beatBox, .pocketSynth, .metronome, .musicBox]
         case .games: return [.sweets, .blockfall, .golf, .minefield, .diceTray, .honeyRoad, .glimmerBay,
-                              .crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles, .luckyBall, .fortuneCookie, .sahur, .rarePepe]
+                              .crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles, .threePeaks, .luckyBall, .fortuneCookie, .sahur, .rarePepe]
         case .create: return [.photos, .paintChips, .paint, .pixelPad, .spinArt, .qrMaker, .rubberStamps]
-        case .calm: return [.moonDial, .life, .lavaLamp, .zenGarden, .rainWindow, .fishTank]
+        case .calm: return [.moonDial, .sunClock, .starMap, .kaleidoscope, .life, .lavaLamp, .zenGarden, .rainWindow, .fishTank]
         }
     }
 

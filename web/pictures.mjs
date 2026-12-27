@@ -40,6 +40,8 @@ const saved = {
   memory: { deck: ['Sun', 'Fish', 'Key', 'Leaf', 'Heart', 'Sun', 'Moon', 'Mushroom', 'Fish', 'Boat', 'Leaf', 'Umbrella', 'Heart', 'Key', 'Mushroom', 'Umbrella', 'Moon', 'Boat'], found: ['Sun', 'Fish', 'Mushroom', 'Heart'], turns: 7 },
   sliding: { size: 3, tiles: [0, 1, 2, 4, 8, 5, 3, 6, 7], moves: 9, picture: 'Lighthouse' },
   stackreader: { sample: 'PondNotes', name: 'Pond Notes' },
+  'sky.city': 'Europe/Lisbon',
+  peaks: { table: [3, 17, 45, 8, 22, 36, 50, 11, 30, 40, 6, 19, 28, 33, 47, 1, 14, 25, null, 9, 31, 20, 48, 38, 4, 15, null, null], stock: [0, 2, 5, 7, 10, 12, 13, 16, 18, 21, 23, 24, 26], waste: 44 },
   launch: [['Maps', 'https://maps.apple.com/'], ['Music', 'music:'], ['Recipes', 'https://example.com/'], ['Library', 'https://library.example.com/'], ['Shortcuts', 'shortcuts:']].map(([name, link]) => ({ name, link })),
   notes: [{ text: 'Groceries\nMilk, eggs, coffee\nLibrary books', bold: false }],
   stamps: [['Email', 'hello@example.com'], ['Address', '12 Harbour Street'], ['Thanks', 'Thank you!'], ['Sign-off', 'Best wishes']].map(([name, text]) => ({ name, text })),

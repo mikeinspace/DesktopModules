@@ -53,6 +53,8 @@ final class IslandWeather: ObservableObject {
 
         let current: Current
         let daily: Daily
+        /// Missing from forecasts saved by earlier versions.
+        var timezone: String?
     }
 
     private struct Matches: Decodable { let results: [Place]? }
@@ -72,6 +74,14 @@ final class IslandWeather: ObservableObject {
             forecast = snapshot.forecast
             unavailable = true
         }
+    }
+
+    /// The chosen city and its time zone, once a forecast has reported one.
+    static func savedCity(_ defaults: UserDefaults) -> (place: Place, zone: String)? {
+        guard let data = defaults.data(forKey: placeKey), let place = try? JSONDecoder().decode(Place.self, from: data),
+              let last = defaults.data(forKey: cacheKey), let snapshot = try? JSONDecoder().decode(Snapshot.self, from: last),
+              snapshot.location == place.id, let zone = snapshot.forecast.timezone else { return nil }
+        return (place, zone)
     }
 
     @Published private(set) var forecast: Forecast?
