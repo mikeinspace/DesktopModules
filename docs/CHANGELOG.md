@@ -4,6 +4,13 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Next macOS version
+
+- **Typewriter** is a new card. Click it and type, or press its keys. The carriage slides along, a bell rings near the end of the line, and a space there starts the next one. The iPhone web app has it too.
+  - **Delete** steps back so you can type over a mistake. Nothing is erased, as on a real typewriter.
+  - The ribbon is black or red. **Page** takes the page out, to copy its text, save it as a picture, send it to Photo Frame or start another.
+  - Your page stays in the typewriter between launches. Its sounds share the small games' switch.
+
 ## macOS 0.20.55
 
 - **Five puzzle cards** that work offline, 57 cards in all with Bitcoin Whitepaper. The iPhone web app has them too. Each keeps your progress, and at double size it shows more: all the crossword's clues, for example, or a letter pad for the cryptogram.

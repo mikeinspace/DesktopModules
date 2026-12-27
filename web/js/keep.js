@@ -18,14 +18,16 @@ export function finished(canvas, ground, scale = 1) {
   return copy;
 }
 
-/** Shows a finished picture with ways to keep it. */
-export async function keep(app, canvas, name, { note = 'Your drawing also stays on its card.', type = 'image/png' } = {}) {
+/** Shows a finished picture with ways to keep it, and a card's own buttons after them. */
+export async function keep(app, canvas, name, { note = 'Your drawing also stays on its card.', type = 'image/png', more = [] } = {}) {
   const blob = await new Promise(done => canvas.toBlob(done, type, 0.92));
   if (!blob) { app.toast('The picture couldn’t be made'); return; }
   const file = new File([blob], `${name}.${type === 'image/png' ? 'png' : 'jpg'}`, { type });
   const image = el('<img class="bigcode">');
   image.alt = name;
   image.src = canvas.toDataURL(type, 0.92);
+  // A tall page would push its buttons out of view.
+  if (canvas.height > canvas.width) Object.assign(image.style, { width: 'auto', maxHeight: '36vh' });
   const share = el('<button type="button" class="opt">Save or share…</button>');
   share.onclick = async () => { if (await handOver(file) === 'downloaded') { app.close(); app.toast('Picture downloaded'); } };
   const frame = el('<button type="button" class="opt">Send to Photo Frame</button>');
@@ -39,5 +41,5 @@ export async function keep(app, canvas, name, { note = 'Your drawing also stays 
     const shown = (store.get('pages', null) ?? []).some(({ cards }) => cards.includes('photos'));
     app.toast(shown ? 'Added to Photo Frame' : 'Added. Tap + to put Photo Frame on a page.');
   };
-  app.sheet(name, note, [image, share, frame]);
+  app.sheet(name, note, [image, share, frame, ...more]);
 }

@@ -1,4 +1,5 @@
 // One file that holds everything saved on this phone, to keep somewhere safe or move to a new phone.
+import { Page } from './cards/typewriter.js';
 import { el, handOver } from './ui.js';
 import { photos } from './photos.js';
 import { station } from './cards/radio.js';
@@ -77,6 +78,8 @@ const shapes = {
   'sahur.muted': flag,
   'selfie.mirror': flag,
   'selfie.delay': flag,
+  typewriter: value => !!Page.read(value),
+  'typewriter.red': flag,
   launch: value => list(value, item => text(item?.name) && !!item.name && text(item.link) && address(item.link) === item.link),
   ...Object.fromEntries(['sweets', 'blocks', 'golf', 'honey', 'bay'].map(game => [game + '.best', number])),
 };

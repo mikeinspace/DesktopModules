@@ -251,6 +251,8 @@ enum CardPicture {
 struct PictureMenu: View {
     let name: String
     var size: CGFloat = 11
+    /// Words in place of the symbol.
+    var title: String?
     let keepOpen: () -> Void
     let picture: () -> CGImage?
     @State private var done = 0
@@ -265,8 +267,11 @@ struct PictureMenu: View {
             Button("Copy Picture") { finish { CardPicture.copy($0) } }
             Button("Send to Photo Frame") { finish { CardPicture.frame($0, name: name) } }
         } label: {
-            Image(systemName: showsDone ? "checkmark" : "square.and.arrow.down").font(.system(size: size, weight: .bold))
-                .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            Group {
+                if let title { Text(showsDone ? "Done" : title) } else { Image(systemName: showsDone ? "checkmark" : "square.and.arrow.down") }
+            }
+            .font(.system(size: size, weight: .bold))
+            .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
         .help("Save, copy or frame this picture").accessibilityLabel("Keep picture")

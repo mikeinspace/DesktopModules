@@ -1706,6 +1706,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     try checkDrawingCards(preferences, in: folder)
     checkSmallTools(preferences)
     checkPuzzles(preferences)
+    checkTypewriter(preferences)
     checkStackActions()
     try checkStackReader(preferences, in: folder)
     let cards=IslandDashboardModule.available
@@ -1779,7 +1780,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==57 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==58 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -2781,6 +2782,61 @@ private struct SteadySource: RandomNumberGenerator {
     for card in [IslandDashboardModule.crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles] {
         precondition(card.keepsOwnArtwork && CardArtwork.ink(card) != nil && CardCategory.games.cards.contains(card))
     }
+}
+
+@MainActor private func checkTypewriter(_ preferences: UserDefaults) {
+    // The web app's tests expect the same lines.
+    var page = TypedPage()
+    precondition(page.startsSentence && page.text.isEmpty && page.fits)
+    for letter in "Dear Ada, the harbor was loud all night." { precondition(page.type(letter, red: false) != nil) }
+    precondition(page.text == "Dear Ada, the harbor was\nloud all night." && page.row == 1 && page.column == 15 && page.startsSentence)
+    precondition(page.stepBack() && page.type("!", red: true) == .struck && page.text.hasSuffix("night!") && page.marks.count == 34)
+    precondition(page.marks.last?.red == true && page.type("\u{1b}", red: false) == nil && page.type("🙂", red: false) == nil && page.type("é", red: false) == .struck)
+    for _ in 0..<8 { precondition(page.stepBack() && page.type("x", red: false) == .struck) }
+    precondition(page.marks.filter { $0.row == page.row && $0.column == page.column - 1 }.count == TypedPage.deepest && page.fits)
+
+    page = TypedPage()
+    precondition(!page.stepBack())
+    var rings = 0
+    for _ in 0..<TypedPage.columns {
+        precondition(page.type("m", red: false) == .struck)
+        if page.ringsBell { rings += 1 }
+    }
+    precondition(rings == 1 && page.row == 0 && page.type("m", red: false) == .struck && page.row == 1 && page.column == 1)
+    while page.row < TypedPage.rows - 1 { precondition(page.startLine() == .returned) }
+    precondition(page.startLine() == .full)
+    for _ in 0..<TypedPage.columns { precondition(page.type("w", red: false) == .struck) }
+    precondition(page.type("w", red: false) == .full && page.type(" ", red: false) == .full && page.fits)
+
+    let machine = Typewriter(defaults: preferences)
+    precondition(machine.page.isBlank && !machine.red)
+    for letter in "hi. yo" { machine.tap(letter) }
+    machine.changeRibbon()
+    precondition(machine.page.text == "Hi. Yo")
+    let kept = Typewriter(defaults: preferences)
+    precondition(kept.page == machine.page && kept.red)
+    kept.showsPage = true
+    kept.tap("z")
+    precondition(kept.page == machine.page)
+    kept.newOrBringBack()
+    precondition(kept.page.isBlank && kept.canBringBack && !kept.showsPage)
+    kept.newOrBringBack()
+    precondition(kept.page == machine.page && !kept.canBringBack)
+    preferences.set(Data("{\"marks\":[{\"row\":99,\"column\":0,\"letter\":\"a\",\"red\":false}],\"row\":0,\"column\":0}".utf8), forKey: Typewriter.preference)
+    precondition(Typewriter(defaults: preferences).page.isBlank)
+
+    precondition(TypewriterFont.ready && NSFont(name: TypewriterFont.name, size: 12) != nil)
+    precondition(kept.picture?.width == Int(TypewriterSize.big.sheet.width * 4))
+    for size in [TypewriterSize.usual, .big] {
+        let half = size.key / 2
+        precondition(size.places.allSatisfy { $0.at.x > half && $0.at.x < size.card.width - half && $0.at.y > size.top + half && $0.at.y + half < size.low - size.lowHeight / 2 + 2 })
+        precondition(Set(size.places.map(\.key)).count == size.places.count)
+    }
+    for sound in TypeSound.allCases {
+        let samples = TypeSound.samples(sound)
+        precondition(samples.contains { abs(Int($0)) > 2_000 } && abs(Int(samples.last ?? 9_999)) < 200)
+    }
+    precondition(IslandDashboardModule.typewriter.keepsOwnArtwork && CardArtwork.ink(.typewriter) != nil && CardCategory.create.cards.contains(.typewriter))
 }
 
 @MainActor private func checkRetroGames(_ preferences: UserDefaults) {

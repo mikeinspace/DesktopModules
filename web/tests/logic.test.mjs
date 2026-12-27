@@ -33,6 +33,7 @@ import { Cryptogram, lettersOf, makeKey } from '../js/cards/cryptogram.js';
 import { makeSudoku, related, solutions, Sudoku } from '../js/cards/sudoku.js';
 import { MemoryBoard } from '../js/cards/memory.js';
 import { SlidingBoard } from '../js/cards/sliding.js';
+import { clack, columns, Page, prints, rows } from '../js/cards/typewriter.js';
 import { clues, grids, sayings, scenes, tiles } from '../js/puzzles.js';
 import puzzleData from '../js/puzzledata.js';
 import { tuneSamples } from '../js/gamekit.js';
@@ -321,6 +322,37 @@ test('mini crossword', () => {
   for (const { cells, word } of game.words) cells.forEach((cell, i) => { game.pick(cell); game.put(word[i]); });
   assert.ok(game.solved);
   assert.deepEqual(new Crossword(grid, ['Z', 5, 'D', 'q']).letters.slice(0, 5), ['', '', 'D', '', '']);
+});
+
+test('typewriter', () => {
+  // The Mac's self-test expects the same lines.
+  let page = new Page();
+  assert.ok(page.startsSentence && page.text === '' && page.blank);
+  for (const letter of 'Dear Ada, the harbor was loud all night.') assert.ok(page.type(letter));
+  assert.equal(page.text, 'Dear Ada, the harbor was\nloud all night.');
+  assert.deepEqual([page.row, page.column, page.startsSentence], [1, 15, true]);
+  assert.ok(page.stepBack() && page.type('!', 1) === 'struck' && page.text.endsWith('night!') && page.marks.length === 34);
+  for (const bad of ['\u001b', '🙂', 'ab', '', '\u0301', undefined]) assert.equal(prints(bad), false);
+  assert.equal(page.type('é'), 'struck');
+  for (let i = 0; i < 8; i++) assert.ok(page.stepBack() && page.type('x') === 'struck');
+  assert.equal(page.marks.filter(([row, column]) => row === page.row && column === page.column - 1).length, 5);
+  const saved = JSON.parse(JSON.stringify({ marks: page.marks, row: page.row, column: page.column }));
+  assert.equal(Page.read(saved).text, page.text);
+
+  page = new Page();
+  assert.equal(page.stepBack(), false);
+  let rings = 0;
+  for (let i = 0; i < columns; i++) { page.type('m'); if (page.rings) rings++; }
+  assert.equal(rings, 1);
+  page.type('m');
+  assert.deepEqual([page.row, page.column], [1, 1]);
+  while (page.row < rows - 1) assert.equal(page.startLine(), 'returned');
+  assert.equal(page.startLine(), 'full');
+  for (let i = 0; i < columns; i++) page.type('w');
+  assert.equal(page.type('w'), 'full');
+  assert.equal(page.type(' '), 'full');
+  for (const bad of [null, {}, { marks: [], row: 20, column: 0 }, { marks: [[0, 28, 'a', 0]], row: 0, column: 0 }, { marks: [[0, 0, 'ab', 0]], row: 0, column: 0 }]) assert.equal(Page.read(bad), null);
+  for (const kind of ['key', 'space', 'line']) { const samples = clack(kind); assert.ok(samples.some(value => Math.abs(value) > 0.06) && Math.abs(samples.at(-1)) < 0.01); }
 });
 
 test('cryptogram', () => {
@@ -624,17 +656,17 @@ test('drawings in backups', () => {
     zen: { marks: [{ wide: true, path: [[1, 2], [3.5, 4]] }, { ring: [5, 6, 7] }], stones: [{ x: -1, y: 2, r: 9, look: 0 }] },
     tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' },
     crossword: { day: '2026-12-26', letters: Array(25).fill('') }, cryptogram: { text: 'A', key: 'B', guesses: {} }, sudoku: { givens: '1', values: '1' }, memory: { deck: ['Sun'], found: [], turns: 2 }, sliding: { size: 3, tiles: [0], moves: 4, picture: 'Cabin' }, 'lava.wax': 'Lime', 'synth.octave': -2,
-    whitepaper: 4, stackreader: { sample: '', name: 'Mine', card: 7 }, 'pepe.loved': ['RAREPEPE'], 'sahur.taps': 12, 'sahur.muted': true, 'selfie.mirror': false, launch: [{ name: 'Maps', link: 'https://maps.apple.com/' }],
+    whitepaper: 4, stackreader: { sample: '', name: 'Mine', card: 7 }, 'pepe.loved': ['RAREPEPE'], 'sahur.taps': 12, 'sahur.muted': true, 'selfie.mirror': false, typewriter: { marks: [[0, 0, 'A', 1]], row: 0, column: 1 }, 'typewriter.red': true, launch: [{ name: 'Maps', link: 'https://maps.apple.com/' }],
   };
   assert.deepEqual(readBackup(backupText(shelf(art))).saved, art);
   const damaged = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: {
     paint: 'https://example.com/a.png', 'spin.paper': 5, pixels: [[1]], zen: { marks: [{}], stones: [] }, tip: { bill: 5 }, 'tank.fed': {}, fortune: { day: 'x' },
     crossword: { day: '2026-12-26', letters: [] }, cryptogram: { text: 'A' }, sudoku: {}, memory: { deck: 5 }, sliding: { size: 3 },
     'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, theme: 'Pine',
-    whitepaper: 1.5, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
+    whitepaper: 1.5, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, typewriter: { marks: [[0, 99, 'A', 1]], row: 0, column: 1 }, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
   } }));
   assert.deepEqual(damaged.saved, { theme: 'Pine' });
-  assert.equal(damaged.skipped, 20);
+  assert.equal(damaged.skipped, 21);
 });
 
 test('damaged and foreign backups', () => {
