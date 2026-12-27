@@ -16,11 +16,14 @@ struct CalmTimeline<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @State private var seen = true
     @State private var stirred = false
+    @State private var last = Date()
 
     var body: some View {
         let moves: Bool = running && seen && (stirred || held || (motion && !reducedMotion))
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !moves)) { content($0.date) }
-            .background { SightWatch { seen = $0 } }
+        // Read every time: SwiftUI redraws for a new beat only if the last drawing read it.
+        let still = last
+        content(moves ? Date() : still)
+            .background { SightWatch(moves: moves, changed: { seen = $0 }, beat: { last = Date() }) }
             .task(id: touches) {
                 guard touches > 0 else { return }
                 stirred = true
@@ -30,27 +33,61 @@ struct CalmTimeline<Content: View>: View {
     }
 }
 
-/// Reports whether other windows leave any of this one in view. Desktop modules are often covered.
+/// Reports whether other windows leave any of this one in view, as desktop modules are often covered, and calls for
+/// the next drawing. `TimelineView(.animation)` keeps the window busy between drawings too, which takes a whole core.
 private struct SightWatch: NSViewRepresentable {
+    let moves: Bool
     let changed: (Bool) -> Void
+    let beat: () -> Void
 
     func makeNSView(context: Context) -> WatchView { WatchView() }
-    func updateNSView(_ view: WatchView, context: Context) { view.changed = changed }
+
+    func updateNSView(_ view: WatchView, context: Context) {
+        view.changed = changed
+        view.beat = beat
+        view.moves = moves
+    }
+
+    static func dismantleNSView(_ view: WatchView, coordinator: ()) { view.stop() }
 
     final class WatchView: NSView {
         var changed: ((Bool) -> Void)?
+        var beat: (() -> Void)?
+        var moves = false { didSet { link?.isPaused = !moves } }
         private var last = true
+        /// It keeps this view alive until it is stopped.
+        private var link: CADisplayLink?
+        private var drawn: CFTimeInterval = 0
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             NotificationCenter.default.removeObserver(self)
+            stop()
             guard let window else { return }
             NotificationCenter.default.addObserver(self, selector: #selector(refresh),
                                                    name: NSWindow.didChangeOcclusionStateNotification, object: window)
+            let link = displayLink(target: self, selector: #selector(tick(_:)))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+            link.isPaused = !moves
+            // Also while the pointer is held down.
+            link.add(to: .main, forMode: .common)
+            self.link = link
             // Not during the update that adds this view.
             DispatchQueue.main.async { [weak self] in self?.refresh() }
+        }
+
+        func stop() {
+            link?.invalidate()
+            link = nil
+        }
+
+        @objc private func tick(_ link: CADisplayLink) {
+            // A screen may refresh faster than asked. The margin allows for small differences between refreshes.
+            guard link.timestamp - drawn > 1 / 30 - 0.004 else { return }
+            drawn = link.timestamp
+            beat?()
         }
 
         @objc private func refresh() {

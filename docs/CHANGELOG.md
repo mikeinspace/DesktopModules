@@ -7,6 +7,7 @@ These notes describe each version at the time it shipped. Settings and available
 ## Unreleased
 
 - **Metronome and Boiled Sweets** look more realistic, on the Mac and in the iPhone web app. The metronome is polished wood with a brass weight that slides to the mark for its speed, and a lamp that lights on each beat. The sweets are glossy humbugs, lemon drops, limes, wrapped twists and sugared jellies on a marble slab, and a match shatters. Your speed and best score stay as they were.
+- **Moving cards** use about a third of the processor time they did. Fish Tank, Lava Lamp, Rain Window, Kaleidoscope and Art Gallery each kept one processor core busy while in view. They look and move the same.
 
 ## macOS 0.20.58
 
