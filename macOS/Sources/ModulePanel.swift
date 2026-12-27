@@ -807,6 +807,8 @@ private final class DropArea: NSView {
     private var renderedResting = false
     /// Cards out of sight stay built only until the module or its note changes size, or each step would lay them out too.
     private var keepsCards = false
+    /// Stops the cards' clocks a moment after a switch to the note, because that takes long enough to delay the click.
+    private var pendingRest: DispatchWorkItem?
     private var renderedDoubled: [ModuleCard] = []
     private var renderedTheme: ModuleTheme?
     private var renderedExpanded = false
@@ -1392,7 +1394,9 @@ private final class DropArea: NSView {
         updateCardSidebar(open: true) { shelf in cards.forEach { shelf.insert($0) } }
     }
 
-    private func updateCardContents(open: Bool, visible: Bool? = nil) {
+    private func updateCardContents(open: Bool, visible: Bool? = nil, restNow: Bool = false) {
+        pendingRest?.cancel()
+        pendingRest = nil
         let inView = open && !isCollapsed && (visible ?? panel.isVisible)
         let showCards = inView && showingCards
         // Building the cards takes longer than anything else in a switch to them, so the note only covers them.
@@ -1406,6 +1410,16 @@ private final class DropArea: NSView {
         if !showCards || next?.contains(.sahur) != true { cardVideo.close() }
         if !showCards { cardSession.pause() }
         let doubled: [ModuleCard] = module.cardSidebar?.doubled ?? []
+        let restsLater = resting && !restNow && !renderedResting && renderedCards == next && next?.allSatisfy(\.restsInPlace) == true
+        if restsLater {
+            let rest = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                updateCardContents(open: sidebarOpen, visible: visible, restNow: true)
+            }
+            pendingRest = rest
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: rest)
+            return
+        }
         if renderedCards != next || renderedResting != resting || renderedDoubled != doubled || renderedTheme != theme || renderedExpanded != isFullScreen {
             renderedCards = next
             renderedResting = resting
@@ -1957,7 +1971,12 @@ private final class DropArea: NSView {
         show(cards: true)
         precondition(!cardsView.isHidden && !renderedResting && !cardsView.rootView.resting)
         show(cards: false)
-        precondition(cardsView.isHidden && renderedResting && cardsView.rootView.resting)
+        precondition(cardsView.isHidden && !renderedResting && pendingRest != nil)
+        show(cards: true)
+        precondition(!cardsView.isHidden && !renderedResting && pendingRest == nil)
+        show(cards: false)
+        updateCardContents(open: true, visible: true, restNow: true)
+        precondition(cardsView.isHidden && renderedResting && pendingRest == nil && cardsView.rootView.resting)
         precondition(cardsView.rootView.cards == module.cardSidebar?.cards)
         show(cards: true)
         precondition(!cardsView.isHidden && !renderedResting && !cardsView.rootView.resting)
@@ -1965,10 +1984,17 @@ private final class DropArea: NSView {
         keepsCards = false
         updateCardContents(open: true, visible: true)
         precondition(renderedCards == nil && !renderedResting && cardsView.rootView.cards.isEmpty)
+        // A card that must stop at once doesn't wait.
+        let original = module.cardSidebar
+        module.cardSidebar?.cards = [.calculator, .fishTank]
+        show(cards: true)
+        show(cards: false)
+        precondition(renderedResting && pendingRest == nil && cardsView.rootView.resting)
+        module.cardSidebar = original
         show(cards: true)
         show(cards: false)
         suspendCards()
-        precondition(renderedCards == nil && !renderedResting && cardsView.rootView.cards.isEmpty)
+        precondition(renderedCards == nil && pendingRest == nil && !renderedResting && cardsView.rootView.cards.isEmpty)
         updateCardContents(open: true, visible: true)
         precondition(renderedCards == nil)
     }
