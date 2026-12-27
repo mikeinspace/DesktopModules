@@ -89,8 +89,9 @@ h2,.r{font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"
 .more{flex:none;width:3rem;height:2rem;margin:-0.3rem -0.7rem -0.2rem 0;display:grid;place-items:center}.more svg{width:1.3rem}
 .scale{flex:1;position:relative;touch-action:none;cursor:ew-resize;margin:0 -0.7rem}.disp .scale svg{position:absolute;inset:auto 0 0;width:100%;height:2.8rem;overflow:visible}
 .needle{transition:transform .35s}.drag .needle{transition:none}
-.keys{display:flex;gap:0.4rem;height:2.9rem}.keys .key{color:#3b2410;border-radius:0.5rem;font-size:1.2rem;background:linear-gradient(#fff6de,#cdb98d);box-shadow:0 0.15rem 0.1rem #0008}
-.keys [aria-pressed=true]{background:linear-gradient(#cdb98d,#f1e4c4);transform:translateY(0.15rem);box-shadow:none}
+.keys{display:flex;gap:0.15rem;height:2.9rem;padding:0.2rem;border-radius:0.6rem;background:linear-gradient(#0c0502,#24120a);box-shadow:inset 0 0.15rem 0.25rem #000,0 0.08rem 0 #ffd9a02e}
+.keys .key{height:auto;color:#3b2410;border-radius:0.4rem;font-size:1.2rem;background:radial-gradient(120% 90% at 50% 62%,#e3d3ab,#efe3c4 55%,#fbf3de);box-shadow:inset 0 0.1rem 0.05rem #fffdf4,inset 0 -0.2rem 0.15rem #8f774a99,inset 0.1rem 0 0.1rem #fff6dc80,inset -0.1rem 0 0.1rem #8f774a59,0 0.1rem 0.15rem #000}
+.keys .lit{background:radial-gradient(85% 85% at 50% 55%,#fff6cf,#ffd873 45%,#f3a52f);box-shadow:inset 0 0.1rem 0.05rem #fff8de,inset 0 -0.2rem 0.2rem #b8660f99,inset 0.1rem 0 0.1rem #fff0b880,inset -0.1rem 0 0.1rem #b8660f59,0 0 0.7rem 0.1rem #ffac3a99}
 
 .qr{--card:#0f6e63;--ink:#f0fffb}.qr .body{gap:0.7rem}
 .plate{width:10.2rem;height:10.2rem;flex:none;background:#fff;border-radius:0.7rem;padding:0.8rem}.plate svg{width:100%;height:100%;display:block;color:#000}

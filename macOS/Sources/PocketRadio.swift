@@ -326,16 +326,24 @@ struct PocketRadioCard: View {
     }
 
     private var keys: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 1.5) {
             ForEach(0..<3, id: \.self) { index in
                 if radio.stations.indices.contains(index) {
                     let name = radio.stations[index].name
-                    RadioKey(title: "\(index + 1)", label: name, down: radio.current == index) { radio.tune(index) }
+                    RadioKey(title: "\(index + 1)", label: name, selected: radio.current == index, lit: radio.current == index) { radio.tune(index) }
                 } else {
-                    RadioKey(title: "+", label: "Add a station", down: false, action: addStation)
+                    RadioKey(title: "+", label: "Add a station", action: addStation)
                 }
             }
-            RadioKey(title: "Off", label: "Turn the radio off", down: radio.current == nil) { radio.turnOff() }
+            // Nothing is lit while the radio is off.
+            RadioKey(title: "Off", label: "Turn the radio off", selected: radio.current == nil) { radio.turnOff() }
+        }
+        .padding(2)
+        .background {
+            let slot = LinearGradient(colors: [CardArtwork.color(0x0c0502), CardArtwork.color(0x24120a)], startPoint: .top, endPoint: .bottom)
+            RoundedRectangle(cornerRadius: 6)
+                .fill(slot.shadow(.inner(color: .black, radius: 1.5, y: 1.5)))
+                .shadow(color: CardArtwork.color(0xffd9a0).opacity(0.18), radius: 0, y: 0.75)
         }
     }
 
@@ -378,30 +386,41 @@ struct PocketRadioCard: View {
     }
 }
 
+/// An ivory key that stays in place and lights up from inside while its station plays.
 private struct RadioKey: View {
     let title: String
     let label: String
-    let down: Bool
+    var selected = false
+    var lit = false
     let action: () -> Void
 
     var body: some View {
-        let top: UInt32 = down ? 0xcdb98d : 0xfff6de
-        let bottom: UInt32 = down ? 0xf1e4c4 : 0xcdb98d
         Button(action: action) {
             Text(title).font(.system(size: 11, weight: .bold)).foregroundStyle(CardArtwork.color(0x3b2410))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background {
-                    // The shadow belongs to the key, not its lettering.
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(LinearGradient(colors: [CardArtwork.color(top), CardArtwork.color(bottom)],
-                                             startPoint: .top, endPoint: .bottom))
-                        .shadow(color: .black.opacity(down ? 0.2 : 0.55), radius: 1, y: down ? 0 : 2)
-                }
-                .offset(y: down ? 1.5 : 0)
+                .background { cap }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.card)
         .help(label).accessibilityLabel(label)
-        .accessibilityAddTraits(down ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var cap: some View {
+        let colors: [UInt32] = lit ? [0xfff6cf, 0xffd873, 0xf3a52f] : [0xe3d3ab, 0xefe3c4, 0xfbf3de]
+        let stops: [Gradient.Stop] = zip(colors, [0, lit ? 0.45 : 0.55, 1]).map { .init(color: CardArtwork.color($0), location: $1) }
+        let face = EllipticalGradient(stops: stops, center: UnitPoint(x: 0.5, y: lit ? 0.55 : 0.62),
+                                      startRadiusFraction: 0, endRadiusFraction: lit ? 0.85 : 1)
+        let highlight: Color = CardArtwork.color(lit ? 0xfff8de : 0xfffdf4)
+        let shade: Color = CardArtwork.color(lit ? 0xb8660f : 0x8f774a)
+        let shaped = face
+            .shadow(.inner(color: shade.opacity(0.6), radius: 1, y: -2))
+            .shadow(.inner(color: shade.opacity(0.35), radius: 0.7, x: -1))
+            .shadow(.inner(color: highlight.opacity(0.5), radius: 0.7, x: 1))
+            .shadow(.inner(color: highlight, radius: 0.4, y: 1))
+        return RoundedRectangle(cornerRadius: 4)
+            .fill(shaped)
+            // The shadow and glow belong to the key, not its lettering.
+            .shadow(color: lit ? CardArtwork.color(0xffac3a).opacity(0.6) : .black, radius: lit ? 4 : 0.8, y: lit ? 0 : 1)
     }
 }

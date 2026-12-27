@@ -16,6 +16,7 @@ These notes describe each version at the time it shipped. Settings and available
   - **Magnetic Sand**: Drag the magnet and the iron filings follow. Click it to turn it.
   - **Slime**: Poke or stretch it, and it slowly settles back.
   - Their sounds share the small games' switch.
+- **Pocket Radio** has ivory keys that light up from behind and stay in place when you press them, on the Mac and in the web app. No key is lit when the radio is off.
 
 ## macOS 0.20.57
 
