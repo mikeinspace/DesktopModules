@@ -61,6 +61,7 @@ export default {
         key.textContent = stations[i] ? i + 1 : '+';
         key.setAttribute('aria-label', stations[i]?.[0] ?? 'Add a station');
         key.setAttribute('aria-pressed', stations[i] ? current === i : false);
+        key.classList.toggle('lit', Boolean(stations[i]) && current === i);
       });
       keys[3].setAttribute('aria-pressed', current === null);
       keys[3].setAttribute('aria-label', 'Turn the radio off');
