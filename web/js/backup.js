@@ -71,6 +71,7 @@ const shapes = {
   memory: value => list(value?.deck, text) && list(value.found, text) && number(value.turns),
   sliding: value => number(value?.size) && list(value.tiles, number) && number(value.moves) && text(value.picture),
   whitepaper: value => Number.isInteger(value) && value >= 0,
+  gita: value => Number.isInteger(value) && value >= 0,
   stackreader: value => !!value && ['sample', 'name'].every(key => value[key] === undefined || text(value[key])),
   'pepe.loved': value => list(value, text),
   'sahur.taps': number,

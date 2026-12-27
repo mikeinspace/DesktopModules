@@ -56,6 +56,7 @@ import { readAction, buttonsOn, StackFile, StackReader, unpack } from '../js/sta
 import { wrapped } from '../js/stackpaint.js';
 import { samples } from '../js/cards/stackreader.js';
 import { readable, sectionAt, titleOf } from '../js/cards/whitepaper.js';
+import { chapters, turned } from '../js/cards/gita.js';
 import { cards as pepes, daily } from '../js/cards/pepe.js';
 import { another, beside, videos } from '../js/cards/sahur.js';
 import { address, nameFor, readLinks } from '../js/cards/launch.js';
@@ -741,17 +742,17 @@ test('drawings in backups', () => {
     zen: { marks: [{ wide: true, path: [[1, 2], [3.5, 4]] }, { ring: [5, 6, 7] }], stones: [{ x: -1, y: 2, r: 9, look: 0 }] },
     tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' },
     crossword: { day: '2026-12-26', letters: Array(25).fill('') }, cryptogram: { text: 'A', key: 'B', guesses: {} }, sudoku: { givens: '1', values: '1' }, memory: { deck: ['Sun'], found: [], turns: 2 }, sliding: { size: 3, tiles: [0], moves: 4, picture: 'Cabin' }, 'lava.wax': 'Lime', 'synth.octave': -2,
-    whitepaper: 4, stackreader: { sample: '', name: 'Mine', card: 7 }, 'pepe.loved': ['RAREPEPE'], 'sahur.taps': 12, 'sahur.muted': true, 'selfie.mirror': false, launch: [{ name: 'Maps', link: 'https://maps.apple.com/' }],
+    whitepaper: 4, gita: 17, stackreader: { sample: '', name: 'Mine', card: 7 }, 'pepe.loved': ['RAREPEPE'], 'sahur.taps': 12, 'sahur.muted': true, 'selfie.mirror': false, launch: [{ name: 'Maps', link: 'https://maps.apple.com/' }],
   };
   assert.deepEqual(readBackup(backupText(shelf(art))).saved, art);
   const damaged = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: {
     paint: 'https://example.com/a.png', 'spin.paper': 5, pixels: [[1]], zen: { marks: [{}], stones: [] }, tip: { bill: 5 }, 'tank.fed': {}, fortune: { day: 'x' },
     crossword: { day: '2026-12-26', letters: [] }, cryptogram: { text: 'A' }, sudoku: {}, memory: { deck: 5 }, sliding: { size: 3 },
     'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, theme: 'Pine',
-    whitepaper: 1.5, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
+    whitepaper: 1.5, gita: -1, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
   } }));
   assert.deepEqual(damaged.saved, { theme: 'Pine' });
-  assert.equal(damaged.skipped, 20);
+  assert.equal(damaged.skipped, 21);
 });
 
 test('damaged and foreign backups', () => {
@@ -825,10 +826,13 @@ test('files copied from the Mac app are current', () => {
     if (pepeData.bundled.includes(name)) assert.ok(existsSync(web(art)), art); else assert.equal(art, catalog[i].artworkURL);
   });
   assert.equal(readdirSync(web('extras/pepe/')).length, readdirSync(mac('Resources/RarePepe/')).length - 1);
+  assert.deepEqual(chapters, JSON.parse(readFileSync(mac('Resources/Gita/gita.json'), 'utf8')).chapters);
+  const pictures = readdirSync(mac('Resources/Gita/')).filter(name => name.endsWith('.jpg')).map(name => name.replace('.jpg', '.webp'));
+  assert.deepEqual(readdirSync(web('extras/gita/')).sort(), pictures.sort());
   const art = JSON.parse(readFileSync(mac('Resources/Art/art.json'), 'utf8')).artists;
   assert.deepEqual(artists, art.map(({ id, name, short, works }) => ({ id, name, short, works: works.map(({ file, title, year, down }) => down ? [file, title, year, down] : [file, title, year]) })));
-  const pictures = art.flatMap(({ id, works }) => [id, ...works.map(({ file }) => file)]).map(name => fileOf(name).split('/').pop());
-  assert.deepEqual(readdirSync(web('extras/art/')).sort(), pictures.sort());
+  const paintings = art.flatMap(({ id, works }) => [id, ...works.map(({ file }) => file)]).map(name => fileOf(name).split('/').pop());
+  assert.deepEqual(readdirSync(web('extras/art/')).sort(), paintings.sort());
   const swift = readFileSync(mac('Sources/SahurCard.swift'), 'utf8');
   assert.deepEqual(videos, swift.match(/"\d{19}"/g).map(id => id.slice(1, -1)));
 });
@@ -844,6 +848,15 @@ test('whitepaper', () => {
   // The last section can't reach the top, so the one chosen stays.
   assert.equal(sectionAt(350, tops, 350, 3), 3);
   assert.equal(sectionAt(200, tops, 350, 3), 1);
+});
+
+test('gita chapters', () => {
+  assert.equal(chapters.length, 18);
+  for (const { title, question, answer, telling } of chapters) assert.ok(title && question && answer && telling.length > answer.length, title);
+  chapters.forEach((_, i) => assert.ok(existsSync(web(`extras/gita/wide${i + 1}.webp`)) && existsSync(web(`extras/gita/tall${i + 1}.webp`))));
+  assert.equal(turned(17, 1), 0);
+  assert.equal(turned(0, -1), 17);
+  assert.equal(turned(4, 1), 5);
 });
 
 test('rare pepe of the day', () => {

@@ -53,6 +53,7 @@ enum CardArtwork {
         case .sudoku: color(0x24211a)
         case .memoryMatch: color(0x4a0f27)
         case .slidingTiles: color(0xe9fbf7)
+        case .gita: .white
         case .metronome: color(0x10293a)
         case .starMap: color(0xf4e7c4)
         case .sunClock, .threePeaks, .kaleidoscope, .musicBox, .artGallery: .white
@@ -237,6 +238,7 @@ enum CardArtwork {
         case .sudoku: color(0xffc83d)
         case .memoryMatch: color(0xffb7a3)
         case .slidingTiles: color(0x145459)
+        case .gita: color(0x1d2a4d)
         case .sunClock: color(0x1a64a6) // The card draws its own sky up to the edges.
         case .metronome: color(0x8dbbd6)
         case .starMap: color(0x0a1230)

@@ -6,16 +6,22 @@ These notes describe each version at the time it shipped. Settings and available
 
 ## Next macOS version
 
-- **Seven new cards** that work offline, 64 in all. The iPhone web app has them too.
+- **Art Gallery**, a new card, 65 in all: paintings by nine artists, from Leonardo da Vinci to Paul Klee, that fill the card and change every seven seconds. Click the artist's name to choose another. It works offline. The iPhone web app has it too, and downloads each painting when it first shows it.
+
+## macOS 0.20.56
+
+- **Bhagavad Gita**, a new card that retells the 18 chapters in plain words. Arjuna asks a question and Krishna answers, over an old Indian painting for each chapter. At double size the painting stands beside a longer answer. The iPhone web app has it too.
+- **Six new cards** that work offline, 64 in all with Bhagavad Gita. The iPhone web app has them too.
   - **Sun Clock**: Sunrise, golden hour and sunset. Slide through the day and the sky changes with the sun.
   - **Star Map**: The sky over your city tonight, with 30 star patterns, north and south. **Next** finds each one that is up, or click near one.
   - **Metronome**: 40 to 208 beats a minute. Use **Tap** to find a speed.
   - **Music Box**: Punch holes in a paper strip and play them as a tune.
   - **Three Peaks**: A quick solitaire game. Clear cards one higher or one lower than the last. **Undo** also brings back the game that **New** replaced.
   - **Kaleidoscope**: Drag to turn the glass, and save any pattern as a picture.
-  - **Art Gallery**: Paintings by nine artists, from Leonardo da Vinci to Paul Klee, that fill the card and change every seven seconds. Click the artist's name to choose another.
 - Sun Clock and Star Map follow your Mac's time zone, or the city in Weather when it is in the same time. Click the city's name to choose another. They don't use the internet.
 - The menu bar item that stops card music is now **Stop Card Sounds**. It also stops the metronome and music box.
+- **Island**: A sideways swipe over the Web Browser card's page turns the Island's page again. Go back and forward with the buttons in the card's header.
+- **Mini Crossword** and **Mini Sudoku** have square corners around their grids, so the corner squares are no longer cut off. The web app matches.
 
 ## macOS 0.20.55
 

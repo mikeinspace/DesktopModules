@@ -928,6 +928,7 @@ struct ModuleCardsView: View {
                 Spacer(minLength: 0)
             }
             if card == .playback { CassetteToggle(ink: ink) }
+            if card == .gita, !(roomy && doubled.contains(.gita)) { GitaTurns() }
             Menu {
                 Button(standalone ? "Move Earlier" : "Move Up") { move(card, -1) }.disabled(index == 0)
                 Button(standalone ? "Move Later" : "Move Down") { move(card, 1) }.disabled(index == cards.count - 1)
@@ -1089,6 +1090,7 @@ private struct SidebarCardContent: View {
             case .luckyBall: LuckyBallCard()
             case .fortuneCookie: FortuneCookieCard(now: now)
             case .whitePaper: WhitePaperCard()
+            case .gita: GitaCard()
             case .crossword: MiniCrosswordCard(now: now, keepOpen: activate)
             case .cryptogram: CryptogramCard(keepOpen: activate)
             case .sudoku: MiniSudokuCard(keepOpen: activate)
