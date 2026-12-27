@@ -16,6 +16,8 @@ These notes describe each version at the time it shipped. Settings and available
   - **Kaleidoscope**: Drag to turn the glass, and save any pattern as a picture.
 - Sun Clock and Star Map follow your Mac's time zone, or the city in Weather when it is in the same time. Click the city's name to choose another. They don't use the internet.
 - The menu bar item that stops card music is now **Stop Card Sounds**. It also stops the metronome and music box.
+- **Island**: A sideways swipe over the Web Browser card's page turns the Island's page again. Go back and forward with the buttons in the card's header.
+- **Mini Crossword** and **Mini Sudoku** have square corners around their grids, so the corner squares are no longer cut off. The web app matches.
 
 ## macOS 0.20.55
 
