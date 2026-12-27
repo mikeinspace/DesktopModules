@@ -169,6 +169,31 @@ final class ModuleCardSession: ObservableObject {
     }
 }
 
+extension ModuleCard {
+    /// Cards that do nothing between ticks of the module's clock, so they can stay built behind the note.
+    /// Any other card is removed there, because leaving the window is what stops its sound, camera, game or requests.
+    /// Add a card only if its content needs no `onDisappear`, and stops its own tasks and timelines at `cardsResting`.
+    var restsInPlace: Bool {
+        switch self {
+        case .weather, .battery, .worldClock, .calculator, .bitcoin, .news, .mixer, .moonDial, .sunClock, .starMap: true
+        default: false
+        }
+    }
+}
+
+/// Once a second, or not at all while the cards are out of sight.
+struct CardTicks: TimelineSchedule {
+    let resting: Bool
+
+    func entries(from start: Date, mode: Mode) -> AnyIterator<Date> {
+        var next: Date? = start
+        return AnyIterator {
+            defer { next = resting ? nil : next?.addingTimeInterval(1) }
+            return next
+        }
+    }
+}
+
 /// How far cards can scale, and in how many columns, when they keep their own proportions.
 struct CardFit: Equatable {
     /// The size every card is drawn for, on the Island and in modules.
@@ -633,6 +658,8 @@ struct ModuleCardsView: View {
     var expanded = false
     var doubled: [ModuleCard] = []
     var toggleDouble: (ModuleCard) -> Void = { _ in }
+    /// Built, but out of sight behind the note.
+    var resting = false
     private var single: Bool { standalone && cards.count == 1 }
     var scalesCards: Bool { !cards.isEmpty }
     @ObservedObject var keyboard: KeyboardNavigation
@@ -654,7 +681,7 @@ struct ModuleCardsView: View {
          remove: @escaping (ModuleCard) -> Void, playVideo: @escaping (String) -> Void = { _ in },
          focusGame: @escaping () -> Void = {}, showMenu: @escaping (ModuleCard) -> Void = { _ in },
          standalone: Bool = false, theme: ModuleTheme? = nil, expanded: Bool = false,
-         doubled: [ModuleCard] = [], toggleDouble: @escaping (ModuleCard) -> Void = { _ in }) {
+         doubled: [ModuleCard] = [], toggleDouble: @escaping (ModuleCard) -> Void = { _ in }, resting: Bool = false) {
         self.cards = cards
         self.session = session
         self.move = move
@@ -667,6 +694,7 @@ struct ModuleCardsView: View {
         self.expanded = expanded
         self.doubled = doubled
         self.toggleDouble = toggleDouble
+        self.resting = resting
         keyboard = session.keyboard
     }
 
@@ -685,7 +713,8 @@ struct ModuleCardsView: View {
         }
         .environment(\.strongContrast, readability.strong)
         .environment(\.keyboardNavigation, keyboard.active)
-        .task(id: cards) { await refreshReadings() }
+        .environment(\.cardsResting, resting)
+        .task(id: resting ? [] : cards) { await refreshReadings() }
     }
 
     /// Cards grow and shrink in proportion. Room they can't use stays empty.
@@ -780,7 +809,7 @@ struct ModuleCardsView: View {
     }
 
     private func refreshReadings() async {
-        guard !cards.isEmpty else { return }
+        guard !cards.isEmpty, !resting else { return }
         while !Task.isCancelled {
             if cards.contains(.weather) { readings.weather.refresh() }
             if cards.contains(.bitcoin) { readings.bitcoin.refresh() }
@@ -872,7 +901,9 @@ struct ModuleCardsView: View {
     }
 
     @ViewBuilder private func cardContent(_ card: ModuleCard, resting: Bool, corner: CGFloat, roomy: Bool, liveWidth: CGFloat?, headerScale: CGFloat) -> some View {
-        if card == .playback {
+        if resting, !card.restsInPlace {
+            Color.clear
+        } else if card == .playback {
             playbackView(atRest: resting, corner: corner)
         } else if card == .browser {
             BrowserCard(live: liveWidth != nil, wide: (liveWidth ?? 0) >= BrowserCard.wideWidth,
@@ -881,7 +912,7 @@ struct ModuleCardsView: View {
                         enlarge: roomy && !doubled.contains(.browser) ? { toggleDouble(.browser) } : nil)
         } else {
             let themed: Bool = surface(card).themed
-            TimelineView(.periodic(from: .now, by: 1)) { tick in
+            TimelineView(CardTicks(resting: resting)) { tick in
                 SidebarCardContent(card: card, now: tick.date, session: session, themed: themed,
                                    photoHovered: card == .photos && showsPhotoControls,
                                    playVideo: playVideo, focusGame: focusGame)

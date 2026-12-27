@@ -215,6 +215,7 @@ struct IslandBatteryReadings: View {
 // MARK: - Double-size headers
 
 private struct CardExtraHeightKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+private struct CardsRestingKey: EnvironmentKey { static let defaultValue = false }
 private struct CardMagnificationKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
 
 extension EnvironmentValues {
@@ -223,6 +224,11 @@ extension EnvironmentValues {
     var cardExtraHeight: CGFloat {
         get { self[CardExtraHeightKey.self] }
         set { self[CardExtraHeightKey.self] = newValue }
+    }
+    /// The cards are built but out of sight behind a module's note, so nothing in them should run.
+    var cardsResting: Bool {
+        get { self[CardsRestingKey.self] }
+        set { self[CardsRestingKey.self] = newValue }
     }
     /// How far a card is magnified from its usual 224 points. A card can use it to show more when it is large.
     var cardMagnification: CGFloat {

@@ -43,7 +43,7 @@ Paths below are relative to `macOS/Sources/`.
   - `RecentlyRemoved.swift`: the last 10 removed modules and deleted notes, kept for 30 days in `recently-removed.json` and left out of backups, plus `UndoNotice`, shown where a module was or under a new card set. Route any new way of deleting a module or note through it.
   - `BackgroundSamples.swift`: the bundled background images, their matching colors and the picker grid. Layouts store a sample's name, so don't rename one.
   - `CardSurface.swift`: how a theme or a card's own surface reaches a card, shared by the Island and desktop modules, plus the colored battery readings. A double-size card keeps the usual header, so its contents have `cardExtraHeight` more points of their own to fill. Check a new card at double size too.
-  - `ModuleCards.swift`: the desktop card sidebar model, shared readings, card views and native card dragging.
+  - `ModuleCards.swift`: the desktop card sidebar model, shared readings, card views and native card dragging. Behind a note, cards stay built so the switch back is quick. Only those in `restsInPlace` keep their contents there, so read its rule before adding one.
   - `IslandModule.swift`: the Island's theme and card enums, state, geometry, SwiftUI view, panel and controller.
   - `IslandRest.swift`: the At Rest display styles, their compact content and the settings picker.
   - `IslandPagination.swift`: the clickable page dots for Home card pages, and where a dragged card turns the page.

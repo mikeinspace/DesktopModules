@@ -837,6 +837,9 @@ private func testCardSurfaces() {
     let night = IslandWeather.Forecast.Current(isDay: 0, time: "", temperature: 0, code: 0)
     precondition(IslandWeatherView.sky(night) != IslandWeatherView.sky(nil))
     precondition(DesktopCardReadings.scheme(for: NSAppearance(named: .darkAqua)!) == .dark)
+    let firstTick = Date(timeIntervalSince1970: 100)
+    precondition(CardTicks(resting: false).entries(from: firstTick, mode: .normal).prefix(3).map(\.timeIntervalSince1970) == [100, 101, 102])
+    precondition(Array(CardTicks(resting: true).entries(from: firstTick, mode: .normal)) == [firstTick])
     precondition(DesktopCardReadings.scheme(for: NSAppearance(named: .aqua)!) == .light)
 }
 

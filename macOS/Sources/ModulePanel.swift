@@ -803,6 +803,10 @@ private final class DropArea: NSView {
     private let cardDropHighlight = CardDropHighlight()
     private let cardVideo = SahurPlayer()
     private var renderedCards: [ModuleCard]?
+    /// Whether the cards are built but out of sight behind the note, with their clocks and readings stopped.
+    private var renderedResting = false
+    /// Cards out of sight stay built only until the module or its note changes size, or each step would lay them out too.
+    private var keepsCards = false
     private var renderedDoubled: [ModuleCard] = []
     private var renderedTheme: ModuleTheme?
     private var renderedExpanded = false
@@ -909,7 +913,10 @@ private final class DropArea: NSView {
         let accent = moduleColors[module.color % moduleColors.count]
         surface.wantsLayer = true
         panel.contentView = surface
-        surface.onResize = { [weak self] size in self?.updateScratchpadLayout(for: size) }
+        surface.onResize = { [weak self] size in
+            self?.keepsCards = false
+            self?.updateScratchpadLayout(for: size)
+        }
 
         updatePositionLock()
         headerIcon.contentTintColor = .labelColor
@@ -1386,17 +1393,22 @@ private final class DropArea: NSView {
     }
 
     private func updateCardContents(open: Bool, visible: Bool? = nil) {
-        let showCards = open && showingCards && !isCollapsed && (visible ?? panel.isVisible)
-        let next = showCards ? module.cardSidebar?.cards ?? [] : nil
+        let inView = open && !isCollapsed && (visible ?? panel.isVisible)
+        let showCards = inView && showingCards
+        // Building the cards takes longer than anything else in a switch to them, so the note only covers them.
+        if showCards { keepsCards = true } else if !inView { keepsCards = false }
+        let resting = !showCards && keepsCards
+        let next = showCards || resting ? module.cardSidebar?.cards ?? [] : nil
         cardsView.isHidden = !showCards
         sidebarMode.selectedSegment = module.cardSidebar?.showsCards == true ? 1 : 0
         scratchpad.isHidden = !open || !showingNote
         if scratchpad.isHidden { scratchpad.endColorEditing() }
-        if next?.contains(.sahur) != true { cardVideo.close() }
+        if !showCards || next?.contains(.sahur) != true { cardVideo.close() }
         if !showCards { cardSession.pause() }
         let doubled: [ModuleCard] = module.cardSidebar?.doubled ?? []
-        if renderedCards != next || renderedDoubled != doubled || renderedTheme != theme || renderedExpanded != isFullScreen {
+        if renderedCards != next || renderedResting != resting || renderedDoubled != doubled || renderedTheme != theme || renderedExpanded != isFullScreen {
             renderedCards = next
+            renderedResting = resting
             renderedDoubled = doubled
             renderedExpanded = isFullScreen
             renderedTheme = theme
@@ -1414,7 +1426,7 @@ private final class DropArea: NSView {
                 self?.showCardMenu($0)
             }, standalone: module.isCardOnly, theme: theme, expanded: isFullScreen, doubled: doubled, toggleDouble: { [weak self] card in
                 self?.updateCardSidebar { $0.toggleDouble(card) }
-            })
+            }, resting: resting)
         }
     }
 
@@ -1475,8 +1487,8 @@ private final class DropArea: NSView {
 
     /// A running game takes its keys unless the file list or a text field has focus.
     private func handleCardEvent(_ event: NSEvent) -> Bool {
-        let blocks = renderedCards?.contains(.blockfall) == true && cardSession.blocks.running
-        let bay = renderedCards?.contains(.glimmerBay) == true && cardSession.bay.mode == .playing
+        let blocks = !renderedResting && renderedCards?.contains(.blockfall) == true && cardSession.blocks.running
+        let bay = !renderedResting && renderedCards?.contains(.glimmerBay) == true && cardSession.bay.mode == .playing
         guard blocks || bay else { return false }
         let filesFocused = panel.firstResponder === table || panel.firstResponder === grid
         if event.type == .leftMouseDown {
@@ -1542,7 +1554,7 @@ private final class DropArea: NSView {
         checkCardTheme()
         checkBandSpacing()
         suspendCards()
-        precondition(cardsView.isHidden && renderedCards == nil)
+        precondition(cardsView.isHidden && renderedCards == nil && !renderedResting)
     }
 
     /// Enlarges a card on the real layout and drops another beside it.
@@ -1931,8 +1943,34 @@ private final class DropArea: NSView {
         leaveFullScreen()
         updateCardContents(open: true, visible: true)
         precondition(!scratchpad.isHidden && cardsView.isHidden && !sidebarMode.isHidden)
+        checkRestingCards()
         checkFullScreenIcons(on: screen)
         suspendCards()
+    }
+
+    /// The note covers the cards without discarding them, until the module is hidden or changes size.
+    private func checkRestingCards() {
+        func show(cards: Bool) {
+            module.cardSidebar?.showsCards = cards
+            updateCardContents(open: true, visible: true)
+        }
+        show(cards: true)
+        precondition(!cardsView.isHidden && !renderedResting && !cardsView.rootView.resting)
+        show(cards: false)
+        precondition(cardsView.isHidden && renderedResting && cardsView.rootView.resting)
+        precondition(cardsView.rootView.cards == module.cardSidebar?.cards)
+        show(cards: true)
+        precondition(!cardsView.isHidden && !renderedResting && !cardsView.rootView.resting)
+        show(cards: false)
+        keepsCards = false
+        updateCardContents(open: true, visible: true)
+        precondition(renderedCards == nil && !renderedResting && cardsView.rootView.cards.isEmpty)
+        show(cards: true)
+        show(cards: false)
+        suspendCards()
+        precondition(renderedCards == nil && !renderedResting && cardsView.rootView.cards.isEmpty)
+        updateCardContents(open: true, visible: true)
+        precondition(renderedCards == nil)
     }
 
     /// The clock keeps to the middle of the top strip, clear of the buttons or the tabs.
@@ -2342,6 +2380,7 @@ private final class DropArea: NSView {
     }
 
     private func resizeScratchpad(by delta: CGFloat) {
+        keepsCards = false
         switch activeScratchpadLayout {
         case .beside:
             guard !showingCards, !isFullScreen else { return }

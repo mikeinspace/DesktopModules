@@ -242,6 +242,7 @@ final class IslandNews: ObservableObject {
 
 struct IslandNewsCard: View {
     static let paper = Color(.sRGB, red: 246/255, green: 246/255, blue: 243/255)
+    @Environment(\.cardsResting) private var resting
     @Environment(\.macAccent) private var macAccent
     @Environment(\.themeCraft) private var craft
     @AppStorage("StudioGlass") private var glass = 1.0
@@ -418,8 +419,8 @@ struct IslandNewsCard: View {
         .buttonStyle(.card)
         .help(item.title)
         .onHover { reading = $0 }
-        .task(id: rotate && !reading && !pickerOpen && !editingCustom) {
-            guard rotate, !reading, !pickerOpen, !editingCustom else { return }
+        .task(id: rotate && !resting && !reading && !pickerOpen && !editingCustom) {
+            guard rotate, !resting, !reading, !pickerOpen, !editingCustom else { return }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(15)) } catch { return }
                 if news.pageCount > 1 { news.movePage(news.page + 1 == news.pageCount ? -news.page : 1) }

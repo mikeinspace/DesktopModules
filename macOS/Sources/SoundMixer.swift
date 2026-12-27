@@ -207,6 +207,7 @@ struct SoundMixerCard: View {
     @AppStorage("IslandMotion") private var motion = true
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.cardExtraHeight) private var extra
+    @Environment(\.cardsResting) private var resting
 
     var body: some View {
         GeometryReader { proxy in
@@ -251,7 +252,7 @@ struct SoundMixerCard: View {
     }
 
     private var needle: some View {
-        TimelineView(.animation(minimumInterval: 1 / 15, paused: !mixer.playing || !motion || reducedMotion)) { _ in
+        TimelineView(.animation(minimumInterval: 1 / 15, paused: resting || !mixer.playing || !motion || reducedMotion)) { _ in
             MixerNeedle(value: mixer.playing ? mixer.meter.value : 0)
         }
         .accessibilityHidden(true)
