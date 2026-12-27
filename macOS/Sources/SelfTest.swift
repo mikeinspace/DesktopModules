@@ -1709,6 +1709,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     checkSky(preferences)
     checkStepSounds(preferences)
     checkPeaksAndGlass(preferences)
+    checkArtGallery(preferences)
     checkStackActions()
     try checkStackReader(preferences, in: folder)
     let cards=IslandDashboardModule.available
@@ -1782,7 +1783,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==63 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==64 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -3048,6 +3049,60 @@ private struct SteadySource: RandomNumberGenerator {
     early.advance(1)
     precondition(early.bay.shots.isEmpty)
     early.pause()
+}
+
+@MainActor private func checkArtGallery(_ preferences: UserDefaults) {
+    guard let catalog = ArtCatalog.shared else { preconditionFailure("The paintings are missing.") }
+    precondition(catalog.artists.count == 9 && Set(catalog.artists.map(\.id)).count == 9)
+    let files = catalog.artists.flatMap(\.works).map(\.file)
+    precondition(Set(files).count == files.count)
+    let bundled = Bundle.main.urls(forResourcesWithExtension: "jpg", subdirectory: "Art") ?? []
+    precondition(Set(bundled.map { $0.deletingPathExtension().lastPathComponent }) == Set(files))
+    for file in files {
+        // Sharp enough to cover a double-size card.
+        guard let image = ArtPictures.picture(file), image.width >= 900, image.height >= 560 else { preconditionFailure("\(file) is missing or small.") }
+    }
+    precondition(ArtCatalog.Work(file: "", title: "Senecio", year: "1922").line == "Senecio, 1922")
+    precondition(ArtCatalog.Work(file: "", title: "Farmhouse in Provence", year: "1888").line == "Farmhouse in Provence")
+
+    precondition(catalog.artists.flatMap(\.works).allSatisfy { (0...1).contains($0.down(at: 0)) && (0...1).contains($0.down(at: 1)) })
+
+    let card = CGSize(width: 224, height: 140)
+    for image in [CGSize(width: 1_120, height: 1_700), CGSize(width: 2_000, height: 700), CGSize(width: 1_120, height: 700)] {
+        for progress in [0, 0.5, 1] {
+            let place = ArtGalleryCard.place(image, in: card, across: progress, down: progress)
+            precondition(place.minX <= 0.001 && place.minY <= 0.001 && place.maxX >= 223.999 && place.maxY >= 139.999)
+            precondition(abs(place.width / place.height - image.width / image.height) < 0.001)
+        }
+    }
+
+    let start = Date(timeIntervalSince1970: 1_000)
+    let tour = GallerySession(defaults: preferences, catalog: catalog, now: start)
+    precondition(tour.artists[tour.artist].id == "vangogh" && tour.index == 0 && !tour.paused && tour.before == nil)
+    tour.tick(now: start.addingTimeInterval(6.9))
+    precondition(tour.index == 0)
+    // Two cards ask at the same time, and only one moves on.
+    tour.tick(now: start.addingTimeInterval(7))
+    tour.tick(now: start.addingTimeInterval(7))
+    precondition(tour.index == 1 && tour.before == tour.works[0])
+    // A painting replaced early fades out from where it had drifted to.
+    tour.step(1, now: start.addingTimeInterval(9))
+    precondition(ArtGalleryCard.progress(since: tour.appeared, at: tour.changed) == 0.25)
+    precondition(ArtGalleryCard.progress(since: tour.changed, at: tour.changed) == 0)
+    tour.step(-1)
+    tour.step(-1)
+    tour.step(-1)
+    precondition(tour.index == tour.works.count - 1)
+    tour.toggle(now: start)
+    tour.tick(now: start.addingTimeInterval(1_000))
+    precondition(tour.paused && tour.index == tour.works.count - 1)
+    tour.choose(2)
+    tour.step(1)
+    let again = GallerySession(defaults: preferences, catalog: catalog)
+    precondition(again.artist == 2 && again.index == 1 && again.paused)
+    let empty = GallerySession(defaults: preferences, catalog: nil)
+    empty.step(1)
+    precondition(empty.work == nil)
 }
 
 private func checkStackActions() {

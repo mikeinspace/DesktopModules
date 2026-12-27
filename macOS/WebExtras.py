@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copies what the web app's Bitcoin Whitepaper, Stack Reader, Rare Pepe and Sahur cards need from Resources into web/.
+"""Copies what the web app's Bitcoin Whitepaper, Stack Reader, Rare Pepe, Sahur and Art Gallery cards need from Resources into web/.
 Run it after changing any of those. Needs Pillow and Poppler (pdftoppm)."""
 import json, pathlib, shutil, subprocess, tempfile
 from PIL import Image
@@ -75,8 +75,25 @@ def sahur():
     scene.crop((left, 0, left + wide, scene.height)).resize((1260, 600), Image.LANCZOS).save(WEB / "img/sahur.webp", quality=80, method=6)
 
 
+def art():
+    catalog = json.loads((MAC / "Art/art.json").read_text())
+    folder = fresh("art")
+    for artist in catalog["artists"]:
+        for number, work in enumerate(artist["works"]):
+            picture = Image.open(MAC / "Art" / (work["file"] + ".jpg")).convert("RGB")
+            picture.save(folder / (work["file"] + ".webp"), quality=80, method=6)
+            if number == 0:
+                # The first work stands for the artist on a small tile.
+                tile = picture.resize((360, round(picture.height * 360 / picture.width)), Image.LANCZOS)
+                tile.save(folder / (artist["id"] + ".webp"), quality=80, method=6)
+    rows = [{"id": artist["id"], "name": artist["name"], "short": artist["short"],
+             "works": [[work["file"], work["title"], work["year"], *([work["down"]] if "down" in work else [])] for work in artist["works"]]} for artist in catalog["artists"]]
+    module("artdata.js", "Art Gallery's artists and works, the same as macOS/Resources/Art/art.json.", rows)
+
+
 if __name__ == "__main__":
     paper()
     stacks()
     pepes()
     sahur()
+    art()

@@ -42,7 +42,7 @@ struct CardSurface {
 
     func headerInk(system: ColorScheme) -> Color {
         if themed { return cardTheme.craft?.ink ?? .primary }
-        if card == .photos { return .white }
+        if card == .photos || card == .artGallery { return .white }
         if let custom, !custom.usesPanelStyle { return custom.accent ?? .white }
         switch card {
         case .notepad: return IslandNotepadCard.ink(at: CardArtwork.opacity)

@@ -1100,6 +1100,7 @@ private struct SidebarCardContent: View {
             case .threePeaks: ThreePeaksCard()
             case .kaleidoscope: KaleidoscopeCard(keepOpen: activate)
             case .musicBox: MusicBoxCard()
+            case .artGallery: ArtGalleryCard()
             case .wordClues: IslandWordCluesCard(day: IslandWordPuzzle.day(for: now), activateEditor: activate)
             }
         }

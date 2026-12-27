@@ -40,6 +40,7 @@ import skyData from '../js/skydata.js';
 import { automatic } from '../js/place.js';
 import { lean, Taps, tempoWord } from '../js/cards/metronome.js';
 import { Peaks, spots } from '../js/cards/peaks.js';
+import { artists, fileOf, lineOf, placeOf } from '../js/cards/artcard.js';
 import { glasses, pieces } from '../js/cards/kaleido.js';
 import { firstTune, isPunched, punch, readPaper } from '../js/cards/musicbox.js';
 import { clues, grids, sayings, scenes, tiles } from '../js/puzzles.js';
@@ -506,6 +507,15 @@ test('kaleidoscope and music box', () => {
   assert.deepEqual(readPaper(Array(12).fill(0)), Array(12).fill(0));
 });
 
+test('art gallery', () => {
+  assert.equal(lineOf(['', 'Senecio', '1922']), 'Senecio, 1922');
+  assert.equal(lineOf(['', 'Farmhouse in Provence', '1888']), 'Farmhouse in Provence');
+  assert.equal(artists[placeOf(null).artist].id, 'vangogh');
+  const klee = artists.findIndex(({ id }) => id === 'klee');
+  assert.deepEqual(placeOf({ artist: 'klee', work: 'klee-2' }), { artist: klee, index: 1 });
+  assert.deepEqual([placeOf({ artist: 'klee', work: 'gone' }), placeOf({ artist: 'gone' })], [{ artist: klee, index: 0 }, { artist: 0, index: 0 }]);
+});
+
 test('every card has a picture for the picker', () => {
   for (const file of readdirSync(new URL('../js/cards/', import.meta.url))) {
     const [, id] = readFileSync(new URL(`../js/cards/${file}`, import.meta.url), 'utf8').match(/^\s+id: '([^']+)'/m);
@@ -815,6 +825,10 @@ test('files copied from the Mac app are current', () => {
     if (pepeData.bundled.includes(name)) assert.ok(existsSync(web(art)), art); else assert.equal(art, catalog[i].artworkURL);
   });
   assert.equal(readdirSync(web('extras/pepe/')).length, readdirSync(mac('Resources/RarePepe/')).length - 1);
+  const art = JSON.parse(readFileSync(mac('Resources/Art/art.json'), 'utf8')).artists;
+  assert.deepEqual(artists, art.map(({ id, name, short, works }) => ({ id, name, short, works: works.map(({ file, title, year, down }) => down ? [file, title, year, down] : [file, title, year]) })));
+  const pictures = art.flatMap(({ id, works }) => [id, ...works.map(({ file }) => file)]).map(name => fileOf(name).split('/').pop());
+  assert.deepEqual(readdirSync(web('extras/art/')).sort(), pictures.sort());
   const swift = readFileSync(mac('Sources/SahurCard.swift'), 'utf8');
   assert.deepEqual(videos, swift.match(/"\d{19}"/g).map(id => id.slice(1, -1)));
 });

@@ -55,7 +55,7 @@ enum CardArtwork {
         case .slidingTiles: color(0xe9fbf7)
         case .metronome: color(0x10293a)
         case .starMap: color(0xf4e7c4)
-        case .sunClock, .threePeaks, .kaleidoscope, .musicBox: .white
+        case .sunClock, .threePeaks, .kaleidoscope, .musicBox, .artGallery: .white
         default: nil
         }
     }
@@ -243,6 +243,7 @@ enum CardArtwork {
         case .threePeaks: color(0x14613f)
         case .kaleidoscope: color(0x22103a)
         case .musicBox: color(0xa62a52)
+        case .artGallery: color(0x15171a) // The painting covers it.
         default: fallback
         }
     }

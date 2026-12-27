@@ -51,6 +51,7 @@ import metronome from './cards/metronome.js';
 import starmap from './cards/starmap.js';
 import peaks from './cards/peaks.js';
 import kaleido from './cards/kaleido.js';
+import artcard from './cards/artcard.js';
 import musicbox from './cards/musicbox.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
@@ -63,7 +64,7 @@ const starters = [weather, timer, btc, radio, sweets, qr, clocks, calculator, no
   beatbox, mixer, moon, stamps, mempool, bay, honey];
 const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth, tip, eight, fortune, photoframe, paintchips, crossword, cryptogram, sudoku, memory, sliding,
   whitepaper, stackreader, pepe, sahur, selfie, launch, internet,
-  sunclock, metronome, starmap, peaks, kaleido, musicbox];
+  sunclock, metronome, starmap, peaks, kaleido, musicbox, artcard];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
 // The third value names a picture in materials/, with its swatch in img/.
 const themes = {

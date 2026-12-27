@@ -1,0 +1,379 @@
+{
+ "artists": [
+  {
+   "id": "leonardo",
+   "name": "Leonardo da Vinci",
+   "short": "Da Vinci",
+   "works": [
+    {
+     "file": "leonardo-1",
+     "title": "Mona Lisa",
+     "year": "1503–1506",
+     "source": "https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg",
+     "down": [
+      0.26,
+      0.1
+     ]
+    },
+    {
+     "file": "leonardo-2",
+     "title": "The Last Supper",
+     "year": "1495–1498",
+     "source": "https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_-_The_Last_Supper_high_res.jpg"
+    },
+    {
+     "file": "leonardo-3",
+     "title": "Lady with an Ermine",
+     "year": "c. 1490",
+     "source": "https://commons.wikimedia.org/wiki/File:Lady_with_an_Ermine_-_Leonardo_da_Vinci_-_Google_Art_Project.jpg",
+     "down": [
+      0.3,
+      0.14
+     ]
+    },
+    {
+     "file": "leonardo-4",
+     "title": "Ginevra de’ Benci",
+     "year": "c. 1474–1478",
+     "source": "https://api.nga.gov/iiif/8f29e3c9-a289-4d53-abf0-31a66e9e98fa",
+     "down": [
+      0.45,
+      0.25
+     ]
+    },
+    {
+     "file": "leonardo-5",
+     "title": "Man in Red Chalk",
+     "year": "c. 1512",
+     "source": "https://commons.wikimedia.org/wiki/File:Leonardo_da_Vinci_-_presumed_self-portrait_-_WGA12798.jpg",
+     "down": [
+      0.4,
+      0.2
+     ]
+    }
+   ]
+  },
+  {
+   "id": "vangogh",
+   "name": "Vincent van Gogh",
+   "short": "Van Gogh",
+   "works": [
+    {
+     "file": "vangogh-1",
+     "title": "The Starry Night",
+     "year": "1889",
+     "source": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg"
+    },
+    {
+     "file": "vangogh-2",
+     "title": "Farmhouse in Provence",
+     "year": "1888",
+     "source": "https://api.nga.gov/iiif/51c369a2-cc20-43f6-8262-25877c4377eb"
+    },
+    {
+     "file": "vangogh-3",
+     "title": "Roses",
+     "year": "1890",
+     "source": "https://api.nga.gov/iiif/bef8c58d-15ae-4649-b2ff-ae0ead24714e"
+    },
+    {
+     "file": "vangogh-4",
+     "title": "The Olive Orchard",
+     "year": "1889",
+     "source": "https://api.nga.gov/iiif/f07617e8-43ad-4954-8223-4b40dce37061"
+    },
+    {
+     "file": "vangogh-5",
+     "title": "La Mousmé",
+     "year": "1888",
+     "source": "https://api.nga.gov/iiif/a2e6da57-3cd1-4235-b20e-95dcaefed6c8",
+     "down": [
+      0.16,
+      0
+     ]
+    },
+    {
+     "file": "vangogh-6",
+     "title": "Self-Portrait",
+     "year": "1889",
+     "source": "https://api.nga.gov/iiif/54ee6643-e0f9-4b92-a1d2-441e5108724d",
+     "down": [
+      0.28,
+      0.06
+     ]
+    }
+   ]
+  },
+  {
+   "id": "monet",
+   "name": "Claude Monet",
+   "short": "Monet",
+   "works": [
+    {
+     "file": "monet-1",
+     "title": "Woman with a Parasol",
+     "year": "1875",
+     "source": "https://api.nga.gov/iiif/99758d9d-c10b-4d02-a198-7e49afb1f3a6",
+     "down": [
+      0.2,
+      0
+     ]
+    },
+    {
+     "file": "monet-2",
+     "title": "Japanese Footbridge",
+     "year": "1899",
+     "source": "https://api.nga.gov/iiif/0b9cefb5-1ee4-401a-8154-8d4039191a28"
+    },
+    {
+     "file": "monet-3",
+     "title": "Garden at Vétheuil",
+     "year": "1881",
+     "source": "https://api.nga.gov/iiif/9fc88734-2f9a-4da8-8d46-2b570b201223"
+    },
+    {
+     "file": "monet-4",
+     "title": "Impression, Sunrise",
+     "year": "1872",
+     "source": "https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg"
+    },
+    {
+     "file": "monet-5",
+     "title": "Palazzo da Mula",
+     "year": "1908",
+     "source": "https://api.nga.gov/iiif/f339a180-c87a-446b-8605-060f7b53f1a3"
+    }
+   ]
+  },
+  {
+   "id": "hokusai",
+   "name": "Katsushika Hokusai",
+   "short": "Hokusai",
+   "works": [
+    {
+     "file": "hokusai-1",
+     "title": "The Great Wave",
+     "year": "c. 1831",
+     "source": "https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg"
+    },
+    {
+     "file": "hokusai-2",
+     "title": "Red Fuji",
+     "year": "c. 1831",
+     "source": "https://commons.wikimedia.org/wiki/File:Red_Fuji_southern_wind_clear_morning.jpg"
+    },
+    {
+     "file": "hokusai-3",
+     "title": "Storm below Fuji",
+     "year": "c. 1831",
+     "source": "https://commons.wikimedia.org/wiki/File:Lightnings_below_the_summit.jpg"
+    },
+    {
+     "file": "hokusai-4",
+     "title": "Kajikazawa",
+     "year": "c. 1831",
+     "source": "https://commons.wikimedia.org/wiki/File:Kajikazawa_in_Kai_province.jpg"
+    },
+    {
+     "file": "hokusai-5",
+     "title": "Lake Suwa",
+     "year": "c. 1831",
+     "source": "https://commons.wikimedia.org/wiki/File:Lake_Suwa_in_the_Shinano_province.jpg"
+    }
+   ]
+  },
+  {
+   "id": "klimt",
+   "name": "Gustav Klimt",
+   "short": "Klimt",
+   "works": [
+    {
+     "file": "klimt-1",
+     "title": "The Kiss",
+     "year": "1907–1908",
+     "source": "https://commons.wikimedia.org/wiki/File:The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg",
+     "down": [
+      0.15,
+      0
+     ]
+    },
+    {
+     "file": "klimt-2",
+     "title": "Adele Bloch-Bauer I",
+     "year": "1907",
+     "source": "https://commons.wikimedia.org/wiki/File:Gustav_Klimt_046.jpg",
+     "down": [
+      0.15,
+      0
+     ]
+    },
+    {
+     "file": "klimt-3",
+     "title": "Birch Forest",
+     "year": "1903",
+     "source": "https://commons.wikimedia.org/wiki/File:Gustav_Klimt,_Birch_Forest,_1903_-_Paul_G._Allen_Collection.jpg"
+    },
+    {
+     "file": "klimt-4",
+     "title": "Lady with a Fan",
+     "year": "1917–1918",
+     "source": "https://commons.wikimedia.org/wiki/File:Gustav_Klimt_-_Dame_mit_Fächer.jpeg",
+     "down": [
+      0.2,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mondrian",
+   "name": "Piet Mondrian",
+   "short": "Mondrian",
+   "works": [
+    {
+     "file": "mondrian-1",
+     "title": "Lozenge Composition",
+     "year": "1921",
+     "source": "https://commons.wikimedia.org/wiki/File:Piet_Mondrian_-_Lozenge_Composition_with_Yellow,_Black,_Blue,_Red,_and_Gray_-_1957.307_-_Art_Institute_of_Chicago.jpg"
+    },
+    {
+     "file": "mondrian-2",
+     "title": "The Gray Tree",
+     "year": "1911",
+     "source": "https://commons.wikimedia.org/wiki/File:Gray_Tree_1911.jpg"
+    },
+    {
+     "file": "mondrian-3",
+     "title": "Farm near Duivendrecht",
+     "year": "c. 1916",
+     "source": "https://commons.wikimedia.org/wiki/File:Piet_Mondrian_-_Farm_near_Duivendrecht_-_2001.479_-_Art_Institute_of_Chicago.jpg"
+    },
+    {
+     "file": "mondrian-4",
+     "title": "Farm in the Evening",
+     "year": "c. 1916",
+     "source": "https://commons.wikimedia.org/wiki/File:Piet_Mondrian_-_Farm_Near_Duivendrecht,_in_the_Evening_-_1987.359_-_Dallas_Museum_of_Art.jpg"
+    }
+   ]
+  },
+  {
+   "id": "turner",
+   "name": "J. M. W. Turner",
+   "short": "Turner",
+   "works": [
+    {
+     "file": "turner-1",
+     "title": "The Fighting Temeraire",
+     "year": "1839",
+     "source": "https://commons.wikimedia.org/wiki/File:The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg"
+    },
+    {
+     "file": "turner-2",
+     "title": "Keelmen by Moonlight",
+     "year": "1835",
+     "source": "https://api.nga.gov/iiif/c1e33e8d-ffe4-4d20-a267-87ffcf94f7ce"
+    },
+    {
+     "file": "turner-3",
+     "title": "Approach to Venice",
+     "year": "1844",
+     "source": "https://api.nga.gov/iiif/4f117b4f-4efe-4b2e-88e7-a01975003d95"
+    },
+    {
+     "file": "turner-4",
+     "title": "Mortlake Terrace",
+     "year": "1827",
+     "source": "https://api.nga.gov/iiif/d90b641f-b6fe-4fc4-a520-69accf46513b"
+    }
+   ]
+  },
+  {
+   "id": "cassatt",
+   "name": "Mary Cassatt",
+   "short": "Cassatt",
+   "works": [
+    {
+     "file": "cassatt-1",
+     "title": "The Boating Party",
+     "year": "1893–1894",
+     "source": "https://api.nga.gov/iiif/f8b6727d-6998-4f2a-9708-8694b9c69f54",
+     "down": [
+      0.3,
+      0
+     ]
+    },
+    {
+     "file": "cassatt-2",
+     "title": "Girl in a Blue Armchair",
+     "year": "1878",
+     "source": "https://api.nga.gov/iiif/6dc9ca49-ea8c-4314-985a-ba2cfc3965cd"
+    },
+    {
+     "file": "cassatt-3",
+     "title": "On a Balcony",
+     "year": "1878–1879",
+     "source": "https://commons.wikimedia.org/wiki/File:Mary_Cassatt_-_On_a_Balcony_-_1938.18_-_Art_Institute_of_Chicago.jpg",
+     "down": [
+      0.25,
+      0
+     ]
+    },
+    {
+     "file": "cassatt-4",
+     "title": "Girl Arranging Her Hair",
+     "year": "1886",
+     "source": "https://api.nga.gov/iiif/ab4c9497-a07d-4ea1-ae85-f0bd984ae36d",
+     "down": [
+      0.25,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "klee",
+   "name": "Paul Klee",
+   "short": "Klee",
+   "works": [
+    {
+     "file": "klee-1",
+     "title": "Senecio",
+     "year": "1922",
+     "source": "https://commons.wikimedia.org/wiki/File:Paul_Klee,_1922,_Senecio,_oil_on_gauze,_40.3_×_37.4_cm,_Kunstmuseum_Basel.jpg"
+    },
+    {
+     "file": "klee-2",
+     "title": "Full Moon",
+     "year": "1919",
+     "source": "https://commons.wikimedia.org/wiki/File:Paul_Klee_-_Vollmond_-_15249_-_Bavarian_State_Painting_Collections.jpg",
+     "down": [
+      0.5,
+      0.05
+     ]
+    },
+    {
+     "file": "klee-3",
+     "title": "May Picture",
+     "year": "1925",
+     "source": "https://commons.wikimedia.org/wiki/File:May_Picture,_1925_-_Paul_Klee,_MET_DP-824-001.jpg"
+    },
+    {
+     "file": "klee-4",
+     "title": "Cold City",
+     "year": "1921",
+     "source": "https://commons.wikimedia.org/wiki/File:Cold_City,_1921_-_Paul_Klee,_MET_DP-818-001.jpg"
+    },
+    {
+     "file": "klee-5",
+     "title": "Adam and Little Eve",
+     "year": "1921",
+     "source": "https://commons.wikimedia.org/wiki/File:Adam_and_Little_Eve,_1921_-_Paul_Klee,_MET_DT1767.jpg",
+     "down": [
+      0.45,
+      0.2
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -355,6 +355,7 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case threePeaks = "Three Peaks"
     case kaleidoscope = "Kaleidoscope"
     case musicBox = "Music Box"
+    case artGallery = "Art Gallery"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -1716,6 +1717,7 @@ private struct IslandModuleView: View {
         case .threePeaks: ThreePeaksCard()
         case .kaleidoscope: KaleidoscopeCard(keepOpen: keepOpen, interaction: interactionChanged)
         case .musicBox: MusicBoxCard(interaction: interactionChanged)
+        case .artGallery: ArtGalleryCard()
         case .life:
             LifeCard(session: state.life, wide: isWide(.life))
         case .wordClues:

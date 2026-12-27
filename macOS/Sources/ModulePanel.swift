@@ -1725,7 +1725,7 @@ private final class DropArea: NSView {
                      .golf, .minefield, .beatBox, .diceTray, .moonDial, .honeyRoad, .glimmerBay, .stackReader,
                      .qrMaker, .lavaLamp, .zenGarden, .rainWindow, .fishTank, .paint, .pixelPad, .spinArt, .pocketSynth,
                      .tipSplitter, .luckyBall, .fortuneCookie, .whitePaper, .crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles,
-                     .sunClock, .metronome, .starMap, .threePeaks, .kaleidoscope, .musicBox] {
+                     .sunClock, .metronome, .starMap, .threePeaks, .kaleidoscope, .musicBox, .artGallery] {
             updateCardSidebar { $0.insert(card) }
         }
         updateCardContents(open: true, visible: true)

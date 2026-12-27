@@ -81,6 +81,7 @@ const shapes = {
   metronome: number,
   peaks: value => list(value?.table, card => card === null || number(card), 28) && list(value.stock, number) && number(value.waste),
   kaleido: value => name(value?.glass) && number(value.seed) && Number.isFinite(value.angle),
+  art: value => text(value?.artist) && text(value.work) && flag(value.paused),
   'musicbox.paper': value => list(value, number, 12),
   'musicbox.speed': number,
   launch: value => list(value, item => text(item?.name) && !!item.name && text(item.link) && address(item.link) === item.link),
