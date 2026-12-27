@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Copies what the web app's Bitcoin Whitepaper, Stack Reader, Rare Pepe, Sahur, Bhagavad Gita, Art Gallery, Zen Garden, Fish Tank
-and Fortune Cookie cards need from Resources into web/.
+"""Copies what the web app's Bitcoin Whitepaper, Stack Reader, Rare Pepe, Sahur, Bhagavad Gita, Art Gallery, Zen Garden, Fish Tank,
+Fortune Cookie and fidget cards need from Resources into web/.
 Run it after changing any of those. Needs Pillow and Poppler (pdftoppm)."""
 import json, pathlib, shutil, subprocess, tempfile
 from PIL import Image

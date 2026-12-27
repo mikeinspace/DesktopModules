@@ -50,6 +50,15 @@ import { clues, grids, sayings, scenes, tiles } from '../js/puzzles.js';
 import puzzleData from '../js/puzzledata.js';
 import { tuneSamples } from '../js/gamekit.js';
 import { addCard, addPage, addPages, dropPage, find, findWorkspace, moveCard, movePage, nameLength, pageName, removeCard, renamePage, room, savedPages, startPage } from '../js/order.js';
+import { Sheet, places } from '../js/cards/bubbles.js';
+import { Swing } from '../js/cards/cradle.js';
+import { clock as spinTime, Spin } from '../js/cards/spinner.js';
+import { readPanel } from '../js/cards/switches.js';
+import { Bed } from '../js/cards/pinart.js';
+import { makeCords } from '../js/cards/beads.js';
+import { Filings } from '../js/cards/filings.js';
+import { Blob as Slime } from '../js/cards/slime.js';
+import { sounds as fidgetSounds, soundSamples, whirs } from '../js/fidget.js';
 import { categories, workspaces } from '../js/workspaces.js';
 import { Refresher } from '../js/net.js';
 import { backupText, collect, contentsOf, readBackup, replaceSaved } from '../js/backup.js';
@@ -797,6 +806,7 @@ test('drawings in backups', () => {
     tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' },
     crossword: { day: '2026-12-26', letters: Array(25).fill('') }, cryptogram: { text: 'A', key: 'B', guesses: {} }, sudoku: { givens: '1', values: '1' }, memory: { deck: ['Sun'], found: [], turns: 2 }, sliding: { size: 3, tiles: [0], moves: 4, picture: 'Cabin' }, 'lava.wax': 'Lime', 'synth.octave': -2,
     whitepaper: 4, gita: 17, stackreader: { sample: '', name: 'Mine', card: 7 }, 'pepe.loved': ['RAREPEPE'], 'sahur.taps': 12, 'sahur.muted': true, 'selfie.mirror': false, typewriter: { marks: [[0, 0, 'A', 1]], row: 0, column: 1 }, 'typewriter.red': true, launch: [{ name: 'Maps', link: 'https://maps.apple.com/' }],
+    bubbles: [0, 42], switches: { on: Array(7).fill(true), dial: 10 }, 'spinner.best': 61,
   };
   assert.deepEqual(readBackup(backupText(shelf(art))).saved, art);
   const damaged = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: {
@@ -804,9 +814,10 @@ test('drawings in backups', () => {
     crossword: { day: '2026-12-26', letters: [] }, cryptogram: { text: 'A' }, sudoku: {}, memory: { deck: 5 }, sliding: { size: 3 },
     'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, theme: 'Pine',
     whitepaper: 1.5, gita: -1, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, typewriter: { marks: [[0, 99, 'A', 1]], row: 0, column: 1 }, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
+    bubbles: ['x'], switches: { on: [true], dial: 1 }, 'spinner.best': 'x',
   } }));
   assert.deepEqual(damaged.saved, { theme: 'Pine' });
-  assert.equal(damaged.skipped, 22);
+  assert.equal(damaged.skipped, 25);
 });
 
 test('damaged and foreign backups', () => {
@@ -1088,4 +1099,128 @@ test('wrapping a stack’s text', () => {
 
 test('sw.js lists the current files', () => {
   assert.equal(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), stamped(), 'Run node web/release.mjs');
+});
+
+/** Runs a toy at 60 steps a second until it rests, for at most so many seconds. Returns how long it took. */
+const settle = (move, most) => { let time = 0; while (move(1 / 60) && time < most) time += 1 / 60; return time; };
+
+test('bubble wrap', () => {
+  const sheet = new Sheet();
+  assert.equal(sheet.left, 43);
+  const row = places.filter(place => place.y === 84);
+  assert.equal(sheet.press([row[0].x, 84], [row[0].x, 84]), 1);
+  assert.equal(sheet.press([row[0].x, 84], [row.at(-1).x, 84]), 8, 'A quick drag pops the whole row');
+  assert.deepEqual(new Sheet(sheet.popped).popped, sheet.popped);
+  for (const { x, y } of places) sheet.press([x, y], [x, y]);
+  assert.equal(sheet.left, 0);
+  assert.equal(sheet.press([44, 84], [44, 84]), 0);
+  const time = settle(step => sheet.step(step), 5);
+  assert.ok(time > 1 && time < 1.5 && sheet.left === 43 && sheet.slide === 1);
+  assert.equal(new Sheet(places.map((_, i) => i)).left, 43, 'A finished sheet comes back whole');
+});
+
+test('newton’s cradle', () => {
+  for (const pulled of [1, 2, 3]) {
+    const swing = new Swing();
+    for (let i = 0; i < pulled; i++) swing.angles[i] = -0.6;
+    const out = [0, 0, 0, 0, 0];
+    let knock = 0;
+    for (let i = 0; i < 40; i++) { knock = Math.max(knock, swing.step(1 / 60).knock); swing.angles.forEach((angle, k) => { out[k] = Math.max(out[k], angle); }); }
+    // As many balls swing out as came in.
+    assert.equal(out.filter(angle => angle > 0.4).length, pulled);
+    assert.ok(knock > 3);
+  }
+  const swing = new Swing();
+  assert.ok(!swing.grab([10, 60]) && swing.grab([224 + 89.6, 188]));
+  assert.equal(swing.held, 4);
+  swing.pull([440, 100]);
+  for (let i = 0; i < 30; i++) swing.step(1 / 60);
+  assert.ok(Math.abs(swing.angles[4] - 0.95) < 0.02);
+  swing.letGo();
+  assert.ok(settle(step => swing.step(step).moving, 300) < 180);
+  for (let i = 1; i < 5; i++) assert.ok(swing.angles[i] - swing.angles[i - 1] > -0.02);
+});
+
+test('fidget spinner', () => {
+  const spin = new Spin();
+  spin.flick();
+  assert.equal(spin.turnsAMinute, 700);
+  assert.equal(spin.blur(1 / 86).list.length, 12);
+  const time = settle(step => spin.step(step), 200);
+  assert.ok(time > 35 && time < 50 && spin.speed === 0 && Math.abs(spin.time - time) < 3);
+  assert.deepEqual([spin.blur(1 / 86).list.length, spinTime(61.9), spinTime(5)], [1, '1:01', '0:05']);
+  // A flick by hand, back the other way.
+  spin.hold();
+  for (let i = 0; i < 6; i++) spin.turn(-10, i / 60);
+  spin.letGo(5 / 60);
+  assert.ok(spin.speed < -1500 && spin.speed >= -9000 && spin.time === 0);
+  for (let i = 0; i < 9; i++) spin.flick();
+  assert.equal(spin.speed, -9000);
+  assert.equal(new Set(spin.blur(1 / 60).list).size, 30);
+});
+
+test('switch panel', () => {
+  assert.deepEqual(readPanel({ on: Array(7).fill(true), dial: 10 }), { on: Array(7).fill(true), dial: 10 });
+  for (const bad of [null, {}, { on: [true], dial: 11 }]) assert.deepEqual(readPanel(bad), { on: [true, false, false, false, true, false, false], dial: 3 });
+});
+
+test('pin art', () => {
+  const bed = new Bed('Flat'), out = () => bed.pins.filter(pin => pin.out > 0.3).length;
+  assert.equal(out(), 0);
+  assert.ok(bed.push([100, 100], [200, 100]) > 40);
+  assert.equal(bed.push([100, 100], [200, 100]), 0, 'Pins stay where they were pushed');
+  assert.ok(settle(step => bed.step(step), 3) < 1 && out() > 40);
+  bed.press('Heart');
+  settle(step => bed.step(step), 3);
+  const lifted = (x, y) => bed.pins.reduce((best, pin) => Math.hypot(pin.x - x, pin.y - y) < Math.hypot(best.x - x, best.y - y) ? pin : best).out;
+  assert.ok(lifted(181, 180) > 0.5 && lifted(40, 90) === 0 && lifted(181, 105) < 0.3);
+});
+
+test('worry beads', () => {
+  const [cord] = makeCords(), gap = () => Math.min(...cord.beads.slice(1).map((bead, i) => bead.x - cord.beads[i].x));
+  cord.beads[2].speed = 700;
+  let knock = 0;
+  const time = settle(step => { const now = cord.step(step); knock = Math.max(knock, now.knock); return now.moving; }, 10);
+  assert.ok(knock > 200 && time < 5 && gap() > 47.4);
+  // One bead pushes all the others to the end.
+  cord.grab(0);
+  cord.goal = 900;
+  for (let i = 0; i < 90; i++) cord.step(1 / 60);
+  assert.ok(Math.abs(cord.beads[5].x - 399) < 1 && Math.abs(cord.beads[0].x - 161.5) < 1 && gap() > 47);
+});
+
+test('magnetic sand', () => {
+  const filings = new Filings(), { magnet } = filings;
+  const near = () => filings.x.filter((x, i) => Math.min(Math.hypot(x - magnet.x + 70, filings.y[i] - magnet.y), Math.hypot(x - magnet.x - 70, filings.y[i] - magnet.y)) < 60).length;
+  const before = near();
+  filings.rest();
+  assert.ok(near() > before * 1.4);
+  const inside = () => filings.x.filter((x, i) => Math.abs(x - magnet.x) < 77 && Math.abs(filings.y[i] - magnet.y) < 19).length;
+  assert.equal(inside(), 0);
+  assert.ok(filings.x.every(x => x >= 3 && x <= 445) && filings.y.every(y => y >= 58 && y <= 277));
+  assert.ok(filings.covers([196, 172]) && !filings.covers([196, 230]));
+  filings.put([999, 999]);
+  assert.deepEqual([magnet.x, magnet.y], [364, 254]);
+  filings.turn();
+  assert.deepEqual([magnet.x, magnet.y, magnet.upright], [364, 196, true]);
+});
+
+test('slime', () => {
+  const blob = new Slime(), wide = () => Math.max(...blob.points.map(point => point.x)) - Math.min(...blob.points.map(point => point.x));
+  const usual = wide();
+  assert.ok(!blob.grab([20, 60]) && blob.grab([340, 168]));
+  blob.pull([420, 168]);
+  for (let i = 0; i < 60; i++) blob.step(1 / 60);
+  assert.ok(wide() > usual + 25);
+  blob.letGo();
+  const time = settle(step => blob.step(step), 30);
+  assert.ok(time > 0.5 && time < 12 && Math.abs(wide() - usual) < 1.5 && blob.dents.length === 0, `${time}`);
+});
+
+test('fidget sounds', () => {
+  for (const [name, [peak, versions]] of Object.entries(fidgetSounds)) for (let i = 0; i < versions; i++) {
+    const samples = soundSamples(name, i), most = Math.max(...samples.map(Math.abs));
+    assert.ok(Math.abs(most - peak) < 0.001 && samples.length < 22_050 && Math.abs(samples.at(-1)) < 0.02, name);
+  }
+  for (let i = 0; i < whirs; i++) { const samples = soundSamples('whir', i); assert.ok(Math.abs(samples[0]) < 0.001 && Math.abs(samples.at(-1)) < 0.001); }
 });

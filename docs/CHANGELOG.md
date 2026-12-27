@@ -4,6 +4,19 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Next macOS version
+
+- **Eight fidget cards**, 74 cards in all. They have no goal and work offline. Find them under **Fidget** in the card picker. The iPhone web app has them too.
+  - **Bubble Wrap**: Click a bubble to pop it, or drag to pop a row. A fresh sheet slides in when you finish.
+  - **Newton's Cradle**: Pull back one ball or several, and the same number swings out on the other side.
+  - **Fidget Spinner**: Flick it and watch it wind down. It remembers your longest spin.
+  - **Switch Panel**: Toggles, light-up keys, a rocker, a clicking dial and a big red button. They control nothing.
+  - **Pin Art**: Drag to push the pins out, or press the hand or heart.
+  - **Worry Beads**: Slide or flick amber and turquoise beads along two cords.
+  - **Magnetic Sand**: Drag the magnet and the iron filings follow. Click it to turn it.
+  - **Slime**: Poke or stretch it, and it slowly settles back.
+  - Their sounds share the small games' switch.
+
 ## macOS 0.20.57
 
 - **Art Gallery** is a new card, 66 in all with Typewriter. It shows paintings by nine artists, from Leonardo da Vinci to Paul Klee, that fill the card and change every seven seconds. Click the artist's name to choose another. It works offline. The iPhone web app has it too, and downloads each painting when it first shows it.

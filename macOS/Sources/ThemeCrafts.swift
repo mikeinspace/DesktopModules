@@ -62,6 +62,8 @@ extension IslandDashboardModule {
         case .pocketSynth, .tipSplitter, .luckyBall, .fortuneCookie, .whitePaper: true
         case .crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles: true
         case .sunClock, .metronome, .starMap, .threePeaks, .kaleidoscope, .musicBox, .gita, .artGallery, .typewriter: true
+        case .bubbleWrap, .newtonsCradle, .fidgetSpinner, .switchPanel: true
+        case .pinArt, .worryBeads, .magneticSand, .slime: true
         default: false
         }
     }

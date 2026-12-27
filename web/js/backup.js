@@ -88,8 +88,10 @@ const shapes = {
   'musicbox.speed': number,
   typewriter: value => !!Page.read(value),
   'typewriter.red': flag,
+  bubbles: value => list(value, number),
+  switches: value => list(value?.on, flag, 7) && number(value.dial),
   launch: value => list(value, item => text(item?.name) && !!item.name && text(item.link) && address(item.link) === item.link),
-  ...Object.fromEntries(['sweets', 'blocks', 'golf', 'honey', 'bay'].map(game => [game + '.best', number])),
+  ...Object.fromEntries(['sweets', 'blocks', 'golf', 'honey', 'bay', 'spinner'].map(game => [game + '.best', number])),
 };
 
 const keysIn = storage => Array.from({ length: storage.length }, (_, i) => storage.key(i))

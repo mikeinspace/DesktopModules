@@ -55,6 +55,14 @@ import kaleido from './cards/kaleido.js';
 import artcard from './cards/artcard.js';
 import musicbox from './cards/musicbox.js';
 import typewriter from './cards/typewriter.js';
+import bubbles from './cards/bubbles.js';
+import cradle from './cards/cradle.js';
+import spinner from './cards/spinner.js';
+import switches from './cards/switches.js';
+import pinart from './cards/pinart.js';
+import beads from './cards/beads.js';
+import filings from './cards/filings.js';
+import slime from './cards/slime.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
 import { backupSheet, offerUndo } from './backup.js';
@@ -66,7 +74,8 @@ const starters = [weather, timer, btc, radio, sweets, qr, clocks, calculator, no
   beatbox, mixer, moon, stamps, mempool, bay, honey];
 const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth, tip, eight, fortune, photoframe, paintchips, crossword, cryptogram, sudoku, memory, sliding,
   whitepaper, stackreader, pepe, sahur, selfie, launch, internet,
-  sunclock, metronome, starmap, peaks, kaleido, musicbox, gita, artcard, typewriter];
+  sunclock, metronome, starmap, peaks, kaleido, musicbox, gita, artcard, typewriter,
+  bubbles, cradle, spinner, switches, pinart, beads, filings, slime];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
 // The third value names a picture in materials/, with its swatch in img/.
 const themes = {

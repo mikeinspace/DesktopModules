@@ -11,6 +11,7 @@ enum CardCategory: String, CaseIterable, Identifiable {
     case games = "Games"
     case create = "Create"
     case calm = "Calm"
+    case fidget = "Fidget"
 
     var id: Self { self }
 
@@ -24,6 +25,7 @@ enum CardCategory: String, CaseIterable, Identifiable {
                               .crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles, .threePeaks, .luckyBall, .fortuneCookie, .sahur, .rarePepe]
         case .create: return [.photos, .paintChips, .paint, .pixelPad, .spinArt, .typewriter, .qrMaker, .rubberStamps]
         case .calm: return [.moonDial, .sunClock, .starMap, .kaleidoscope, .artGallery, .life, .lavaLamp, .zenGarden, .rainWindow, .fishTank, .gita]
+        case .fidget: return [.bubbleWrap, .newtonsCradle, .fidgetSpinner, .switchPanel, .pinArt, .worryBeads, .magneticSand, .slime]
         }
     }
 

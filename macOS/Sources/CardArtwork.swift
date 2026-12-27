@@ -58,6 +58,11 @@ enum CardArtwork {
         case .starMap: color(0xf4e7c4)
         case .sunClock, .threePeaks, .kaleidoscope, .musicBox, .artGallery: .white
         case .typewriter: color(0x3a2204)
+        case .bubbleWrap, .newtonsCradle, .pinArt, .slime: .white
+        case .fidgetSpinner: color(0x2b1a02)
+        case .switchPanel: color(0x1d2725)
+        case .worryBeads: color(0xfff4dc)
+        case .magneticSand: color(0x22262a)
         default: nil
         }
     }
@@ -75,7 +80,8 @@ enum CardArtwork {
 
     /// Artwork with dark text that stays the same over light and dark themes, so neither ink would suit it when faded.
     static func keepsPaper(_ module: IslandDashboardModule) -> Bool {
-        [.paintChips, .rubberStamps, .stackReader, .paint, .pocketSynth, .tipSplitter, .whitePaper, .crossword, .sudoku, .memoryMatch, .metronome, .typewriter].contains(module) && CardLayout.override(module)?.usesPanelStyle != false
+        [.paintChips, .rubberStamps, .stackReader, .paint, .pocketSynth, .tipSplitter, .whitePaper, .crossword, .sudoku, .memoryMatch, .metronome, .typewriter,
+         .fidgetSpinner, .switchPanel, .magneticSand].contains(module) && CardLayout.override(module)?.usesPanelStyle != false
     }
 
     static func headerDesign(_ module: IslandDashboardModule) -> Font.Design {
@@ -247,6 +253,17 @@ enum CardArtwork {
         case .musicBox: color(0xa62a52)
         case .artGallery: color(0x15171a) // The painting covers it.
         case .typewriter: color(0xf2b63c)
+        // The next five draw their own picture up to the edges.
+        case .bubbleWrap: color(0x146489)
+        case .newtonsCradle: color(0x0a4344)
+        case .fidgetSpinner: color(0xeda51c)
+        case .switchPanel: color(0xc4cac5)
+        case .worryBeads: color(0x33462f)
+        case .pinArt:
+            LinearGradient(colors: [color(0x3a4048), color(0x23272d)], startPoint: .top, endPoint: .bottom)
+        case .magneticSand: color(0xe9e8e2)
+        case .slime:
+            RadialGradient(colors: [color(0x6a3aa8), color(0x3b1a6e)], center: UnitPoint(x: 0.35, y: 0.4), startRadius: 0, endRadius: 150)
         default: fallback
         }
     }

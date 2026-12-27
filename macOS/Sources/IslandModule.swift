@@ -358,6 +358,14 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case musicBox = "Music Box"
     case artGallery = "Art Gallery"
     case typewriter = "Typewriter"
+    case bubbleWrap = "Bubble Wrap"
+    case newtonsCradle = "Newton's Cradle"
+    case fidgetSpinner = "Fidget Spinner"
+    case switchPanel = "Switch Panel"
+    case pinArt = "Pin Art"
+    case worryBeads = "Worry Beads"
+    case magneticSand = "Magnetic Sand"
+    case slime = "Slime"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -1446,6 +1454,7 @@ private struct IslandModuleView: View {
             }
             if module == .playback { CassetteToggle(ink: ink) }
             if module == .gita, !state.doubled.contains(.gita) { GitaTurns() }
+            if module.isFidget { FidgetHeader(card: module, ink: ink) }
             Button {
                 chooser = chooser == module ? nil : module
             } label: {
@@ -1723,6 +1732,14 @@ private struct IslandModuleView: View {
         case .musicBox: MusicBoxCard(interaction: interactionChanged)
         case .artGallery: ArtGalleryCard()
         case .typewriter: TypewriterCard(keepOpen: activateAndKeepOpen)
+        case .bubbleWrap: BubbleWrapCard(interaction: interactionChanged)
+        case .newtonsCradle: NewtonsCradleCard(interaction: interactionChanged)
+        case .fidgetSpinner: FidgetSpinnerCard(interaction: interactionChanged)
+        case .switchPanel: SwitchPanelCard(interaction: interactionChanged)
+        case .pinArt: PinArtCard(interaction: interactionChanged)
+        case .worryBeads: WorryBeadsCard(interaction: interactionChanged)
+        case .magneticSand: MagneticSandCard(interaction: interactionChanged)
+        case .slime: SlimeCard(interaction: interactionChanged)
         case .life:
             LifeCard(session: state.life, wide: isWide(.life))
         case .wordClues:

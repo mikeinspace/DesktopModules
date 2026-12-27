@@ -1712,6 +1712,8 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     checkPeaksAndGlass(preferences)
     checkArtGallery(preferences)
     checkTypewriter(preferences)
+    checkFidgets(preferences)
+    checkFidgetMotion()
     checkStackActions()
     try checkStackReader(preferences, in: folder)
     let cards=IslandDashboardModule.available
@@ -1785,7 +1787,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==66 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==74 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -3079,6 +3081,171 @@ private struct SteadySource: RandomNumberGenerator {
         precondition(samples.contains { abs(Int($0)) > 2_000 } && abs(Int(samples.last ?? 9_999)) < 200)
     }
     precondition(IslandDashboardModule.typewriter.keepsOwnArtwork && CardArtwork.ink(.typewriter) != nil && CardCategory.create.cards.contains(.typewriter))
+}
+
+@MainActor private func checkFidgets(_ preferences: UserDefaults) {
+    FidgetSound.silent = true
+    defer { FidgetSound.silent = false }
+    let center = CGPoint(x: 224, y: 168)
+    var sheet = BubbleSheet()
+    let places = BubbleSheet.places
+    precondition(places.count == 43 && sheet.left == 43 && sheet.press(from: places[0], to: places[0]) == 1)
+    // A quick drag pops the whole row.
+    precondition(sheet.press(from: places[0], to: places[8]) == 8 && BubbleSheet(popped: sheet.popped).popped == sheet.popped)
+    for place in places { _ = sheet.press(from: place, to: place) }
+    precondition(sheet.left == 0 && sheet.press(from: places[0], to: places[0]) == 0)
+    var steps = 0
+    while sheet.step(1 / 60), steps < 300 { steps += 1 }
+    precondition((60...90).contains(steps) && sheet.left == 43 && sheet.ready && BubbleSheet(popped: Array(0..<43)).left == 43)
+    let wrap = BubbleWrap(defaults: preferences)
+    wrap.press(places[4])
+    wrap.lift()
+    wrap.popNext()
+    precondition(wrap.left == 41 && wrap.moving && BubbleWrap(defaults: preferences).sheet.popped == [0, 4])
+    wrap.finish()
+    precondition(!wrap.moving && wrap.left == 41)
+
+    var spin = SpinnerSpin()
+    spin.flick()
+    precondition(spin.turnsAMinute == 700 && spin.blur(shutter: 1 / 86).frames.count == 12)
+    var time = 0.0
+    while spin.step(1 / 60), time < 200 { time += 1 / 60 }
+    precondition(time > 35 && time < 50 && spin.speed == 0 && abs(spin.time - time) < 3 && spin.blur(shutter: 1).frames.count == 1)
+    // A flick by hand, back the other way.
+    spin.hold()
+    for index in 0..<6 { spin.turn(-10, at: Double(index) / 60) }
+    spin.letGo(at: 5 / 60)
+    precondition(spin.speed < -1500 && spin.time == 0)
+    for _ in 0..<9 { spin.flick() }
+    precondition(spin.speed == -SpinnerSpin.fastest && Set(spin.blur(shutter: 1 / 60).frames).count == 30)
+    let spinner = FidgetSpinner(defaults: preferences)
+    spinner.flick()
+    for _ in 0..<130 { _ = spinner.advance(1 / 60) }
+    spinner.show()
+    precondition(spinner.reading.seconds == 2 && spinner.reading.best == 2 && FidgetSpinner(defaults: preferences).reading.best == 2)
+    spinner.finish()
+    precondition(spinner.reading.turns == 0 && !spinner.moving && FidgetSpinner.clock(61) == "1:01")
+    guard let pictures = SpinnerPictures(), let sharp = pictures.image([0]), let soft = pictures.image(Array(5..<17)) else { preconditionFailure("No spinner") }
+    precondition(sharp.width == SpinnerPictures.side && soft.height == SpinnerPictures.side)
+
+    let panel = SwitchPanel(defaults: preferences)
+    precondition(panel.state == PanelState() && PanelState(on: [true], dial: 2).valid == false && !PanelState(dial: 11).valid)
+    panel.flip(1)
+    panel.takeDial(170)
+    // Past the half turn, where angles change sign.
+    for angle in [176.0, -178, -170, -150] { panel.turnDial(angle) }
+    panel.leaveDial()
+    precondition(panel.state.on[1] && panel.state.dial == 4 && SwitchPanel(defaults: preferences).state == panel.state)
+    panel.takeDial(0)
+    panel.leaveDial()
+    precondition(panel.state.dial == 5)
+    panel.step(99)
+    precondition(panel.state.dial == 10)
+    panel.push(true)
+    precondition(panel.pressed)
+    panel.push(false)
+
+    let names = ["BubblesPaper", "BubblesFull", "BubblesPopped", "CradleWall", "CradleFrame", "CradleBall", "SpinnerTable", "SwitchesOff", "SwitchesOn",
+                 "BeadCloth", "BeadCap", "MagnetFlat", "MagnetUpright"] + (0..<3).flatMap { ["BeadAmber\($0)", "BeadTurquoise\($0)"] }
+    for name in names { precondition(ScenePicture.load(name) != nil, name) }
+    precondition(ScenePicture.pieces("SwitchesDial", across: 4, down: 3).count == 12)
+    for sound in FidgetSound.allCases {
+        let recipe = sound.recipe
+        for version in 0..<recipe.versions {
+            let samples = sound.samples(version: version)
+            let most = samples.map { abs(Int($0)) }.max() ?? 0
+            precondition(abs(Double(most) / 32_767 - recipe.peak) < 0.002 && samples.count < 22_050 && abs(Int(samples.last ?? 9_999)) < 700, sound.rawValue)
+        }
+    }
+    for card in CardCategory.fidget.cards {
+        precondition(card.keepsOwnArtwork && card.isFidget && CardArtwork.ink(card) != nil)
+    }
+    precondition(SceneFit(FidgetToy.size, filling: CGSize(width: 224, height: 140)).scene(CGPoint(x: 112, y: 84)) == center)
+}
+
+@MainActor private func checkFidgetMotion() {
+    // As many balls swing out as came in.
+    for pulled in 1...3 {
+        var swing = CradleSwing()
+        for index in 0..<pulled { swing.angles[index] = -0.6 }
+        var out = [Double](repeating: 0, count: 5)
+        var knock = 0.0
+        for _ in 0..<40 {
+            knock = max(knock, swing.step(1 / 60).knock)
+            for index in 0..<5 { out[index] = max(out[index], swing.angles[index]) }
+        }
+        precondition(out.filter { $0 > 0.4 }.count == pulled && knock > 3)
+    }
+    var swing = CradleSwing()
+    precondition(!swing.grab(CGPoint(x: 10, y: 60)) && swing.grab(swing.place(4)) && swing.held == 4)
+    swing.pull(CGPoint(x: 440, y: 100))
+    for _ in 0..<30 { _ = swing.step(1 / 60) }
+    precondition(abs(swing.angles[4] - CradleSwing.most) < 0.02)
+    swing.letGo()
+    var steps = 0
+    while swing.step(1 / 30).moving, steps < 6_000 { steps += 1 }
+    precondition(steps < 5_400)
+
+    var bed = PinBed(.flat)
+    func raised() -> Int { bed.pins.filter { $0.out > 0.3 }.count }
+    let left = CGPoint(x: 100, y: 100), right = CGPoint(x: 200, y: 100)
+    precondition(raised() == 0 && bed.push(from: left, to: right) > 40)
+    // Pins stay where they were pushed.
+    precondition(bed.push(from: left, to: right) == 0)
+    while bed.step(1 / 60) {}
+    precondition(raised() > 40)
+    bed.press(.heart)
+    bed.rest()
+    func out(_ x: Double, _ y: Double) -> Double { bed.pins.min { hypot($0.x - x, $0.y - y) < hypot($1.x - x, $1.y - y) }?.out ?? -1 }
+    precondition(out(181, 180) > 0.5 && out(40, 90) == 0 && out(181, 105) < 0.3)
+
+    var cord = BeadCord.pair[0]
+    func gap() -> Double { zip(cord.beads.dropFirst(), cord.beads).map { $0.x - $1.x }.min() ?? 0 }
+    cord.beads[2].speed = 700
+    var knock = 0.0
+    steps = 0
+    while steps < 600 {
+        let result = cord.step(1 / 60)
+        knock = max(knock, result.knock)
+        guard result.moving else { break }
+        steps += 1
+    }
+    precondition(knock > 200 && steps < 300 && gap() > 47.4)
+    // One bead pushes all the others to the end.
+    cord.grab(0)
+    cord.goal = 900
+    for _ in 0..<90 { _ = cord.step(1 / 60) }
+    precondition(abs(cord.beads[5].x - BeadCord.right) < 1 && abs(cord.beads[0].x - 161.5) < 1 && gap() > 47)
+
+    var filings = FilingBed()
+    func near() -> Int {
+        filings.filings.filter { min(hypot($0.x - 126, $0.y - 172), hypot($0.x - 266, $0.y - 172)) < 60 }.count
+    }
+    let before = near()
+    filings.rest()
+    precondition(near() * 10 > before * 14)
+    precondition(!filings.filings.contains { abs($0.x - 196) < 77 && abs($0.y - 172) < 19 })
+    precondition(filings.filings.allSatisfy { (3...445).contains($0.x) && (58...277).contains($0.y) })
+    precondition(filings.covers(CGPoint(x: 196, y: 172)) && !filings.covers(CGPoint(x: 196, y: 230)))
+    filings.put(CGPoint(x: 999, y: 999))
+    precondition(filings.magnet == FilingBed.Magnet(x: 364, y: 254))
+    filings.turn()
+    precondition(filings.magnet == FilingBed.Magnet(x: 364, y: 196, upright: true))
+
+    var slime = SlimeBody()
+    func width() -> Float { (slime.points.map(\.x).max() ?? 0) - (slime.points.map(\.x).min() ?? 0) }
+    let usual = width()
+    precondition(!slime.grab(CGPoint(x: 20, y: 60)) && slime.grab(CGPoint(x: 340, y: 168)))
+    slime.pull(CGPoint(x: 420, y: 168))
+    for _ in 0..<60 { _ = slime.step(1 / 60) }
+    precondition(width() > usual + 25)
+    slime.letGo()
+    steps = 0
+    while slime.step(1 / 60), steps < 1_800 { steps += 1 }
+    precondition((30...720).contains(steps) && abs(width() - usual) < 1.5 && slime.dents.isEmpty)
+    var surface = SlimeSurface()
+    guard let picture = surface.picture(slime) else { preconditionFailure("No slime") }
+    precondition(picture.place.width > 240 && picture.place.width < 320 && picture.image.width == Int(picture.place.width * 1.5))
 }
 
 @MainActor private func checkRetroGames(_ preferences: UserDefaults) {

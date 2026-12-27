@@ -929,6 +929,7 @@ struct ModuleCardsView: View {
             }
             if card == .playback { CassetteToggle(ink: ink) }
             if card == .gita, !(roomy && doubled.contains(.gita)) { GitaTurns() }
+            if card.isFidget { FidgetHeader(card: card, ink: ink) }
             Menu {
                 Button(standalone ? "Move Earlier" : "Move Up") { move(card, -1) }.disabled(index == 0)
                 Button(standalone ? "Move Later" : "Move Down") { move(card, 1) }.disabled(index == cards.count - 1)
@@ -1104,6 +1105,14 @@ private struct SidebarCardContent: View {
             case .musicBox: MusicBoxCard()
             case .artGallery: ArtGalleryCard()
             case .typewriter: TypewriterCard(keepOpen: activate)
+            case .bubbleWrap: BubbleWrapCard()
+            case .newtonsCradle: NewtonsCradleCard()
+            case .fidgetSpinner: FidgetSpinnerCard()
+            case .switchPanel: SwitchPanelCard()
+            case .pinArt: PinArtCard()
+            case .worryBeads: WorryBeadsCard()
+            case .magneticSand: MagneticSandCard()
+            case .slime: SlimeCard()
             case .wordClues: IslandWordCluesCard(day: IslandWordPuzzle.day(for: now), activateEditor: activate)
             }
         }
