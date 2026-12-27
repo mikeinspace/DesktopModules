@@ -25,6 +25,8 @@ The app checks for updates once a day and links to the release page. You install
 
 ### New in recent releases
 
+- **Metronome and Boiled Sweets** look more realistic, with a polished wooden metronome and glossy sweets that shatter when matched.
+- **Moving cards**, such as Fish Tank and Lava Lamp, use about a third of the processor time they did.
 - **Eight fidget cards** have no goal: Bubble Wrap, Newton's Cradle, Fidget Spinner, Switch Panel, Pin Art, Worry Beads, Magnetic Sand and Slime.
 - **Pocket Radio** has ivory keys that light up and stay in place.
 - **Art Gallery** fills a card with paintings by nine artists, from Leonardo da Vinci to Paul Klee.
