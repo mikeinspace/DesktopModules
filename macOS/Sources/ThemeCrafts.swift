@@ -60,7 +60,8 @@ extension IslandDashboardModule {
         case .honeyRoad, .glimmerBay, .stackReader, .qrMaker: true
         case .lavaLamp, .zenGarden, .rainWindow, .fishTank, .paint, .pixelPad, .spinArt: true
         case .pocketSynth, .tipSplitter, .luckyBall, .fortuneCookie, .whitePaper: true
-        case .crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles, .gita: true
+        case .crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles: true
+        case .sunClock, .metronome, .starMap, .threePeaks, .kaleidoscope, .musicBox, .gita: true
         default: false
         }
     }

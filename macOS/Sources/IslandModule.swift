@@ -350,6 +350,12 @@ enum IslandDashboardModule: String, Codable, CaseIterable, Identifiable {
     case memoryMatch = "Memory Match"
     case slidingTiles = "Sliding Tiles"
     case gita = "Bhagavad Gita"
+    case sunClock = "Sun Clock"
+    case metronome = "Metronome"
+    case starMap = "Star Map"
+    case threePeaks = "Three Peaks"
+    case kaleidoscope = "Kaleidoscope"
+    case musicBox = "Music Box"
 
     static let defaults: [Self] = [.playback, .battery, .weather]
     static let paused: Set<Self> = [.wordClues, .packages, .habits]
@@ -1707,6 +1713,12 @@ private struct IslandModuleView: View {
         case .sudoku: MiniSudokuCard(keepOpen: activateAndKeepOpen)
         case .memoryMatch: MemoryMatchCard()
         case .slidingTiles: SlidingTilesCard(keepOpen: activateAndKeepOpen)
+        case .sunClock: SunClockCard(now: state.now, interaction: interactionChanged)
+        case .metronome: MetronomeCard()
+        case .starMap: StarMapCard(now: state.now, interaction: interactionChanged)
+        case .threePeaks: ThreePeaksCard()
+        case .kaleidoscope: KaleidoscopeCard(keepOpen: keepOpen, interaction: interactionChanged)
+        case .musicBox: MusicBoxCard(interaction: interactionChanged)
         case .life:
             LifeCard(session: state.life, wide: isWide(.life))
         case .wordClues:

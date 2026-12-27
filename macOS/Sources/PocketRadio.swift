@@ -115,9 +115,7 @@ final class RadioTuner: ObservableObject {
         needle = RadioDial.position(index, of: stations.count)
         if current == index, signal == .playing || signal == .tuning { return }
         disconnect()
-        SoundMixer.shared.stop()
-        BeatBox.shared.stop()
-        RainSound.shared.stop()
+        CardSound.stopAll(except: .radio)
         current = index
         signal = .tuning
         let station = stations[index]

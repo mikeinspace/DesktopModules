@@ -2,10 +2,10 @@
 export const categories = {
   Everyday: ['weather', 'clocks', 'timer', 'notepad', 'calc', 'convert', 'tip', 'launch', 'internet'],
   Money: ['btc', 'mempool', 'whitepaper'],
-  Music: ['radio', 'mixer', 'beatbox', 'synth'],
-  Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey', 'eight', 'fortune', 'crossword', 'cryptogram', 'sudoku', 'memory', 'sliding', 'sahur', 'pepe', 'stackreader'],
+  Music: ['radio', 'mixer', 'beatbox', 'synth', 'metronome', 'musicbox'],
+  Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey', 'eight', 'fortune', 'crossword', 'cryptogram', 'sudoku', 'memory', 'sliding', 'peaks', 'sahur', 'pepe', 'stackreader'],
   Create: ['photos', 'selfie', 'paintchips', 'paint', 'pixels', 'spin', 'qr', 'stamps'],
-  Calm: ['lava', 'zen', 'rain', 'tank', 'moon', 'life', 'gita'],
+  Calm: ['lava', 'zen', 'rain', 'tank', 'moon', 'sunclock', 'starmap', 'kaleido', 'life', 'gita'],
 };
 
 /** Each adds its pages after the owner's own. */

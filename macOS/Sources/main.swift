@@ -334,11 +334,13 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
         options.addItem(modeOption)
         presentation.submenu = options
         menu.addItem(presentation)
-        let quiet = menuItem("Stop Mixer, Radio, Beat Box and Rain", #selector(stopCardSound), "")
+        let quiet = menuItem("Stop Card Sounds", #selector(stopCardSound), "")
         menu.addItem(quiet)
         // Card music carries on when its card is out of sight, so there is always a way to stop it.
-        soundWatch = SoundMixer.shared.$playing.combineLatest(RadioTuner.shared.$current, BeatBox.shared.$playing, RainSound.shared.$playing)
-            .sink { [weak quiet] mixing, station, beat, rain in quiet?.isHidden = !mixing && station == nil && !beat && !rain }
+        let loops = SoundMixer.shared.$playing.combineLatest(RadioTuner.shared.$current, BeatBox.shared.$playing, RainSound.shared.$playing)
+            .map { mixing, station, beat, rain in mixing || station != nil || beat || rain }
+        soundWatch = loops.combineLatest(Metronome.shared.$playing, MusicBox.shared.$playing)
+            .sink { [weak quiet] looping, ticking, tune in quiet?.isHidden = !looping && !ticking && !tune }
         menu.addItem(menuItem("Clipboard History…", #selector(showClipboardHistory), ""))
         menu.addItem(menuItem("Find a File…", #selector(findFile), "f"))
         let visibility = menuItem("Hide Modules", #selector(toggleModules), "")
@@ -369,10 +371,7 @@ final class DesktopModulesApp: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     @objc private func stopCardSound() {
-        SoundMixer.shared.stop()
-        RadioTuner.shared.turnOff()
-        BeatBox.shared.stop()
-        RainSound.shared.stop()
+        CardSound.stopAll()
     }
 
     @objc private func toggleShowInDock(_ sender: NSMenuItem) {

@@ -254,9 +254,7 @@ final class RainSound: ObservableObject {
 
     func play() {
         stop()
-        SoundMixer.shared.stop()
-        RadioTuner.shared.turnOff()
-        BeatBox.shared.stop()
+        CardSound.stopAll(except: .rain)
         playing = true
         failed = false
         loading = Task { [weak self] in
