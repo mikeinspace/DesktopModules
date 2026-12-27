@@ -1895,6 +1895,21 @@ private struct IslandModuleView: View {
     }
 }
 
+/// Tells a sideways swipe from ordinary scrolling, once for each gesture, so a page that is being read
+/// doesn't also slide away when the fingers drift.
+struct SwipeDirection {
+    private var travel = CGSize.zero
+    private(set) var isSideways: Bool?
+
+    mutating func add(_ delta: CGSize, precise: Bool) {
+        guard isSideways == nil else { return }
+        travel.width += delta.width
+        travel.height += delta.height
+        guard max(abs(travel.width), abs(travel.height)) >= (precise ? 4 : 0.1) else { return }
+        isSideways = abs(travel.width) > abs(travel.height) * 1.5
+    }
+}
+
 private final class IslandHostingView<Content: View>: NSHostingView<Content> {
     var onFilesDropped: (([URL]) -> Void)?
     var onHover: ((Bool) -> Void)?
@@ -1902,6 +1917,7 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
     var onHorizontalSwipe: ((Bool, Bool) -> Bool)?
     private var swipeDistance: CGFloat = 0
     private var handledSwipe = false
+    private var direction = SwipeDirection()
     private var lastScrollTimestamp: TimeInterval = 0
     private var hoverTracking: NSTrackingArea?
     /// Whether a double-size card is on show, which needs sharper layers.
@@ -1929,14 +1945,19 @@ private final class IslandHostingView<Content: View>: NSHostingView<Content> {
         hoverTracking = area
     }
 
-    func handleHorizontalScroll(_ event: NSEvent) -> Bool {
+    func handleHorizontalScroll(_ event: NSEvent, overWebPage: Bool = false) -> Bool {
         if event.phase == .began || (event.phase == [] && event.momentumPhase == []
                                     && event.timestamp - lastScrollTimestamp > 0.22) {
             swipeDistance = 0
             handledSwipe = false
+            direction = SwipeDirection()
         }
         lastScrollTimestamp = event.timestamp
         if handledSwipe { return true }
+        if overWebPage {
+            direction.add(CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY), precise: event.hasPreciseScrollingDeltas)
+            guard direction.isSideways == true else { return false }
+        }
         guard event.momentumPhase == [],
               event.phase == [] || event.phase == .began || event.phase == .changed,
               abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) * 1.5 else {
@@ -2125,8 +2146,10 @@ final class IslandModuleController: NSObject {
         panel.contentView = hostingView
         panel.onScroll = { [weak hostingView, weak self] event in
             guard let self else { return false }
-            // A web page scrolls itself, and a sideways swipe goes back or forward in it.
-            if state.expanded, BrowserWebView.under(event) { return false }
+            // A web page scrolls up and down itself. It can fill most of the Island, so a sideways swipe still turns the page.
+            if state.expanded, BrowserWebView.under(event) {
+                return hostingView?.handleHorizontalScroll(event, overWebPage: true) ?? false
+            }
             if !event.hasPreciseScrollingDeltas, event.scrollingDeltaY != 0,
                state.expanded, state.page == .status, state.dashboardGroupCount > 1, !interacting,
                !(panel.firstResponder is NSTextView) {
