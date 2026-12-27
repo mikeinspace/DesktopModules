@@ -189,7 +189,7 @@ enum Bitmap {
 
 // MARK: - Bundled scenes
 
-/// The rendered pictures behind Zen Garden, Fish Tank, Fortune Cookie and the fidget cards, in `Resources/Scenes`.
+/// The rendered pictures behind Zen Garden, Fish Tank, Fortune Cookie, Metronome and Boiled Sweets, in `Resources/Scenes`.
 enum ScenePicture {
     /// A picture, unpacked so that parts of it can be drawn at once.
     static func load(_ name: String) -> CGImage? {

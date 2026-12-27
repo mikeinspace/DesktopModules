@@ -40,7 +40,7 @@ import { level } from '../js/cards/sunclock.js';
 import * as sky from '../js/sky.js';
 import skyData from '../js/skydata.js';
 import { automatic } from '../js/place.js';
-import { lean, Taps, tempoWord } from '../js/cards/metronome.js';
+import { lean, Taps, tempoWord, weightHeight } from '../js/cards/metronome.js';
 import { Peaks, spots } from '../js/cards/peaks.js';
 import { artists, fileOf, lineOf, placeOf } from '../js/cards/artcard.js';
 import { glasses, pieces } from '../js/cards/kaleido.js';
@@ -508,6 +508,8 @@ test('metronome', () => {
   assert.equal(taps.tap(5000), null, 'a pause starts over');
   assert.equal(taps.tap(5010), 208);
   assert.ok(lean(0, 0) === 24 && lean(1, 0) === -24 && Math.abs(lean(0, 1) + 24) < 1e-9 && Math.abs(lean(0, 0.5)) < 1e-9);
+  // The weight stays on the rod, and lower means faster.
+  assert.ok(weightHeight(40) < 1.72 && weightHeight(40) > weightHeight(120) && weightHeight(208) - 0.26 > 0.1);
 });
 
 test('three peaks', () => {

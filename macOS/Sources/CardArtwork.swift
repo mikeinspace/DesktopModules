@@ -54,7 +54,7 @@ enum CardArtwork {
         case .memoryMatch: color(0x4a0f27)
         case .slidingTiles: color(0xe9fbf7)
         case .gita: .white
-        case .metronome: color(0x10293a)
+        case .metronome: color(0x0b2333)
         case .starMap: color(0xf4e7c4)
         case .sunClock, .threePeaks, .kaleidoscope, .musicBox, .artGallery: .white
         case .typewriter: color(0x3a2204)
@@ -246,7 +246,8 @@ enum CardArtwork {
         case .slidingTiles: color(0x145459)
         case .gita: color(0x1d2a4d)
         case .sunClock: color(0x1a64a6) // The card draws its own sky up to the edges.
-        case .metronome: color(0x8dbbd6)
+        case .metronome:
+            color(0x8fb4ca).overlay { MetronomeCard.wall?.resizable().scaledToFill() }.clipped()
         case .starMap: color(0x0a1230)
         case .threePeaks: color(0x14613f)
         case .kaleidoscope: color(0x22103a)

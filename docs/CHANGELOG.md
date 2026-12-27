@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## Unreleased
+
+- **Metronome and Boiled Sweets** look more realistic, on the Mac and in the iPhone web app. The metronome is polished wood with a brass weight that slides to the mark for its speed, and a lamp that lights on each beat. The sweets are glossy humbugs, lemon drops, limes, wrapped twists and sugared jellies on a marble slab, and a match shatters. Your speed and best score stay as they were.
+
 ## macOS 0.20.58
 
 - **Eight fidget cards**, 74 cards in all. They have no goal and work offline. Find them under **Fidget** in the card picker. The iPhone web app has them too.

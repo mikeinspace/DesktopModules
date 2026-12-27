@@ -16,6 +16,17 @@ struct SweetBoard: Equatable {
             case .jelly: "Violet jelly"
             }
         }
+
+        /// Its picture in `Resources/Scenes`. The shadow is beside it, with `Shade` after the name.
+        var picture: String {
+            switch self {
+            case .humbug: "SweetHumbug"
+            case .lemon: "SweetLemon"
+            case .lime: "SweetLime"
+            case .twist: "SweetTwist"
+            case .jelly: "SweetJelly"
+            }
+        }
     }
 
     struct Tile: Identifiable, Equatable {
@@ -111,9 +122,18 @@ struct SweetBoard: Equatable {
 @MainActor
 final class SweetSession: ObservableObject {
     static let round = 20
+
+    /// A matched sweet that is breaking up.
+    struct Burst: Identifiable {
+        let id: Int
+        let sweet: SweetBoard.Sweet
+        let index: Int
+    }
+
     @Published private(set) var board: SweetBoard
     @Published private(set) var selected: Int?
     @Published private(set) var clearing: Set<Int> = []
+    @Published private(set) var bursts: [Burst] = []
     @Published private(set) var score = 0
     @Published private(set) var moves = SweetSession.round
     @Published private(set) var best: Int
@@ -137,6 +157,7 @@ final class SweetSession: ObservableObject {
         busy = false
         selected = nil
         clearing = []
+        bursts = []
         score = 0
         moves = Self.round
         best = max(best, defaults.integer(forKey: key))
@@ -192,6 +213,7 @@ final class SweetSession: ObservableObject {
             if found.isEmpty { break }
             score += found.count * 10 * chain
             chain += 1
+            if animated { bursts = found.sorted().map { Burst(id: board.tiles[$0].id, sweet: board.tiles[$0].sweet, index: $0) } }
             change(0.16) { clearing = found }
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
@@ -202,6 +224,7 @@ final class SweetSession: ObservableObject {
             try? await Task.sleep(for: .milliseconds(240))
             guard !Task.isCancelled else { return }
         }
+        bursts = []
         if !board.hasMove { change(0.2) { board.deal(using: &source) } }
         // The Island and each desktop module play separate rounds with one saved best.
         best = max(score, best, defaults.integer(forKey: key))
@@ -211,95 +234,73 @@ final class SweetSession: ObservableObject {
     }
 }
 
-/// Drawn on a 38-unit square. Each sweet has its own outline, so color is never the only clue.
-private struct SweetOutline: Shape {
-    let sweet: SweetBoard.Sweet
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        switch sweet {
-        case .humbug:
-            path.addEllipse(in: CGRect(x: 4, y: 4, width: 30, height: 30))
-        case .lemon:
-            path.addLines([CGPoint(x: 19, y: 3), CGPoint(x: 34, y: 19), CGPoint(x: 19, y: 35), CGPoint(x: 4, y: 19)])
-            path.closeSubpath()
-        case .lime:
-            path.addLines([CGPoint(x: 11, y: 5), CGPoint(x: 27, y: 5), CGPoint(x: 35, y: 19), CGPoint(x: 27, y: 33),
-                           CGPoint(x: 11, y: 33), CGPoint(x: 3, y: 19)])
-            path.closeSubpath()
-        case .twist:
-            path.move(to: CGPoint(x: 10, y: 13))
-            path.addLine(to: CGPoint(x: 2, y: 8))
-            path.addLine(to: CGPoint(x: 2, y: 30))
-            path.addLine(to: CGPoint(x: 10, y: 25))
-            path.addQuadCurve(to: CGPoint(x: 28, y: 25), control: CGPoint(x: 19, y: 34))
-            path.addLine(to: CGPoint(x: 36, y: 30))
-            path.addLine(to: CGPoint(x: 36, y: 8))
-            path.addLine(to: CGPoint(x: 28, y: 13))
-            path.addQuadCurve(to: CGPoint(x: 10, y: 13), control: CGPoint(x: 19, y: 4))
-            path.closeSubpath()
-        case .jelly:
-            path.addRoundedRect(in: CGRect(x: 5, y: 5, width: 28, height: 28), cornerSize: CGSize(width: 6, height: 6))
-        }
-        return path.applying(CGAffineTransform(scaleX: rect.width / 38, y: rect.height / 38))
-    }
-}
-
-private struct SweetMark: Shape {
-    let sweet: SweetBoard.Sweet
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        switch sweet {
-        case .humbug:
-            path.move(to: CGPoint(x: 10, y: 25))
-            path.addQuadCurve(to: CGPoint(x: 24, y: 10), control: CGPoint(x: 21, y: 21))
-            path.move(to: CGPoint(x: 17, y: 31))
-            path.addQuadCurve(to: CGPoint(x: 30, y: 18), control: CGPoint(x: 27, y: 27))
-        case .lemon:
-            path.addLines([CGPoint(x: 14, y: 25), CGPoint(x: 19, y: 30), CGPoint(x: 29, y: 19)])
-        case .lime:
-            path.addLines([CGPoint(x: 13, y: 27), CGPoint(x: 25, y: 27), CGPoint(x: 30, y: 19)])
-        case .twist:
-            path.move(to: CGPoint(x: 15, y: 26))
-            path.addQuadCurve(to: CGPoint(x: 23, y: 12), control: CGPoint(x: 20, y: 19))
-        case .jelly:
-            path.addLines([CGPoint(x: 13, y: 27), CGPoint(x: 27, y: 27), CGPoint(x: 27, y: 15)])
-        }
-        return path.applying(CGAffineTransform(scaleX: rect.width / 38, y: rect.height / 38))
-    }
-}
-
+/// A sweet, rendered from straight above. Each has its own outline, so color is never the only clue.
 private struct SweetView: View {
     let sweet: SweetBoard.Sweet
     let size: CGFloat
+    /// No two lie quite the same way.
+    let turn: Double
+    private static let pictures = SweetBoard.Sweet.allCases.map { ScenePicture.image($0.picture) }
+    private static let shades = SweetBoard.Sweet.allCases.map { ScenePicture.image($0.picture + "Shade") }
 
-    private var colors: (UInt32, UInt32, UInt32) {
-        switch sweet {
-        case .humbug: (0xff5c6e, 0xc91b37, 0x8f1024)
-        case .lemon: (0xffdf5e, 0xf5ae0c, 0xa56a00)
-        case .lime: (0x86e68a, 0x3fae4c, 0x1f7a32)
-        case .twist: (0x74c3ff, 0x2388e6, 0x0f4f98)
-        case .jelly: (0xc095ff, 0x8848ea, 0x5423a8)
+    var body: some View {
+        // The pictures leave room for the shadow.
+        let side: CGFloat = size * 1.24
+        ZStack {
+            Self.shades[sweet.rawValue]?.resizable().interpolation(.high)
+            Self.pictures[sweet.rawValue]?.resizable().interpolation(.high).rotationEffect(.degrees(turn))
         }
+        .frame(width: side, height: side)
+        .frame(width: size, height: size)
+    }
+}
+
+/// The pieces of a matched sweet.
+private struct SweetShatter: View {
+    let burst: SweetSession.Burst
+    let size: CGFloat
+    @State private var flown = false
+
+    private var colors: [Color] {
+        let (light, deep): (UInt32, UInt32) = switch burst.sweet {
+        case .humbug: (0xff6a78, 0xb30a22)
+        case .lemon: (0xffe45c, 0xd99a00)
+        case .lime: (0x7df07a, 0x178a2c)
+        case .twist: (0x6cbcff, 0x0f55c0)
+        case .jelly: (0xcf9bff, 0x6320c0)
+        }
+        return [.white, CardArtwork.color(light), CardArtwork.color(deep)]
     }
 
     var body: some View {
-        let (light, deep, edge) = colors
-        let outline = SweetOutline(sweet: sweet)
-        let unit: CGFloat = size / 38
         ZStack {
-            outline.fill(LinearGradient(colors: [CardArtwork.color(light), CardArtwork.color(deep)],
-                                        startPoint: .top, endPoint: .bottom))
-            outline.stroke(CardArtwork.color(edge), style: StrokeStyle(lineWidth: 2 * unit, lineJoin: .round))
-            SweetMark(sweet: sweet)
-                .stroke(.white.opacity(0.62), style: StrokeStyle(lineWidth: 3.2 * unit, lineCap: .round, lineJoin: .round))
-            Capsule().fill(.white.opacity(0.85))
-                .frame(width: 8 * unit, height: 3 * unit)
-                .rotationEffect(.degrees(-28))
-                .offset(x: -5 * unit, y: -8 * unit)
+            ForEach(0..<8, id: \.self) { piece in shard(piece) }
         }
-        .frame(width: size, height: size)
+        .onAppear { withAnimation(.easeOut(duration: 0.42)) { flown = true } }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private func shard(_ piece: Int) -> some View {
+        // Steady numbers from the tile and piece stand in for chance.
+        let mix = Double((burst.id &* 31 &+ piece &* 17) % 23) / 23
+        let way: Double = (Double(piece) + mix) * .pi / 4
+        let far: CGFloat = size * (0.35 + 0.55 * CGFloat(mix))
+        let side: CGFloat = size * (0.12 + 0.12 * CGFloat(1 - mix))
+        return SweetShard().fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+            .frame(width: side, height: side)
+            .rotationEffect(.degrees(flown ? 260 * mix - 130 : 0))
+            .offset(x: flown ? cos(way) * far : 0, y: flown ? sin(way) * far + size * 0.3 : 0)
+            .opacity(flown ? 0 : 1)
+    }
+}
+
+private struct SweetShard: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.addLines([CGPoint(x: 0, y: 0.35), CGPoint(x: 0.6, y: 0), CGPoint(x: 1, y: 0.6), CGPoint(x: 0.35, y: 0.9)]
+                .map { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.minY + $0.y * rect.height) })
+            path.closeSubpath()
+        }
     }
 }
 
@@ -313,6 +314,7 @@ struct BoiledSweetsCard: View {
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.cardExtraHeight) private var extra
     private let pink = CardArtwork.color(0xffd9e4)
+    private static let marble = ScenePicture.image("Marble")
 
     var body: some View {
         GeometryReader { proxy in
@@ -329,19 +331,19 @@ struct BoiledSweetsCard: View {
                     .frame(height: 15)
                 }
             } else {
-                HStack(spacing: 7) {
+                HStack(spacing: 6) {
                     playfield
                     VStack(alignment: .leading, spacing: 3) {
-                        metric("SCORE", session.score)
-                        metric("MOVES", session.moves)
+                        metric("Score", session.score)
+                        metric("Moves", session.moves)
                         Spacer(minLength: 0)
-                        newRound(height: 20)
+                        newRound(height: 23)
                     }
-                    .frame(width: 46)
+                    .frame(width: 43)
                 }
             }
         }
-        .padding(.horizontal, 9).padding(.bottom, 8)
+        .padding(.leading, 7).padding(.trailing, 6).padding(.top, -3).padding(.bottom, 7)
         .onChange(of: wide, initial: true) { session.resize(wide) }
         .onChange(of: motion && !reducedMotion, initial: true) { session.animated = motion && !reducedMotion }
     }
@@ -350,10 +352,20 @@ struct BoiledSweetsCard: View {
         Button { session.restart() } label: {
             Text("New").font(.system(size: 11, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: height)
-                .foregroundStyle(CardArtwork.color(0x55102f))
-                .background(pink, in: RoundedRectangle(cornerRadius: 6))
+                .foregroundStyle(CardArtwork.color(0x5b0e30))
+                .background { gloss }
         }
         .buttonStyle(.card).help("Start a new round").accessibilityLabel("New round")
+    }
+
+    private var gloss: some View {
+        let shape = RoundedRectangle(cornerRadius: 6)
+        let sugar = [CardArtwork.color(0xffc4d8), CardArtwork.color(0xf78fb4), CardArtwork.color(0xffb7cf)]
+        return shape.fill(LinearGradient(colors: sugar, startPoint: .top, endPoint: .bottom))
+            .overlay {
+                shape.fill(LinearGradient(colors: [.white.opacity(0.85), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.45)))
+            }
+            .shadow(color: CardArtwork.color(0x14000a).opacity(0.55), radius: 1.5, y: 1.5)
     }
 
     private func tally(_ name: String, _ value: Int) -> some View {
@@ -368,7 +380,7 @@ struct BoiledSweetsCard: View {
 
     private func metric(_ name: String, _ value: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(name).font(.system(size: 11, weight: .bold, design: .monospaced)).fadedText(0.8, pink)
+            Text(name).font(.system(size: 11, weight: .semibold)).fadedText(0.9, pink)
             Text(value.formatted()).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.65).monospacedDigit()
         }
@@ -379,44 +391,67 @@ struct BoiledSweetsCard: View {
         GeometryReader { proxy in
             let columns = CGFloat(session.board.columns)
             let rows = CGFloat(SweetBoard.rows)
-            let cell: CGFloat = max(1, min(proxy.size.width / columns, proxy.size.height / rows))
+            // The slab shows around the sweets.
+            let width: CGFloat = proxy.size.width - 6, height: CGFloat = proxy.size.height - 6
+            let cell: CGFloat = max(1, min(width / columns, height / rows))
             // The width limits the sweets, so a taller card sets their rows further apart.
-            let tall: CGFloat = max(cell, min(cell + extra / rows, proxy.size.height / rows))
+            let tall: CGFloat = max(cell, min(cell + extra / rows, height / rows))
             board(cell: CGSize(width: cell, height: tall))
                 .frame(width: cell * columns, height: tall * rows)
-                .clipShape(RoundedRectangle(cornerRadius: 5))
                 .overlay { if session.over { summary } }
                 .frame(width: proxy.size.width, height: proxy.size.height)
+                .background { Self.marble?.resizable().scaledToFill() }
+                .clipShape(RoundedRectangle(cornerRadius: 5))
         }
-        .background(CardArtwork.color(0x330a1d), in: RoundedRectangle(cornerRadius: 7))
+        .background { slab }
         .help("Swap two neighbors to line up three or more. Drag a sweet, or click one and then the other.")
     }
 
+    /// The marble's edge, under its polished face.
+    private var slab: some View {
+        RoundedRectangle(cornerRadius: 5).fill(CardArtwork.color(0xa89c9d)).offset(y: 1.5)
+            .shadow(color: CardArtwork.color(0x14000a).opacity(0.6), radius: 4, y: 3)
+    }
+
     private func board(cell: CGSize) -> some View {
-        let columns = session.board.columns
-        return ZStack(alignment: .topLeading) {
+        ZStack(alignment: .topLeading) {
             ForEach(Array(session.board.tiles.enumerated()), id: \.element.id) { index, tile in
                 sweet(tile, at: index, cell: cell)
-                    .position(x: (CGFloat(index % columns) + 0.5) * cell.width, y: (CGFloat(index / columns) + 0.5) * cell.height)
+                    .position(center(of: index, cell: cell))
+            }
+            ForEach(session.bursts) { burst in
+                SweetShatter(burst: burst, size: cell.width).position(center(of: burst.index, cell: cell))
             }
         }
         .contentShape(Rectangle())
         .gesture(swapGesture(cell: cell))
     }
 
+    private func center(of index: Int, cell: CGSize) -> CGPoint {
+        let columns = session.board.columns
+        return CGPoint(x: (CGFloat(index % columns) + 0.5) * cell.width, y: (CGFloat(index / columns) + 0.5) * cell.height)
+    }
+
     private func sweet(_ tile: SweetBoard.Tile, at index: Int, cell: CGSize) -> some View {
         let chosen: Bool = session.selected == index || pressed == index
-        let scale: CGFloat = session.clearing.contains(index) ? 0.01 : chosen ? 1.08 : 1
+        let scale: CGFloat = session.clearing.contains(index) ? 0.01 : chosen ? 1.12 : 1
         let place = "row \(index / session.board.columns + 1), column \(index % session.board.columns + 1)"
-        return SweetView(sweet: tile.sweet, size: cell.width * 0.9)
+        return SweetView(sweet: tile.sweet, size: cell.width, turn: Double(tile.id * 37 % 15 - 7))
             .scaleEffect(scale)
             .frame(width: cell.width, height: cell.height)
-            .background { if chosen { RoundedRectangle(cornerRadius: 4).fill(.white.opacity(0.34)) } }
+            .background { if chosen { halo(cell.width) } }
+            .zIndex(chosen ? 1 : 0)
             .transition(.move(edge: .top).combined(with: .opacity))
             .accessibilityElement()
             .accessibilityLabel("\(tile.sweet.name), \(place)")
             .accessibilityAddTraits(session.selected == index ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { session.tap(index) }
+    }
+
+    private func halo(_ size: CGFloat) -> some View {
+        let red = CardArtwork.color(0xd61c60)
+        return Circle().fill(RadialGradient(colors: [red.opacity(0.75), red.opacity(0.75), red.opacity(0)], center: .center, startRadius: 0, endRadius: size * 0.64))
+            .frame(width: size * 1.28, height: size * 1.28)
     }
 
     private func swapGesture(cell: CGSize) -> some Gesture {

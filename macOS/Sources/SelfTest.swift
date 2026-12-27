@@ -2519,7 +2519,8 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(tank.fish.allSatisfy { (0...180).contains($0.turn) && (0...1).contains($0.near) })
     if Bundle.main.bundleURL.pathExtension == "app" {
         let scenes = FishTank.kinds.map(\.picture) + ["Reef", "GrassLeft", "GrassRight", "Anemone", "Stone0", "Stone1", "Stone2", "Stone3",
-                                                      "CookieWhole", "CookieLeft", "CookieRight", "RedCloth"]
+                                                      "CookieWhole", "CookieLeft", "CookieRight", "RedCloth", "Metronome", "MetronomeWall", "MetronomeWeight", "Marble"]
+            + SweetBoard.Sweet.allCases.flatMap { [$0.picture, $0.picture + "Shade"] }
         for name in scenes { precondition(ScenePicture.load(name) != nil, "Missing scene \(name)") }
         precondition(ScenePicture.pieces("Clownfish", across: 8, down: 7).count == 56)
         let strips = ScenePicture.pieces("Anemone", across: 1, down: 20, overlap: 1)
@@ -2804,6 +2805,9 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(taps.tap(5) == nil && taps.tap(5.01) == 208)
     precondition([40, 60, 76, 108, 120, 168, 208].map(Metronome.word) == ["Largo", "Adagio", "Andante", "Moderato", "Allegro", "Presto", "Presto"])
     precondition(Metronome.lean(0, 0) == 24 && Metronome.lean(1, 0) == -24 && abs(Metronome.lean(0, 1) + 24) < 0.001)
+    // The weight stays on the arm, and lower means faster.
+    let heights = [40, 120, 208].map(MetronomeWorks.height)
+    precondition(heights[0] < MetronomeWorks.rod && heights[0] > heights[1] && heights[1] > heights[2] && heights[2] - 0.26 > 0.1)
     let metronome = Metronome(defaults: preferences)
     precondition(metronome.tempo == 96 && !metronome.playing)
     metronome.set(tempo: 900)
