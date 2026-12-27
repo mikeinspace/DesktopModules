@@ -4,7 +4,7 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
-## Next macOS version
+## macOS 0.20.58
 
 - **Eight fidget cards**, 74 cards in all. They have no goal and work offline. Find them under **Fidget** in the card picker. The iPhone web app has them too.
   - **Bubble Wrap**: Click a bubble to pop it, or drag to pop a row. A fresh sheet slides in when you finish.

@@ -25,6 +25,8 @@ The app checks for updates once a day and links to the release page. You install
 
 ### New in recent releases
 
+- **Eight fidget cards** have no goal: Bubble Wrap, Newton's Cradle, Fidget Spinner, Switch Panel, Pin Art, Worry Beads, Magnetic Sand and Slime.
+- **Pocket Radio** has ivory keys that light up and stay in place.
 - **Art Gallery** fills a card with paintings by nine artists, from Leonardo da Vinci to Paul Klee.
 - **Typewriter** is a card you type on, with a bell and a black or red ribbon.
 - **Zen Garden, Fish Tank and Fortune Cookie** look more realistic.
@@ -167,7 +169,7 @@ The footer opens four more pages:
 
 ## Cards
 
-There are 66 cards on the Mac. Each one works on the Island, in a file module's sidebar or in a card module.
+There are 74 cards on the Mac. Each one works on the Island, in a file module's sidebar or in a card module.
 
 | Group | Available cards |
 | --- | --- |
@@ -178,6 +180,7 @@ There are 66 cards on the Mac. Each one works on the Island, in a file module's 
 | Games | Boiled Sweets, Blockfall, Pocket Golf, Minefield, Dice Tray, The Honey Road, Glimmer Bay, Mini Crossword, Cryptogram, Mini Sudoku, Memory Match, Sliding Tiles, Three Peaks, Lucky 8 Ball, Fortune Cookie, Tung Tung Tung Sahur, Rare Pepe of the Day |
 | Create | Photo Frame, Paint Chips, Paint, Pixel Pad, Spin Art, Typewriter, QR Maker, Rubber Stamps |
 | Calm | Moon Dial, Sun Clock, Star Map, Kaleidoscope, Art Gallery, Game of Life, Lava Lamp, Zen Garden, Rain Window, Fish Tank, Bhagavad Gita |
+| Fidget | Bubble Wrap, Newton's Cradle, Fidget Spinner, Switch Panel, Pin Art, Worry Beads, Magnetic Sand, Slime |
 
 ![Sound Mixer, Pocket Radio, Kitchen Timer, QR Maker, Paint Chips and Moon Dial on a two-row Island](docs/screenshots/macos-tools.png)
 
@@ -215,6 +218,7 @@ There are 66 cards on the Mac. Each one works on the Island, in a file module's 
 - **Three Peaks** — Clear cards one higher or one lower than the last. Click the deck to turn a new card. **Undo** also brings back the game that **New** replaced.
 - **Kaleidoscope** — Drag to turn the glass, and save any pattern as a picture.
 - **Art Gallery** — Click the artist's name to choose another. A new painting appears every seven seconds, or use the arrows, and you can pause it. All 42 works are in the public domain. They come with the Mac app.
+- **Fidget cards** — Click or drag anything on them. In Magnetic Sand, click the magnet to turn it. The speaker in a card's header turns the sounds off for all of them and the small games.
 - **Typewriter** — Click it and type, or press its keys. **Delete** steps back so you can type over a mistake, because nothing is erased. **Page** takes the page out, to copy its text, save it as a picture, send it to Photo Frame or start another.
 - **Bhagavad Gita** — The 18 chapters in plain words, each as a question from Arjuna and an answer from Krishna over an old Indian painting. The arrow goes to the next chapter, and the number opens a list of all 18. Double size shows the painting beside a longer answer. On the iPhone, tap the answer for the longer one. The card reopens at the chapter you left. This is a short retelling, not a translation, and some paintings show other stories about Krishna.
 - **Stack Reader** — Click **Open** to choose a HyperCard 2 stack, then turn its pages, follow buttons that lead to other cards and read its scripts. **Enlarge** opens a window with search. The same menu lists four samples: a pond notebook, Bitcoin in six cards, a lighthouse to explore and a winter star chart. It never changes your files. Other scripts and add-ons don't run, and password-protected stacks, HyperCard 1 stacks, disk images and archives can't be opened. Icons appear only if the file kept them when it was copied.
@@ -284,7 +288,7 @@ Choose **Show Island** from the notification-area menu, then click it to expand 
 
 ## Web app for iPhone
 
-[Open the web app](https://mikeinspace.github.io/DesktopModules/) in Safari, tap Share and choose **Add to Home Screen**. It has 56 of the cards, resized for a phone, and there is no account.
+[Open the web app](https://mikeinspace.github.io/DesktopModules/) in Safari, tap Share and choose **Add to Home Screen**. It has 64 of the cards, resized for a phone, and there is no account.
 
 ![Three pages of the iPhone web app: puzzles, everyday cards and calm cards](docs/screenshots/iphone-web-app.jpg)
 
@@ -292,7 +296,7 @@ Choose **Show Island** from the notification-area menu, then click it to expand 
 
 - **Pages.** Each page holds up to three cards and can have a name. Swipe between pages, or pinch in to see them all.
 - **Cards.** Add them one at a time from the picker, or start from a ready-made workspace such as Focus, Play or Travel. Drag a card by its grip to move it.
-- **Offline.** It opens without a connection. Weather, prices and radio need one, and so do the TikTok videos and most of the Rare Pepe pictures. Sound Mixer tunes, the whitepaper’s pages, the paintings in Bhagavad Gita and Art Gallery, the pictures in Zen Garden, Fish Tank and Fortune Cookie, and the sample stacks download the first time you open them.
+- **Offline.** It opens without a connection. Weather, prices and radio need one, and so do the TikTok videos and most of the Rare Pepe pictures. Sound Mixer tunes, the whitepaper’s pages, the paintings in Bhagavad Gita and Art Gallery, the pictures in Zen Garden, Fish Tank, Fortune Cookie and the fidget cards, and the sample stacks download the first time you open them.
 - **Different from the Mac.** Internet Monitor shows how fast the app’s site answers and tests your download speed, because a web page can’t see the phone’s other traffic. Quick Launch opens websites and app links. Rare Pepe of the Day shuffles in its own order.
 - **Your data.** Notes, drawings and photos stay in the browser on your phone. A HyperCard stack you open stays there too, but isn’t in backups. To save them all to a file, open **Themes** and choose **Backup and restore…**. The web app and the Mac app don't sync.
 
