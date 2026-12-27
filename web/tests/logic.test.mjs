@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { encodeQR } from '../js/qr.js';
 import { Calculator, tidy } from '../js/cards/calculator.js';
 import { convert, amount } from '../js/cards/converter.js';
@@ -33,6 +34,14 @@ import { Cryptogram, lettersOf, makeKey } from '../js/cards/cryptogram.js';
 import { makeSudoku, related, solutions, Sudoku } from '../js/cards/sudoku.js';
 import { MemoryBoard } from '../js/cards/memory.js';
 import { SlidingBoard } from '../js/cards/sliding.js';
+import { level } from '../js/cards/sunclock.js';
+import * as sky from '../js/sky.js';
+import skyData from '../js/skydata.js';
+import { automatic } from '../js/place.js';
+import { lean, Taps, tempoWord } from '../js/cards/metronome.js';
+import { Peaks, spots } from '../js/cards/peaks.js';
+import { glasses, pieces } from '../js/cards/kaleido.js';
+import { firstTune, isPunched, punch, readPaper } from '../js/cards/musicbox.js';
 import { clues, grids, sayings, scenes, tiles } from '../js/puzzles.js';
 import puzzleData from '../js/puzzledata.js';
 import { tuneSamples } from '../js/gamekit.js';
@@ -46,6 +55,7 @@ import { readAction, buttonsOn, StackFile, StackReader, unpack } from '../js/sta
 import { wrapped } from '../js/stackpaint.js';
 import { samples } from '../js/cards/stackreader.js';
 import { readable, sectionAt, titleOf } from '../js/cards/whitepaper.js';
+import { chapters, turned } from '../js/cards/gita.js';
 import { cards as pepes, daily } from '../js/cards/pepe.js';
 import { another, beside, videos } from '../js/cards/sahur.js';
 import { address, nameFor, readLinks } from '../js/cards/launch.js';
@@ -399,6 +409,104 @@ test('sliding tiles', () => {
   for (const bad of [undefined, {}, { size: 3, tiles: Array(9).fill(0) }, { size: 5, tiles: [] }]) assert.equal(SlidingBoard.read(bad), null);
 });
 
+test('the sun', () => {
+  const place = zone => ({ zone, spot: sky.zones[zone] });
+  const clock = (date, zone) => date && date.toLocaleTimeString('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit' });
+  const times = (day, zone) => { const { rise, golden, set } = sky.sunTimes(new Date(day), place(zone)); return [rise, golden, set].map(time => clock(time, zone)); };
+  // The Mac's self-test expects these same times.
+  assert.deepEqual(times('2026-12-26T17:00:00Z', 'America/Toronto'), ['07:49', '15:59', '16:46']);
+  assert.deepEqual(times('2026-06-21T02:00:00Z', 'Australia/Sydney'), ['07:00', '16:15', '16:53']);
+  assert.deepEqual(times('2026-06-21T12:00:00Z', 'Arctic/Longyearbyen'), [null, null, null], 'the sun stays up');
+  assert.ok(sky.sunHeight(new Date('2026-06-21T00:00:00Z'), sky.zones['Arctic/Longyearbyen']) > 5);
+  // Clocks change on these days, and noon is still noon.
+  for (const day of ['2026-03-08', '2026-11-01']) assert.equal(clock(sky.noon(new Date(day + 'T15:00:00Z'), 'America/Toronto'), 'America/Toronto'), '12:00');
+  assert.equal(clock(sky.noon(new Date('2026-12-26T23:30:00Z'), 'Pacific/Auckland'), 'Pacific/Auckland'), '12:00');
+  assert.ok(level(90) > 70 && level(0) === 130 && level(-90) < 170);
+  assert.deepEqual(sky.shade(-40), [[13, 22, 54], [22, 34, 78]]);
+  assert.deepEqual(sky.shade(60), [[22, 100, 176], [30, 110, 180]]);
+  assert.deepEqual(sky.shade(8), [[40, 84, 156], [178, 80, 30]]);
+});
+
+test('the stars', () => {
+  assert.ok(isDeepStrictEqual(JSON.parse(readFileSync(new URL('../../macOS/Resources/Sky.json', import.meta.url), 'utf8')), skyData), 'matches the Mac');
+  assert.equal(new Set(sky.patterns.map(({ name }) => name)).size, sky.patterns.length);
+  assert.ok(sky.patterns.every(({ lines }) => lines.flat().every(star => sky.stars[star])));
+  const night = new Date('2026-12-27T03:00:00Z'), toronto = sky.starMap(night, sky.zones['America/Toronto']);
+  const names = toronto.up.map(({ name }) => name);
+  assert.ok(['Orion', 'Big Dipper', 'Gemini'].every(name => names.includes(name)) && !names.includes('Southern Cross') && !names.includes('Scorpius'));
+  const of = (map, wanted) => sky.whereabouts(sky.middle(sky.patterns.find(({ name }) => name === wanted), map.seen));
+  assert.equal(of(toronto, 'Orion'), 'Midway, southeast');
+  assert.ok(sky.starMap(new Date('2026-06-21T11:00:00Z'), sky.zones['Australia/Sydney']).up.some(({ name }) => name === 'Southern Cross'));
+  // The pole star stays put, as high as the place is north.
+  const pole = sky.look([37.95, 89.26], night, sky.zones['America/Toronto']);
+  assert.ok(Math.abs(pole.height - 43.6) < 1 && (pole.toward < 2 || pole.toward > 358));
+  assert.equal(sky.startingHour(new Date('2026-12-26T19:00:00Z'), 'America/Toronto'), 3);
+  assert.equal(sky.startingHour(new Date('2026-12-27T07:00:00Z'), 'America/Toronto'), 8);
+  assert.equal(sky.startingHour(new Date('2026-12-26T23:30:00Z'), 'America/Toronto'), 0.5);
+});
+
+test('the city for the sky', () => {
+  const now = new Date('2026-12-26T12:00:00Z'), city = { id: 7, name: 'Ottawa', latitude: 45.4, longitude: -75.7 };
+  const from = (home, timezone, id = 7) => automatic(home, city, { place: id, forecast: { timezone } }, now);
+  assert.deepEqual(from('America/New_York', 'America/Toronto'), { name: 'Ottawa', zone: 'America/New_York', spot: [45.4, -75.7] });
+  assert.equal(from('Europe/Lisbon', 'America/Toronto').name, 'Lisbon');
+  assert.equal(from('America/Toronto', 'America/Toronto', 8).name, 'Toronto');
+  assert.equal(from('America/Toronto', undefined).name, 'Toronto');
+  assert.equal(automatic('America/Toronto', null, null, now).name, 'Toronto');
+  assert.equal(automatic('Etc/UTC', null, null, now).name, 'London');
+});
+
+test('metronome', () => {
+  assert.deepEqual([40, 60, 76, 108, 120, 168, 208].map(tempoWord), ['Largo', 'Adagio', 'Andante', 'Moderato', 'Allegro', 'Presto', 'Presto']);
+  const taps = new Taps();
+  assert.equal(taps.tap(1000), null);
+  assert.deepEqual([1500, 2010, 2500].map(time => taps.tap(time)), [120, 119, 120]);
+  assert.equal(taps.tap(5000), null, 'a pause starts over');
+  assert.equal(taps.tap(5010), 208);
+  assert.ok(lean(0, 0) === 24 && lean(1, 0) === -24 && Math.abs(lean(0, 1) + 24) < 1e-9 && Math.abs(lean(0, 0.5)) < 1e-9);
+});
+
+test('three peaks', () => {
+  let won = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const game = Peaks.deal(steady(seed));
+    assert.equal(new Set([...game.table, ...game.stock, game.waste]).size, 52);
+    assert.equal(spots.filter((_, i) => game.isOpen(i)).length, 10);
+    const first = JSON.stringify(game.state);
+    let moves = 0;
+    while (game.left && !game.stuck) {
+      const next = spots.findIndex((_, i) => game.fits(i));
+      assert.ok(next < 0 ? game.turn() : game.play(next));
+      moves += 1;
+      assert.deepEqual(Peaks.read(JSON.parse(JSON.stringify(game.state)))?.state, game.state);
+    }
+    if (!game.left) { won += 1; assert.ok(!game.turn()); }
+    for (; moves; moves--) assert.ok(game.undo());
+    assert.ok(!game.undo());
+    assert.equal(JSON.stringify(game.state), first);
+  }
+  assert.ok(won > 5, 'Some deals can be won without planning');
+  const king = new Peaks({ table: [...Array(18).fill(null), 12, 0, 1, 14, ...Array(6).fill(null)], stock: [], waste: 13 });
+  assert.deepEqual([18, 19, 20, 21, 0].map(i => king.fits(i)), [true, false, true, true, false]);
+  const { state } = Peaks.deal(steady(3));
+  assert.equal(Peaks.read({ ...state, waste: state.table[0] }), null, 'no card twice');
+  assert.equal(Peaks.read({ ...state, table: state.table.with(0, null) }), null, 'no gap under other cards');
+  assert.equal(Peaks.read({ ...state, table: [1] }), null);
+});
+
+test('kaleidoscope and music box', () => {
+  const shards = pieces(11);
+  // The Mac makes the same pattern from the same number.
+  assert.deepEqual([shards[0].far, shards[25].cover].map(value => Math.round(value * 1000) / 1000), [294.398, 0.9]);
+  assert.ok(shards.length === 26 && shards.every(({ sides, far }) => sides >= 3 && sides <= 5 && far >= 30 && far <= 460));
+  assert.ok(Object.values(glasses).every(colors => colors.length === 6));
+  assert.ok(isPunched(firstTune, 0, 5) && isPunched(firstTune, 2, 2) && isPunched(firstTune, 2, 3) && !isPunched(firstTune, 1, 0));
+  assert.deepEqual(punch(punch(firstTune, 4, 1), 4, 1), firstTune);
+  assert.ok(isPunched(punch(firstTune, 4, 1), 4, 1));
+  for (const bad of [null, [1], Array(12).fill(64), Array(12).fill('1')]) assert.equal(readPaper(bad), firstTune);
+  assert.deepEqual(readPaper(Array(12).fill(0)), Array(12).fill(0));
+});
+
 test('every card has a picture for the picker', () => {
   for (const file of readdirSync(new URL('../js/cards/', import.meta.url))) {
     const [, id] = readFileSync(new URL(`../js/cards/${file}`, import.meta.url), 'utf8').match(/^\s+id: '([^']+)'/m);
@@ -624,17 +732,17 @@ test('drawings in backups', () => {
     zen: { marks: [{ wide: true, path: [[1, 2], [3.5, 4]] }, { ring: [5, 6, 7] }], stones: [{ x: -1, y: 2, r: 9, look: 0 }] },
     tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' },
     crossword: { day: '2026-12-26', letters: Array(25).fill('') }, cryptogram: { text: 'A', key: 'B', guesses: {} }, sudoku: { givens: '1', values: '1' }, memory: { deck: ['Sun'], found: [], turns: 2 }, sliding: { size: 3, tiles: [0], moves: 4, picture: 'Cabin' }, 'lava.wax': 'Lime', 'synth.octave': -2,
-    whitepaper: 4, stackreader: { sample: '', name: 'Mine', card: 7 }, 'pepe.loved': ['RAREPEPE'], 'sahur.taps': 12, 'sahur.muted': true, 'selfie.mirror': false, launch: [{ name: 'Maps', link: 'https://maps.apple.com/' }],
+    whitepaper: 4, gita: 17, stackreader: { sample: '', name: 'Mine', card: 7 }, 'pepe.loved': ['RAREPEPE'], 'sahur.taps': 12, 'sahur.muted': true, 'selfie.mirror': false, launch: [{ name: 'Maps', link: 'https://maps.apple.com/' }],
   };
   assert.deepEqual(readBackup(backupText(shelf(art))).saved, art);
   const damaged = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: {
     paint: 'https://example.com/a.png', 'spin.paper': 5, pixels: [[1]], zen: { marks: [{}], stones: [] }, tip: { bill: 5 }, 'tank.fed': {}, fortune: { day: 'x' },
     crossword: { day: '2026-12-26', letters: [] }, cryptogram: { text: 'A' }, sudoku: {}, memory: { deck: 5 }, sliding: { size: 3 },
     'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, theme: 'Pine',
-    whitepaper: 1.5, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
+    whitepaper: 1.5, gita: -1, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
   } }));
   assert.deepEqual(damaged.saved, { theme: 'Pine' });
-  assert.equal(damaged.skipped, 20);
+  assert.equal(damaged.skipped, 21);
 });
 
 test('damaged and foreign backups', () => {
@@ -708,6 +816,9 @@ test('files copied from the Mac app are current', () => {
     if (pepeData.bundled.includes(name)) assert.ok(existsSync(web(art)), art); else assert.equal(art, catalog[i].artworkURL);
   });
   assert.equal(readdirSync(web('extras/pepe/')).length, readdirSync(mac('Resources/RarePepe/')).length - 1);
+  assert.deepEqual(chapters, JSON.parse(readFileSync(mac('Resources/Gita/gita.json'), 'utf8')).chapters);
+  const pictures = readdirSync(mac('Resources/Gita/')).filter(name => name.endsWith('.jpg')).map(name => name.replace('.jpg', '.webp'));
+  assert.deepEqual(readdirSync(web('extras/gita/')).sort(), pictures.sort());
   const swift = readFileSync(mac('Sources/SahurCard.swift'), 'utf8');
   assert.deepEqual(videos, swift.match(/"\d{19}"/g).map(id => id.slice(1, -1)));
 });
@@ -723,6 +834,15 @@ test('whitepaper', () => {
   // The last section can't reach the top, so the one chosen stays.
   assert.equal(sectionAt(350, tops, 350, 3), 3);
   assert.equal(sectionAt(200, tops, 350, 3), 1);
+});
+
+test('gita chapters', () => {
+  assert.equal(chapters.length, 18);
+  for (const { title, question, answer, telling } of chapters) assert.ok(title && question && answer && telling.length > answer.length, title);
+  chapters.forEach((_, i) => assert.ok(existsSync(web(`extras/gita/wide${i + 1}.webp`)) && existsSync(web(`extras/gita/tall${i + 1}.webp`))));
+  assert.equal(turned(17, 1), 0);
+  assert.equal(turned(0, -1), 17);
+  assert.equal(turned(4, 1), 5);
 });
 
 test('rare pepe of the day', () => {

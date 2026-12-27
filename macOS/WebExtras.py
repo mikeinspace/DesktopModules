@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copies what the web app's Bitcoin Whitepaper, Stack Reader, Rare Pepe and Sahur cards need from Resources into web/.
+"""Copies what the web app's Bitcoin Whitepaper, Stack Reader, Rare Pepe, Sahur and Bhagavad Gita cards need from Resources into web/.
 Run it after changing any of those. Needs Pillow and Poppler (pdftoppm)."""
 import json, pathlib, shutil, subprocess, tempfile
 from PIL import Image
@@ -75,8 +75,21 @@ def sahur():
     scene.crop((left, 0, left + wide, scene.height)).resize((1260, 600), Image.LANCZOS).save(WEB / "img/sahur.webp", quality=80, method=6)
 
 
+
+def gita():
+    module("gitadata.js", "The Bhagavad Gita card's chapters, the same as macOS/Resources/Gita/gita.json.", json.loads((MAC / "Gita/gita.json").read_text()))
+    folder = fresh("gita")
+    for file in sorted((MAC / "Gita").glob("*.jpg")):
+        picture = Image.open(file).convert("RGB")
+        if file.stem.startswith("tall"):
+            # For the list of chapters.
+            picture = picture.resize((200, round(200 * picture.height / picture.width)), Image.LANCZOS)
+        picture.save(folder / f"{file.stem}.webp", quality=80, method=6)
+
+
 if __name__ == "__main__":
     paper()
     stacks()
     pepes()
     sahur()
+    gita()

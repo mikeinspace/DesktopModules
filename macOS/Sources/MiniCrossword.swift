@@ -223,7 +223,6 @@ struct MiniCrosswordCard: View {
         }
         .padding(edge)
         .background(ink)
-        .clipShape(RoundedRectangle(cornerRadius: scale(scale.big ? 8 : 5)))
         .background { PuzzleKeyCatcher(keys: keys) { session.press($0) } }
     }
 

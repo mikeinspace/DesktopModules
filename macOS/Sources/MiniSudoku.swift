@@ -185,7 +185,6 @@ struct MiniSudokuCard: View {
         }
         .padding(edge)
         .background(CardArtwork.color(Self.dark))
-        .clipShape(RoundedRectangle(cornerRadius: scale(scale.big ? 8 : 5)))
         .background { PuzzleKeyCatcher(keys: keys) { session.press($0) } }
     }
 

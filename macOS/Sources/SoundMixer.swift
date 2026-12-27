@@ -134,9 +134,7 @@ final class SoundMixer: ObservableObject {
 
     func play() {
         stop()
-        RadioTuner.shared.turnOff()
-        BeatBox.shared.stop()
-        RainSound.shared.stop()
+        CardSound.stopAll(except: .mixer)
         playing = true
         failed = false
         let tune = tune

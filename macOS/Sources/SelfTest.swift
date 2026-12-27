@@ -1699,6 +1699,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     checkQRMaker(preferences)
     checkBrowser(preferences)
     checkWhitePaper()
+    checkGita(preferences)
     checkGames(preferences)
     checkBeatBox(preferences)
     checkRetroGames(preferences)
@@ -1706,6 +1707,9 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     try checkDrawingCards(preferences, in: folder)
     checkSmallTools(preferences)
     checkPuzzles(preferences)
+    checkSky(preferences)
+    checkStepSounds(preferences)
+    checkPeaksAndGlass(preferences)
     checkStackActions()
     try checkStackReader(preferences, in: folder)
     let cards=IslandDashboardModule.available
@@ -1779,7 +1783,7 @@ private func testStudioFeatures(in folder:URL,file:URL) throws {
     precondition(active == [.launch, .photos, .downloads])
     precondition(IslandDashboardModule.storedOrder([.photos,.launch], previous: saved)
                  == [.habits, .photos, .wordClues, .packages, .launch, .downloads])
-    precondition(cards.count==57 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
+    precondition(cards.count==64 && IslandDashboardModule.restored(from:cards.map(\.rawValue))==cards)
     for rows in 1...3 {
         for wide in [Set(cards),Set([.battery,.calendar,.weather]), Set()] {
             let pages=CardLayout.pages(cards,rows:rows,wide:wide)
@@ -2098,6 +2102,17 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(!BrowserCard.isLive(width: 224, doubled: false) && BrowserCard.isLive(width: 366, doubled: true)
         && BrowserCard.isLive(width: 465, doubled: false))
 
+    // Over a web page, only a gesture that starts sideways turns the Island's page.
+    func swipe(_ deltas: [(CGFloat, CGFloat)], precise: Bool = true) -> Bool? {
+        var direction = SwipeDirection()
+        for delta in deltas { direction.add(CGSize(width: delta.0, height: delta.1), precise: precise) }
+        return direction.isSideways
+    }
+    precondition(swipe([(0, 0), (1, 0), (2, 1)]) == nil)
+    precondition(swipe([(0, 0), (-3, 1), (-9, 2), (0, 30)]) == true && swipe([(6, 0)]) == true)
+    precondition(swipe([(1, 5), (40, 0)]) == false && swipe([(5, 5)]) == false)
+    precondition(swipe([(1, 0)], precise: false) == true && swipe([(0, 1)], precise: false) == false)
+
     // The controls grow with the card, as on every other one.
     precondition(BrowserCard.scale(width: 224) == 1 && BrowserCard.scale(width: 1120) == 5)
 
@@ -2161,6 +2176,34 @@ private struct SteadySource: RandomNumberGenerator {
     precondition(BackupSettings.belongs("BrowserFavorites") && BackupSettings.belongs("BrowserZoom"))
     for _ in 0..<4 { reopened.close(reopened.tabs.count - 1) }
     precondition(reopened.tabs.count == 1 && reopened.current.isBlank && reopened.index == 0)
+}
+
+@MainActor private func checkGita(_ preferences: UserDefaults) {
+    guard let book = GitaBook.shared else { preconditionFailure("The Gita's chapters are missing.") }
+    precondition(book.chapters.count == 18)
+    for (index, chapter) in book.chapters.enumerated() {
+        // Longer lines would be cut off on a card at its usual size.
+        precondition(!chapter.title.isEmpty && chapter.question.count <= 48 && chapter.answer.count <= 76, "Chapter \(index + 1) is too long")
+        precondition(chapter.telling.count > chapter.answer.count && chapter.telling.count <= 225, "Chapter \(index + 1) has no fitting longer answer")
+        guard let wide = GitaBook.picture(GitaBook.wide(index), pixels: 1100), let tall = GitaBook.picture(GitaBook.tall(index), pixels: 670) else {
+            preconditionFailure("Chapter \(index + 1) has no painting")
+        }
+        precondition(wide.width > wide.height && tall.height > tall.width)
+    }
+    precondition(["Arjuna", "Krishna"].allSatisfy { GitaBook.picture($0, pixels: 240) != nil })
+    precondition(GitaBook.turned(17, by: 1, of: 18) == 0 && GitaBook.turned(0, by: -1, of: 18) == 17 && GitaBook.turned(3, by: 1, of: 0) == 0)
+    preferences.removeObject(forKey: GitaReader.preference)
+    let reader = GitaReader(defaults: preferences)
+    precondition(reader.chapter == 0)
+    reader.turn(-1)
+    reader.listing = true
+    reader.open(4)
+    precondition(reader.chapter == 4 && !reader.listing && GitaReader(defaults: preferences).chapter == 4)
+    reader.open(18)
+    precondition(reader.chapter == 4)
+    preferences.set(99, forKey: GitaReader.preference)
+    precondition(GitaReader(defaults: preferences).chapter == 17)
+    preferences.removeObject(forKey: GitaReader.preference)
 }
 
 /// The text on small cards has to be the paper's own, and each section has to lead to its heading.
@@ -2631,6 +2674,172 @@ private struct SteadySource: RandomNumberGenerator {
     guard let utc = TimeZone(identifier: "UTC"), let tokyo = TimeZone(identifier: "Asia/Tokyo") else { return }
     let evening = Date(timeIntervalSince1970: 1_798_318_800) // 2026-12-26 21:00 UTC
     precondition(CalendarDay.key(evening, in: utc) == "2026-12-26" && CalendarDay.key(evening, in: tokyo) == "2026-12-27")
+}
+
+@MainActor private func checkSky(_ preferences: UserDefaults) {
+    let sky = SkyData.shared
+    precondition(sky.stars.count == 350 && sky.stars.allSatisfy { $0.count == 3 } && Set(sky.patterns.map(\.name)).count == sky.patterns.count)
+    precondition(sky.patterns.count == 30 && sky.patterns.allSatisfy { $0.lines.allSatisfy { $0.count == 2 && $0.allSatisfy(sky.stars.indices.contains) } })
+    func at(_ text: String) -> Date {
+        guard let date = ISO8601DateFormatter().date(from: text) else { preconditionFailure(text) }
+        return date
+    }
+    guard let toronto = SkyPlace(zone: "America/Toronto"), let sydney = SkyPlace(zone: "Australia/Sydney"),
+          let north = SkyPlace(zone: "Arctic/Longyearbyen") else { preconditionFailure("Cities are missing") }
+    func clock(_ date: Date?, _ place: SkyPlace) -> String {
+        guard let date else { return "none" }
+        let parts = Calendar(identifier: .gregorian).dateComponents(in: place.zone, from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+    func times(_ day: String, _ place: SkyPlace) -> [String] {
+        [Sky.passes(Sky.horizon, rising: true, on: at(day), place), Sky.passes(6, rising: false, on: at(day), place),
+         Sky.passes(Sky.horizon, rising: false, on: at(day), place)].map { clock($0, place) }
+    }
+    // The web app's tests expect these same times.
+    precondition(times("2026-12-26T17:00:00Z", toronto) == ["07:49", "15:59", "16:46"])
+    precondition(times("2026-06-21T02:00:00Z", sydney) == ["07:00", "16:15", "16:53"])
+    precondition(times("2026-06-21T12:00:00Z", north) == ["none", "none", "none"] && Sky.sunHeight(at("2026-06-21T00:00:00Z"), north) > 5)
+    for day in ["2026-03-08", "2026-11-01"] { precondition(clock(toronto.noon(at(day + "T15:00:00Z")), toronto) == "12:00") }
+    precondition(Sky.shade(-40) == ([13, 22, 54], [22, 34, 78]) && Sky.shade(60) == ([22, 100, 176], [30, 110, 180]))
+    precondition(Sky.shade(8) == ([40, 84, 156], [178, 80, 30]))
+    precondition(SunClockCard.level(90) > 35 && SunClockCard.level(0) == 65 && SunClockCard.level(-90) < 85)
+
+    let chart = StarChart(at("2026-12-27T03:00:00Z"), toronto)
+    let names = Set(chart.up.map(\.name))
+    precondition(names.isSuperset(of: ["Orion", "Big Dipper", "Gemini"]) && names.isDisjoint(with: ["Southern Cross", "Scorpius"]))
+    precondition(chart.up.first?.name == "Orion" && chart.up.first.map { Sky.whereabouts(chart.middle($0)) } == "Midway, southeast")
+    for pattern in chart.up {
+        guard let corner = pattern.corners.first else { preconditionFailure(pattern.name) }
+        // Two patterns can share a star.
+        precondition(chart.nearest(to: chart.points[corner])?.corners.contains(corner) == true, pattern.name)
+    }
+    precondition(StarChart(at("2026-06-21T11:00:00Z"), sydney).up.contains { $0.name == "Southern Cross" })
+    let pole = Sky.look(ra: 37.95, dec: 89.26, at: at("2026-12-27T03:00:00Z"), from: toronto)
+    precondition(abs(pole.height - toronto.latitude) < 1 && (pole.toward < 2 || pole.toward > 358))
+    precondition(Sky.startingHour(at("2026-12-26T19:00:00Z"), toronto) == 3 && Sky.startingHour(at("2026-12-27T07:00:00Z"), toronto) == 8)
+    precondition(Sky.startingHour(at("2026-12-26T23:30:00Z"), toronto) == 0.5)
+
+    let now = at("2026-12-26T12:00:00Z")
+    let ottawa = IslandWeather.Place(id: 7, name: "Ottawa", admin1: nil, country: nil, latitude: 45.4, longitude: -75.7)
+    let near = SkyCity.automatic(home: "America/New_York", weather: (ottawa, "America/Toronto"), at: now)
+    precondition(near.name == "Ottawa" && near.latitude == 45.4 && near.zone.identifier == "America/New_York")
+    precondition(SkyCity.automatic(home: "Europe/Lisbon", weather: (ottawa, "America/Toronto"), at: now).name == "Lisbon")
+    precondition(SkyCity.automatic(home: "Etc/Nowhere", weather: nil, at: now).name == "London")
+    let city = SkyCity(defaults: preferences)
+    precondition(city.zone == nil)
+    city.choose("Asia/Tokyo")
+    precondition(SkyCity(defaults: preferences).place(at: now).name == "Tokyo")
+    city.choose(nil)
+    precondition(SkyCity(defaults: preferences).zone == nil)
+    precondition(SkyCity.regions.count > 5 && SkyCity.regions.flatMap(\.zones).contains("America/Toronto"))
+}
+
+@MainActor private func checkStepSounds(_ preferences: UserDefaults) {
+    let clock = StepClock(sounds: [StepClock.bell([(440, 0.5, 0.05)]), StepClock.bell([(880, 0.5, 0.05)])])
+    func render(_ frames: Int) -> [Float] {
+        var output = [Float](repeating: 1, count: frames)
+        output.withUnsafeMutableBufferPointer { buffer in
+            var start = 0
+            while start < frames {
+                let count = min(509, frames - start)
+                clock.render(into: buffer.baseAddress! + start, count: count)
+                start += count
+            }
+        }
+        return output
+    }
+    clock.set(steps: [1, 0, 2, 0], tempo: 120)
+    precondition(render(1_000).allSatisfy { $0 == 0 } && clock.now.step == -1)
+    clock.run()
+    let step = 22_050
+    let bar = render(step * 4)
+    precondition(clock.now.step == 3 && clock.now.part > 0.95)
+    func loud(_ index: Int) -> Bool { bar[(index * step)..<(index * step + 1_000)].contains { abs($0) > 0.1 } }
+    precondition(loud(0) && !loud(1) && loud(2) && !loud(3) && render(step * 4) == bar)
+    // A faster tempo takes hold within the step.
+    clock.set(steps: [1, 0, 2, 0], tempo: 240)
+    _ = render(step / 2 * 4)
+    precondition(clock.now.step == 3)
+    _ = render(200)
+    clock.fade()
+    let tail = render(6_000)
+    precondition(abs(tail.last ?? 1) < 0.0001 && clock.now.step == -1)
+    clock.reset()
+    clock.hit(1)
+    precondition(render(1_000).contains { abs($0) > 0.1 })
+
+    var taps = TapTempo()
+    precondition(taps.tap(1) == nil && taps.tap(1.5) == 120 && taps.tap(2.01) == 119 && taps.tap(2.5) == 120)
+    precondition(taps.tap(5) == nil && taps.tap(5.01) == 208)
+    precondition([40, 60, 76, 108, 120, 168, 208].map(Metronome.word) == ["Largo", "Adagio", "Andante", "Moderato", "Allegro", "Presto", "Presto"])
+    precondition(Metronome.lean(0, 0) == 24 && Metronome.lean(1, 0) == -24 && abs(Metronome.lean(0, 1) + 24) < 0.001)
+    let metronome = Metronome(defaults: preferences)
+    precondition(metronome.tempo == 96 && !metronome.playing)
+    metronome.set(tempo: 900)
+    precondition(Metronome(defaults: preferences).tempo == 208)
+
+    // Every line at once still fits.
+    let loudest = MusicPaper.notes.map { note in
+        StepClock.bell([(note.pitch, 0.16, 1.3), (note.pitch * 3.01, 0.05, 0.35), (note.pitch * 5.4, 0.03, 0.1)]).map(abs).max() ?? 1
+    }
+    precondition(loudest.allSatisfy { $0 > 0.1 && $0 < 0.25 })
+    let box = MusicBox(defaults: preferences)
+    precondition(box.paper == .first && box.tempo == 132 && box.paper.isPunched(0, 5) && box.paper.isPunched(2, 2) && box.paper.isPunched(2, 3))
+    box.clearOrRestore()
+    precondition(box.paper == .blank && MusicBox(defaults: preferences).paper == .blank)
+    box.clearOrRestore()
+    precondition(box.paper == .first && box.cleared == nil && MusicBox(defaults: preferences).paper == .first)
+    box.set(tempo: 1)
+    box.saveTempo()
+    precondition(MusicBox(defaults: preferences).tempo == 70)
+    precondition(MusicPaper(saved: [1]) == nil && MusicPaper(saved: Array(repeating: 64, count: 12)) == nil)
+}
+
+@MainActor private func checkPeaksAndGlass(_ preferences: UserDefaults) {
+    var won = 0
+    for seed in 1...60 {
+        var source = SteadySource(state: UInt64(seed))
+        var game = PeaksGame(using: &source)
+        precondition(game.isSound && Set(game.table.compactMap { $0 } + game.stock + [game.waste]).count == 52)
+        precondition(game.table.indices.filter(game.isOpen).count == 10)
+        while game.left > 0, !game.isStuck {
+            if let next = game.table.indices.first(where: game.fits) { precondition(game.play(next)) } else { precondition(game.turn()) }
+            precondition(game.isSound)
+        }
+        if game.left == 0 {
+            won += 1
+            precondition(!game.turn())
+        }
+    }
+    precondition(won > 0)
+    let king = PeaksGame(table: Array(repeating: nil, count: 18) + [12, 0, 1, 14] + Array(repeating: nil, count: 6), stock: [], waste: 13)
+    precondition([18, 19, 20, 21, 0].map(king.fits) == [true, false, true, true, false])
+    var source = SteadySource(state: 3)
+    let fresh = PeaksGame(using: &source)
+    precondition(!PeaksGame(table: fresh.table, stock: fresh.stock, waste: fresh.stock[0]).isSound)
+    precondition(!PeaksGame(table: [nil] + fresh.table.dropFirst(), stock: fresh.stock, waste: fresh.waste).isSound)
+    precondition(!PeaksGame(table: [1], stock: [], waste: 2).isSound)
+    let session = PeaksSession(defaults: preferences)
+    let dealt = session.game
+    session.turn()
+    precondition(session.game != dealt && PeaksSession(defaults: preferences).game == session.game)
+    session.undo()
+    precondition(session.game == dealt && session.past.isEmpty)
+    session.deal()
+    session.undo()
+    precondition(session.game == dealt)
+
+    let glass = Kaleidoscope(seed: 11)
+    // The web app makes the same pattern from the same number.
+    precondition(glass.shards.count == 26 && abs(glass.shards[0].far - 294.398) < 0.001 && abs(glass.shards[25].cover - 0.900) < 0.001)
+    precondition(glass.shards.allSatisfy { (3...5).contains($0.sides) && (30...460).contains($0.far) })
+    let toy = KaleidoSession(defaults: preferences)
+    toy.choose(.sea)
+    toy.turn(by: 1)
+    toy.shuffle()
+    let again = KaleidoSession(defaults: preferences)
+    precondition(again.glass == .sea && again.seed == toy.seed && abs(again.angle - 1.6) < 0.001)
+    precondition(toy.finished?.width == 1_200)
 }
 
 @MainActor private func checkPuzzles(_ preferences: UserDefaults) {

@@ -1724,7 +1724,8 @@ private final class DropArea: NSView {
         for card in [ModuleCard.sweets, .mixer, .radio, .paintChips, .rubberStamps, .kitchenTimer,
                      .golf, .minefield, .beatBox, .diceTray, .moonDial, .honeyRoad, .glimmerBay, .stackReader,
                      .qrMaker, .lavaLamp, .zenGarden, .rainWindow, .fishTank, .paint, .pixelPad, .spinArt, .pocketSynth,
-                     .tipSplitter, .luckyBall, .fortuneCookie, .whitePaper, .crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles] {
+                     .tipSplitter, .luckyBall, .fortuneCookie, .whitePaper, .crossword, .cryptogram, .sudoku, .memoryMatch, .slidingTiles,
+                     .sunClock, .metronome, .starMap, .threePeaks, .kaleidoscope, .musicBox, .gita] {
             updateCardSidebar { $0.insert(card) }
         }
         updateCardContents(open: true, visible: true)
@@ -1754,6 +1755,7 @@ private final class DropArea: NSView {
         precondition(cardSession.trail.trail.mile == mile && cardSession.bay.mode == .paused)
         precondition(!SoundMixer.shared.playing && RadioTuner.shared.current == nil && !BeatBox.shared.playing && !KitchenTimer.shared.running)
         precondition(!RainSound.shared.playing && !PocketSynth.shared.sounding && !PixelPad.shared.playing && !SpinArt.shared.running)
+        precondition(!Metronome.shared.playing && !MusicBox.shared.playing)
     }
 
     /// Switches the text size and contrast, then follows the keyboard through the panel's own controls.
