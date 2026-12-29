@@ -1,4 +1,4 @@
-// What the eight fidget cards share: their sounds, their pictures and a loop that runs only while something moves.
+// What the eight fidget cards share: their sounds, which the retro cards use too, their pictures and a loop that runs only while something moves.
 // The Mac app's FidgetKit.swift has the same sounds.
 import { fitCanvas, stillness, store } from './ui.js';
 import { audio, bufferOf } from './sound.js';
@@ -37,6 +37,15 @@ export const sounds = {
   squish: [0.34, 4, 0.18, [tone(170, 70, 0.16, 0.4), hiss(620, 3, 0.12, 0.7), hiss(1300, 4, 0.05, 0.35, 0.05)]],
   settle: [0.28, 1, 0, [tone(110, 200, 0.18, 0.35), hiss(900, 3, 0.07, 0.3)]],
   snap: [0.28, 1, 0, [tone(110, 320, 0.18, 0.35), hiss(900, 3, 0.07, 0.3)]],
+  // The retro cards'.
+  beeps: [0.2, 1, 0, [0, 0.11, 0.22, 0.33].map(wait => tone(2730, 2730, 0.09, 1, wait, 'square'))],
+  tick: [0.07, 1, 0, [tone(700, 700, 0.05, 1, 0, 'square')]],
+  caught: [0.12, 1, 0, [tone(1320, 1320, 0.08, 1, 0, 'square')]],
+  missed: [0.14, 1, 0, [tone(180, 180, 0.2, 1, 0, 'square')]],
+  peg: [0.12, 5, 0.12, [tone(1900, 1900, 0.1, 1), tone(4300, 4300, 0.05, 0.3)]],
+  spring: [0.3, 1, 0, [tone(160, 90, 0.14, 1, 0, 'triangle'), hiss(900, 1, 0.05, 0.4)]],
+  page: [0.14, 3, 0.15, [hiss(2400, 0.7, 0.07, 1), hiss(1100, 1, 0.03, 0.6, 0.05)]],
+  punch: [0.2, 3, 0.04, [hiss(1500, 1, 0.03, 0.9), tone(260, 120, 0.05, 0.5, 0, 'triangle')]],
 };
 /** The spinner's bearing. Its seven versions rise in pitch, and each swells and fades so that they overlap into a whir. */
 export const whirs = 7, whirLength = 0.5;
@@ -94,8 +103,9 @@ export function soundSamples(name, version = 0) {
 
 const made = new Map();
 /** Plays a sound at up to its full loudness, in a version picked by chance unless one is given. */
-export function play(name, loud = 1, version = Math.floor(Math.random() * (sounds[name]?.[1] ?? 1))) {
-  if (!store.get('games.sound', true)) return;
+export function play(name, loud, version) { if (store.get('games.sound', true)) ring(name, loud, version); }
+/** Plays a sound even while the small games' sounds are off, for a reminder. */
+export function ring(name, loud = 1, version = Math.floor(Math.random() * (sounds[name]?.[1] ?? 1))) {
   const context = audio();
   if (!context) return;
   try {

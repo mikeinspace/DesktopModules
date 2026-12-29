@@ -2,7 +2,7 @@
 import data from './puzzledata.js';
 import { el } from './ui.js';
 
-export const { grids, clues, sayings, tiles, scenes } = data;
+export const { grids, clues, sayings, tiles, scenes, escapes } = data;
 
 /** Draws a stored picture. Each shape is a color, a line width (0 fills it) and a path. */
 export const drawing = (shapes, side) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${shapes.map(shape => {

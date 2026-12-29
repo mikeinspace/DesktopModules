@@ -4,6 +4,21 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-29
+
+- **Eleven retro cards**, 75 cards in all. Find them under the plus. They work offline, except Ticker Tape's readings. They aren't in the Mac app yet.
+  - **Nixie Clock**: Six glowing tubes show the time or the date.
+  - **Card File**: A desk file for names, numbers and notes, with letter tabs and a button that copies the number.
+  - **Beeper**: Type a nudge, and it buzzes back in 5 minutes, 15 minutes or an hour while the app is open.
+  - **Label Maker**: Makes raised-letter tape labels in five colors that you can save or share.
+  - **Ticker Tape**: Prints Bitcoin's price, new blocks or the forecast on a moving paper strip.
+  - **Telegraph**: Tap Morse code and it prints the letters, or type a message and hear it sent.
+  - **Two-Knob Sketch**: Draw with one unbroken line, then shake it away.
+  - **Leaky Roof**: A pocket game about catching drips. It shows the time when nobody is playing.
+  - **Bagatelle**: Shoot five balls past the pins into the cups.
+  - **Night Ferry**: A short text adventure on an amber screen.
+  - **Block Escape**: Slide the blocks until the red one gets out. It has 12 puzzles.
+
 ## macOS 0.20.60
 
 - **Switching a module between Scratchpad and Cards** is quicker. The cards used to be thrown away and built again on every switch. Now they wait behind the note, with their clocks and updates stopped. The first switch after opening a module still builds them.

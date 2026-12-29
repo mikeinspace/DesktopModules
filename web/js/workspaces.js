@@ -1,10 +1,10 @@
 // How the picker groups cards, and the ready-made workspaces. A test checks that every card has one category.
 export const categories = {
-  Everyday: ['weather', 'clocks', 'timer', 'notepad', 'calc', 'convert', 'tip', 'launch', 'internet'],
-  Money: ['btc', 'mempool', 'whitepaper'],
-  Music: ['radio', 'mixer', 'beatbox', 'synth', 'metronome', 'musicbox'],
-  Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey', 'eight', 'fortune', 'crossword', 'cryptogram', 'sudoku', 'memory', 'sliding', 'peaks', 'sahur', 'pepe', 'stackreader'],
-  Create: ['photos', 'selfie', 'paintchips', 'paint', 'pixels', 'spin', 'typewriter', 'qr', 'stamps'],
+  Everyday: ['weather', 'clocks', 'timer', 'notepad', 'calc', 'convert', 'tip', 'launch', 'internet', 'nixie', 'cardfile', 'beeper'],
+  Money: ['btc', 'mempool', 'whitepaper', 'ticker'],
+  Music: ['radio', 'mixer', 'beatbox', 'synth', 'metronome', 'musicbox', 'telegraph'],
+  Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey', 'eight', 'fortune', 'crossword', 'cryptogram', 'sudoku', 'memory', 'sliding', 'peaks', 'sahur', 'pepe', 'stackreader', 'leaky', 'bagatelle', 'ferry', 'escape'],
+  Create: ['photos', 'selfie', 'paintchips', 'paint', 'pixels', 'spin', 'typewriter', 'qr', 'stamps', 'labels', 'knobs'],
   Calm: ['lava', 'zen', 'rain', 'tank', 'moon', 'sunclock', 'starmap', 'kaleido', 'artcard', 'life', 'gita'],
   Fidget: ['bubbles', 'cradle', 'spinner', 'switches', 'pinart', 'beads', 'filings', 'slime'],
 };

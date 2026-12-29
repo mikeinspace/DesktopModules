@@ -63,6 +63,17 @@ import pinart from './cards/pinart.js';
 import beads from './cards/beads.js';
 import filings from './cards/filings.js';
 import slime from './cards/slime.js';
+import nixie from './cards/nixie.js';
+import cardfile from './cards/cardfile.js';
+import beeper from './cards/beeper.js';
+import labels from './cards/labels.js';
+import ticker from './cards/ticker.js';
+import telegraph from './cards/telegraph.js';
+import knobs from './cards/knobs.js';
+import leaky from './cards/leaky.js';
+import bagatelle from './cards/bagatelle.js';
+import ferry from './cards/ferry.js';
+import escape from './cards/escape.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
 import { backupSheet, offerUndo } from './backup.js';
@@ -75,7 +86,8 @@ const starters = [weather, timer, btc, radio, sweets, qr, clocks, calculator, no
 const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth, tip, eight, fortune, photoframe, paintchips, crossword, cryptogram, sudoku, memory, sliding,
   whitepaper, stackreader, pepe, sahur, selfie, launch, internet,
   sunclock, metronome, starmap, peaks, kaleido, musicbox, gita, artcard, typewriter,
-  bubbles, cradle, spinner, switches, pinart, beads, filings, slime];
+  bubbles, cradle, spinner, switches, pinart, beads, filings, slime,
+  nixie, cardfile, beeper, labels, ticker, telegraph, knobs, leaky, bagatelle, ferry, escape];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
 // The third value names a picture in materials/, with its swatch in img/.
 const themes = {

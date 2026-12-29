@@ -1,5 +1,5 @@
 import { drag, store } from '../ui.js';
-import { ring, silence, unlockSound } from '../sound.js';
+import { ring, screenLock, silence, unlockSound } from '../sound.js';
 
 const longest = 59 * 60;
 export const clock = seconds => {
@@ -28,24 +28,10 @@ export default {
     let set = last;
     let end = store.get('timer.end', 0);
     let done = false;
-    let lock = null;
-    let wanted = false;
 
     const left = () => end ? Math.max(0, Math.min(longest, (end - Date.now()) / 1000)) : set;
 
-    // A web page can't ring while the phone sleeps, so the screen stays on until the timer ends.
-    const stayAwake = async on => {
-      wanted = on;
-      if (!on) { lock?.release().catch(() => {}); lock = null; return; }
-      if (lock || !navigator.wakeLock || document.hidden) return;
-      try {
-        const got = await navigator.wakeLock.request('screen');
-        // Two requests can overlap, and only one lock is kept to let go of later.
-        if (!wanted || lock) return void got.release().catch(() => {});
-        lock = got;
-        got.addEventListener('release', () => { if (lock === got) lock = null; });
-      } catch { /* Low Power Mode can refuse. */ }
-    };
+    const stayAwake = screenLock();
     const halt = () => {
       end = 0;
       store.remove('timer.end');

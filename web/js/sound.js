@@ -66,3 +66,20 @@ export function bufferOf(samples, rate) {
   buffer.getChannelData(0).set(samples);
   return buffer;
 }
+
+/** A web page can't ring while the phone sleeps, so a card can keep the screen on until it has rung. Returns the switch. */
+export function screenLock() {
+  let lock = null, wanted = false;
+  return async on => {
+    wanted = on;
+    if (!on) { lock?.release().catch(() => {}); lock = null; return; }
+    if (lock || !navigator.wakeLock || document.hidden) return;
+    try {
+      const got = await navigator.wakeLock.request('screen');
+      // Two requests can overlap, and only one lock is kept to let go of later.
+      if (!wanted || lock) return void got.release().catch(() => {});
+      lock = got;
+      got.addEventListener('release', () => { if (lock === got) lock = null; });
+    } catch { /* Low Power Mode can refuse. */ }
+  };
+}

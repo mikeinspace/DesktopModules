@@ -5,6 +5,9 @@ import { photos } from './photos.js';
 import { station } from './cards/radio.js';
 import { spans } from './cards/bitcoin.js';
 import { address } from './cards/launch.js';
+import { Escape } from './cards/escape.js';
+import { Line } from './cards/knobs.js';
+import { Voyage } from './ferry.js';
 
 const prefix = 'modules.';
 const kind = 'desktop-modules-web';
@@ -13,7 +16,7 @@ const version = 1;
 const before = 'modules.before-restore';
 
 /** Downloaded readings, and what only matters on this phone right now. */
-const passing = ['weather.last', 'btc.last', 'mempool.last', 'timer.end', 'page', 'hinted'];
+const passing = ['weather.last', 'btc.last', 'mempool.last', 'timer.end', 'beeper.end', 'page', 'hinted'];
 
 const text = value => typeof value === 'string';
 const number = value => Number.isFinite(value) && value >= 0;
@@ -92,6 +95,21 @@ const shapes = {
   switches: value => list(value?.on, flag, 7) && number(value.dial),
   launch: value => list(value, item => text(item?.name) && !!item.name && text(item.link) && address(item.link) === item.link),
   ...Object.fromEntries(['sweets', 'blocks', 'golf', 'honey', 'bay', 'spinner'].map(game => [game + '.best', number])),
+  'nixie.date': flag,
+  'nixie.whole': flag,
+  cardfile: value => list(value, card => list(card, text, 3)),
+  'beeper.text': text,
+  'labels.text': text,
+  'labels.tape': text,
+  'ticker.kind': text,
+  'telegraph.text': text,
+  knobs: value => !!Line.read(value),
+  'leaky.best': number,
+  'bagatelle.best': number,
+  ferry: value => !!Voyage.read(value),
+  'ferry.best': number,
+  escape: value => !!Escape.read(value),
+  'escape.best': value => list(value, number),
 };
 
 const keysIn = storage => Array.from({ length: storage.length }, (_, i) => storage.key(i))

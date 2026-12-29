@@ -43,6 +43,8 @@ const saved = {
   'sky.city': 'Europe/Lisbon',
   peaks: { table: [3, 17, 45, 8, 22, 36, 50, 11, 30, 40, 6, 19, 28, 33, 47, 1, 14, 25, null, 9, 31, 20, 48, 38, 4, 15, null, null], stock: [0, 2, 5, 7, 10, 12, 13, 16, 18, 21, 23, 24, 26], waste: 44 },
   typewriter: { marks: ['Dear Ada,', 'The harbor was loud', 'all night. Send tea,', 'and soon'].flatMap((line, row) => [...line].flatMap((letter, column) => letter === ' ' ? [] : [[row, column, letter, row === 3 && column > 3 ? 1 : 0]])), row: 3, column: 8 },
+  escape: { level: 8, cells: 'BBI.JHH.G.HHCCEDDAAF', moves: 0 },
+  cardfile: [['Alder Bikes', '555-0118', 'Ask for the repair desk'], ['Dr. Dunmore', '555-0164', 'Checkups, Tuesdays'], ['Harbor Bakery', '555-0142', 'Rye bread by noon'], ['Marlow Vet', '555-0127', 'Biscuit sees Dr. Finch'], ['Sparrow Taxi', '555-0190', 'Cash or card']],
   bubbles: [0, 1, 9, 10, 18, 3, 27],
   'spinner.best': 48,
   launch: [['Maps', 'https://maps.apple.com/'], ['Music', 'music:'], ['Recipes', 'https://example.com/'], ['Library', 'https://library.example.com/'], ['Shortcuts', 'shortcuts:']].map(([name, link]) => ({ name, link })),

@@ -58,6 +58,18 @@ import { Bed } from '../js/cards/pinart.js';
 import { makeCords } from '../js/cards/beads.js';
 import { Filings } from '../js/cards/filings.js';
 import { Blob as Slime } from '../js/cards/slime.js';
+import { tubes, wires } from '../js/cards/nixie.js';
+import { sorted, tabOf, tabsNear } from '../js/cards/cardfile.js';
+import { countdown, nudge as nudgeState } from '../js/cards/beeper.js';
+import { punched, wobble } from '../js/cards/labels.js';
+import { strips } from '../js/cards/ticker.js';
+import { keyed, morse, unit, Wire } from '../js/cards/telegraph.js';
+import { Line, skyline } from '../js/cards/knobs.js';
+import { LeakyRoof, segments } from '../js/cards/leaky.js';
+import { Table } from '../js/cards/bagatelle.js';
+import { shortest, understood, Voyage } from '../js/ferry.js';
+import ferryStory from '../js/ferrydata.js';
+import { Escape, puzzles as escapePuzzles } from '../js/cards/escape.js';
 import { sounds as fidgetSounds, soundSamples, whirs } from '../js/fidget.js';
 import { categories, workspaces } from '../js/workspaces.js';
 import { Refresher } from '../js/net.js';
@@ -1225,4 +1237,171 @@ test('fidget sounds', () => {
     assert.ok(Math.abs(most - peak) < 0.001 && samples.length < 22_050 && Math.abs(samples.at(-1)) < 0.02, name);
   }
   for (let i = 0; i < whirs; i++) { const samples = soundSamples('whir', i); assert.ok(Math.abs(samples[0]) < 0.001 && Math.abs(samples.at(-1)) < 0.001); }
+});
+
+/** Chance that comes out the same each time. */
+const seeded = seed => () => { seed = Math.imul(seed, 1664525) + 1013904223 >>> 0; return seed / 4294967296; };
+
+test('nixie clock', () => {
+  const noon = new Date(2027, 0, 9, 0, 5, 7);
+  assert.deepEqual([tubes(noon, false, false), tubes(noon, false, true), tubes(noon, true, false)], ['120507', '000507', '010927']);
+  assert.equal(tubes(new Date(2027, 0, 9, 13, 5, 7), false, false), '010507');
+  assert.equal(wires.length, 10);
+});
+
+test('card file', () => {
+  const cards = sorted([['The Mill', '5', ''], ['', ' ', ''], ['Dr. Abel', '1', ''], ['Éclair', '3', ''], ['zoo', '4', ''], ['3 Pines', '2', ''], 'x']);
+  assert.deepEqual(cards.map(([name]) => name), ['3 Pines', 'Dr. Abel', 'The Mill', 'zoo', 'Éclair']);
+  assert.deepEqual(cards.map(([name]) => tabOf(name)), ['#', 'A', 'M', 'Z', 'E']);
+  const many = sorted([...'ABBCDEFG'].map(letter => [letter, '', '']));
+  assert.deepEqual(tabsNear(many, 0).map(tab => tab.letter).join(''), 'ABCDE');
+  assert.deepEqual(tabsNear(many, 7).map(tab => [tab.letter, tab.at, tab.on]).at(-1), ['G', 7, true]);
+  assert.equal(tabsNear(many, 4).find(tab => tab.on).letter, 'D');
+  assert.deepEqual([tabsNear([], 0), sorted(null)], [[], []]);
+});
+
+test('beeper', () => {
+  assert.deepEqual([nudgeState(0, 5), nudgeState(300_000, 0), nudgeState(5, 5)], [['idle', 0], ['waiting', 300], ['ringing', 0]]);
+  assert.deepEqual([countdown(300), countdown(3600), countdown(9)], ['5:00', '60:00', '0:09']);
+});
+
+test('label maker', () => {
+  assert.equal(punched('Do not touch~ é😀'), 'DO NOT TOUCH É');
+  assert.equal(punched('abcdefghijklmnopqrstuvwxyz').length, 16);
+  assert.ok([...'ABCXYZ'].every((letter, i) => Math.abs(wobble(letter, i)) <= 2));
+});
+
+test('ticker tape', () => {
+  assert.deepEqual(strips.Prices({ points: [[0, 100], [1, 120], [2, 110]] }), [['Bitcoin', 'C$110'], ['24 hours', '+10.00%'], ['High', 'C$120'], ['Low', 'C$100']]);
+  assert.deepEqual(strips.Blocks({ height: 900_000, timestamp: 1000, fees: [1, 2, 3] }, 1_300_000), [['Block', '#900000'], ['Mined', '5m ago'], ['Low fee', '1 sat/vB'], ['High fee', '3 sat/vB']]);
+  const weather = { current: { temperature_2m: 18, weather_code: 0 }, daily: { time: ['2026-12-28', '2026-12-29'], temperature_2m_max: [19, 3.6], weather_code: [0, 71] } };
+  assert.deepEqual(strips.Weather(weather, 'Lisbon').map(row => row[1]), ['18° Clear', '4° Snow']);
+  for (const kind of Object.keys(strips)) assert.deepEqual(strips[kind](null), []);
+});
+
+test('telegraph', () => {
+  assert.equal(new Set(Object.values(morse)).size, Object.keys(morse).length);
+  const wire = new Wire(), send = text => { wire.clear(); for (const [on, length] of keyed(text)) { if (on) wire.press(length); else { if (length > unit) wire.rest(480); if (length > unit * 3) wire.rest(1380); } } return wire.words; };
+  assert.equal(send('Tea is ready!'), 'TEA IS READY ');
+  assert.deepEqual(keyed('et'), [[true, 75], [false, 225], [true, 225], [false, 525]]);
+  assert.deepEqual(keyed(' ~ '), []);
+  wire.clear();
+  for (let i = 0; i < 7; i++) wire.press(50);
+  assert.deepEqual([wire.rest(100), wire.rest(480), wire.words, wire.rest(480), wire.rest(1380), wire.words], [false, true, '?', false, true, '? ']);
+});
+
+test('two-knob sketch', () => {
+  const line = new Line();
+  line.turn(0, 100); line.turn(0, 100);
+  assert.deepEqual(line.points, [[220, 188], [330, 188]]);
+  line.turn(0, -20); line.turn(1, 100);
+  assert.deepEqual(line.points.slice(2), [[319, 188], [319, 133]]);
+  line.turn(1, 9999);
+  assert.deepEqual(line.end, [319, 8]);
+  assert.equal(line.turn(1, 5), false);
+  line.shake();
+  assert.deepEqual(line.points, [[319, 8]]);
+  assert.ok(Line.read(skyline) && !Line.read([[0, 0]]) && !Line.read([]) && !Line.read([['a', 9]]));
+});
+
+test('leaky roof', () => {
+  const idle = new LeakyRoof();
+  let steps = 0;
+  while (!idle.over && steps < 500) { idle.step(() => 0); idle.bucket = 3; steps++; }
+  assert.ok(idle.over && idle.missed === 3 && idle.step() === null);
+  // A careful player can always reach the lowest drip.
+  const random = seeded(4), game = new LeakyRoof();
+  for (let i = 0; i < 3000; i++) {
+    const next = game.drops.reduce((low, drop) => !low || drop[1] > low[1] ? drop : low, null);
+    if (next) game.move(Math.sign(next[0] - game.bucket));
+    game.step(random);
+  }
+  assert.deepEqual([game.missed, game.pace], [0, 0.24]);
+  assert.ok(game.score > 1000);
+  assert.equal(segments(8, 0).match(/M/g).length, 7);
+});
+
+test('bagatelle', () => {
+  const random = seeded(9), table = new Table();
+  const roll = pull => { assert.ok(table.launch(pull)); for (let i = 0; i < 20_000; i++) { const now = table.step(random); if (now === 'back' || Number.isFinite(now)) return now; } return 'lost'; };
+  assert.equal(roll(0), 'back', 'A weak pull comes back');
+  assert.equal(table.left, 5);
+  const landed = { 20: 0, 50: 0, 100: 0 };
+  for (let round = 0; round < 40; round++) {
+    table.fresh();
+    let total = 0;
+    while (table.left) { const now = roll(0.3 + random() * 0.7); if (now === 'back') continue; assert.ok(Number.isFinite(now), String(now)); landed[now]++; total += now; }
+    assert.ok(table.score === total && table.rested.every(([x, y]) => x > 0 && x < 262 && y > 100) && !table.launch(1));
+  }
+  assert.ok(Object.values(landed).every(count => count > 8), JSON.stringify(landed));
+});
+
+test('night ferry', () => {
+  assert.deepEqual(ferryStory, JSON.parse(readFileSync(new URL('../../macOS/Resources/NightFerry.json', import.meta.url))));
+  const trip = new Voyage();
+  for (const command of shortest) { assert.ok(!trip.home); trip.enter(command); }
+  assert.ok(trip.home && trip.moves === 26 && trip.text.includes('HOME IN 26 MOVES'));
+  trip.enter('');
+  assert.deepEqual([trip.home, trip.moves, trip.at], [false, 0, 'saloon']);
+  const lines = text => { let used = 0, count = 1; for (const word of text.split(' ')) { if (used && used + 1 + word.length > 31) { count++; used = word.length; } else used += (used ? 1 : 0) + word.length; } return count; };
+  const commands = ferryStory.rules.flatMap(rule => rule.do.split(' ').reduce((made, word) => made.flatMap(start => word.split('|').map(choice => `${start} ${choice}`)), ['']));
+  commands.push('north', 'south', 'east', 'west', 'up', 'down', 'look', 'bag', 'help', 'xyzzy');
+  const random = seeded(2), said = new Set();
+  for (let game = 0; game < 400; game++) {
+    const walk = new Voyage();
+    for (const command of shortest.slice(0, Math.floor(random() * 26))) walk.enter(command);
+    for (let i = 0; i < 120 && !walk.home; i++) {
+      walk.enter(commands[Math.floor(random() * commands.length)]);
+      said.add(walk.text);
+      assert.ok(lines(walk.text) <= 4 + !walk.moves, walk.text);
+      assert.deepEqual(Voyage.read(walk.saved).saved, walk.saved);
+    }
+  }
+  for (const { say } of ferryStory.rules) assert.ok([...said].some(text => text.startsWith(say)), say);
+  assert.ok(understood('Feed the GULL!').join(' ') === 'give gull' && !Voyage.read({ at: 'moon', has: [], moves: 0, home: false, text: '' }) && !Voyage.read({ at: 'toString', has: [], moves: 0, home: false, text: '' }));
+});
+
+test('block escape', () => {
+  /** The fewest slides, by trying everything. Blocks of one shape can stand in for each other. */
+  const fewest = level => {
+    const start = new Escape(level), blocks = start.names.map(name => { const { x, y, width, height } = start.box(name); return { at: y * 5 + x, width, height, big: name === 'H', kind: name === 'H' ? 9 : width * 3 + height }; });
+    const covers = (block, at) => { const spots = []; for (let i = 0; i < block.width * block.height; i++) spots.push(at + Math.floor(i / block.width) * 5 + i % block.width); return spots; };
+    const plan = places => { const cells = Array(20).fill(0); places.forEach((at, i) => { for (const spot of covers(blocks[i], at)) cells[spot] = blocks[i].kind * 16 + (spot === at); }); return String.fromCharCode(...cells); };
+    const big = blocks.findIndex(block => block.big), first = blocks.map(block => block.at), seen = new Set([plan(first)]);
+    let edge = [first];
+    for (let moves = 0; edge.length; moves++) {
+      const next = [];
+      for (const places of edge) {
+        if (places[big] === 8) return moves;
+        const owner = Array(20).fill(-1);
+        places.forEach((at, i) => { for (const spot of covers(blocks[i], at)) owner[spot] = i; });
+        blocks.forEach((block, i) => {
+          const reach = [places[i]], tried = new Set(reach);
+          while (reach.length) {
+            const from = reach.pop(), x = from % 5, y = Math.floor(from / 5);
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const to = from + dy * 5 + dx;
+              if (x + dx < 0 || y + dy < 0 || x + dx + block.width > 5 || y + dy + block.height > 4 || tried.has(to) || covers(block, to).some(spot => owner[spot] >= 0 && owner[spot] !== i)) continue;
+              tried.add(to); reach.push(to);
+              const made = places.with(i, to), name = plan(made);
+              if (!seen.has(name)) { seen.add(name); next.push(made); }
+            }
+          }
+        });
+      }
+      edge = next;
+    }
+    return null;
+  };
+  escapePuzzles.forEach(([cells, count], level) => { assert.equal(cells.length, 20); assert.ok(new Escape(level).names.every(name => new Escape(level).box(name))); assert.equal(fewest(level), count, `Puzzle ${level + 1}`); });
+  const game = new Escape(0);
+  assert.ok(!game.nudge('H', -1, 0) && Escape.read({ level: 0, cells: game.cells, moves: 0 }));
+  for (const bad of [null, { level: 99, cells: game.cells, moves: 0 }, { level: 0, cells: '.'.repeat(20), moves: 0 }, { level: 0, cells: [...game.cells].reverse().join('').replace(/^./, 'H'), moves: 0 }]) assert.equal(Escape.read(bad), null);
+});
+
+test('retro cards in backups', () => {
+  const kept = { 'nixie.date': true, cardfile: [['A', '1', '']], 'beeper.text': 'Tea', 'labels.tape': 'Blue', knobs: [[20, 30], [40, 30]], 'leaky.best': 9, ferry: new Voyage().saved, escape: { level: 0, cells: escapePuzzles[0][0], moves: 0 }, 'escape.best': [4, 0] };
+  assert.deepEqual(readBackup(backupText(shelf(kept))).saved, kept);
+  const bad = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: { theme: 'Pine', 'nixie.date': 1, cardfile: [['A']], 'beeper.text': 5, knobs: [[-1, 3]], ferry: {}, escape: { level: 0 }, 'escape.best': [null] } }));
+  assert.deepEqual([bad.saved, bad.skipped], [{ theme: 'Pine' }, 7]);
 });
