@@ -100,14 +100,15 @@ final class PreviewUpdateChecker {
                 guard !Task.isCancelled, manual || automatic else { return }
                 if let update = found {
                     guard manual || defaults.string(forKey: Self.lastOffer) != update.version.description else { return }
-                    defaults.set(update.version.description, forKey: Self.lastOffer)
-                    let alert = NSAlert()
-                    alert.messageText = "Desktop Modules \(update.version) is available"
-                    alert.informativeText = "You’re using \(installed). This preview requires a manual installation. Open the official GitHub release to review and download it."
-                    alert.addButton(withTitle: "View Release…")
-                    alert.addButton(withTitle: "Later")
+                    let alert = Self.notice("Desktop Modules \(update.version) is available",
+                                            "You’re using \(installed). This preview requires a manual installation. Open the official GitHub release to review and download it.",
+                                            buttons: ["View Release…", "Later"])
                     NSApp.activate()
-                    if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(update.page) }
+                    let answer = alert.runModal()
+                    // Quitting closes the notice unanswered. Leave the offer unsaved then, so it's made again.
+                    guard answer != .abort else { return }
+                    defaults.set(update.version.description, forKey: Self.lastOffer)
+                    if answer == .alertFirstButtonReturn { NSWorkspace.shared.open(update.page) }
                 } else if manual { inform("You’re up to date", "Desktop Modules \(installed) is the newest available Mac preview.") }
             } catch {
                 if manual && !Task.isCancelled { inform("Couldn’t check for updates", "Try again later or visit the Desktop Modules releases page on GitHub.") }
@@ -115,11 +116,52 @@ final class PreviewUpdateChecker {
         }
     }
     private func inform(_ title: String, _ message: String) {
+        let alert = Self.notice(title, message, buttons: ["OK"])
+        NSApp.activate()
+        alert.runModal()
+    }
+    /// The daily check can open a notice while nobody is at the Mac. By default an open alert makes macOS
+    /// ignore a request to quit, which would hold up a restart or an installation until someone answers it.
+    private static func notice(_ title: String, _ message: String, buttons: [String]) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        alert.addButton(withTitle: "OK")
-        NSApp.activate()
+        for button in buttons { alert.addButton(withTitle: button) }
+        alert.window.preventsApplicationTerminationWhenModal = false
+        return alert
+    }
+    /// Asks the app to quit while a notice is open, with the event a restart or an installer sends. Calling
+    /// `terminate` here would prove nothing, because an open alert only holds up the event. The stand-in
+    /// delegate records the request and refuses it, so the test carries on.
+    static func checkQuitDuringNotice() {
+        final class Quitting: NSObject, NSApplicationDelegate {
+            var requests = 0
+            func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+                requests += 1
+                return .terminateCancel
+            }
+        }
+        let quitting = Quitting()
+        let previous = NSApp.delegate
+        NSApp.delegate = quitting
+        defer { NSApp.delegate = previous }
+        // The app answers quit events only once it has finished launching.
+        NSApp.finishLaunching()
+        let quit = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEQuitApplication),
+                                          targetDescriptor: .currentProcess(), returnID: AEReturnID(kAutoGenerateReturnID),
+                                          transactionID: AETransactionID(kAnyTransactionID))
+        let alert = notice("Test Notice", "This closes by itself.", buttons: ["View Release…", "Later"])
+        var wasOpen = false
+        let timer = Timer(timeInterval: 0.2, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                wasOpen = NSApp.modalWindow === alert.window
+                _ = try? quit.sendEvent(options: [.waitForReply, .neverInteract], timeout: 5)
+                NSApp.abortModal()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .modalPanel)
         alert.runModal()
+        alert.window.orderOut(nil)
+        precondition(wasOpen && quitting.requests == 1)
     }
 }

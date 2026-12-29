@@ -1272,7 +1272,8 @@ try MainActor.assumeIsolated {
         files.checkReadability()
         files.panel.close()
         try FileFinder.check()
-        print("Passed standalone card panel layout, visibility, sidebar width, full-screen, linked folder, file finder, text size and keyboard checks.")
+        PreviewUpdateChecker.checkQuitDuringNotice()
+        print("Passed standalone card panel layout, visibility, sidebar width, full-screen, linked folder, file finder, text size, keyboard and update notice checks.")
     } else {
         let application = NSApplication.shared
         let delegate = DesktopModulesApp()
