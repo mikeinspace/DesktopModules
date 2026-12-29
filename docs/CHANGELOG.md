@@ -18,6 +18,7 @@ These notes describe each version at the time it shipped. Settings and available
   - **Bagatelle**: Shoot five balls past the pins into the cups.
   - **Night Ferry**: A short text adventure on an amber screen.
   - **Block Escape**: Slide the blocks until the red one gets out. It has 12 puzzles.
+- **The Honey Road, Glimmer Bay, Mini Sudoku, Tip Splitter and Three Peaks** work again. Newer cards' styles had moved or covered their buttons and text.
 
 ## macOS 0.20.60
 

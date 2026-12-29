@@ -1405,3 +1405,19 @@ test('retro cards in backups', () => {
   const bad = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: { theme: 'Pine', 'nixie.date': 1, cardfile: [['A']], 'beeper.text': 5, knobs: [[-1, 3]], ferry: {}, escape: { level: 0 }, 'escape.best': [null] } }));
   assert.deepEqual([bad.saved, bad.skipped], [{ theme: 'Pine' }, 7]);
 });
+
+test('styles that place things keep to their own card', () => {
+  const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8').replace(/\/\*.*?\*\//gs, '');
+  const folder = new URL('../js/cards/', import.meta.url);
+  const sources = readdirSync(folder).map(name => readFileSync(new URL(name, folder), 'utf8'));
+  // These are meant for every card that uses them.
+  const shared = ['body', 'fin', 'unseen', 'works'];
+  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/position:absolute/.test(body)) continue;
+    for (const [, name] of selectors.matchAll(/(?:^|,)\s*\.([\w-]+)\s*(?=,|$)/g)) {
+      if (shared.includes(name)) continue;
+      const users = sources.filter(source => new RegExp(`class="([^"]* )?${name}[ "]|part\\('${name}'`).test(source)).length;
+      assert.ok(users < 2, `.${name} places something in ${users} cards. Put its card's class in front`);
+    }
+  }
+});
