@@ -4,6 +4,14 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-30, second update
+
+- **Three more cards of short talks**, 94 cards in all, made like Physics. Find them under the plus, in Learn. They work offline and aren’t in the Mac app yet.
+  - **Biology**: Cells, DNA, Evolution and Immunity.
+  - **Chemistry**: Atoms, Bonds and Reactions.
+  - **Numbers & Codes**: Prime Numbers, Infinity, Secret Codes and Public Keys.
+- In Physics, each talk’s picture is now above its name, so long names such as Quantum Mechanics no longer crowd the edge.
+
 ## iPhone web app, 2026-12-30
 
 - **Physics**, a new card of short talks, makes 91 cards. Find it under the plus, in Learn. It works offline and isn’t in the Mac app yet.

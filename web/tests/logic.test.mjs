@@ -42,6 +42,9 @@ import { digits, placeOf as piPlace, readRun, slicesLeft } from '../js/cards/pi.
 import * as primeCard from '../js/cards/primes.js';
 import { chance, halves, newGame, readGame, treatsAfter } from '../js/cards/cat.js';
 import * as physics from '../js/slides/physics.js';
+import * as biology from '../js/slides/biology.js';
+import * as chemistry from '../js/slides/chemistry.js';
+import * as codes from '../js/slides/codes.js';
 import { draw } from '../js/slides/tools.js';
 import { readPlace, shown, step } from '../js/slides.js';
 import skyData from '../js/skydata.js';
@@ -1666,21 +1669,21 @@ test('slide cards', () => {
     get: (target, name) => name in target ? target[name] : (...values) => { for (const value of values) if (typeof value === 'number') assert.ok(Number.isFinite(value), String(name)); return { addColorStop(_, color) { assert.match(color, /^#[0-9a-f]{6}([0-9a-f]{2})?$/i); } }; },
     set: (target, name, value) => { assert.ok(typeof value !== 'number' || Number.isFinite(value), String(name)); if (name === 'globalAlpha') target[name] = value; return true; },
   });
-  for (const { talks, pictures } of [physics]) {
+  for (const { talks, pictures } of [physics, biology, chemistry, codes]) {
     assert.equal(new Set(talks.map(({ id }) => id)).size, talks.length);
     const used = new Set();
     for (const { id, name, emblem, colors, back, slides } of talks) {
-      assert.ok(id && name.length <= 18 && back && slides.length === 7, name);
+      assert.ok(id && name.length <= 18 && back && slides.length >= 6 && slides.length <= 7, name);
       for (const [picture, words] of [[emblem, ''], ...slides]) {
         assert.ok(pictures[picture], `${name}: ${picture}`);
         assert.ok(words.length <= 112, words);
         used.add(picture);
-        for (let time = 0; time < 24; time += 0.37) draw(surface, pictures[picture], words ? [0, 46, 448, 132] : [22, 62, 82, 90], time, colors);
+        for (let time = 0; time < 24; time += 0.37) draw(surface, pictures[picture], words ? [0, 46, 448, 132] : [73, 65, 92, 60], time, colors);
       }
     }
     assert.deepEqual(Object.keys(pictures).filter(name => !used.has(name)), []);
-    const last = { talk: talks.length - 1, at: 6 };
-    assert.deepEqual([step(talks, { talk: 0, at: 0 }, 1), step(talks, { talk: 0, at: 0 }, -1), step(talks, last, 1), step(talks, last, -1)], [{ talk: 0, at: 1 }, null, null, { ...last, at: 5 }]);
+    const last = { talk: talks.length - 1, at: talks.at(-1).slides.length - 1 };
+    assert.deepEqual([step(talks, { talk: 0, at: 0 }, 1), step(talks, { talk: 0, at: 0 }, -1), step(talks, last, 1), step(talks, last, -1)], [{ talk: 0, at: 1 }, null, null, { ...last, at: last.at - 1 }]);
     assert.deepEqual(readPlace(talks, { talk: talks[1].id, at: 2 }), { talk: 1, at: 2 });
     for (const bad of [null, 3, {}, { talk: 'gone', at: 0 }, { talk: talks[0].id, at: 7 }, { talk: talks[0].id, at: 0.5 }]) assert.equal(readPlace(talks, bad), null);
   }

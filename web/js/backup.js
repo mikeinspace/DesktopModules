@@ -129,6 +129,9 @@ const shapes = {
   cat: value => !!readGame(value),
   'cat.best': number,
   physics: value => text(value?.talk) && number(value.at),
+  biology: value => text(value?.talk) && number(value.at),
+  chemistry: value => text(value?.talk) && number(value.at),
+  codes: value => text(value?.talk) && number(value.at),
   offline: flag,
 };
 

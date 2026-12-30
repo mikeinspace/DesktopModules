@@ -32,9 +32,10 @@ export const slideCard = ({ id, name, talks, pictures }) => ({
       else onPage().forEach(({ emblem, colors }, i) => {
         const left = 18 + i % 2 * 210, top = 60 + Math.floor(i / 2) * 107;
         context.save();
-        roundRect(context, left, top, 88, 99, 18);
+        // The name goes below, so a picture stops short of it.
+        roundRect(context, left, top, 202, 67, 18);
         context.clip();
-        draw(context, pictures[emblem], [left + 6, top + 5, 80, 90], clock, colors);
+        draw(context, pictures[emblem], [left + 55, top + 5, 92, 60], clock, colors);
         context.restore();
       });
     };

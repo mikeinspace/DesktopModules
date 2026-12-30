@@ -113,7 +113,19 @@ function tools(q, X, Y, t, colors, scale) {
     dot(0, 0, 1.7, '#ffffff');
     q.restore();
   };
-  return { q, X, Y, t, ...colors, line, disc, glow, dot, ball, word, arrow, person, sheet, packet, rocket, streaks, atom, face, letter, galaxy };
+  /** A soft closed shape that never quite holds still. */
+  const blob = (x, y, wide, tall, color, { wobble = 0.05, seed = 0, fill = color + '22', width = 2.4, alpha = 1 } = {}) => line(range(49, i => {
+    const angle = i / 48 * turn, r = 1 + wobble * (sin(angle * 3 + t * 1.3 + seed) + sin(angle * 2 - t * 0.9 + seed * 2));
+    return [x + wide * r * cos(angle), y + tall * r * sin(angle)];
+  }), color, width, { shut: true, fill, alpha });
+  /** A line with a head, from one point to another. */
+  const pointer = (from, to, color, width = 2.4, alpha = 1) => {
+    const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
+    line([from, to], color, width, { alpha });
+    const [one, two] = [-0.55, 0.55].map(side => [to[0] - 9 * cos(angle + side), to[1] - 9 * sin(angle + side)]);
+    line([one, to, two], color, width, { alpha });
+  };
+  return { q, X, Y, t, ...colors, blob, pointer, line, disc, glow, dot, ball, word, arrow, person, sheet, packet, rocket, streaks, atom, face, letter, galaxy };
 }
 
 /** Draws one picture into a box, `t` seconds after it began. */
