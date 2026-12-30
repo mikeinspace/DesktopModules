@@ -1,4 +1,4 @@
-// Dragging a card by its grip. The card menu offers the same moves without dragging.
+// Dragging a card by its grip. The card menu, behind the chevron, offers the same moves without dragging.
 import { clamp, drag, icon, picture } from './ui.js';
 import { room } from './order.js';
 
@@ -83,9 +83,6 @@ export function arrange(grip, id, shell) {
     ghost.remove();
     ghost = start = null;
     shell.node(id).classList.remove('lifted');
-    // Letting go of a grip is not a press of the card's header.
-    grip.dragged = true;
-    setTimeout(() => { grip.dragged = false; }, 50);
     if (to) shell.move(id, to.page, to.at); else shell.go(shell.home(id));
   };
   drag(grip, event => { start = at = { x: event.clientX, y: event.clientY }; }, event => {

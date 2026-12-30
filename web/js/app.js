@@ -263,13 +263,13 @@ const shell = {
 const all = overview(shell);
 
 function build(card) {
-  const node = el(`<article class="card ${card.id}"><button type="button" class="head">${gripMark}<h2>${card.name}</h2>${icon.chevron}</button>${card.html}</article>`);
+  const node = el(`<article class="card ${card.id}"><header class="head">${gripMark}<h2>${card.name}</h2><button type="button" class="card-menu">${icon.chevron}</button></header>${card.html}</article>`);
   node.setAttribute('aria-label', card.name);
-  const head = node.querySelector('.head');
-  head.setAttribute('aria-label', card.name + ', card options');
-  const grip = head.querySelector('.grip');
-  head.onclick = () => { if (!grip.dragged) menu(card); };
-  arrange(grip, card.id, shell);
+  // Only the chevron opens the menu, because a tap meant for the top of a card often lands on its name.
+  const chevron = node.querySelector('.card-menu');
+  chevron.setAttribute('aria-label', card.name + ', card options');
+  chevron.onclick = () => menu(card);
+  arrange(node.querySelector('.grip'), card.id, shell);
   return node;
 }
 

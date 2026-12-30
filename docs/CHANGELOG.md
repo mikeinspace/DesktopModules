@@ -6,6 +6,7 @@ These notes describe each version at the time it shipped. Settings and available
 
 ## iPhone web app, 2026-12-29
 
+- **Card menus** open only from the arrow at a card's top right. Before, a tap on a card's name or the top edge of a game could open one by accident.
 - **Eleven retro cards**, 75 cards in all. Find them under the plus. They work offline, except Ticker Tape's readings. They aren't in the Mac app yet.
   - **Nixie Clock**: Six glowing tubes show the time or the date.
   - **Card File**: A desk file for names, numbers and notes, with letter tabs and a button that copies the number.
