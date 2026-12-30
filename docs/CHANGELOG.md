@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-30, fifth update
+
+- In US Presidents, Canadian PMs and Historical Figures, a longer fact no longer runs under the buttons. Words that still wouldn’t fit get slightly smaller.
+
 ## iPhone web app, 2026-12-30, fourth update
 
 - Short notices, such as **Science added**, now sit on the bar at the bottom instead of over a card, between the theme and plus buttons. They also leave sooner: three seconds after adding something, and five when there is something to undo.

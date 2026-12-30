@@ -1,4 +1,4 @@
-import { icon, store } from '../ui.js';
+import { fitWords, icon, store } from '../ui.js';
 import { about, fileOf, ministers, portraits } from '../people.js';
 
 export { ministers };
@@ -23,6 +23,7 @@ export default {
     const $ = q => card.querySelector(q), image = $('.stamp img'), album = [...card.querySelectorAll('.album button')];
     const show = portraits(image, $('.lost'), 'pm', ministers);
     let at = Math.min(ministers.length - 1, Math.max(0, Math.round(store.get('ministers', 6)) || 0)), all = false, seen = false;
+    const fit = () => { fitWords($('.bio p'), $('.low')); };
     const draw = () => {
       const person = ministers[at];
       card.style.setProperty('--tint', inks[at % inks.length]);
@@ -47,6 +48,7 @@ export default {
         small.src = fileOf('pm', ministers[i]);
         button.append(small);
       });
+      fit();
       if (seen && !all) show(at);
     };
     const step = by => { at = (at + by + ministers.length) % ministers.length; store.set('ministers', at); draw(); };
@@ -57,7 +59,7 @@ export default {
     album.forEach((button, i) => { button.onclick = () => { all = false; at = i; step(0); $('.open').focus({ preventScroll: true }); }; });
     draw();
     return {
-      show() { seen = true; if (!all) show(at); },
+      show() { seen = true; fit(); if (!all) show(at); },
       options: () => [[all ? 'Close the album' : 'Open the album', () => { app.close(); all = !all; draw(); }], ['Go to today’s prime minister', () => { app.close(); all = false; at = ministers.length - 1; step(0); }], about(app, ministers[at])],
     };
   },

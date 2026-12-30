@@ -133,6 +133,16 @@ export function fitCanvas(canvas, width, height) {
   return context;
 }
 
+/** Makes words smaller, by a fifth at most, until they end above what is below them. Phones differ in how much fits on a line. */
+export function fitWords(words, below) {
+  words.style.fontSize = words.style.lineHeight = '';
+  const { fontSize, lineHeight } = getComputedStyle(words), tall = parseFloat(lineHeight) / parseFloat(fontSize);
+  for (let size = 0.96; size >= 0.8 && words.offsetHeight && words.getBoundingClientRect().bottom > below.getBoundingClientRect().top; size -= 0.04) {
+    words.style.fontSize = `${size}em`;
+    words.style.lineHeight = tall;
+  }
+}
+
 export function roundRect(context, x, y, width, height, radius) {
   context.beginPath();
   context.roundRect(x, y, width, height, radius);

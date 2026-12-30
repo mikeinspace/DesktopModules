@@ -1,4 +1,4 @@
-import { store } from '../ui.js';
+import { fitWords, store } from '../ui.js';
 import { about, figures, portraits } from '../people.js';
 
 export { figures };
@@ -17,6 +17,7 @@ export default {
     const show = portraits($('.face'), $('.lost'), 'hf', figures);
     const found = figures.findIndex(({ id }) => id === store.get('figures', ''));
     let at = found < 0 ? first : found, part = -1;
+    const fit = () => { if (part < 0) fitWords($('.front p'), $('.travel')); else fitWords($('.story p'), $('.parts')); };
     const draw = () => {
       const person = figures[at], reading = part >= 0;
       card.style.setProperty('--tone', person.color);
@@ -31,6 +32,7 @@ export default {
       slider.value = at;
       slider.setAttribute('aria-valuetext', `${person.name}, ${person.years}`);
       $('.face').alt = `Portrait of ${person.name}`;
+      fit();
       if (seen) show(at);
     };
     let seen = false;
@@ -42,7 +44,7 @@ export default {
     draw();
     const step = by => () => { app.close(); part = -1; move((at + by + figures.length) % figures.length); };
     return {
-      show() { seen = true; show(at); },
+      show() { seen = true; fit(); show(at); },
       options: () => [['Surprise me', step(1 + Math.floor(Math.random() * (figures.length - 1)))], ['Next in time', step(1)], ['Previous in time', step(-1)], about(app, figures[at])],
     };
   },

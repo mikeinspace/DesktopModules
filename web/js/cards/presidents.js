@@ -1,4 +1,4 @@
-import { icon, store } from '../ui.js';
+import { fitWords, icon, store } from '../ui.js';
 import { about, choices, portraits, presidents } from '../people.js';
 
 export { presidents };
@@ -20,6 +20,7 @@ export default {
     const $ = q => card.querySelector(q), image = $('.oval img'), names = [...card.querySelectorAll('.names .key')];
     const show = portraits(image, $('.lost'), 'us', presidents);
     let at = Math.min(presidents.length - 1, Math.max(0, Math.round(store.get('presidents', 15)) || 0)), quiz = null, pick = null, right = 0, asked = 0, seen = false;
+    const fit = () => { fitWords($('.bio p'), $('.steps')); };
     const draw = () => {
       const person = presidents[at], hidden = quiz && pick === null;
       $('.number').textContent = hidden ? '?' : person.number;
@@ -41,6 +42,7 @@ export default {
         const won = pick === at;
         $('.asking span').textContent = pick === null ? asked ? `${right} of ${asked}` : 'Pick one' : `${won ? 'Yes!' : 'No.'} ${right} of ${asked}`;
       }
+      fit();
       if (seen) show(at);
     };
     const step = by => { at = (at + by + presidents.length) % presidents.length; store.set('presidents', at); draw(); };
@@ -67,7 +69,7 @@ export default {
     });
     draw();
     return {
-      show() { seen = true; show(at); },
+      show() { seen = true; fit(); show(at); },
       // The menu mustn't give the answer away.
       options: () => quiz && pick === null ? [] : [['Go to George Washington', () => { app.close(); quiz = null; at = 0; step(0); }], ['Go to today’s president', () => { app.close(); quiz = null; at = presidents.length - 1; step(0); }], about(app, presidents[at])],
     };
