@@ -51,13 +51,11 @@ import sunclock from './cards/sunclock.js';
 import metronome from './cards/metronome.js';
 import starmap from './cards/starmap.js';
 import peaks from './cards/peaks.js';
-import kaleido from './cards/kaleido.js';
 import artcard from './cards/artcard.js';
 import musicbox from './cards/musicbox.js';
 import typewriter from './cards/typewriter.js';
 import bubbles from './cards/bubbles.js';
 import cradle from './cards/cradle.js';
-import spinner from './cards/spinner.js';
 import switches from './cards/switches.js';
 import pinart from './cards/pinart.js';
 import beads from './cards/beads.js';
@@ -87,6 +85,7 @@ import mate from './cards/mate.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
 import { backupSheet, offerUndo } from './backup.js';
+import { offerMissing, offlineSheet } from './offline.js';
 import { addCard, addPage, addPages, dropPage, find, findWorkspace, moveCard, movePage, nameLength, pageName, removeCard, renamePage, room, savedPages, startPage } from './order.js';
 import { categories, workspaces } from './workspaces.js';
 
@@ -95,8 +94,8 @@ const starters = [weather, timer, btc, radio, sweets, qr, clocks, calculator, no
   beatbox, mixer, moon, stamps, mempool, bay, honey];
 const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth, tip, eight, fortune, photoframe, paintchips, crossword, cryptogram, sudoku, memory, sliding,
   whitepaper, stackreader, pepe, sahur, selfie, launch, internet,
-  sunclock, metronome, starmap, peaks, kaleido, musicbox, gita, artcard, typewriter,
-  bubbles, cradle, spinner, switches, pinart, beads, filings, slime,
+  sunclock, metronome, starmap, peaks, musicbox, gita, artcard, typewriter,
+  bubbles, cradle, switches, pinart, beads, filings, slime,
   nixie, cardfile, beeper, labels, ticker, telegraph, knobs, leaky, bagatelle, ferry, escape,
   gist, goodword, elements, flash, phrases, globe, orrery, pourover, breathe, mate];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
@@ -566,7 +565,9 @@ function chooseTheme() {
   }
   const backup = el('<button type="button" class="opt after">Backup and restore…</button>');
   backup.onclick = () => backupSheet(app);
-  app.sheet('Themes', 'Cards with their own artwork keep it.', [grid, backup]);
+  const offline = el('<button type="button" class="opt">Use offline…</button>');
+  offline.onclick = () => offlineSheet(app, ['Themes', chooseTheme]);
+  app.sheet('Themes', 'Cards with their own artwork keep it.', [grid, backup, offline]);
 }
 
 /** Every measurement in the cards is in rem, a tenth of a card 22.4 rem wide. */
@@ -638,3 +639,4 @@ if (navigator.standalone === false && !installed && !store.get('hinted', false))
 }
 
 offerUndo(app);
+if (toast.hidden) offerMissing(app);

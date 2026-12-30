@@ -308,9 +308,7 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .peaks .pile{left:0;top:7.65rem}.peaks .waste{left:2.4rem;top:7.65rem}
 .peaks .low{position:absolute;inset:auto 0 0 5.2rem;height:2.4rem;display:flex;align-items:center;gap:0.4rem}.peaks .tally{flex:1;font-weight:700;white-space:nowrap}.peaks .hush{margin:0}.peaks .low .key{flex:none;height:2.4rem;width:2.9rem;background:#2b7d56}.peaks .low .key svg{width:1.4rem}.peaks .low .deal{width:3.6rem;background:#fff;color:#14613f}
 
-.kaleido{--card:#22103a}.kaleido .pattern{position:absolute;left:-0.9rem;top:-0.2rem;width:22.4rem;height:7.6rem;cursor:grab;touch-action:pan-y}
-:is(.kaleido,.musicbox) .low{position:absolute;inset:auto 0 0;height:2.2rem;display:flex;align-items:center;gap:0.4rem}:is(.kaleido,.musicbox) .key{height:2.2rem}
-.pane{flex:none;width:2.4rem;height:2.2rem;border-radius:0.6rem}.pane[aria-pressed=true]{box-shadow:inset 0 0 0 0.15rem #fff}.kaleido .shuffle{background:#57368a}.kaleido .save{background:#fff;color:#22103a}
+.musicbox .low{position:absolute;inset:auto 0 0;height:2.2rem;display:flex;align-items:center;gap:0.4rem}.musicbox .key{height:2.2rem}
 
 .musicbox{--card:#a62a52}.musicbox .roll{position:absolute;left:-0.9rem;top:-0.1rem;width:22.4rem;height:7.6rem;background:#fbecc8;box-shadow:0 0.15rem 0.4rem #32001273}.musicbox .roll svg{position:absolute;width:100%;height:100%}
 .musicbox .roll button{position:absolute;width:1.867rem;height:1.25rem;display:grid;place-items:center}.musicbox .roll i{width:0.4rem;height:0.4rem;border-radius:50%;background:#cda968}.musicbox .roll [aria-pressed=true] i{width:1rem;height:1rem;background:#4a0a20;box-shadow:inset 0 0.15rem 0.15rem #1d0009,0 0.05rem 0 #fff}
@@ -508,6 +506,7 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .sheet h3{font:700 21px/1.2 ui-rounded,-apple-system,BlinkMacSystemFont,sans-serif}.sheet p{color:#c3c7cf;font-size:15px;margin:6px 0 14px}.sheet p:empty{margin:6px 0}
 .top{display:flex;justify-content:space-between;align-items:center}.sheet>.top{position:sticky;top:-20px;z-index:1;margin:-10px 0 0;padding:10px 0 0;background:inherit}.sheet .done{flex:none;height:44px;padding:0 6px;font-weight:600;color:var(--accent)}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:50px;border-top:1px solid #ffffff1a;font-size:17px;text-align:left}
+.fetched{width:100%;height:8px;margin:0 0 14px;accent-color:var(--accent)}
 .opt:disabled{opacity:.4}.opt.after{margin-top:18px}.sheet .problem:empty{display:none}.opt small{color:#c3c7cf;font-size:14px}.accent{color:var(--accent)}
 .split .pick{flex:1;min-height:50px;text-align:left}.cut{width:44px;height:44px;display:grid;place-items:center;color:#ff7b72}.cut svg{width:20px}
 .sum{user-select:text;-webkit-user-select:text;font-variant-numeric:tabular-nums}
@@ -583,8 +582,6 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 :is(.bubbles,.cradle,.beads,.slime) .head,.bubbles .tally{text-shadow:0 0.05rem 0.15rem #0009}
 .bubbles{--card:#146489;--ink:#fff}.bubbles .full{cursor:pointer}.bubbles .tally{position:absolute;z-index:1;right:3rem;top:0;line-height:3rem;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
 .cradle{--card:#0a4344;--ink:#fff}.beads{--card:#33462f;--ink:#fff4dc}.slime{--card:radial-gradient(circle at 35% 40%,#6a3aa8,#3b1a6e 75%);--ink:#fff}
-.spinner{--card:#eda51c url(extras/scenes/SpinnerTable.webp) 0 0/100% 100%;--ink:#2b1a02}
-.read{position:absolute;left:13.1rem;right:0.9rem;top:3rem;bottom:0.9rem;display:flex;flex-direction:column;font-weight:600;line-height:1.4rem;font-variant-numeric:tabular-nums;pointer-events:none}.read b{font-size:2.5rem;line-height:2.6rem;letter-spacing:-0.05rem}.read p{display:flex;justify-content:space-between}.read span+p{margin-top:0.5rem}.read i{font-style:normal}.read .key{flex:none;margin-top:auto;height:2.4rem;background:#2b1a02;color:#ffe9b8;pointer-events:auto}
 .switches{--card:#c4cac5;--ink:#1d2725}.switch{position:absolute;touch-action:manipulation;border-radius:0.8rem}.switch.dial,.switch.red{border-radius:50%;touch-action:none}.switch.dial{cursor:grab}.switches :focus-visible{outline-color:#1d2725}
 .pinart{--card:linear-gradient(#3a4048,#23272d);--ink:#fff}.pinart .side{position:absolute;right:0.9rem;top:3.6rem;width:4.4rem;display:flex;flex-direction:column;gap:0.6rem}.pinart .key{flex:none;height:2.6rem;background:#dfe4ea;color:#1b1f24}.pinart .key:last-child{background:#11141a;color:#fff}
 .filings{--card:#e9e8e2;--ink:#22262a}.filings .key{position:absolute;z-index:2;right:2.7rem;top:0.45rem;height:2.2rem;width:4.8rem;background:#22262a;color:#fff}

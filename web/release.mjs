@@ -1,11 +1,16 @@
 // Lists the app's files in sw.js with a version made from their contents. Run it after any change: node web/release.mjs
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const here = new URL('./', import.meta.url);
 const walk = folder => readdirSync(new URL(folder, here), { withFileTypes: true })
   .flatMap(entry => entry.isDirectory() ? walk(folder + entry.name + '/') : [folder + entry.name]);
+
+/** The files that download later, with their sizes, for Use offline. */
+export const listed = () => `// The files that aren't downloaded with the app, and their sizes. Written by release.mjs.
+export const files = ${JSON.stringify(['extras/', 'materials/', 'stems/'].flatMap(walk).filter(name => !name.includes('/.')).sort().map(name => [name, statSync(new URL(name, here)).size]))};
+`;
 
 export function stamped() {
   const files = [...walk('fonts/').filter(name => name.endsWith('.woff2')), ...walk('img/'), ...walk('js/'), ...walk('sound/'), 'app.css', 'index.html', 'manifest.webmanifest'].filter(name => !name.includes('/.')).sort();
@@ -22,4 +27,8 @@ export function stamped() {
     .replace("const EXTRAS = '';", `const EXTRAS = '${digest(createHash('sha256'), walk('extras/').sort())}';`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) writeFileSync(new URL('sw.js', here), stamped());
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // The list is one of the app's files, so it comes first.
+  writeFileSync(new URL('js/offlinefiles.js', here), listed());
+  writeFileSync(new URL('sw.js', here), stamped());
+}

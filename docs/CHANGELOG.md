@@ -4,6 +4,11 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-29, third update
+
+- **Use offline.** Some cards and themes download their pictures or music the first time you use them. Tap the theme button, then **Use offline…**, to get them all at once (about 25 MB). The app offers any new files after an update.
+- **Fidget Spinner** and **Kaleidoscope** are gone, which leaves 83 cards. A page that had only one of them stays, empty.
+
 ## iPhone web app, 2026-12-29, second update
 
 - **Ten new cards**, 85 cards in all. Find them under the plus. They work offline.

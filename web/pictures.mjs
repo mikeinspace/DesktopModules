@@ -48,7 +48,6 @@ const saved = {
   gist: { title: 'Frankenstein', part: 0 },
   mate: 2,
   bubbles: [0, 1, 9, 10, 18, 3, 27],
-  'spinner.best': 48,
   launch: [['Maps', 'https://maps.apple.com/'], ['Music', 'music:'], ['Recipes', 'https://example.com/'], ['Library', 'https://library.example.com/'], ['Shortcuts', 'shortcuts:']].map(([name, link]) => ({ name, link })),
   notes: [{ text: 'Groceries\nMilk, eggs, coffee\nLibrary books', bold: false }],
   stamps: [['Email', 'hello@example.com'], ['Address', '12 Harbour Street'], ['Thanks', 'Thank you!'], ['Sign-off', 'Best wishes']].map(([name, text]) => ({ name, text })),

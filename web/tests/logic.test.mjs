@@ -43,7 +43,6 @@ import { automatic } from '../js/place.js';
 import { lean, Taps, tempoWord, weightHeight } from '../js/cards/metronome.js';
 import { Peaks, spots } from '../js/cards/peaks.js';
 import { artists, fileOf, lineOf, placeOf } from '../js/cards/artcard.js';
-import { glasses, pieces } from '../js/cards/kaleido.js';
 import { firstTune, isPunched, punch, readPaper } from '../js/cards/musicbox.js';
 import { clack, columns, Page, prints, rows } from '../js/cards/typewriter.js';
 import { clues, grids, sayings, scenes, tiles } from '../js/puzzles.js';
@@ -52,7 +51,6 @@ import { tuneSamples } from '../js/gamekit.js';
 import { addCard, addPage, addPages, dropPage, find, findWorkspace, moveCard, movePage, nameLength, pageName, removeCard, renamePage, room, savedPages, startPage } from '../js/order.js';
 import { Sheet, places } from '../js/cards/bubbles.js';
 import { Swing } from '../js/cards/cradle.js';
-import { clock as spinTime, Spin } from '../js/cards/spinner.js';
 import { readPanel } from '../js/cards/switches.js';
 import { Bed } from '../js/cards/pinart.js';
 import { makeCords } from '../js/cards/beads.js';
@@ -70,7 +68,7 @@ import { Table } from '../js/cards/bagatelle.js';
 import { shortest, understood, Voyage } from '../js/ferry.js';
 import ferryStory from '../js/ferrydata.js';
 import { Escape, puzzles as escapePuzzles } from '../js/cards/escape.js';
-import { sounds as fidgetSounds, soundSamples, whirs } from '../js/fidget.js';
+import { sounds as fidgetSounds, soundSamples } from '../js/fidget.js';
 import { notes, shelves, tabs as gistTabs } from '../js/cards/gist.js';
 import { wordFor, words } from '../js/cards/goodword.js';
 import { elementAt, elements, familyOf, placeOf as elementPlace } from '../js/cards/elements.js';
@@ -101,7 +99,9 @@ import { address, nameFor, readLinks } from '../js/cards/launch.js';
 import { speedText, typical } from '../js/cards/internet.js';
 import paper from '../js/paperdata.js';
 import pepeData from '../js/pepedata.js';
-import { stamped } from '../release.mjs';
+import { listed, stamped } from '../release.mjs';
+import { download, missingFrom, sizeOf } from '../js/offline.js';
+import { files as laterFiles } from '../js/offlinefiles.js';
 
 const typed = keys => { const c = new Calculator(); [...keys].forEach(key => c.press(key)); return c; };
 
@@ -566,12 +566,7 @@ test('three peaks', () => {
   assert.equal(Peaks.read({ ...state, table: [1] }), null);
 });
 
-test('kaleidoscope and music box', () => {
-  const shards = pieces(11);
-  // The Mac makes the same pattern from the same number.
-  assert.deepEqual([shards[0].far, shards[25].cover].map(value => Math.round(value * 1000) / 1000), [294.398, 0.9]);
-  assert.ok(shards.length === 26 && shards.every(({ sides, far }) => sides >= 3 && sides <= 5 && far >= 30 && far <= 460));
-  assert.ok(Object.values(glasses).every(colors => colors.length === 6));
+test('music box', () => {
   assert.ok(isPunched(firstTune, 0, 5) && isPunched(firstTune, 2, 2) && isPunched(firstTune, 2, 3) && !isPunched(firstTune, 1, 0));
   assert.deepEqual(punch(punch(firstTune, 4, 1), 4, 1), firstTune);
   assert.ok(isPunched(punch(firstTune, 4, 1), 4, 1));
@@ -834,7 +829,7 @@ test('drawings in backups', () => {
     tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' },
     crossword: { day: '2026-12-26', letters: Array(25).fill('') }, cryptogram: { text: 'A', key: 'B', guesses: {} }, sudoku: { givens: '1', values: '1' }, memory: { deck: ['Sun'], found: [], turns: 2 }, sliding: { size: 3, tiles: [0], moves: 4, picture: 'Cabin' }, 'lava.wax': 'Lime', 'synth.octave': -2,
     whitepaper: 4, gita: 17, stackreader: { sample: '', name: 'Mine', card: 7 }, 'pepe.loved': ['RAREPEPE'], 'sahur.taps': 12, 'sahur.muted': true, 'selfie.mirror': false, typewriter: { marks: [[0, 0, 'A', 1]], row: 0, column: 1 }, 'typewriter.red': true, launch: [{ name: 'Maps', link: 'https://maps.apple.com/' }],
-    bubbles: [0, 42], switches: { on: Array(7).fill(true), dial: 10 }, 'spinner.best': 61,
+    bubbles: [0, 42], switches: { on: Array(7).fill(true), dial: 10 },
   };
   assert.deepEqual(readBackup(backupText(shelf(art))).saved, art);
   const damaged = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: {
@@ -842,10 +837,10 @@ test('drawings in backups', () => {
     crossword: { day: '2026-12-26', letters: [] }, cryptogram: { text: 'A' }, sudoku: {}, memory: { deck: 5 }, sliding: { size: 3 },
     'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, theme: 'Pine',
     whitepaper: 1.5, gita: -1, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, typewriter: { marks: [[0, 99, 'A', 1]], row: 0, column: 1 }, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
-    bubbles: ['x'], switches: { on: [true], dial: 1 }, 'spinner.best': 'x',
+    bubbles: ['x'], switches: { on: [true], dial: 1 },
   } }));
   assert.deepEqual(damaged.saved, { theme: 'Pine' });
-  assert.equal(damaged.skipped, 25);
+  assert.equal(damaged.skipped, 24);
 });
 
 test('damaged and foreign backups', () => {
@@ -909,7 +904,7 @@ test('files copied from the Mac app are current', () => {
   const same = (copy, original) => assert.ok(readFileSync(web(copy)).equals(readFileSync(mac(original))), `${copy} is old. Run macOS/WebExtras.py`);
   for (const name of Object.keys(samples)) same(`extras/stacks/${name}.stack`, `Resources/${name}.stack`);
   assert.equal(readdirSync(web('extras/stacks/')).length, Object.keys(samples).length);
-  const scenes = readdirSync(mac('Resources/Scenes/')).filter(name => name.endsWith('.webp'));
+  const scenes = readdirSync(mac('Resources/Scenes/')).filter(name => name.endsWith('.webp') && !name.startsWith('Spinner'));
   assert.deepEqual(readdirSync(web('extras/scenes/')).sort(), scenes.sort());
   for (const name of scenes) same(`extras/scenes/${name}`, `Resources/Scenes/${name}`);
   same('sound/knock.wav', 'Resources/Sahur.wav');
@@ -1125,6 +1120,22 @@ test('wrapping a stack’s text', () => {
   assert.deepEqual(wrapped('ab', 0, measure), ['a', 'b']);
 });
 
+test('downloading everything for offline use', async () => {
+  assert.equal(readFileSync(web('js/offlinefiles.js'), 'utf8'), listed(), 'Run node web/release.mjs');
+  assert.equal(missingFrom(new Set()).length, laterFiles.length);
+  assert.equal(missingFrom(new Set(laterFiles.map(([path]) => path))).length, 0);
+  assert.equal(sizeOf([['a', 2], ['b', 3]]), 5);
+  const list = Array.from({ length: 20 }, (_, i) => ['f' + i, 1]), asked = [];
+  let have = 0;
+  await download(list, { get: async path => { asked.push(path); if (path === 'f3') throw new Error(); }, going: () => true, tell: size => { have += size; } });
+  assert.deepEqual([asked.length, have], [20, 19]);
+  // Without a connection it soon gives up, and closing the sheet stops it.
+  let tries = 0;
+  await download(list, { get: async () => { tries += 1; throw new Error(); }, going: () => true, tell() {} });
+  assert.ok(tries < 10);
+  await download(list, { get: async () => assert.fail(), going: () => false, tell() {} });
+});
+
 test('sw.js lists the current files', () => {
   assert.equal(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), stamped(), 'Run node web/release.mjs');
 });
@@ -1167,24 +1178,6 @@ test('newton’s cradle', () => {
   swing.letGo();
   assert.ok(settle(step => swing.step(step).moving, 300) < 180);
   for (let i = 1; i < 5; i++) assert.ok(swing.angles[i] - swing.angles[i - 1] > -0.02);
-});
-
-test('fidget spinner', () => {
-  const spin = new Spin();
-  spin.flick();
-  assert.equal(spin.turnsAMinute, 700);
-  assert.equal(spin.blur(1 / 86).list.length, 12);
-  const time = settle(step => spin.step(step), 200);
-  assert.ok(time > 35 && time < 50 && spin.speed === 0 && Math.abs(spin.time - time) < 3);
-  assert.deepEqual([spin.blur(1 / 86).list.length, spinTime(61.9), spinTime(5)], [1, '1:01', '0:05']);
-  // A flick by hand, back the other way.
-  spin.hold();
-  for (let i = 0; i < 6; i++) spin.turn(-10, i / 60);
-  spin.letGo(5 / 60);
-  assert.ok(spin.speed < -1500 && spin.speed >= -9000 && spin.time === 0);
-  for (let i = 0; i < 9; i++) spin.flick();
-  assert.equal(spin.speed, -9000);
-  assert.equal(new Set(spin.blur(1 / 60).list).size, 30);
 });
 
 test('switch panel', () => {
@@ -1250,7 +1243,6 @@ test('fidget sounds', () => {
     const samples = soundSamples(name, i), most = Math.max(...samples.map(Math.abs));
     assert.ok(Math.abs(most - peak) < 0.001 && samples.length < 22_050 && Math.abs(samples.at(-1)) < 0.02, name);
   }
-  for (let i = 0; i < whirs; i++) { const samples = soundSamples('whir', i); assert.ok(Math.abs(samples[0]) < 0.001 && Math.abs(samples.at(-1)) < 0.001); }
 });
 
 /** Chance that comes out the same each time. */

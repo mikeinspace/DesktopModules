@@ -85,7 +85,6 @@ const shapes = {
   'sky.city': text,
   metronome: number,
   peaks: value => list(value?.table, card => card === null || number(card), 28) && list(value.stock, number) && number(value.waste),
-  kaleido: value => name(value?.glass) && number(value.seed) && Number.isFinite(value.angle),
   art: value => text(value?.artist) && text(value.work) && flag(value.paused),
   'musicbox.paper': value => list(value, number, 12),
   'musicbox.speed': number,
@@ -94,7 +93,7 @@ const shapes = {
   bubbles: value => list(value, number),
   switches: value => list(value?.on, flag, 7) && number(value.dial),
   launch: value => list(value, item => text(item?.name) && !!item.name && text(item.link) && address(item.link) === item.link),
-  ...Object.fromEntries(['sweets', 'blocks', 'golf', 'honey', 'bay', 'spinner'].map(game => [game + '.best', number])),
+  ...Object.fromEntries(['sweets', 'blocks', 'golf', 'honey', 'bay'].map(game => [game + '.best', number])),
   'nixie.date': flag,
   'nixie.whole': flag,
   cardfile: value => list(value, card => list(card, text, 3)),
@@ -118,6 +117,7 @@ const shapes = {
   pourover: number,
   breathe: text,
   mate: number,
+  offline: flag,
 };
 
 const keysIn = storage => Array.from({ length: storage.length }, (_, i) => storage.key(i))

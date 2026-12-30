@@ -1,4 +1,4 @@
-// What the eight fidget cards share: their sounds, which the retro cards use too, their pictures and a loop that runs only while something moves.
+// What the seven fidget cards share: their sounds, which the retro cards use too, their pictures and a loop that runs only while something moves.
 // The Mac app's FidgetKit.swift has the same sounds.
 import { fitCanvas, stillness, store } from './ui.js';
 import { audio, bufferOf } from './sound.js';
@@ -47,8 +47,6 @@ export const sounds = {
   page: [0.14, 3, 0.15, [hiss(2400, 0.7, 0.07, 1), hiss(1100, 1, 0.03, 0.6, 0.05)]],
   punch: [0.2, 3, 0.04, [hiss(1500, 1, 0.03, 0.9), tone(260, 120, 0.05, 0.5, 0, 'triangle')]],
 };
-/** The spinner's bearing. Its seven versions rise in pitch, and each swells and fades so that they overlap into a whir. */
-export const whirs = 7, whirLength = 0.5;
 
 const shapes = {
   sine: turn => Math.sin(2 * Math.PI * turn),
@@ -79,11 +77,6 @@ function level(mix, peak) {
 
 /** One version of a sound, counted from 0. */
 export function soundSamples(name, version = 0) {
-  if (name === 'whir') {
-    const mix = new Float32Array(Math.floor(whirLength * rate));
-    addNoise(mix, hiss(260 + 250 * version, 2.5, whirLength, 1), time => Math.sin(Math.PI * time / whirLength) ** 2, 7 + version);
-    return level(mix, 0.12);
-  }
   const [peak, versions, spread, parts] = sounds[name];
   const pitch = versions > 1 ? 1 + spread * (2 * version / (versions - 1) - 1) : 1;
   const mix = new Float32Array(Math.ceil((Math.max(...parts.map(part => part.wait + part.length)) + 0.01) * rate));

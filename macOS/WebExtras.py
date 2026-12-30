@@ -49,7 +49,9 @@ def stacks():
 def scenes():
     folder = fresh("scenes")
     for file in sorted((MAC / "Scenes").glob("*.webp")):
-        shutil.copyfile(file, folder / file.name)
+        # The web app no longer has the Fidget Spinner.
+        if not file.name.startswith("Spinner"):
+            shutil.copyfile(file, folder / file.name)
 
 
 def pepes():

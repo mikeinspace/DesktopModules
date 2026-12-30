@@ -8,9 +8,9 @@ export const categories = {
   Puzzles: ['crossword', 'cryptogram', 'sudoku', 'mate', 'escape', 'sliding', 'memory', 'mines'],
   Games: ['sweets', 'blocks', 'golf', 'peaks', 'bay', 'honey', 'ferry', 'leaky', 'bagatelle', 'dice'],
   Music: ['radio', 'mixer', 'beatbox', 'synth', 'musicbox', 'metronome', 'telegraph'],
-  Create: ['photos', 'selfie', 'paint', 'pixels', 'knobs', 'spin', 'kaleido', 'paintchips'],
+  Create: ['photos', 'selfie', 'paint', 'pixels', 'knobs', 'spin', 'paintchips'],
   Calm: ['breathe', 'lava', 'zen', 'rain', 'tank', 'life'],
-  Fidget: ['bubbles', 'cradle', 'spinner', 'switches', 'pinart', 'beads', 'filings', 'slime'],
+  Fidget: ['bubbles', 'cradle', 'switches', 'pinart', 'beads', 'filings', 'slime'],
   Curios: ['fortune', 'eight', 'stackreader', 'pepe', 'sahur'],
 };
 
