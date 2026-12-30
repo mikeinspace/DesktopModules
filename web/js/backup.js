@@ -128,6 +128,7 @@ const shapes = {
   'primes.spiral': flag,
   cat: value => !!readGame(value),
   'cat.best': number,
+  physics: value => text(value?.talk) && number(value.at),
   offline: flag,
 };
 

@@ -291,7 +291,7 @@ Choose **Show Island** from the notification-area menu, then click it to expand 
 
 ## Web app for iPhone
 
-[Open the web app](https://mikeinspace.github.io/DesktopModules/) in Safari, tap Share and choose **Add to Home Screen**. It has 90 cards made for a phone, and there is no account. Twenty-eight of them, the retro, learning, history and number cards and Schrödinger’s Cat, aren’t on the Mac yet.
+[Open the web app](https://mikeinspace.github.io/DesktopModules/) in Safari, tap Share and choose **Add to Home Screen**. It has 91 cards made for a phone, and there is no account. Twenty-nine of them, the retro, learning, history, number and physics cards and Schrödinger’s Cat, aren’t on the Mac yet.
 
 ![Three pages of the iPhone web app: puzzles, everyday cards and calm cards](docs/screenshots/iphone-web-app.jpg)
 

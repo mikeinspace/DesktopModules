@@ -89,6 +89,7 @@ import mate from './cards/mate.js';
 import pi from './cards/pi.js';
 import primes from './cards/primes.js';
 import cat from './cards/cat.js';
+import physics from './cards/physics.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
 import { backupSheet, offerUndo } from './backup.js';
@@ -106,7 +107,7 @@ const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth
   nixie, cardfile, beeper, labels, ticker, telegraph, knobs, leaky, bagatelle, ferry, escape,
   gist, goodword, elements, flash, phrases, globe, orrery, pourover, breathe, mate,
   figures, presidents, ministers, trivia,
-  pi, primes, cat];
+  pi, primes, cat, physics];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
 // The third value names a picture in materials/, with its swatch in img/.
 const themes = {

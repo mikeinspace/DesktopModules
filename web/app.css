@@ -776,3 +776,11 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .trivia .on{flex:none;width:3rem;height:2.6rem;background:#22124d;color:#fff}.trivia .on svg{width:1.2rem}
 .trivia .answers{position:absolute;inset:auto 0 -0.2rem;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.3rem}.trivia .answers .key{height:2.2rem;background:#e6e0f5;white-space:nowrap}.trivia .answers .long{font-size:1rem;line-height:1;letter-spacing:-.03em;white-space:normal}.trivia .answers .right{background:#0b7d62;color:#fff}.trivia .answers .wrong{background:#b3261e;color:#fff}.trivia .answers .faded{background:#efecf7}
 .trivia .outcome{position:absolute;inset:1.3rem 0 -0.2rem;display:flex;flex-direction:column;align-items:center;text-align:center}.trivia .outcome strong{font:400 2.9rem/3.4rem "Module Brush","Marker Felt",cursive;color:#5a2ca0}.trivia .outcome .key{flex:none;width:12rem;height:2.4rem;margin-top:auto;background:#22124d;color:#fff}
+
+/* The cards of short talks. Each talk brings its own background. */
+.physics{--card:#090c22}
+.slides canvas{position:absolute;left:-0.9rem;top:-3rem;width:22.4rem;height:14rem;pointer-events:none}.talking .slides canvas{-webkit-mask-image:linear-gradient(transparent 2.2rem,#000 2.8rem,#000 8.4rem,transparent 9.1rem);mask-image:linear-gradient(transparent 2.2rem,#000 2.8rem,#000 8.4rem,transparent 9.1rem)}
+.slides .talks{position:absolute;inset:0 0 -0.1rem;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:0.4rem}.slides .talks button{border-radius:0.9rem;padding:0 0 0 4.4rem;font-weight:600;letter-spacing:-.02em;line-height:1.3rem;text-align:left}
+.slides .onward{position:absolute;inset:-0.2rem -0.9rem -0.8rem}.slides p{position:absolute;inset:auto 0.1rem 0;height:4.2rem;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:600;line-height:1.35rem;text-wrap:balance;pointer-events:none}
+.slides .steps{position:absolute;z-index:2;right:2rem;top:-3rem;height:2.7rem;padding-top:0.3rem;display:flex}.slides .steps button{width:2.05rem;display:grid;place-items:center;font-weight:600;font-variant-numeric:tabular-nums}.slides .steps svg{width:1.1rem}
+.talking .head h2{font-size:1.15rem;letter-spacing:-.02em;white-space:nowrap}.talking .head h2.long{font-size:1.1rem;letter-spacing:-.035em}

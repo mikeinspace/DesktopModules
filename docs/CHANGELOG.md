@@ -4,6 +4,12 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-30
+
+- **Physics**, a new card of short talks, makes 91 cards. Find it under the plus, in Learn. It works offline and isn’t in the Mac app yet.
+  - Seven talks: Special Relativity, General Relativity, Quantum Mechanics, the Standard Model, String Theory, the Big Bang and Entropy. Each is seven slides with a moving picture and a few words.
+  - Tap a slide or the arrows to move along, and the slide number for the list of talks. **Read the whole talk** in the card’s menu shows all of its words at once. The card keeps your place.
+
 ## iPhone web app, 2026-12-29, fifth update
 
 - **Three new cards**, 90 cards in all. Find them under the plus. They work offline and aren’t in the Mac app yet.

@@ -41,6 +41,9 @@ import * as sky from '../js/sky.js';
 import { digits, placeOf as piPlace, readRun, slicesLeft } from '../js/cards/pi.js';
 import * as primeCard from '../js/cards/primes.js';
 import { chance, halves, newGame, readGame, treatsAfter } from '../js/cards/cat.js';
+import * as physics from '../js/slides/physics.js';
+import { draw } from '../js/slides/tools.js';
+import { readPlace, shown, step } from '../js/slides.js';
 import skyData from '../js/skydata.js';
 import { automatic } from '../js/place.js';
 import { lean, Taps, tempoWord, weightHeight } from '../js/cards/metronome.js';
@@ -1655,4 +1658,33 @@ test('number and cat cards in backups', () => {
   const file = extra => JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: extra });
   assert.equal(readBackup(file(saved)).skipped, 0);
   assert.equal(readBackup(file({ theme: 'Pine', pi: 3, 'pi.best': -1, primes: 'x', 'primes.spiral': 1, cat: { order: [], box: 0, total: 0 }, 'cat.best': null })).skipped, 6);
+});
+
+test('slide cards', () => {
+  // A stand-in for a drawing surface that fails on any number that isn't one.
+  const surface = new Proxy({ globalAlpha: 1 }, {
+    get: (target, name) => name in target ? target[name] : (...values) => { for (const value of values) if (typeof value === 'number') assert.ok(Number.isFinite(value), String(name)); return { addColorStop(_, color) { assert.match(color, /^#[0-9a-f]{6}([0-9a-f]{2})?$/i); } }; },
+    set: (target, name, value) => { assert.ok(typeof value !== 'number' || Number.isFinite(value), String(name)); if (name === 'globalAlpha') target[name] = value; return true; },
+  });
+  for (const { talks, pictures } of [physics]) {
+    assert.equal(new Set(talks.map(({ id }) => id)).size, talks.length);
+    const used = new Set();
+    for (const { id, name, emblem, colors, back, slides } of talks) {
+      assert.ok(id && name.length <= 18 && back && slides.length === 7, name);
+      for (const [picture, words] of [[emblem, ''], ...slides]) {
+        assert.ok(pictures[picture], `${name}: ${picture}`);
+        assert.ok(words.length <= 112, words);
+        used.add(picture);
+        for (let time = 0; time < 24; time += 0.37) draw(surface, pictures[picture], words ? [0, 46, 448, 132] : [22, 62, 82, 90], time, colors);
+      }
+    }
+    assert.deepEqual(Object.keys(pictures).filter(name => !used.has(name)), []);
+    const last = { talk: talks.length - 1, at: 6 };
+    assert.deepEqual([step(talks, { talk: 0, at: 0 }, 1), step(talks, { talk: 0, at: 0 }, -1), step(talks, last, 1), step(talks, last, -1)], [{ talk: 0, at: 1 }, null, null, { ...last, at: 5 }]);
+    assert.deepEqual(readPlace(talks, { talk: talks[1].id, at: 2 }), { talk: 1, at: 2 });
+    for (const bad of [null, 3, {}, { talk: 'gone', at: 0 }, { talk: talks[0].id, at: 7 }, { talk: talks[0].id, at: 0.5 }]) assert.equal(readPlace(talks, bad), null);
+  }
+  assert.equal(shown, 4);
+  const file = value => JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: { theme: 'Pine', physics: value } });
+  assert.deepEqual([readBackup(file({ talk: 'string', at: 2 })).skipped, readBackup(file({ talk: 5, at: 'x' })).skipped], [0, 1]);
 });
