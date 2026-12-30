@@ -325,6 +325,9 @@ test('categories and workspaces', () => {
       assert.ok(cards.length <= room && new Set(cards).size === cards.length && cards.every(id => ids.includes(id)), name);
     }
   }
+  assert.equal(new Set(workspaces.map(({ name }) => name)).size, workspaces.length);
+  // A page added before a workspace changed still counts as that workspace.
+  for (const [name, ...cards] of [['Focus', 'timer', 'notepad', 'calc'], ['Unwind', 'lava', 'moon', 'mixer'], ['Markets', 'btc', 'mempool', 'convert'], ['Play', 'blocks', 'golf', 'mines'], ['Travel', 'weather', 'clocks', 'convert'], ['Studio', 'beatbox', 'mixer', 'radio']]) assert.equal(findWorkspace([{ name, cards }], workspaces.find(workspace => workspace.name === name)), 0);
   const [focus] = workspaces, mine = [page(''), { name: 'Desk', cards: ['timer'] }];
   assert.deepEqual(addPages(mine, focus.pages), [...mine, ...focus.pages]);
   assert.deepEqual(addPages([page('')], focus.pages), focus.pages);

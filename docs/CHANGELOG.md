@@ -4,6 +4,11 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-30, third update
+
+- **Eight new ready-made workspaces**, 14 in all: Science, History, Reading Room, Stargazing, Brain Teasers, Retro, Fidget and Sketchbook. Find them under the plus, in Workspaces.
+- Travel and Unwind now have a second page, and Markets, Play, Unwind and Studio use newer cards. Pages you already added stay as they are.
+
 ## iPhone web app, 2026-12-30, second update
 
 - **Three more cards of short talks**, 94 cards in all, made like Physics. Find them under the plus, in Learn. They work offline and aren’t in the Mac app yet.

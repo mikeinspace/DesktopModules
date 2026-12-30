@@ -298,7 +298,7 @@ Choose **Show Island** from the notification-area menu, then click it to expand 
 *Drawn by the web app at iPhone size with sample data.*
 
 - **Pages.** Each page holds up to three cards and can have a name. Swipe between pages, or pinch in to see them all.
-- **Cards.** Add them one at a time from the picker, or start from a ready-made workspace such as Focus, Play or Travel. Drag a card by its grip to move it.
+- **Cards.** Add them one at a time from the picker, or start from a ready-made workspace such as Focus, Science or Travel. Drag a card by its grip to move it.
 - **Offline.** It opens without a connection. Weather, prices and radio need one, and so do the TikTok videos and most of the Rare Pepe pictures. Sound Mixer tunes, the whitepaper’s pages, the paintings in Bhagavad Gita and Art Gallery, the pictures in Zen Garden, Fish Tank, Fortune Cookie and the fidget cards, and the sample stacks download the first time you open them. To get them all at once, tap the theme button and choose **Use offline…**.
 - **Different from the Mac.** Internet Monitor shows how fast the app’s site answers and tests your download speed, because a web page can’t see the phone’s other traffic. Quick Launch opens websites and app links. Rare Pepe of the Day shuffles in its own order.
 - **Your data.** Notes, drawings and photos stay in the browser on your phone. A HyperCard stack you open stays there too, but isn’t in backups. To save them all to a file, open **Themes** and choose **Backup and restore…**. The web app and the Mac app don't sync.
