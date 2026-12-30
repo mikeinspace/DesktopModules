@@ -4,6 +4,15 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-29, fourth update
+
+- **Four new cards**, 87 cards in all. Find them under the plus. They aren’t in the Mac app yet.
+  - **Historical Figures**: 63 people from Hatshepsut to Martin Luther King Jr. Slide through time, then tap **Story** for their life, legacy and a fact.
+  - **US Presidents**: All 45, engraved like a banknote. Tap **Who’s this?** to name them from the portrait.
+  - **Canadian PMs**: All 24 on stamps, with an album to jump to any of them.
+  - **90s Trivia**: Five questions a day from a set of 305, and extra rounds whenever you like.
+- Portraits download the first time you see them. **Use offline…** gets them all, and is now about 30 MB. **About this portrait** in a card’s menu shows where each one is from.
+
 ## iPhone web app, 2026-12-29, third update
 
 - **Use offline.** Some cards and themes download their pictures or music the first time you use them. Tap the theme button, then **Use offline…**, to get them all at once (about 25 MB). The app offers any new files after an update.

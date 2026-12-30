@@ -83,6 +83,10 @@ import { voiceFor } from '../js/speech.js';
 import gistData from '../js/gistdata.js';
 import learnData from '../js/learndata.js';
 import globeData from '../js/globedata.js';
+import peopleData from '../js/peopledata.js';
+import triviaData from '../js/triviadata.js';
+import { choices, figures, fileOf as portraitOf, ministers, presidents } from '../js/people.js';
+import { dailyFor, extraFrom, questions, ranks, round } from '../js/cards/trivia.js';
 import { categories, workspaces } from '../js/workspaces.js';
 import { Refresher } from '../js/net.js';
 import { backupText, collect, contentsOf, readBackup, replaceSaved } from '../js/backup.js';
@@ -1542,4 +1546,53 @@ test('learning cards in backups', () => {
   assert.deepEqual(readBackup(backupText(shelf(kept))).saved, kept);
   const bad = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: { theme: 'Pine', gist: { title: 'Dracula', part: 9 }, elements: 'x', 'flash.mine': [['a']], 'flash.deck': 'toString', phrases: 1, pourover: null, breathe: 2, mate: -1 } }));
   assert.deepEqual([bad.saved, bad.skipped], [{ theme: 'Pine' }, 8]);
+});
+
+test('history and trivia data', () => {
+  for (const [name, copy] of [['People', peopleData], ['Trivia', triviaData]]) {
+    assert.deepEqual(copy, JSON.parse(readFileSync(web(`../macOS/Resources/${name}.json`), 'utf8')), 'Run python3 macOS/LearningCopies.py');
+  }
+  // Grover Cleveland and Donald Trump each hold two numbers.
+  assert.deepEqual(presidents.flatMap(({ number }) => String(number).split(' & ').map(Number)).sort((a, b) => a - b), Array.from({ length: 47 }, (_, i) => i + 1));
+  assert.deepEqual(ministers.map(({ number }) => Number(number)), Array.from({ length: 24 }, (_, i) => i + 1));
+  const pictures = JSON.parse(readFileSync(web('../macOS/PeoplePictures.json'), 'utf8'));
+  const used = new Set();
+  for (const [group, people] of [['hf', figures], ['us', presidents], ['pm', ministers]]) {
+    for (const person of people) {
+      const file = portraitOf(group, person), picture = pictures[`${group}-${person.id}`];
+      used.add(file.split('/').pop());
+      assert.ok(existsSync(web(file)), file);
+      assert.match(person.source, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+      assert.equal(person.credit, picture.credit);
+      // Anything but the public domain needs its credit shown.
+      if (!/public domain|^pd|^cc0/i.test(picture.license)) assert.ok(person.credit, file);
+    }
+  }
+  assert.deepEqual(readdirSync(web('extras/people')).filter(name => !used.has(name)), []);
+  assert.deepEqual(choices(4, 45, i => presidents[i].name).length, 3);
+  assert.ok(choices(4, 45, i => presidents[i].name).includes(4));
+});
+
+test('90s trivia', () => {
+  assert.equal(new Set(questions.map(({ ask }) => ask)).size, questions.length);
+  for (const { ask, answers } of questions) assert.equal(new Set(answers).size, 4, ask);
+  assert.equal(ranks.length, round + 1);
+  const seen = new Set();
+  for (let i = 0; i < questions.length / round; i++) {
+    for (const question of dailyFor(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10))) seen.add(question);
+  }
+  assert.equal(seen.size, questions.length);
+  const today = dailyFor('2027-03-04'), extra = new Set();
+  let at = 0;
+  for (let i = 0; i < 60; i++) {
+    const { list, next } = extraFrom(at, '2027-03-04');
+    at = next;
+    for (const question of list) { assert.ok(!today.includes(question)); extra.add(question); }
+  }
+  assert.equal(extra.size, questions.length - round);
+});
+
+test('history cards in backups', () => {
+  const kept = { figures: 'lovelace', presidents: 15, ministers: 6, trivia: { day: '2026-12-29', n: 2, right: 1, at: 5 } };
+  assert.deepEqual(readBackup(backupText(shelf(kept))).saved, kept);
 });

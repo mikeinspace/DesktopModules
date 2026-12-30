@@ -714,3 +714,42 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .mate p{position:absolute;left:0;top:0;width:9.2rem;font-weight:600;line-height:1.35rem}.mate .which-puzzle{position:absolute;left:0;bottom:5.1rem;opacity:.8;font-variant-numeric:tabular-nums}
 .mate .key{position:absolute;left:0;width:9.2rem;height:2.2rem;background:#ffffff29}.mate .hint{bottom:2.6rem}.mate .next{bottom:0}.mate .next.ready{background:#f0c65c;color:#1a2d20}
 .chess{position:absolute;right:-0.4rem;top:-0.4rem;width:11.2rem;height:11.2rem;padding:0.4rem;border-radius:0.5rem;background:#5b3a1e;box-shadow:0 0.25rem 0.6rem #00000073;display:grid;grid-template-columns:repeat(8,1fr)}.chess button{background:#ecd9b4}.chess .brown{background:#8a6a45}.chess .picked{background:#f0c65c}.chess svg{display:block;width:100%}.chess .white{fill:#fffdf5;stroke:#1d1a18}.chess .black{fill:#1d1a18;stroke:#f4e6c8}.chess circle{opacity:0}.chess .can-go circle{opacity:.75}
+
+@font-face{font-family:"Bodoni Moda";src:url(fonts/BodoniModa.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Zilla Slab";src:url(fonts/ZillaSlab.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Module Brush";src:url(fonts/ModuleBrush.woff2) format("woff2");font-display:swap}
+.figures{--card:var(--tone,#1b2f5c);--shade:0 0.05rem 0.25rem var(--tone),0 0 0.6rem var(--tone)}
+.figures .face{position:absolute;right:0;top:0;width:12rem;height:14rem;object-fit:cover;object-position:50% 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 55%);mask-image:linear-gradient(90deg,transparent,#000 55%)}.figures.storied .face{opacity:.2}
+.figures .head{text-shadow:var(--shade)}.figures .card-menu svg{opacity:1;filter:drop-shadow(0 0 0.2rem #000)}
+.figures :is(.front,.story){position:absolute;inset:-0.1rem 0 auto}.figures .front{width:13.4rem;text-shadow:var(--shade)}.figures h3{font-size:1.4rem;line-height:1.7rem;font-weight:700;letter-spacing:-.02em;white-space:nowrap}.figures h3.long{font-size:1.2rem}
+.figures .years{line-height:1.35rem;white-space:nowrap}.figures p{line-height:1.35rem;text-wrap:pretty}.figures .front p{margin-top:0.25rem;width:12.6rem}.figures .story p{margin-top:0.1rem;line-height:1.38rem}
+.figures .low{position:absolute;inset:auto 0 0}.figures .key{flex:1 1 auto;height:2.2rem;background:#ffffff33}.figures .key.open,.figures .key[aria-pressed=true]{background:#fff;color:var(--tone)}.figures .key.open{flex:none;width:5.2rem}.figures .key.shut{background:#0006}
+.figures .travel{gap:0.7rem;align-items:center}.figures input{flex:1;height:2.4rem;--groove:#fff6;--knob:#fff}
+.figures .lost{position:absolute;right:0;top:0.6rem;width:6.6rem;z-index:1;font-weight:600;text-align:center}.figures.storied .lost{display:none}
+
+.presidents{--card:linear-gradient(120deg,#eef3e2,#cfdcbf);--ink:#183a2b}.presidents .paper{position:absolute;inset:0;width:100%;height:100%}
+.presidents .number{position:absolute;right:1.7rem;top:-2.35rem;font:700 1.5rem/1.8rem "Bodoni Moda",Didot,Georgia,serif}.presidents .number.long{font-size:1.2rem}
+.presidents .oval{position:absolute;left:0;top:-0.1rem;width:7.9rem;height:10.1rem;border-radius:50%;overflow:hidden;background:#e6eedb;border:0.15rem solid #183a2b;box-shadow:0 0 0 0.12rem #e6eedb,0 0 0 0.22rem #183a2b}.presidents .oval img{display:block;width:100%;height:100%;object-fit:cover}
+.presidents .lost{width:100%;height:100%;padding:0 1rem;text-align:center}
+.presidents .bio{position:absolute;left:8.7rem;right:0;top:-0.2rem}.presidents h3{font:700 1.3rem/1.6rem "Bodoni Moda",Didot,Georgia,serif;letter-spacing:-.03em;white-space:nowrap}.presidents h3.long{font-size:1.18rem}
+.presidents .bio>:not(h3){line-height:1.25rem;letter-spacing:-.015em}.presidents .years{font-weight:600}.presidents :is(.years,.party){white-space:nowrap}.presidents p{text-wrap:pretty}
+.presidents .low{position:absolute;left:8.7rem;right:0;bottom:-0.2rem;gap:0.3rem;align-items:center}.presidents .key{height:2.2rem;background:#183a2b29;white-space:nowrap}.presidents .key.small{flex:none;width:2.2rem}.presidents .key.quiz{letter-spacing:-.02em}.presidents .key:is(.quiz,.another-face){background:#183a2b;color:#f1f5e6}
+.presidents .names{position:absolute;left:8.7rem;right:0;top:0;display:flex;flex-direction:column;gap:0.25rem}.presidents .names .key{flex:none;letter-spacing:-.015em}.presidents .names .right{background:#1f6b47;color:#fff}.presidents .names .wrong{background:#8c2f1b;color:#fff}.presidents .names .faded{background:#183a2b17}
+.presidents .asking span{flex:1;white-space:nowrap}.presidents .key.done{flex:none;width:3.7rem}
+
+.ministers{--card:linear-gradient(#e4343c,#bf1e2a)}
+.ministers .stamp{position:absolute;left:0;top:0;width:8rem;height:10rem;transform:rotate(-1.5deg);filter:drop-shadow(0 0.15rem 0.25rem #3c000073);color:#40201c}.ministers .stamp>svg:first-child{position:absolute;inset:0;width:100%;height:100%}.ministers .stamp img{position:absolute;left:0.65rem;top:0.65rem;width:6.7rem;height:8.7rem;object-fit:cover}
+.ministers .lost{position:absolute;inset:1.6rem 0.8rem 0.8rem;text-align:center}
+.ministers .stamp b{position:absolute;left:0.65rem;top:0.65rem;min-width:1.5rem;padding:0 0.3rem;background:#fbf8f0;color:var(--tint);font:700 1.4rem/1.6rem "Zilla Slab",Rockwell,Georgia,serif;text-align:center}
+.ministers .postmark{position:absolute;left:4.5rem;top:6.2rem;width:4.6rem;transform:rotate(-14deg);mix-blend-mode:multiply}.ministers .postmark text{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+.ministers .bio{position:absolute;left:8.9rem;right:-0.3rem;top:-0.2rem}.ministers h3{font:700 1.35rem/1.6rem "Zilla Slab",Rockwell,Georgia,serif;letter-spacing:-.02em;white-space:nowrap}.ministers h3.long{font-size:1.25rem}
+.ministers .bio>:not(h3){line-height:1.25rem;letter-spacing:-.015em}.ministers :is(.years,.party){white-space:nowrap}.ministers p{text-wrap:pretty}
+.ministers .low{position:absolute;left:8.9rem;right:0;bottom:-0.2rem;gap:0.3rem}.ministers .key{height:2.2rem;background:#50000857}.ministers .key.small{flex:none;width:2.5rem}.ministers .key.open{background:#fff;color:#a01722}
+.ministers .album{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:repeat(8,2.3rem);justify-content:space-between;row-gap:0.4rem}.ministers .album button{position:relative;width:2.3rem;height:3.1rem;color:#7a1f2b;display:grid;place-items:center}.ministers .album svg{position:absolute;inset:0;width:100%;height:100%}.ministers .album img{position:absolute;left:0.25rem;top:0.25rem;width:1.8rem;height:2.6rem;object-fit:cover}.ministers .album span{position:relative;font:700 1.2rem "Zilla Slab",Georgia,serif}.ministers .album [aria-current]{filter:drop-shadow(0 0 0.12rem #fff) drop-shadow(0 0 0.12rem #fff)}
+
+.trivia{--card:#fff;--ink:#22124d}.trivia .cup{position:absolute;inset:0;width:100%;height:100%}
+.trivia .kind{position:absolute;right:2.2rem;top:-2.3rem;line-height:1.6rem;padding:0 0.6rem;border-radius:0.8rem;background:#22124d;color:#fff;font-weight:600;white-space:nowrap}
+.trivia .ask{position:absolute;inset:1.15rem 0 auto;height:4.4rem;display:flex;align-items:center;gap:0.5rem}.trivia .ask p{flex:1;font-weight:700;line-height:1.35rem;text-wrap:balance}.trivia.answered .ask p{font-weight:600;text-wrap:pretty}
+.trivia .on{flex:none;width:3rem;height:2.6rem;background:#22124d;color:#fff}.trivia .on svg{width:1.2rem}
+.trivia .answers{position:absolute;inset:auto 0 -0.2rem;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.3rem}.trivia .answers .key{height:2.2rem;background:#e6e0f5;white-space:nowrap}.trivia .answers .long{font-size:1rem;line-height:1;letter-spacing:-.03em;white-space:normal}.trivia .answers .right{background:#0b7d62;color:#fff}.trivia .answers .wrong{background:#b3261e;color:#fff}.trivia .answers .faded{background:#efecf7}
+.trivia .outcome{position:absolute;inset:1.3rem 0 -0.2rem;display:flex;flex-direction:column;align-items:center;text-align:center}.trivia .outcome strong{font:400 2.9rem/3.4rem "Module Brush","Marker Felt",cursive;color:#5a2ca0}.trivia .outcome .key{flex:none;width:12rem;height:2.4rem;margin-top:auto;background:#22124d;color:#fff}

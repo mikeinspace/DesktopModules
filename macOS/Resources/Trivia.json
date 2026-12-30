@@ -1,0 +1,3359 @@
+{
+ "questions": [
+  {
+   "kind": "Movies",
+   "ask": "What do the dinosaurs in Jurassic Park come from?",
+   "answers": [
+    "Blood in amber",
+    "Frozen eggs",
+    "Moon rocks",
+    "A lost island"
+   ],
+   "fact": "In the story, mosquitoes trapped in tree sap had bitten dinosaurs."
+  },
+  {
+   "kind": "TV",
+   "ask": "What cable channel launched in 1992 to show cartoons all day?",
+   "answers": [
+    "Cartoon Network",
+    "Boomerang",
+    "Toon Disney",
+    "Fox Kids"
+   ],
+   "fact": "At first it showed old cartoons. Its own shows came later."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which rapper had the hit “U Can’t Touch This”?",
+   "answers": [
+    "MC Hammer",
+    "Vanilla Ice",
+    "Tone Loc",
+    "Young MC"
+   ],
+   "fact": "It is built on the bass line from Rick James’s “Super Freak.”"
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which Disney film has the song “Hakuna Matata”?",
+   "answers": [
+    "The Lion King",
+    "Tarzan",
+    "Aladdin",
+    "Pocahontas"
+   ],
+   "fact": "The words are Swahili for “there are no worries.”"
+  },
+  {
+   "kind": "TV",
+   "ask": "Who was Doug Funnie’s best friend?",
+   "answers": [
+    "Skeeter",
+    "Roger",
+    "Porkchop",
+    "Chalky"
+   ],
+   "fact": "Porkchop was his dog. Doug was one of Nickelodeon’s first three cartoons."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which boy band sang “I Want It That Way”?",
+   "answers": [
+    "Backstreet Boys",
+    "*NSYNC",
+    "98 Degrees",
+    "Boyz II Men"
+   ],
+   "fact": "It came out in 1999. The band says even they don’t know what it means."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which 1996 film sent giant ships to blow up the White House?",
+   "answers": [
+    "Independence Day",
+    "Mars Attacks!",
+    "Armageddon",
+    "Contact"
+   ],
+   "fact": "The White House in that shot was a model, blown up for real."
+  },
+  {
+   "kind": "TV",
+   "ask": "What instrument did Lisa Simpson play?",
+   "answers": [
+    "Saxophone",
+    "Clarinet",
+    "Trumpet",
+    "Violin"
+   ],
+   "fact": "The show began as short cartoons on The Tracey Ullman Show."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which band sang “Wonderwall”?",
+   "answers": [
+    "Oasis",
+    "Blur",
+    "Pulp",
+    "The Verve"
+   ],
+   "fact": "The Gallagher brothers were from Manchester."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which film has a lawyer’s son discover his dad can’t lie for a day?",
+   "answers": [
+    "Liar Liar",
+    "Big Daddy",
+    "Jingle All the Way",
+    "Hook"
+   ],
+   "fact": "Jim Carrey’s character is undone by a birthday wish."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which Teletubby is red?",
+   "answers": [
+    "Po",
+    "Laa-Laa",
+    "Dipsy",
+    "Tinky Winky"
+   ],
+   "fact": "She was the smallest. The baby in the sun giggled over them all."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which Green Day album came out in 1994?",
+   "answers": [
+    "Dookie",
+    "American Idiot",
+    "Nimrod",
+    "Insomniac"
+   ],
+   "fact": "It has “Basket Case” and “When I Come Around.”"
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which 1990 film made Julia Roberts a star?",
+   "answers": [
+    "Pretty Woman",
+    "Mystic Pizza",
+    "Hook",
+    "Notting Hill"
+   ],
+   "fact": "She was nominated for an Oscar for it."
+  },
+  {
+   "kind": "TV",
+   "ask": "Who took over The Tonight Show from Johnny Carson in 1992?",
+   "answers": [
+    "Jay Leno",
+    "David Letterman",
+    "Conan O’Brien",
+    "Arsenio Hall"
+   ],
+   "fact": "David Letterman, who had wanted it, left for CBS the next year."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which rapper’s first album was Ready to Die?",
+   "answers": [
+    "The Notorious B.I.G.",
+    "Nas",
+    "Jay-Z",
+    "2Pac"
+   ],
+   "fact": "He was killed in Los Angeles in 1997, at 24."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which city does Kevin get lost in for Home Alone 2?",
+   "answers": [
+    "New York",
+    "Miami",
+    "Paris",
+    "Los Angeles"
+   ],
+   "fact": "His family lands in Florida. He takes the wrong plane."
+  },
+  {
+   "kind": "TV",
+   "ask": "Who said “How rude!” on Full House?",
+   "answers": [
+    "Stephanie",
+    "D.J.",
+    "Michelle",
+    "Kimmy"
+   ],
+   "fact": "Michelle, played by the Olsen twins, had “You got it, dude!”"
+  },
+  {
+   "kind": "Music",
+   "ask": "Which song did Elton John rework for Princess Diana in 1997?",
+   "answers": [
+    "Candle in the Wind",
+    "Your Song",
+    "Daniel",
+    "Tiny Dancer"
+   ],
+   "fact": "It is one of the best-selling singles of all time."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which film told us “Life was like a box of chocolates”?",
+   "answers": [
+    "Forrest Gump",
+    "Big",
+    "Philadelphia",
+    "Rain Man"
+   ],
+   "fact": "It won six Oscars, Best Picture among them."
+  },
+  {
+   "kind": "TV",
+   "ask": "What color was the first Power Rangers leader, Jason?",
+   "answers": [
+    "Red",
+    "Blue",
+    "Black",
+    "Green"
+   ],
+   "fact": "Many of the fight scenes came from a Japanese series."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which Spice Girl was Victoria?",
+   "answers": [
+    "Posh",
+    "Sporty",
+    "Baby",
+    "Scary"
+   ],
+   "fact": "A music magazine came up with the nicknames."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Who directed Jurassic Park and Schindler’s List in one year?",
+   "answers": [
+    "Steven Spielberg",
+    "James Cameron",
+    "Ridley Scott",
+    "Ron Howard"
+   ],
+   "fact": "Both came out in 1993. Schindler’s List won him his first Oscar for directing."
+  },
+  {
+   "kind": "TV",
+   "ask": "Who was found wrapped in plastic at the start of Twin Peaks?",
+   "answers": [
+    "Laura Palmer",
+    "Audrey Horne",
+    "Donna Hayward",
+    "Shelly Johnson"
+   ],
+   "fact": "“Who killed Laura Palmer?” was the question of 1990."
+  },
+  {
+   "kind": "Music",
+   "ask": "Who had a hit with “Genie in a Bottle” in 1999?",
+   "answers": [
+    "Christina Aguilera",
+    "Britney Spears",
+    "Mandy Moore",
+    "Monica"
+   ],
+   "fact": "She had been on The Mickey Mouse Club with Britney Spears."
+  },
+  {
+   "kind": "Movies",
+   "ask": "What did Robin Williams dress up as to see his kids?",
+   "answers": [
+    "A nanny",
+    "A clown",
+    "A teacher",
+    "A mail carrier"
+   ],
+   "fact": "Mrs. Doubtfire won the Oscar for best makeup."
+  },
+  {
+   "kind": "TV",
+   "ask": "What was the dog’s name on Frasier?",
+   "answers": [
+    "Eddie",
+    "Murray",
+    "Comet",
+    "Max"
+   ],
+   "fact": "The actor was a Jack Russell terrier named Moose."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which band recorded OK Computer?",
+   "answers": [
+    "Radiohead",
+    "Coldplay",
+    "Muse",
+    "Pulp"
+   ],
+   "fact": "Much of it was made in a mansion owned by the actress Jane Seymour."
+  },
+  {
+   "kind": "Movies",
+   "ask": "How many Oscars did Titanic win?",
+   "answers": [
+    "11",
+    "7",
+    "9",
+    "14"
+   ],
+   "fact": "That tied Ben-Hur’s record from 1959. It had 14 nominations."
+  },
+  {
+   "kind": "TV",
+   "ask": "What was the hangout on Beverly Hills, 90210?",
+   "answers": [
+    "The Peach Pit",
+    "The Max",
+    "The Bronze",
+    "Moe’s"
+   ],
+   "fact": "The fictional school was West Beverly High."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which band did Oasis fight for the No. 1 spot in August 1995?",
+   "answers": [
+    "Blur",
+    "Pulp",
+    "Suede",
+    "Radiohead"
+   ],
+   "fact": "“Country House” beat “Roll with It” that week."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which 1991 film made Hannibal Lecter famous?",
+   "answers": [
+    "Silence of the Lambs",
+    "Cape Fear",
+    "Misery",
+    "Se7en"
+   ],
+   "fact": "Anthony Hopkins won Best Actor with well under half an hour on screen."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which quiet town is home to Cartman, Stan, Kyle and Kenny?",
+   "answers": [
+    "South Park",
+    "Springfield",
+    "Quahog",
+    "Arlen"
+   ],
+   "fact": "The first episode, in 1997, was made with paper cutouts."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which festival of women in music did Sarah McLachlan start?",
+   "answers": [
+    "Lilith Fair",
+    "Ladyland",
+    "Michfest",
+    "Riot Fest"
+   ],
+   "fact": "It ran from 1997 to 1999 and gave millions to charity."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which 1999 film has the line “I see dead people”?",
+   "answers": [
+    "The Sixth Sense",
+    "The Haunting",
+    "Sleepy Hollow",
+    "Stir of Echoes"
+   ],
+   "fact": "Haley Joel Osment was 11 when it came out."
+  },
+  {
+   "kind": "TV",
+   "ask": "What does Hank sell on King of the Hill?",
+   "answers": [
+    "Propane",
+    "Pickup trucks",
+    "Lawn mowers",
+    "Insurance"
+   ],
+   "fact": "Propane and propane accessories, to be exact."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which rock festival first toured in 1991?",
+   "answers": [
+    "Lollapalooza",
+    "Lilith Fair",
+    "Warped Tour",
+    "Coachella"
+   ],
+   "fact": "Perry Farrell began it as a farewell tour for Jane’s Addiction."
+  },
+  {
+   "kind": "Tech",
+   "ask": "Which auction site began in 1995 as AuctionWeb?",
+   "answers": [
+    "eBay",
+    "Amazon",
+    "Craigslist",
+    "Etsy"
+   ],
+   "fact": "The first item sold was a broken laser pointer, for $14.83."
+  },
+  {
+   "kind": "TV",
+   "ask": "What was Tim Taylor’s show on Home Improvement?",
+   "answers": [
+    "Tool Time",
+    "Fix It",
+    "Handy Man",
+    "Power Hour"
+   ],
+   "fact": "His neighbor Wilson’s face was always half hidden."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which Austen novel is Clueless based on?",
+   "answers": [
+    "Emma",
+    "Persuasion",
+    "Sense and Sensibility",
+    "Mansfield Park"
+   ],
+   "fact": "Cher Horowitz is Emma Woodhouse with a better closet."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which country won the 1994 World Cup, held in the US?",
+   "answers": [
+    "Brazil",
+    "Italy",
+    "Germany",
+    "Argentina"
+   ],
+   "fact": "Italy’s Roberto Baggio sent the last penalty over the bar."
+  },
+  {
+   "kind": "TV",
+   "ask": "Who led the Power Rangers from a glowing tube?",
+   "answers": [
+    "Zordon",
+    "Alpha 5",
+    "Goldar",
+    "Lord Zedd"
+   ],
+   "fact": "Alpha 5 was the worried robot at his side."
+  },
+  {
+   "kind": "Music",
+   "ask": "Who sang “My Name Is” in 1999?",
+   "answers": [
+    "Eminem",
+    "Beck",
+    "Everlast",
+    "Kid Rock"
+   ],
+   "fact": "It won him his first Grammy."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which city is Kevin’s house near in Home Alone?",
+   "answers": [
+    "Chicago",
+    "New York",
+    "Boston",
+    "Cleveland"
+   ],
+   "fact": "The real house is in Winnetka, a suburb just north of the city."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which 1999 quiz asked “Is that your final answer?”",
+   "answers": [
+    "Millionaire",
+    "Weakest Link",
+    "Jeopardy!",
+    "Greed"
+   ],
+   "fact": "John Carpenter called his dad, just to say he’d won."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which group sang “One Sweet Day” with Mariah Carey?",
+   "answers": [
+    "Boyz II Men",
+    "Jodeci",
+    "All-4-One",
+    "Shai"
+   ],
+   "fact": "It spent 16 weeks at No. 1, a US record that stood until 2019."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What did you do to a tape before you returned it to Blockbuster?",
+   "answers": [
+    "Rewind it",
+    "Label it",
+    "Clean it",
+    "Copy it"
+   ],
+   "fact": "“Be kind, rewind.” Some stores charged you if you didn’t."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which nervous Chihuahua lived with a cat?",
+   "answers": [
+    "Ren",
+    "Stimpy",
+    "Courage",
+    "Spunky"
+   ],
+   "fact": "The Ren & Stimpy Show began in 1991. Stimpy was the cat."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which two players raced for the home run record in 1998?",
+   "answers": [
+    "McGwire and Sosa",
+    "Bonds and Griffey",
+    "Ruth and Maris",
+    "Canseco and Thomas"
+   ],
+   "fact": "Mark McGwire hit 70 and Sammy Sosa 66, in what is now called the steroid era."
+  },
+  {
+   "kind": "Tech",
+   "ask": "Which song did Microsoft use to launch Windows 95?",
+   "answers": [
+    "Start Me Up",
+    "Satisfaction",
+    "Come Together",
+    "Beautiful Day"
+   ],
+   "fact": "It was the Rolling Stones, for the new Start button."
+  },
+  {
+   "kind": "Movies",
+   "ask": "What was the first feature film made entirely with computer animation?",
+   "answers": [
+    "Toy Story",
+    "A Bug’s Life",
+    "Antz",
+    "Shrek"
+   ],
+   "fact": "It opened in November 1995 and was Pixar’s first feature."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which warrior princess spun off from Hercules?",
+   "answers": [
+    "Xena",
+    "Gabrielle",
+    "Red Sonja",
+    "Diana"
+   ],
+   "fact": "It was filmed in New Zealand. Lucy Lawless played her."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which rapper released The Chronic in 1992?",
+   "answers": [
+    "Dr. Dre",
+    "Snoop Dogg",
+    "Ice Cube",
+    "Warren G"
+   ],
+   "fact": "It introduced the world to a young Snoop Dogg."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What did AOL say when you had new email?",
+   "answers": [
+    "You’ve got mail",
+    "Mail call",
+    "Message waiting",
+    "You have post"
+   ],
+   "fact": "The voice belonged to Elwood Edwards, who recorded it on a cassette."
+  },
+  {
+   "kind": "TV",
+   "ask": "What did Ms. Frizzle drive?",
+   "answers": [
+    "A magic school bus",
+    "A time car",
+    "A flying van",
+    "A submarine"
+   ],
+   "fact": "Lily Tomlin gave her a voice, and won an Emmy."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which hit begins “All right stop, collaborate and listen”?",
+   "answers": [
+    "Ice Ice Baby",
+    "Jump Around",
+    "Jump",
+    "Bust a Move"
+   ],
+   "fact": "It was the first hip-hop single to top the US Hot 100."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Why was there no World Series in 1994?",
+   "answers": [
+    "A players’ strike",
+    "An earthquake",
+    "A storm",
+    "A stadium fire"
+   ],
+   "fact": "It was the first year without one since 1904."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which cartoon babies had a leader named Tommy Pickles?",
+   "answers": [
+    "Rugrats",
+    "Muppet Babies",
+    "Tiny Toons",
+    "Recess"
+   ],
+   "fact": "He kept a screwdriver in his diaper."
+  },
+  {
+   "kind": "Movies",
+   "ask": "What is the first rule of Fight Club?",
+   "answers": [
+    "Don’t talk about it",
+    "No shirts",
+    "Two at a time",
+    "Always win"
+   ],
+   "fact": "It’s also the second rule. The film came out in 1999."
+  },
+  {
+   "kind": "Canada",
+   "ask": "What do Canadians call the two-dollar coin that came out in 1996?",
+   "answers": [
+    "The toonie",
+    "The doubloon",
+    "The loonie",
+    "The beaver"
+   ],
+   "fact": "The center popped out of some of the early ones."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which Whitney and Mariah duet came from The Prince of Egypt?",
+   "answers": [
+    "When You Believe",
+    "Hero",
+    "One Moment in Time",
+    "Heal the World"
+   ],
+   "fact": "It won the Oscar for best original song."
+  },
+  {
+   "kind": "Movies",
+   "ask": "What do Mulder and Scully investigate in their 1998 film?",
+   "answers": [
+    "The X-Files",
+    "The Truman Show",
+    "Dark City",
+    "Deep Impact"
+   ],
+   "fact": "It came out between the fifth and sixth seasons of the show."
+  },
+  {
+   "kind": "TV",
+   "ask": "Who was Sunnydale’s vampire slayer?",
+   "answers": [
+    "Buffy",
+    "Prue",
+    "Xena",
+    "Sabrina"
+   ],
+   "fact": "The show began in 1997, five years after the movie."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which 1996 gymnast landed a vault on an injured ankle?",
+   "answers": [
+    "Kerri Strug",
+    "Shannon Miller",
+    "Dominique Dawes",
+    "Nadia Comaneci"
+   ],
+   "fact": "Her coach carried her to the podium. The US team won gold."
+  },
+  {
+   "kind": "Music",
+   "ask": "Who wrote “I Will Always Love You,” the big hit from The Bodyguard?",
+   "answers": [
+    "Dolly Parton",
+    "Whitney Houston",
+    "Diane Warren",
+    "Carole King"
+   ],
+   "fact": "Whitney Houston’s version was No. 1 in the US for 14 weeks."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which three were made of sugar, spice, everything nice and Chemical X?",
+   "answers": [
+    "Powerpuff Girls",
+    "Totally Spies",
+    "Sailor Scouts",
+    "Care Bears"
+   ],
+   "fact": "Blossom, Bubbles and Buttercup got their own show in 1998."
+  },
+  {
+   "kind": "Games",
+   "ask": "What number is Pikachu in the first Pokédex?",
+   "answers": [
+    "25",
+    "1",
+    "151",
+    "7"
+   ],
+   "fact": "Bulbasaur is number 1. Rhydon was the first one drawn."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which movie’s killer asks “Do you like scary movies?”",
+   "answers": [
+    "Scream",
+    "Candyman",
+    "Urban Legend",
+    "Se7en"
+   ],
+   "fact": "The ghost mask was a real Halloween costume found by the crew."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which giggling red toy caused shopping stampedes in 1996?",
+   "answers": [
+    "Tickle Me Elmo",
+    "Barney",
+    "Furby",
+    "Clifford"
+   ],
+   "fact": "Shops sold out, and resellers asked for hundreds of dollars."
+  },
+  {
+   "kind": "TV",
+   "ask": "What did Bill Nye call himself?",
+   "answers": [
+    "The Science Guy",
+    "The Lab Man",
+    "Mr. Wizard",
+    "Doctor Science"
+   ],
+   "fact": "He trained as an engineer and worked for Boeing."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which teen duo wore their clothes backward?",
+   "answers": [
+    "Kris Kross",
+    "Zhané",
+    "Salt-N-Pepa",
+    "Bell Biv DeVoe"
+   ],
+   "fact": "Their song “Jump” was No. 1 in the US for eight weeks in 1992."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which 1993 game put a space marine on Mars against demons?",
+   "answers": [
+    "Doom",
+    "Quake",
+    "Duke Nukem",
+    "Wolfenstein 3D"
+   ],
+   "fact": "Its first chapter was free to copy and share."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which dry-witted cartoon teen spun off from Beavis and Butt-Head?",
+   "answers": [
+    "Daria",
+    "Aeon",
+    "Lydia",
+    "Enid"
+   ],
+   "fact": "Daria Morgendorffer started at Lawndale High in 1997."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which Chumbawamba hit gets knocked down, then gets up again?",
+   "answers": [
+    "Tubthumping",
+    "Closing Time",
+    "Song 2",
+    "Bitter Sweet Symphony"
+   ],
+   "fact": "The band had been playing for some 15 years before it hit."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which prison is the setting for a 1994 favorite with Tim Robbins?",
+   "answers": [
+    "Shawshank",
+    "Alcatraz",
+    "Sing Sing",
+    "San Quentin"
+   ],
+   "fact": "The film did poorly in theaters. Video and TV made it a classic."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which battery-hungry Sega handheld had a color screen?",
+   "answers": [
+    "Game Gear",
+    "Lynx",
+    "Nomad",
+    "Game Boy Color"
+   ],
+   "fact": "It went through six AA batteries in a few hours."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which hockey great played his last game in 1999?",
+   "answers": [
+    "Wayne Gretzky",
+    "Mario Lemieux",
+    "Mark Messier",
+    "Gordie Howe"
+   ],
+   "fact": "The NHL retired his number, 99, for every team."
+  },
+  {
+   "kind": "TV",
+   "ask": "Who wrote the Goosebumps books behind the TV show?",
+   "answers": [
+    "R. L. Stine",
+    "Stephen King",
+    "Christopher Pike",
+    "Lemony Snicket"
+   ],
+   "fact": "He began as a writer of joke books for kids."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which robot dog did Sony sell in 1999?",
+   "answers": [
+    "AIBO",
+    "Poo-Chi",
+    "Tekno",
+    "i-Cybie"
+   ],
+   "fact": "The first 3,000 offered in Japan sold out in about 20 minutes."
+  },
+  {
+   "kind": "News",
+   "ask": "Which hot McDonald’s item led to a famous 1994 verdict?",
+   "answers": [
+    "Coffee",
+    "Apple pie",
+    "Fries",
+    "Soup"
+   ],
+   "fact": "Stella Liebeck, 79, had serious burns. A judge cut the award sharply."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which band hummed “Mmm Mmm Mmm Mmm”?",
+   "answers": [
+    "Crash Test Dummies",
+    "Spirit of the West",
+    "The Odds",
+    "Moist"
+   ],
+   "fact": "The band came from Winnipeg."
+  },
+  {
+   "kind": "Tech",
+   "ask": "Which site gave free home pages in “neighborhoods”?",
+   "answers": [
+    "GeoCities",
+    "Angelfire",
+    "MySpace",
+    "Tripod"
+   ],
+   "fact": "Yahoo bought it in 1999 and closed most of it ten years later."
+  },
+  {
+   "kind": "TV",
+   "ask": "Where did the gang on Friends drink their coffee?",
+   "answers": [
+    "Central Perk",
+    "The Max",
+    "Monk’s Café",
+    "Café Nervosa"
+   ],
+   "fact": "Somehow the big couch was nearly always free."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which dance hit spent 14 weeks at No. 1 in the US in 1996?",
+   "answers": [
+    "Macarena",
+    "Cotton Eye Joe",
+    "Mambo No. 5",
+    "Barbie Girl"
+   ],
+   "fact": "Los del Río had already been singing together for over 30 years."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What was the sound of connecting to the internet?",
+   "answers": [
+    "A screeching modem",
+    "A dial tone",
+    "A chime",
+    "Silence"
+   ],
+   "fact": "Those were two modems working out how fast they could talk."
+  },
+  {
+   "kind": "TV",
+   "ask": "What did the baby on Dinosaurs call his father?",
+   "answers": [
+    "Not the mama!",
+    "Big green",
+    "Hey, mister!",
+    "Boss"
+   ],
+   "fact": "Jim Henson’s company built the family’s costumes."
+  },
+  {
+   "kind": "Music",
+   "ask": "Who sang “Man! I Feel Like a Woman!”?",
+   "answers": [
+    "Shania Twain",
+    "Faith Hill",
+    "LeAnn Rimes",
+    "Reba McEntire"
+   ],
+   "fact": "Come On Over is one of the best-selling albums of all time."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which pill does Neo take in The Matrix?",
+   "answers": [
+    "The red one",
+    "The blue one",
+    "The green one",
+    "Both"
+   ],
+   "fact": "The blue pill would have sent him back to ordinary life."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which city was Frasier set in?",
+   "answers": [
+    "Seattle",
+    "Boston",
+    "Portland",
+    "San Francisco"
+   ],
+   "fact": "Frasier Crane first appeared on Cheers, which was set in Boston."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which trail were you on when you died of dysentery?",
+   "answers": [
+    "The Oregon Trail",
+    "The Santa Fe Trail",
+    "The Silk Road",
+    "The Yukon Trail"
+   ],
+   "fact": "The first version, from 1971, ran on a school teletype."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Where do Wayne and Garth make their TV show?",
+   "answers": [
+    "A basement",
+    "A garage",
+    "A donut shop",
+    "An attic"
+   ],
+   "fact": "Wayne’s World began as a sketch on Saturday Night Live."
+  },
+  {
+   "kind": "TV",
+   "ask": "What was the talking stone head on Legends of the Hidden Temple called?",
+   "answers": [
+    "Olmec",
+    "Zordon",
+    "Tiki",
+    "Moto"
+   ],
+   "fact": "Teams had names like the Red Jaguars and the Purple Parrots."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which 1997 game’s hero had huge yellow hair and a bigger sword?",
+   "answers": [
+    "Final Fantasy VII",
+    "Chrono Trigger",
+    "Wild Arms",
+    "Xenogears"
+   ],
+   "fact": "Cloud Strife’s story filled three discs."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which Danish-Norwegian group sang “Barbie Girl”?",
+   "answers": [
+    "Aqua",
+    "Ace of Base",
+    "Roxette",
+    "Whigfield"
+   ],
+   "fact": "The toy’s maker took their record company to court, and lost."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Who are the two leads in Dumb and Dumber?",
+   "answers": [
+    "Harry and Lloyd",
+    "Wayne and Garth",
+    "Bill and Ted",
+    "Jay and Bob"
+   ],
+   "fact": "They drive to Aspen in a van dressed up as a dog."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which Canadian wrote and sang “Building a Mystery”?",
+   "answers": [
+    "Sarah McLachlan",
+    "Jann Arden",
+    "Chantal Kreviazuk",
+    "Joni Mitchell"
+   ],
+   "fact": "It’s on Surfacing, which came out in 1997."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which comet crashed into Jupiter in 1994?",
+   "answers": [
+    "Shoemaker-Levy 9",
+    "Halley",
+    "Hale-Bopp",
+    "Hyakutake"
+   ],
+   "fact": "It had already broken into more than 20 pieces."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which board game wreaks havoc on a house in a 1995 film?",
+   "answers": [
+    "Jumanji",
+    "Clue",
+    "Zathura",
+    "Mouse Trap"
+   ],
+   "fact": "It began as a picture book by Chris Van Allsburg."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which team lost four Super Bowls in a row in the early 90s?",
+   "answers": [
+    "Buffalo Bills",
+    "Denver Broncos",
+    "Dallas Cowboys",
+    "New York Giants"
+   ],
+   "fact": "The first loss, in 1991, came down to a missed field goal."
+  },
+  {
+   "kind": "TV",
+   "ask": "What did the brainy mouse and Pinky plan every night?",
+   "answers": [
+    "To rule the world",
+    "To rob a bank",
+    "To escape",
+    "To find cheese"
+   ],
+   "fact": "They first appeared on Animaniacs."
+  },
+  {
+   "kind": "Canada",
+   "ask": "What tax on almost everything began in Canada in 1991?",
+   "answers": [
+    "The GST",
+    "The PST",
+    "A carbon tax",
+    "The HST"
+   ],
+   "fact": "It started at 7 percent and is now 5."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which Celine Dion song is the theme of Titanic?",
+   "answers": [
+    "My Heart Will Go On",
+    "Because You Loved Me",
+    "The Power of Love",
+    "All by Myself"
+   ],
+   "fact": "The recording in the film is said to have been a first take."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Who won the 1997 Masters at 21, by a record 12 shots?",
+   "answers": [
+    "Tiger Woods",
+    "Phil Mickelson",
+    "Ernie Els",
+    "David Duval"
+   ],
+   "fact": "He was the youngest winner the tournament had ever had."
+  },
+  {
+   "kind": "Games",
+   "ask": "Who raids tombs in a 1996 game?",
+   "answers": [
+    "Lara Croft",
+    "Samus Aran",
+    "Jill Valentine",
+    "Chun-Li"
+   ],
+   "fact": "She was nearly called Laura Cruz."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which show’s poster said “I Want to Believe”?",
+   "answers": [
+    "The X-Files",
+    "Twin Peaks",
+    "Sliders",
+    "The Outer Limits"
+   ],
+   "fact": "It hung in Mulder’s basement office. The show was filmed in Vancouver at first."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What did Amazon sell when it opened in 1995?",
+   "answers": [
+    "Books",
+    "CDs",
+    "Toys",
+    "Shoes"
+   ],
+   "fact": "It started in a garage near Seattle."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which thief in a red coat did you chase around the world?",
+   "answers": [
+    "Carmen Sandiego",
+    "Lara Croft",
+    "Natasha",
+    "Cruella"
+   ],
+   "fact": "The singing group Rockapella did the theme of her TV game show."
+  },
+  {
+   "kind": "Toys",
+   "ask": "What did you slam onto a stack of Pogs?",
+   "answers": [
+    "A slammer",
+    "A bumper",
+    "A shooter",
+    "A crasher"
+   ],
+   "fact": "You kept the caps that landed face up, if you played for keeps."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which purple dinosaur sang “I love you, you love me”?",
+   "answers": [
+    "Barney",
+    "Dino",
+    "Earl",
+    "Baby Bop"
+   ],
+   "fact": "His tune is close to “This Old Man.”"
+  },
+  {
+   "kind": "Tech",
+   "ask": "What would you put in a Zip drive?",
+   "answers": [
+    "A 100 MB disk",
+    "A cassette",
+    "A tiny CD",
+    "A memory stick"
+   ],
+   "fact": "That was about 70 floppies’ worth."
+  },
+  {
+   "kind": "News",
+   "ask": "Which peace deal was signed in Belfast in April 1998?",
+   "answers": [
+    "Good Friday Agreement",
+    "Oslo Accords",
+    "Dayton Agreement",
+    "Camp David Accords"
+   ],
+   "fact": "It largely ended 30 years of violence in Northern Ireland."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which 1998 Lego kit let you build a robot with a computer brain?",
+   "answers": [
+    "Mindstorms",
+    "Bionicle",
+    "Technic",
+    "Spybotics"
+   ],
+   "fact": "It was named after a book by Seymour Papert of MIT."
+  },
+  {
+   "kind": "Canada",
+   "ask": "What froze eastern Ontario and Quebec in January 1998?",
+   "answers": [
+    "An ice storm",
+    "A blizzard",
+    "A cold snap",
+    "Hail"
+   ],
+   "fact": "More than three million people lost power, some for weeks."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which city held the 1996 Summer Olympics?",
+   "answers": [
+    "Atlanta",
+    "Sydney",
+    "Barcelona",
+    "Seoul"
+   ],
+   "fact": "They marked 100 years of the modern Games."
+  },
+  {
+   "kind": "Games",
+   "ask": "What was Sega’s last home console, out in North America in 1999?",
+   "answers": [
+    "Dreamcast",
+    "Saturn",
+    "Genesis",
+    "Nomad"
+   ],
+   "fact": "It went on sale on 9/9/99 and had a modem built in."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which MTV show put seven strangers in a house in 1992?",
+   "answers": [
+    "The Real World",
+    "Road Rules",
+    "Singled Out",
+    "Undressed"
+   ],
+   "fact": "It said it was about what happens when people stop being polite."
+  },
+  {
+   "kind": "Movies",
+   "ask": "In Pulp Fiction, what is a Quarter Pounder called in Paris?",
+   "answers": [
+    "Royale with Cheese",
+    "Le Big Burger",
+    "Le Quarter",
+    "Croque McDo"
+   ],
+   "fact": "They have the metric system, as Vincent explains."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which group sang “Waterfalls” and “No Scrubs”?",
+   "answers": [
+    "TLC",
+    "En Vogue",
+    "Destiny’s Child",
+    "SWV"
+   ],
+   "fact": "The name came from T-Boz, Left Eye and Chilli."
+  },
+  {
+   "kind": "TV",
+   "ask": "What was Steve Urkel’s catchphrase?",
+   "answers": [
+    "Did I do that?",
+    "Whoa!",
+    "How rude!",
+    "Cowabunga!"
+   ],
+   "fact": "Family Matters planned to use him just once."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which band sang the big ballad from Armageddon?",
+   "answers": [
+    "Aerosmith",
+    "Bon Jovi",
+    "Journey",
+    "Foreigner"
+   ],
+   "fact": "“I Don’t Want to Miss a Thing” was their first US No. 1."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which tiny dolls lived in shells and compacts that snapped shut?",
+   "answers": [
+    "Polly Pocket",
+    "Mighty Max",
+    "Quints",
+    "Littlest Pet Shop"
+   ],
+   "fact": "The first was made by a dad for his daughter, from a powder compact."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which company launched the PlayStation?",
+   "answers": [
+    "Sony",
+    "Sega",
+    "Nintendo",
+    "Panasonic"
+   ],
+   "fact": "It began as a CD drive for the Super Nintendo, until the deal fell apart."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which singer had the hit “Livin’ la Vida Loca” in 1999?",
+   "answers": [
+    "Ricky Martin",
+    "Enrique Iglesias",
+    "Marc Anthony",
+    "Chayanne"
+   ],
+   "fact": "He was once in the boy band Menudo."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Who tore off her shirt after winning the 1999 World Cup?",
+   "answers": [
+    "Brandi Chastain",
+    "Mia Hamm",
+    "Julie Foudy",
+    "Kristine Lilly"
+   ],
+   "fact": "Her penalty beat China in front of 90,000 people."
+  },
+  {
+   "kind": "Tech",
+   "ask": "Which small organizer had you write in Graffiti?",
+   "answers": [
+    "PalmPilot",
+    "Newton",
+    "BlackBerry",
+    "Psion"
+   ],
+   "fact": "Its inventor carried a block of wood in his pocket first, to test the size."
+  },
+  {
+   "kind": "News",
+   "ask": "Which territory went back to China in 1997?",
+   "answers": [
+    "Hong Kong",
+    "Macau",
+    "Taiwan",
+    "Singapore"
+   ],
+   "fact": "Britain had held it for more than 150 years. Macau followed in 1999."
+  },
+  {
+   "kind": "TV",
+   "ask": "What was the prize at the top of Nickelodeon Guts?",
+   "answers": [
+    "The Aggro Crag",
+    "The Big Slide",
+    "Mount Slime",
+    "The Iron Peak"
+   ],
+   "fact": "Winners took home a glowing piece of it."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which film follows a pig who herds sheep?",
+   "answers": [
+    "Babe",
+    "Gordy",
+    "Charlotte’s Web",
+    "Chicken Run"
+   ],
+   "fact": "It was nominated for Best Picture. Dozens of piglets shared the part."
+  },
+  {
+   "kind": "Music",
+   "ask": "What is the baby on the cover of Nevermind swimming after?",
+   "answers": [
+    "A dollar bill",
+    "A toy boat",
+    "A guitar",
+    "A rubber duck"
+   ],
+   "fact": "Only a few pictures were taken, at a pool in California."
+  },
+  {
+   "kind": "News",
+   "ask": "Who was elected US president in 1992?",
+   "answers": [
+    "Bill Clinton",
+    "George H. W. Bush",
+    "Ross Perot",
+    "Al Gore"
+   ],
+   "fact": "He played the saxophone on The Arsenio Hall Show during the race."
+  },
+  {
+   "kind": "Science",
+   "ask": "What was found frozen in the Alps in 1991?",
+   "answers": [
+    "Ötzi the Iceman",
+    "A mammoth",
+    "A Roman ship",
+    "A meteorite"
+   ],
+   "fact": "He died more than 5,000 years ago, with an arrow in his shoulder."
+  },
+  {
+   "kind": "Tech",
+   "ask": "Which butler answered your questions online?",
+   "answers": [
+    "Jeeves",
+    "Alfred",
+    "Geoffrey",
+    "Watson"
+   ],
+   "fact": "His site was called Ask Jeeves. He retired in 2006."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which Canadian team won the Stanley Cup in 1993?",
+   "answers": [
+    "Montreal",
+    "Toronto",
+    "Calgary",
+    "Vancouver"
+   ],
+   "fact": "The Canadiens won ten overtime games in a row on the way."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which 1994 game had a gorilla looking for his stolen bananas?",
+   "answers": [
+    "Donkey Kong Country",
+    "Super Mario World",
+    "Kirby’s Dream Land",
+    "Yoshi’s Island"
+   ],
+   "fact": "Its graphics were made on powerful computers, then turned into sprites."
+  },
+  {
+   "kind": "Tech",
+   "ask": "Which music-sharing service did a teenager launch in 1999?",
+   "answers": [
+    "Napster",
+    "LimeWire",
+    "Kazaa",
+    "Winamp"
+   ],
+   "fact": "Shawn Fanning named it after his hair."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which wrist fad curled up when you smacked it on?",
+   "answers": [
+    "Slap bracelets",
+    "Jelly bracelets",
+    "Swatch Guards",
+    "Mood rings"
+   ],
+   "fact": "A Wisconsin shop teacher came up with it. Some schools banned it."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which Canadian city got the NBA’s Grizzlies in 1995?",
+   "answers": [
+    "Vancouver",
+    "Calgary",
+    "Montreal",
+    "Ottawa"
+   ],
+   "fact": "They moved to Memphis in 2001."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which two colors were the first Pokémon games in North America?",
+   "answers": [
+    "Red and Blue",
+    "Gold and Silver",
+    "Red and Green",
+    "Black and White"
+   ],
+   "fact": "In Japan the first pair was Red and Green, in 1996."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which planet was the first found circling a star like our Sun, in 1995?",
+   "answers": [
+    "51 Pegasi b",
+    "Pluto",
+    "Proxima b",
+    "Ceres"
+   ],
+   "fact": "The Swiss astronomers who found it won a Nobel Prize in 2019."
+  },
+  {
+   "kind": "News",
+   "ask": "What currency was born on January 1, 1999?",
+   "answers": [
+    "The euro",
+    "The ruble",
+    "The yuan",
+    "The peso"
+   ],
+   "fact": "Coins and notes followed in 2002."
+  },
+  {
+   "kind": "TV",
+   "ask": "What was Kramer’s first name on Seinfeld?",
+   "answers": [
+    "Cosmo",
+    "Newman",
+    "Art",
+    "Lloyd"
+   ],
+   "fact": "We didn’t find out until the sixth season."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What color was the first iMac, in 1998?",
+   "answers": [
+    "Bondi Blue",
+    "Grape",
+    "Tangerine",
+    "Beige"
+   ],
+   "fact": "It was named after a beach in Sydney. The fruit colors came in 1999."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which Swedish group sang “The Sign”?",
+   "answers": [
+    "Ace of Base",
+    "Roxette",
+    "The Cardigans",
+    "Aqua"
+   ],
+   "fact": "It was the top song of 1994 in the US."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which Pixar film followed Toy Story?",
+   "answers": [
+    "A Bug’s Life",
+    "Monsters, Inc.",
+    "Finding Nemo",
+    "Toy Story 2"
+   ],
+   "fact": "It opened in 1998, a few weeks after another ant film, Antz."
+  },
+  {
+   "kind": "News",
+   "ask": "Which trade deal between three countries began in 1994?",
+   "answers": [
+    "NAFTA",
+    "The EU",
+    "The WTO",
+    "APEC"
+   ],
+   "fact": "It tied Canada, Mexico and the United States together."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which beach show was watched all around the world in the 90s?",
+   "answers": [
+    "Baywatch",
+    "Flipper",
+    "Pacific Blue",
+    "SeaQuest"
+   ],
+   "fact": "One network dropped it after a season. It ran for ten more years."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which territory joined the map of Canada in 1999?",
+   "answers": [
+    "Nunavut",
+    "Yukon",
+    "Labrador",
+    "Nunavik"
+   ],
+   "fact": "It was split from the Northwest Territories on April 1."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which building toy of rods and connectors arrived in 1992?",
+   "answers": [
+    "K’Nex",
+    "Lego Technic",
+    "Meccano",
+    "Zoob"
+   ],
+   "fact": "Its inventor started by playing with straws at a wedding."
+  },
+  {
+   "kind": "Music",
+   "ask": "Who sang “All I Want for Christmas Is You” in 1994?",
+   "answers": [
+    "Mariah Carey",
+    "Whitney Houston",
+    "Celine Dion",
+    "Toni Braxton"
+   ],
+   "fact": "It first reached No. 1 in the US in 2019, 25 years later."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which tennis star was stabbed on court in 1993?",
+   "answers": [
+    "Monica Seles",
+    "Steffi Graf",
+    "Jennifer Capriati",
+    "Gabriela Sabatini"
+   ],
+   "fact": "She was No. 1 at the time. She came back in 1995 and won again."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which project to read all our DNA began in 1990?",
+   "answers": [
+    "Human Genome Project",
+    "Gene Map 2000",
+    "Project Helix",
+    "Celera"
+   ],
+   "fact": "It was declared complete in 2003, ahead of schedule."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which band had the hit “One Week” in 1998?",
+   "answers": [
+    "Barenaked Ladies",
+    "Moxy Früvous",
+    "Great Big Sea",
+    "Crash Test Dummies"
+   ],
+   "fact": "It was No. 1 in the US for, of course, one week."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which country hit had everyone line dancing in 1992?",
+   "answers": [
+    "Achy Breaky Heart",
+    "Boot Scootin’ Boogie",
+    "Any Man of Mine",
+    "Chattahoochee"
+   ],
+   "fact": "Billy Ray Cyrus sang it. Miley was born later that year."
+  },
+  {
+   "kind": "Science",
+   "ask": "Who became the first Black woman in space in 1992?",
+   "answers": [
+    "Mae Jemison",
+    "Sally Ride",
+    "Ellen Ochoa",
+    "Joan Higginbotham"
+   ],
+   "fact": "She later had a small part on Star Trek: The Next Generation."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which skateboard trick did Tony Hawk land in 1999?",
+   "answers": [
+    "The 900",
+    "The 720",
+    "The ollie",
+    "The McTwist"
+   ],
+   "fact": "That’s two and a half turns in the air. It took him 12 tries that night."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which film opens with thieves in black suits talking over breakfast?",
+   "answers": [
+    "Reservoir Dogs",
+    "Goodfellas",
+    "Heat",
+    "Fargo"
+   ],
+   "fact": "Quentin Tarantino directed it, and wrote himself a part."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which teen witch had a talking cat named Salem?",
+   "answers": [
+    "Sabrina",
+    "Samantha",
+    "Willow",
+    "Wednesday"
+   ],
+   "fact": "Salem was a warlock serving a sentence as a cat."
+  },
+  {
+   "kind": "Toys",
+   "ask": "What was Gak?",
+   "answers": [
+    "A stretchy goo",
+    "A card game",
+    "A water gun",
+    "A robot"
+   ],
+   "fact": "It started as the slime on Nickelodeon’s game show Double Dare."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What did you wear on your belt to be reached in 1993?",
+   "answers": [
+    "A pager",
+    "A Walkman",
+    "A walkie-talkie",
+    "A cell phone"
+   ],
+   "fact": "People sent codes in numbers. 143 meant “I love you.”"
+  },
+  {
+   "kind": "Games",
+   "ask": "What fruit do you throw at your friends in Mario Kart 64?",
+   "answers": [
+    "Bananas",
+    "Apples",
+    "Coconuts",
+    "Melons"
+   ],
+   "fact": "The blue shell first appeared in that game too."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which Canadian won the 100 meters at the 1996 Olympics?",
+   "answers": [
+    "Donovan Bailey",
+    "Ben Johnson",
+    "Bruny Surin",
+    "Andre De Grasse"
+   ],
+   "fact": "He set a world record of 9.84 seconds."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which extreme sports show did ESPN start in 1995?",
+   "answers": [
+    "The X Games",
+    "Gladiators",
+    "Gravity Games",
+    "Pro Bowl"
+   ],
+   "fact": "It began in Rhode Island as the Extreme Games."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Who directed Titanic?",
+   "answers": [
+    "James Cameron",
+    "Steven Spielberg",
+    "Michael Bay",
+    "Ron Howard"
+   ],
+   "fact": "He drew the sketch of Rose himself. Those are his hands on screen."
+  },
+  {
+   "kind": "Style",
+   "ask": "Which shoes did you pump up at the tongue?",
+   "answers": [
+    "Reebok Pump",
+    "Nike Air",
+    "Fila Hi",
+    "Adidas Superstar"
+   ],
+   "fact": "Dee Brown pumped his before he won the 1991 slam dunk contest."
+  },
+  {
+   "kind": "News",
+   "ask": "Whose death in Paris in 1997 shocked the world?",
+   "answers": [
+    "Princess Diana",
+    "Mother Teresa",
+    "Grace Kelly",
+    "Gianni Versace"
+   ],
+   "fact": "Mother Teresa died five days later."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What does a floppy disk’s 3.5-inch model hold?",
+   "answers": [
+    "1.44 MB",
+    "144 MB",
+    "14 KB",
+    "700 MB"
+   ],
+   "fact": "That’s less than one photo from most phones today."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which 1998 PC game sent Gordon Freeman to work at Black Mesa?",
+   "answers": [
+    "Half-Life",
+    "Unreal",
+    "Deus Ex",
+    "System Shock"
+   ],
+   "fact": "He carries a crowbar and never says a word."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which made-up town was Dawson’s Creek set in?",
+   "answers": [
+    "Capeside",
+    "Sunnydale",
+    "Stars Hollow",
+    "Cabot Cove"
+   ],
+   "fact": "It was filmed in Wilmington, North Carolina."
+  },
+  {
+   "kind": "News",
+   "ask": "Who became South Africa’s president in 1994?",
+   "answers": [
+    "Nelson Mandela",
+    "F. W. de Klerk",
+    "Desmond Tutu",
+    "Thabo Mbeki"
+   ],
+   "fact": "He had spent 27 years in prison."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which plush toys came with heart-shaped tags and small poems?",
+   "answers": [
+    "Beanie Babies",
+    "Care Bears",
+    "Pound Puppies",
+    "Cabbage Patch"
+   ],
+   "fact": "The first nine went on sale in the early 1990s. Collectors went wild."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which T. rex skeleton, found in 1990, sold for over $8 million?",
+   "answers": [
+    "Sue",
+    "Stan",
+    "Trix",
+    "Jane"
+   ],
+   "fact": "You can see her at the Field Museum in Chicago."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which film stars Jim Carrey as a man whose life is a TV show?",
+   "answers": [
+    "The Truman Show",
+    "The Mask",
+    "Liar Liar",
+    "The Cable Guy"
+   ],
+   "fact": "Much of it was shot in the planned town of Seaside, Florida."
+  },
+  {
+   "kind": "Music",
+   "ask": "What did Prince change his name to in 1993?",
+   "answers": [
+    "A symbol",
+    "The Kid",
+    "A number",
+    "Camille"
+   ],
+   "fact": "Writers called him “the Artist Formerly Known as Prince.”"
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which NHL team left Quebec City for Colorado in 1995?",
+   "answers": [
+    "Nordiques",
+    "Jets",
+    "Whalers",
+    "Rockies"
+   ],
+   "fact": "They won the Stanley Cup as the Avalanche the very next spring."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which brand made springy “mini-trampolines for your feet”?",
+   "answers": [
+    "Moon Shoes",
+    "Heelys",
+    "Pogo Pals",
+    "Air Pumps"
+   ],
+   "fact": "The 90s ones were plastic, held up by rubber bands."
+  },
+  {
+   "kind": "Tech",
+   "ask": "Which paperclip offered to help you write a letter?",
+   "answers": [
+    "Clippy",
+    "Bob",
+    "Rover",
+    "Jeeves"
+   ],
+   "fact": "His real name was Clippit. He arrived with Office 97."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which city held the 1992 Summer Olympics?",
+   "answers": [
+    "Barcelona",
+    "Seoul",
+    "Atlanta",
+    "Athens"
+   ],
+   "fact": "An archer lit the flame by shooting a burning arrow."
+  },
+  {
+   "kind": "Canada",
+   "ask": "What did Quebec vote on in 1995?",
+   "answers": [
+    "Independence",
+    "The metric system",
+    "A new flag",
+    "Its own currency"
+   ],
+   "fact": "The No side won with 50.6 percent of the vote."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which Zelda game came out in 1998?",
+   "answers": [
+    "Ocarina of Time",
+    "A Link to the Past",
+    "Majora’s Mask",
+    "The Wind Waker"
+   ],
+   "fact": "You play tunes on the ocarina with the controller’s buttons."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which 1995 rugby champion’s captain got the cup from Nelson Mandela?",
+   "answers": [
+    "South Africa",
+    "New Zealand",
+    "Australia",
+    "England"
+   ],
+   "fact": "Mandela wore a Springbok jersey. The film Invictus tells the story."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which city was the home of grunge?",
+   "answers": [
+    "Seattle",
+    "Portland",
+    "Minneapolis",
+    "San Francisco"
+   ],
+   "fact": "Nirvana, Pearl Jam, Soundgarden and Alice in Chains all broke out there."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which bright comet could you see for months in 1997?",
+   "answers": [
+    "Hale-Bopp",
+    "Halley",
+    "Encke",
+    "Shoemaker-Levy 9"
+   ],
+   "fact": "It won’t be back for more than 2,000 years."
+  },
+  {
+   "kind": "Movies",
+   "ask": "What was the bus not allowed to do in Speed?",
+   "answers": [
+    "Go below 50",
+    "Turn left",
+    "Stop for gas",
+    "Open its doors"
+   ],
+   "fact": "Drop under 50 miles an hour, and the bomb goes off."
+  },
+  {
+   "kind": "Style",
+   "ask": "What would you clip at the front of your hair, in many colors?",
+   "answers": [
+    "Butterfly clips",
+    "Scrunchies",
+    "Banana clips",
+    "Bobby pins"
+   ],
+   "fact": "You could wear a dozen at once."
+  },
+  {
+   "kind": "Food",
+   "ask": "Which clear cola did Pepsi launch in 1992?",
+   "answers": [
+    "Crystal Pepsi",
+    "Tab Clear",
+    "Clearly Canadian",
+    "Surge"
+   ],
+   "fact": "Coca-Cola answered with Tab Clear. Neither lasted."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which skip-counter toy went around one ankle?",
+   "answers": [
+    "Skip-It",
+    "Pogo Ball",
+    "Hoppity Hop",
+    "Moon Shoes"
+   ],
+   "fact": "A counter on the ball kept track of your spins."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Who broke Lou Gehrig’s record for games in a row in 1995?",
+   "answers": [
+    "Cal Ripken Jr.",
+    "Pete Rose",
+    "Ozzie Smith",
+    "Tony Gwynn"
+   ],
+   "fact": "He played 2,632 straight games for Baltimore."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which arcade game made “Hadouken!” famous?",
+   "answers": [
+    "Street Fighter II",
+    "Tekken",
+    "Virtua Fighter",
+    "Killer Instinct"
+   ],
+   "fact": "Its combos began as a glitch that the makers decided to keep."
+  },
+  {
+   "kind": "TV",
+   "ask": "What was the name of the Tanners’ dog on Full House?",
+   "answers": [
+    "Comet",
+    "Eddie",
+    "Buck",
+    "Vincent"
+   ],
+   "fact": "He was a golden retriever who arrived as a puppy."
+  },
+  {
+   "kind": "News",
+   "ask": "Who stepped down as Britain’s prime minister in 1990?",
+   "answers": [
+    "Margaret Thatcher",
+    "John Major",
+    "Tony Blair",
+    "Edward Heath"
+   ],
+   "fact": "She had led for 11 years. John Major followed her."
+  },
+  {
+   "kind": "Science",
+   "ask": "What was Dolly, born in Scotland in 1996?",
+   "answers": [
+    "A cloned sheep",
+    "A robot dog",
+    "A space probe",
+    "A comet"
+   ],
+   "fact": "The first mammal cloned from an adult cell, named after Dolly Parton."
+  },
+  {
+   "kind": "Tech",
+   "ask": "Which web browser ruled before Internet Explorer?",
+   "answers": [
+    "Netscape",
+    "Firefox",
+    "Opera",
+    "Safari"
+   ],
+   "fact": "At its peak, most people on the web used Netscape Navigator."
+  },
+  {
+   "kind": "Style",
+   "ask": "What brand of notebooks had neon unicorns and dolphins?",
+   "answers": [
+    "Lisa Frank",
+    "Mead",
+    "Trapper Keeper",
+    "Sanrio"
+   ],
+   "fact": "Lisa Frank is a real person, from Michigan."
+  },
+  {
+   "kind": "News",
+   "ask": "Which war began when Iraq invaded a neighbor in August 1990?",
+   "answers": [
+    "The Gulf War",
+    "The Iraq War",
+    "The Six-Day War",
+    "The Iran–Iraq War"
+   ],
+   "fact": "The neighbor was Kuwait. The ground war lasted about 100 hours."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which band from Kingston, Ontario, sang “Ahead by a Century”?",
+   "answers": [
+    "The Tragically Hip",
+    "Blue Rodeo",
+    "Our Lady Peace",
+    "Sloan"
+   ],
+   "fact": "The song came out in 1996 and topped the Canadian chart."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which pocket pet from Japan beeped until you fed it?",
+   "answers": [
+    "Tamagotchi",
+    "Furby",
+    "Digimon",
+    "Bop It"
+   ],
+   "fact": "Its name joins the Japanese for egg with the English word watch."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Who voiced the Genie in Aladdin?",
+   "answers": [
+    "Robin Williams",
+    "Jim Carrey",
+    "Eddie Murphy",
+    "Billy Crystal"
+   ],
+   "fact": "He made up so many jokes that there were hours of extra recordings."
+  },
+  {
+   "kind": "TV",
+   "ask": "What did campers throw on the fire on Are You Afraid of the Dark?",
+   "answers": [
+    "Midnight dust",
+    "Glow powder",
+    "Salt",
+    "Pine cones"
+   ],
+   "fact": "The Midnight Society’s dust made the flames leap up."
+  },
+  {
+   "kind": "Music",
+   "ask": "Who sang “…Baby One More Time”?",
+   "answers": [
+    "Britney Spears",
+    "Christina Aguilera",
+    "Jessica Simpson",
+    "Mandy Moore"
+   ],
+   "fact": "She was 16 when it came out in 1998."
+  },
+  {
+   "kind": "Sports",
+   "ask": "How many titles did the Chicago Bulls win in the 90s?",
+   "answers": [
+    "Six",
+    "Three",
+    "Four",
+    "Eight"
+   ],
+   "fact": "Two runs of three in a row, with Michael Jordan in all of them."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Who fixed everything with duct tape at Possum Lodge?",
+   "answers": [
+    "Red Green",
+    "Bob McKenzie",
+    "Mr. Dressup",
+    "Relic"
+   ],
+   "fact": "“If the women don’t find you handsome, they should at least find you handy.”"
+  },
+  {
+   "kind": "Tech",
+   "ask": "Who invented the World Wide Web?",
+   "answers": [
+    "Tim Berners-Lee",
+    "Bill Gates",
+    "Marc Andreessen",
+    "Vint Cerf"
+   ],
+   "fact": "He was working at CERN in Switzerland, and gave it away for free."
+  },
+  {
+   "kind": "Style",
+   "ask": "Which color-changing T-shirts gave away your warm spots?",
+   "answers": [
+    "Hypercolor",
+    "Day-Glo",
+    "Benetton",
+    "Tie-dye"
+   ],
+   "fact": "One wash that was too hot could ruin the trick."
+  },
+  {
+   "kind": "Games",
+   "ask": "What does the announcer in Mortal Kombat shout before the last blow?",
+   "answers": [
+    "Finish him!",
+    "Game over!",
+    "K.O.!",
+    "Round two!"
+   ],
+   "fact": "The game’s violence led to age ratings on video games in the US."
+  },
+  {
+   "kind": "TV",
+   "ask": "What was the hangout on Saved by the Bell?",
+   "answers": [
+    "The Max",
+    "Peach Pit",
+    "Central Perk",
+    "Arnold’s"
+   ],
+   "fact": "The gang went to Bayside High."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which country won the 1998 World Cup at home?",
+   "answers": [
+    "France",
+    "Brazil",
+    "Germany",
+    "Italy"
+   ],
+   "fact": "Zinedine Zidane scored twice in the final."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which basketball star shared the screen with Bugs Bunny?",
+   "answers": [
+    "Michael Jordan",
+    "Shaquille O’Neal",
+    "Larry Bird",
+    "Magic Johnson"
+   ],
+   "fact": "Space Jam came out in 1996. The makers built him a court to train on."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which Russian station had an American crew member on board in 1995?",
+   "answers": [
+    "Mir",
+    "Salyut 7",
+    "Zvezda",
+    "Soyuz"
+   ],
+   "fact": "Norman Thagard was the first. Shannon Lucid stayed for 188 days."
+  },
+  {
+   "kind": "News",
+   "ask": "Which country became one again on October 3, 1990?",
+   "answers": [
+    "Germany",
+    "Korea",
+    "Cyprus",
+    "Ireland"
+   ],
+   "fact": "The Berlin Wall had opened eleven months before."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What was the first text message, sent in 1992?",
+   "answers": [
+    "Merry Christmas",
+    "Hello world",
+    "Testing 1 2 3",
+    "Call me"
+   ],
+   "fact": "An engineer sent it from a computer to a phone on December 3."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which toy barked “Twist it!” and “Pull it!” at you?",
+   "answers": [
+    "Bop It",
+    "Simon",
+    "Skip-It",
+    "Perfection"
+   ],
+   "fact": "It came out in 1996 and has been speeding up ever since."
+  },
+  {
+   "kind": "Books",
+   "ask": "Which books put kids’ minds in animal bodies?",
+   "answers": [
+    "Animorphs",
+    "Goosebumps",
+    "Redwall",
+    "Bunnicula"
+   ],
+   "fact": "The covers showed a kid turning into an animal, step by step."
+  },
+  {
+   "kind": "Science",
+   "ask": "What did the hole over Antarctica in the news let through?",
+   "answers": [
+    "Ultraviolet light",
+    "Radio waves",
+    "Cosmic dust",
+    "Methane"
+   ],
+   "fact": "The ozone layer is healing, thanks to a treaty signed in 1987."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which bandicoot was the PlayStation’s unofficial mascot?",
+   "answers": [
+    "Crash",
+    "Spyro",
+    "Rayman",
+    "Gex"
+   ],
+   "fact": "He first spun onto screens in 1996."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which fishery was closed in Newfoundland in 1992?",
+   "answers": [
+    "Cod",
+    "Lobster",
+    "Salmon",
+    "Herring"
+   ],
+   "fact": "Around 30,000 people lost their jobs, the largest layoff in Canada’s history."
+  },
+  {
+   "kind": "Food",
+   "ask": "Which boxed lunch let you stack ham and cheese on crackers?",
+   "answers": [
+    "Lunchables",
+    "Handi-Snacks",
+    "Hot Pockets",
+    "Bagel Bites"
+   ],
+   "fact": "They went national around 1989 and took over the 90s lunch table."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What were computers feared to do on January 1, 2000?",
+   "answers": [
+    "Mix up the date",
+    "Run out of power",
+    "Go on strike",
+    "Catch fire"
+   ],
+   "fact": "Years stored as two digits would read 00. Fixes cost billions of dollars."
+  },
+  {
+   "kind": "Music",
+   "ask": "What was the Spice Girls’ first single?",
+   "answers": [
+    "Wannabe",
+    "Spice Up Your Life",
+    "2 Become 1",
+    "Say You’ll Be There"
+   ],
+   "fact": "It reached No. 1 in more than 30 countries."
+  },
+  {
+   "kind": "News",
+   "ask": "Who became Britain’s prime minister in 1997?",
+   "answers": [
+    "Tony Blair",
+    "John Major",
+    "Gordon Brown",
+    "William Hague"
+   ],
+   "fact": "His campaign song was “Things Can Only Get Better.”"
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which Japanese spinning tops battled in a small arena from 1999?",
+   "answers": [
+    "Beyblade",
+    "Crush Gear",
+    "Bakugan",
+    "B-Daman"
+   ],
+   "fact": "They grew out of an old spinning top toy called beigoma."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which card game on Windows taught people to drag a mouse?",
+   "answers": [
+    "Solitaire",
+    "FreeCell",
+    "Hearts",
+    "Minesweeper"
+   ],
+   "fact": "It came with Windows 3.0 in 1990. An intern wrote it."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Who played Neo in The Matrix?",
+   "answers": [
+    "Keanu Reeves",
+    "Will Smith",
+    "Brad Pitt",
+    "Johnny Depp"
+   ],
+   "fact": "Will Smith has said he turned the part down."
+  },
+  {
+   "kind": "Books",
+   "ask": "Which book for the soul was a 1993 best seller?",
+   "answers": [
+    "Chicken Soup",
+    "Hot Cocoa",
+    "Apple Pie",
+    "Fresh Bread"
+   ],
+   "fact": "More than 100 publishers turned it down first."
+  },
+  {
+   "kind": "Style",
+   "ask": "What did men frost in the late 90s?",
+   "answers": [
+    "Their hair tips",
+    "Their glasses",
+    "Their beards",
+    "Their sideburns"
+   ],
+   "fact": "Spiky hair with bleached ends was a boy band favorite."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which skater was hit on the knee in January 1994?",
+   "answers": [
+    "Nancy Kerrigan",
+    "Tonya Harding",
+    "Kristi Yamaguchi",
+    "Michelle Kwan"
+   ],
+   "fact": "She won silver at the Olympics seven weeks later."
+  },
+  {
+   "kind": "TV",
+   "ask": "What did Dexter call his sister?",
+   "answers": [
+    "Dee Dee",
+    "Mandark",
+    "Didi",
+    "Deb"
+   ],
+   "fact": "She always found her way into his laboratory."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which band had the hit “Smells Like Teen Spirit”?",
+   "answers": [
+    "Nirvana",
+    "Soundgarden",
+    "Mudhoney",
+    "Green Day"
+   ],
+   "fact": "Teen Spirit was a deodorant. Kurt Cobain didn’t know that at first."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which volcano in the Philippines blew in 1991?",
+   "answers": [
+    "Pinatubo",
+    "Mayon",
+    "Krakatoa",
+    "Taal"
+   ],
+   "fact": "Its cloud cooled the whole world by about half a degree Celsius."
+  },
+  {
+   "kind": "Food",
+   "ask": "Which jokey McDonald’s burger flopped in 1996?",
+   "answers": [
+    "The Arch Deluxe",
+    "The McRib",
+    "The Big N’ Tasty",
+    "The McDLT"
+   ],
+   "fact": "It was meant for grown-ups. The ads showed children disliking it."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which NBA team began in Toronto in 1995?",
+   "answers": [
+    "Raptors",
+    "Huskies",
+    "Towers",
+    "Dragons"
+   ],
+   "fact": "Fans helped to pick the name, and Jurassic Park was a big hit."
+  },
+  {
+   "kind": "News",
+   "ask": "Which country broke apart in December 1991?",
+   "answers": [
+    "The Soviet Union",
+    "Yugoslavia",
+    "Czechoslovakia",
+    "East Germany"
+   ],
+   "fact": "Fifteen countries came out of it."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which 1999 film was sold as footage found in the woods?",
+   "answers": [
+    "Blair Witch Project",
+    "Scream",
+    "The Sixth Sense",
+    "Cube"
+   ],
+   "fact": "It cost very little to make and earned nearly $250 million."
+  },
+  {
+   "kind": "Food",
+   "ask": "Which sour candy with a mushroom cloud on the wrapper hurt to eat?",
+   "answers": [
+    "Warheads",
+    "Sour Patch Kids",
+    "Nerds",
+    "Lemonheads"
+   ],
+   "fact": "The worst of it is over in under a minute."
+  },
+  {
+   "kind": "Music",
+   "ask": "Whose album knocked Michael Jackson off No. 1 in the US in January 1992?",
+   "answers": [
+    "Nirvana",
+    "Pearl Jam",
+    "U2",
+    "R.E.M."
+   ],
+   "fact": "Nevermind took the top spot from Dangerous."
+  },
+  {
+   "kind": "TV",
+   "ask": "Where did Will go to live with his aunt and uncle?",
+   "answers": [
+    "Bel-Air",
+    "Malibu",
+    "Santa Monica",
+    "Brentwood"
+   ],
+   "fact": "The Fresh Prince came from West Philadelphia, born and raised."
+  },
+  {
+   "kind": "Books",
+   "ask": "Which book hid 3D pictures you had to stare through?",
+   "answers": [
+    "Magic Eye",
+    "Where’s Waldo?",
+    "I Spy",
+    "Eyewitness"
+   ],
+   "fact": "The trick was to look past the page and relax your eyes."
+  },
+  {
+   "kind": "Sports",
+   "ask": "What did Mike Tyson bite in 1997?",
+   "answers": [
+    "Holyfield’s ear",
+    "A referee",
+    "His glove",
+    "A microphone"
+   ],
+   "fact": "He was disqualified in the third round and lost his license."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which talking doll in 1992 said “Math class is tough!”?",
+   "answers": [
+    "Teen Talk Barbie",
+    "Chatty Cathy",
+    "Baby Alive",
+    "American Girl"
+   ],
+   "fact": "After complaints, the line was dropped from new dolls."
+  },
+  {
+   "kind": "TV",
+   "ask": "Who shot Mr. Burns on The Simpsons in 1995?",
+   "answers": [
+    "Maggie",
+    "Smithers",
+    "Homer",
+    "Moe"
+   ],
+   "fact": "Viewers had a whole summer to guess."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which telescope went into orbit in 1990 with a flawed mirror?",
+   "answers": [
+    "Hubble",
+    "Webb",
+    "Spitzer",
+    "Kepler"
+   ],
+   "fact": "Astronauts fitted corrective lenses in 1993. It has worked well since."
+  },
+  {
+   "kind": "Tech",
+   "ask": "Which search engine began as BackRub?",
+   "answers": [
+    "Google",
+    "Yahoo!",
+    "AltaVista",
+    "Lycos"
+   ],
+   "fact": "Its founders met at Stanford. The company was set up in 1998."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which quiet 1993 puzzle game was set on an empty island?",
+   "answers": [
+    "Myst",
+    "Riven",
+    "The 7th Guest",
+    "Zork"
+   ],
+   "fact": "It was the best-selling PC game until The Sims passed it."
+  },
+  {
+   "kind": "Food",
+   "ask": "Which 1990s drink brand mixed fruit flavors with hippie poetry?",
+   "answers": [
+    "Fruitopia",
+    "Snapple",
+    "SoBe",
+    "Arizona"
+   ],
+   "fact": "Kate Bush wrote music for its TV ads."
+  },
+  {
+   "kind": "Style",
+   "ask": "Which plaid shirt was the uniform of grunge?",
+   "answers": [
+    "Flannel",
+    "Corduroy",
+    "Madras",
+    "Denim"
+   ],
+   "fact": "It was cheap and warm, which is why Seattle bands wore it."
+  },
+  {
+   "kind": "News",
+   "ask": "What opened under the sea in 1994?",
+   "answers": [
+    "The Channel Tunnel",
+    "The Øresund link",
+    "The Chesapeake Tunnel",
+    "The Seikan Tunnel"
+   ],
+   "fact": "It joins England and France. A train crosses in about 35 minutes."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which bright-haired dolls came roaring back in the early 90s?",
+   "answers": [
+    "Trolls",
+    "Gremlins",
+    "Smurfs",
+    "Popples"
+   ],
+   "fact": "A Danish woodcutter, Thomas Dam, carved the first one in 1959."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which Canadian released Jagged Little Pill in 1995?",
+   "answers": [
+    "Alanis Morissette",
+    "Shania Twain",
+    "Sarah McLachlan",
+    "Celine Dion"
+   ],
+   "fact": "It won Album of the Year at the Grammys. She was 21."
+  },
+  {
+   "kind": "Books",
+   "ask": "Which stone is in the US title of the first Harry Potter book?",
+   "answers": [
+    "The Sorcerer’s",
+    "The Philosopher’s",
+    "The Wizard’s",
+    "The Dragon’s"
+   ],
+   "fact": "In Britain and Canada it was the Philosopher’s Stone."
+  },
+  {
+   "kind": "Tech",
+   "ask": "Which phone game had you eat dots and grow longer?",
+   "answers": [
+    "Snake",
+    "Tetris",
+    "Pong",
+    "Centipede"
+   ],
+   "fact": "It came on the Nokia 6110 in 1997."
+  },
+  {
+   "kind": "Style",
+   "ask": "Which Friends character gave her name to a haircut?",
+   "answers": [
+    "Rachel",
+    "Monica",
+    "Phoebe",
+    "Janice"
+   ],
+   "fact": "Jennifer Aniston has said that she never loved it."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which western won Best Picture at the Oscars in 1993?",
+   "answers": [
+    "Unforgiven",
+    "Tombstone",
+    "Maverick",
+    "City Slickers"
+   ],
+   "fact": "Clint Eastwood directed it, and won his first Oscar."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which team won the World Series in both 1992 and 1993?",
+   "answers": [
+    "Blue Jays",
+    "Braves",
+    "Phillies",
+    "Yankees"
+   ],
+   "fact": "Toronto’s 1992 win was the first by a team from outside the US."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which space station got its first piece in 1998?",
+   "answers": [
+    "The ISS",
+    "Mir",
+    "Skylab",
+    "Tiangong"
+   ],
+   "fact": "People have lived aboard it since November 2000."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which team did Winnipeg lose to Arizona in 1996?",
+   "answers": [
+    "The Jets",
+    "The Moose",
+    "The Bombers",
+    "The Goldeyes"
+   ],
+   "fact": "The NHL came back to Winnipeg in 2011."
+  },
+  {
+   "kind": "Books",
+   "ask": "Which boy wizard first appeared in Britain in 1997?",
+   "answers": [
+    "Harry Potter",
+    "Percy Jackson",
+    "Ged",
+    "Artemis Fowl"
+   ],
+   "fact": "The first hardcover printing was only 500 copies."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which hedgehog raced onto the Sega Genesis in 1991?",
+   "answers": [
+    "Sonic",
+    "Crash",
+    "Spyro",
+    "Knuckles"
+   ],
+   "fact": "Sega wanted a mascot to take on Mario."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which college’s five freshmen were called the Fab Five?",
+   "answers": [
+    "Michigan",
+    "Duke",
+    "Kentucky",
+    "UCLA"
+   ],
+   "fact": "Their baggy shorts changed how basketball looked."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which show was said to be “about nothing”?",
+   "answers": [
+    "Seinfeld",
+    "Friends",
+    "Mad About You",
+    "Frasier"
+   ],
+   "fact": "Its last episode, in 1998, drew about 76 million viewers."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which bridge opened in 1997 to link an island province?",
+   "answers": [
+    "Confederation Bridge",
+    "Lions Gate",
+    "Champlain",
+    "Jacques Cartier"
+   ],
+   "fact": "It runs about 13 kilometers to Prince Edward Island."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which Garth Brooks hit begins “Blame it all on my roots”?",
+   "answers": [
+    "Friends in Low Places",
+    "The Dance",
+    "The Thunder Rolls",
+    "Rodeo"
+   ],
+   "fact": "It was No. 1 on the country chart for four weeks in 1990."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which fish-out-of-water comedy starred Whoopi Goldberg as a nun?",
+   "answers": [
+    "Sister Act",
+    "Ghost",
+    "Corrina, Corrina",
+    "Soapdish"
+   ],
+   "fact": "Her character is a lounge singer in hiding from the mob."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which red headset console did Nintendo drop within a year?",
+   "answers": [
+    "Virtual Boy",
+    "Power Glove",
+    "Game Gear",
+    "Jaguar"
+   ],
+   "fact": "It came out in 1995. Everything on it was red and black."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What was the name of Apple’s 1993 handheld with a stylus?",
+   "answers": [
+    "Newton",
+    "Pilot",
+    "Palm",
+    "Lisa"
+   ],
+   "fact": "The Simpsons made fun of its handwriting recognition."
+  },
+  {
+   "kind": "Toys",
+   "ask": "What were the first Pogs made to do?",
+   "answers": [
+    "Seal bottles",
+    "Pay bus fares",
+    "Keep score",
+    "Hold up cups"
+   ],
+   "fact": "They were caps from a juice of passion fruit, orange and guava."
+  },
+  {
+   "kind": "Food",
+   "ask": "Which cookies came with frosting for dipping?",
+   "answers": [
+    "Dunkaroos",
+    "Teddy Grahams",
+    "Oreos",
+    "Fruit Gushers"
+   ],
+   "fact": "They left US shelves in 2012 and came back in 2020."
+  },
+  {
+   "kind": "News",
+   "ask": "Which billionaire won nearly 19 percent as an independent in 1992?",
+   "answers": [
+    "Ross Perot",
+    "Donald Trump",
+    "Steve Forbes",
+    "Ralph Nader"
+   ],
+   "fact": "He bought half-hour TV slots to show voters his charts."
+  },
+  {
+   "kind": "Style",
+   "ask": "What stretchy plastic necklace sat tight around the neck?",
+   "answers": [
+    "A tattoo choker",
+    "A mood collar",
+    "A rope chain",
+    "A puka shell"
+   ],
+   "fact": "It has come back in style more than once."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which was the first animated film nominated for Best Picture?",
+   "answers": [
+    "Beauty and the Beast",
+    "Aladdin",
+    "The Lion King",
+    "Toy Story"
+   ],
+   "fact": "It lost to The Silence of the Lambs at the 1992 Oscars."
+  },
+  {
+   "kind": "Food",
+   "ask": "Which soda had little edible balls floating in it?",
+   "answers": [
+    "Orbitz",
+    "Surge",
+    "Fruitopia",
+    "Josta"
+   ],
+   "fact": "The Canadian company Clearly Canadian made it, in 1997."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which 1999 dance game had you stomp on arrows?",
+   "answers": [
+    "Dance Dance Revolution",
+    "Bust a Groove",
+    "PaRappa",
+    "Guitar Hero"
+   ],
+   "fact": "It reached Japanese arcades in 1998 and North America in 1999."
+  },
+  {
+   "kind": "Style",
+   "ask": "Which scent came in one bottle for both men and women in 1994?",
+   "answers": [
+    "CK One",
+    "Cool Water",
+    "Drakkar Noir",
+    "Tommy Girl"
+   ],
+   "fact": "Its black-and-white ads were everywhere."
+  },
+  {
+   "kind": "News",
+   "ask": "What building’s famous lean was closed to visitors in 1990?",
+   "answers": [
+    "The Tower of Pisa",
+    "Big Ben",
+    "The Eiffel Tower",
+    "The CN Tower"
+   ],
+   "fact": "Engineers straightened it a little. It opened again in 2001."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which Canadian music channel ran the dance show Electric Circus?",
+   "answers": [
+    "MuchMusic",
+    "CMT",
+    "MTV",
+    "YTV"
+   ],
+   "fact": "Dancers filled its street-front studio in Toronto."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which warm Pacific current made headlines in 1997 and 1998?",
+   "answers": [
+    "El Niño",
+    "The Gulf Stream",
+    "La Niña",
+    "The Humboldt"
+   ],
+   "fact": "It’s Spanish for “the boy,” after the baby Jesus."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which trio of brothers sang “MMMBop”?",
+   "answers": [
+    "Hanson",
+    "The Moffatts",
+    "Jonas Brothers",
+    "Bee Gees"
+   ],
+   "fact": "Zac, the drummer, was 11 when it hit No. 1 in 1997."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which soaker, first sold as the Power Drencher, ruled 90s summers?",
+   "answers": [
+    "Super Soaker",
+    "Splash Cannon",
+    "Water Wars",
+    "Aqua Blaster"
+   ],
+   "fact": "Its inventor, Lonnie Johnson, was a NASA engineer."
+  },
+  {
+   "kind": "Tech",
+   "ask": "Who lost a chess match to IBM’s Deep Blue in 1997?",
+   "answers": [
+    "Garry Kasparov",
+    "Bobby Fischer",
+    "Anatoly Karpov",
+    "Boris Spassky"
+   ],
+   "fact": "No reigning champion had ever lost a match to a computer before."
+  },
+  {
+   "kind": "TV",
+   "ask": "What did you look for on Blue’s Clues?",
+   "answers": [
+    "Paw prints",
+    "Footprints",
+    "Feathers",
+    "Bones"
+   ],
+   "fact": "Steve wrote them down in his handy dandy notebook."
+  },
+  {
+   "kind": "Books",
+   "ask": "Which 1997 book followed an old teacher’s last lessons?",
+   "answers": [
+    "Tuesdays with Morrie",
+    "The Notebook",
+    "Holes",
+    "Angela’s Ashes"
+   ],
+   "fact": "Mitch Albom wrote it to help pay for his teacher’s care."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which senator flew in space again in 1998, at 77?",
+   "answers": [
+    "John Glenn",
+    "Bill Nelson",
+    "Jake Garn",
+    "Harrison Schmitt"
+   ],
+   "fact": "He had been the first American to orbit Earth, in 1962."
+  },
+  {
+   "kind": "Food",
+   "ask": "Which candy squirted juice when you bit into it?",
+   "answers": [
+    "Gushers",
+    "Skittles",
+    "Nerds",
+    "Warheads"
+   ],
+   "fact": "They came out in 1991. In the ads, kids’ heads turned into fruit."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which Canadian show featured a Mountie and a deaf wolf in Chicago?",
+   "answers": [
+    "Due South",
+    "North of 60",
+    "Traders",
+    "Street Legal"
+   ],
+   "fact": "The wolf, Diefenbaker, was named after a prime minister."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Who hit the home run that won the 1993 World Series?",
+   "answers": [
+    "Joe Carter",
+    "Roberto Alomar",
+    "Paul Molitor",
+    "John Olerud"
+   ],
+   "fact": "“Touch ’em all, Joe,” said the radio announcer, Tom Cheek."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which console did Nintendo release in 1996?",
+   "answers": [
+    "Nintendo 64",
+    "GameCube",
+    "Super Nintendo",
+    "Virtual Boy"
+   ],
+   "fact": "Super Mario 64 was there at the launch."
+  },
+  {
+   "kind": "Style",
+   "ask": "Which wide-legged jeans did ravers and skaters wear?",
+   "answers": [
+    "JNCO",
+    "Levi’s 501",
+    "Guess",
+    "Calvin Klein"
+   ],
+   "fact": "Some legs were wider than a pizza at the hem."
+  },
+  {
+   "kind": "TV",
+   "ask": "Where did the Animaniacs live?",
+   "answers": [
+    "A water tower",
+    "A toy shop",
+    "A sewer",
+    "A lighthouse"
+   ],
+   "fact": "It’s the tower on the Warner Bros. lot. The Warners escaped from it."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which 1999 Star Wars film brought back the series after 16 years?",
+   "answers": [
+    "The Phantom Menace",
+    "Attack of the Clones",
+    "A New Hope",
+    "Return of the Jedi"
+   ],
+   "fact": "Some fans bought tickets to other films just to see its trailer."
+  },
+  {
+   "kind": "News",
+   "ask": "Which white vehicle did police follow for 60 miles in 1994?",
+   "answers": [
+    "A Ford Bronco",
+    "A Jeep Cherokee",
+    "A Chevy Van",
+    "A Cadillac"
+   ],
+   "fact": "About 95 million people watched the O.J. Simpson chase."
+  },
+  {
+   "kind": "Sports",
+   "ask": "What was the nickname of the 1992 US Olympic basketball team?",
+   "answers": [
+    "The Dream Team",
+    "The Redeem Team",
+    "Showtime",
+    "The A-Team"
+   ],
+   "fact": "They won by an average of nearly 44 points."
+  },
+  {
+   "kind": "Music",
+   "ask": "Which boy band included Justin Timberlake?",
+   "answers": [
+    "*NSYNC",
+    "Backstreet Boys",
+    "O-Town",
+    "New Kids"
+   ],
+   "fact": "It formed in Orlando in 1995."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which furry toy spoke its own language and slowly learned English?",
+   "answers": [
+    "Furby",
+    "Teddy Ruxpin",
+    "Tamagotchi",
+    "Gizmo"
+   ],
+   "fact": "Furbish has words of its own. Kah may-may means “I love you.”"
+  },
+  {
+   "kind": "Books",
+   "ask": "Who wrote the novel Jurassic Park?",
+   "answers": [
+    "Michael Crichton",
+    "Stephen King",
+    "John Grisham",
+    "Tom Clancy"
+   ],
+   "fact": "It came out in 1990. He was also a doctor by training."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What new disc started replacing VHS tapes at the end of the 90s?",
+   "answers": [
+    "DVD",
+    "LaserDisc",
+    "MiniDisc",
+    "Blu-ray"
+   ],
+   "fact": "Netflix opened in 1998, renting them by mail."
+  },
+  {
+   "kind": "Canada",
+   "ask": "Which short films taught Canadians about Superman and burnt toast?",
+   "answers": [
+    "Heritage Minutes",
+    "Hinterland Who’s Who",
+    "Vignettes",
+    "ParticipACTION"
+   ],
+   "fact": "“Doctor, I can smell burnt toast!” first aired in 1991."
+  },
+  {
+   "kind": "Food",
+   "ask": "Which lime-green soda did Coca-Cola launch in 1997 to fight Mountain Dew?",
+   "answers": [
+    "Surge",
+    "Vault",
+    "Squirt",
+    "Jolt"
+   ],
+   "fact": "Fans campaigned for years, and it came back in 2014."
+  },
+  {
+   "kind": "TV",
+   "ask": "Which hospital show made George Clooney famous?",
+   "answers": [
+    "ER",
+    "Chicago Hope",
+    "Scrubs",
+    "Doogie Howser"
+   ],
+   "fact": "Michael Crichton created it, a year after the Jurassic Park movie."
+  },
+  {
+   "kind": "News",
+   "ask": "Which country split peacefully in two in 1993?",
+   "answers": [
+    "Czechoslovakia",
+    "Yugoslavia",
+    "Belgium",
+    "Ethiopia"
+   ],
+   "fact": "It was called the Velvet Divorce."
+  },
+  {
+   "kind": "Sports",
+   "ask": "Which sport did Michael Jordan try in 1994?",
+   "answers": [
+    "Baseball",
+    "Golf",
+    "Hockey",
+    "Football"
+   ],
+   "fact": "He hit .202 for the Birmingham Barons, then went back to the Bulls."
+  },
+  {
+   "kind": "Games",
+   "ask": "Which N64 spy game had friends playing on one split screen?",
+   "answers": [
+    "GoldenEye 007",
+    "Perfect Dark",
+    "Syphon Filter",
+    "Metal Gear Solid"
+   ],
+   "fact": "The multiplayer part was added late, by a very small team."
+  },
+  {
+   "kind": "Science",
+   "ask": "Which small rover drove on Mars in 1997?",
+   "answers": [
+    "Sojourner",
+    "Spirit",
+    "Curiosity",
+    "Viking"
+   ],
+   "fact": "It was about the size of a microwave oven. A student named it."
+  },
+  {
+   "kind": "Tech",
+   "ask": "What went “uh-oh!” when a message came in?",
+   "answers": [
+    "ICQ",
+    "AIM",
+    "MSN Messenger",
+    "Napster"
+   ],
+   "fact": "Say the letters aloud: I seek you."
+  },
+  {
+   "kind": "Movies",
+   "ask": "Which Shakespeare play became 10 Things I Hate About You?",
+   "answers": [
+    "Taming of the Shrew",
+    "Much Ado",
+    "Twelfth Night",
+    "As You Like It"
+   ],
+   "fact": "The school is called Padua High, after the play’s setting."
+  },
+  {
+   "kind": "Music",
+   "ask": "Who asked “What Is Love” in 1993?",
+   "answers": [
+    "Haddaway",
+    "La Bouche",
+    "Corona",
+    "Snap!"
+   ],
+   "fact": "Two head-bobbing brothers on Saturday Night Live gave it a second life."
+  },
+  {
+   "kind": "Books",
+   "ask": "Which planets did a 1992 book say men and women come from?",
+   "answers": [
+    "Mars and Venus",
+    "Earth and Moon",
+    "Jupiter and Saturn",
+    "Mercury and Pluto"
+   ],
+   "fact": "John Gray wrote it. It was one of the decade’s best sellers."
+  },
+  {
+   "kind": "Toys",
+   "ask": "Which card game launched in 1993 with lands, creatures and spells?",
+   "answers": [
+    "Magic: The Gathering",
+    "Yu-Gi-Oh!",
+    "Pokémon",
+    "Pit"
+   ],
+   "fact": "The first print run, planned to last months, sold out in weeks."
+  },
+  {
+   "kind": "Style",
+   "ask": "Which footwear lit up at the heel?",
+   "answers": [
+    "L.A. Lights",
+    "Doc Martens",
+    "Air Jordans",
+    "Jellies"
+   ],
+   "fact": "L.A. Gear sold millions of pairs a year at the peak."
+  }
+ ]
+}

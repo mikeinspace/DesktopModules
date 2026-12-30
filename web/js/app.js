@@ -73,6 +73,10 @@ import bagatelle from './cards/bagatelle.js';
 import ferry from './cards/ferry.js';
 import escape from './cards/escape.js';
 import gist from './cards/gist.js';
+import figures from './cards/figures.js';
+import presidents from './cards/presidents.js';
+import ministers from './cards/ministers.js';
+import trivia from './cards/trivia.js';
 import goodword from './cards/goodword.js';
 import elements from './cards/elements.js';
 import flash from './cards/flash.js';
@@ -97,7 +101,8 @@ const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth
   sunclock, metronome, starmap, peaks, musicbox, gita, artcard, typewriter,
   bubbles, cradle, switches, pinart, beads, filings, slime,
   nixie, cardfile, beeper, labels, ticker, telegraph, knobs, leaky, bagatelle, ferry, escape,
-  gist, goodword, elements, flash, phrases, globe, orrery, pourover, breathe, mate];
+  gist, goodword, elements, flash, phrases, globe, orrery, pourover, breathe, mate,
+  figures, presidents, ministers, trivia];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
 // The third value names a picture in materials/, with its swatch in img/.
 const themes = {

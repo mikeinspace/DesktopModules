@@ -1,0 +1,1196 @@
+{
+ "us-washington": {
+  "file": "Gilbert Stuart Williamstown Portrait of George Washington.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.49,
+   0.36,
+   0.62
+  ]
+ },
+ "us-adams": {
+  "file": "Gilbert Stuart, John Adams, c. 1800-1815, NGA 42933.jpg",
+  "license": "CC0",
+  "crop": [
+   0.484,
+   0.402,
+   0.609
+  ]
+ },
+ "us-jefferson": {
+  "file": "Official Presidential portrait of Thomas Jefferson (by Rembrandt Peale, 1800).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.47,
+   0.37,
+   0.6
+  ]
+ },
+ "us-madison": {
+  "file": "James Madison (cropped 3x4 close).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.577,
+   0.472,
+   1
+  ]
+ },
+ "us-monroe": {
+  "file": "James Monroe White House portrait 1819.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.602,
+   0.369,
+   0.566
+  ]
+ },
+ "us-jqadams": {
+  "file": "JQA Photo.tif",
+  "license": "Public domain",
+  "crop": [
+   0.449,
+   0.346,
+   0.611
+  ]
+ },
+ "us-jackson": {
+  "file": "Andrew jackson head (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.526,
+   0.225,
+   0.619
+  ]
+ },
+ "us-vanburen": {
+  "file": "Martin Van Buren edit.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.582,
+   0.314,
+   0.531
+  ]
+ },
+ "us-whharrison": {
+  "file": "William Henry Harrison daguerreotype edit.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.4,
+   0.398,
+   0.94
+  ]
+ },
+ "us-tyler": {
+  "file": "John Tyler (cropped 3x4).png",
+  "license": "Public domain",
+  "crop": [
+   0.406,
+   0.371,
+   0.94
+  ]
+ },
+ "us-polk": {
+  "file": "James Polk restored.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.332,
+   0.242,
+   0.446
+  ]
+ },
+ "us-taylor": {
+  "file": "Zachary Taylor restored and cropped.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.481,
+   0.348,
+   0.635
+  ]
+ },
+ "us-fillmore": {
+  "file": "Millard Fillmore by Brady Studio 1855-65-crop.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.441,
+   0.439,
+   0.848
+  ]
+ },
+ "us-pierce": {
+  "file": "Mathew Brady - Franklin Pierce - alternate crop (cropped)(b).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.525,
+   0.249,
+   0.447
+  ]
+ },
+ "us-buchanan": {
+  "file": "James Buchanan (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.612,
+   0.437,
+   0.879
+  ]
+ },
+ "us-lincoln": {
+  "file": "Abraham Lincoln O-77 matte collodion print.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.38,
+   0.75
+  ]
+ },
+ "us-ajohnson": {
+  "file": "Andrew Johnson photo portrait head and shoulders, c1870-1880-Edit1.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.598,
+   0.352,
+   0.75
+  ]
+ },
+ "us-grant": {
+  "file": "Ulysses S Grant by Brady c1870-restored.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.556,
+   0.382,
+   0.696
+  ]
+ },
+ "us-hayes": {
+  "file": "President Rutherford Hayes 1870 - 1880 Restored.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.325,
+   0.609
+  ]
+ },
+ "us-garfield": {
+  "file": "James Abram Garfield, photo portrait seated.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.562,
+   0.334,
+   0.689
+  ]
+ },
+ "us-arthur": {
+  "file": "20 Chester Arthur 3x4.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.433,
+   0.38,
+   0.907
+  ]
+ },
+ "us-cleveland": {
+  "file": "Grover Cleveland - NARA - 518139 (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.384,
+   0.372,
+   0.862
+  ]
+ },
+ "us-bharrison": {
+  "file": "Benjamin Harrison, head and shoulders bw photo, 1896.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.432,
+   0.332,
+   0.689
+  ]
+ },
+ "us-mckinley": {
+  "file": "Mckinley.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.551,
+   0.385,
+   0.87
+  ]
+ },
+ "us-troosevelt": {
+  "file": "President Theodore Roosevelt, 1904.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.4,
+   0.72
+  ]
+ },
+ "us-taft": {
+  "file": "William Howard Taft, Bain bw photo portrait, 1908.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.362,
+   0.397,
+   0.867
+  ]
+ },
+ "us-wilson": {
+  "file": "Woodrow Wilson-H&E.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.461,
+   0.356,
+   0.9
+  ]
+ },
+ "us-harding": {
+  "file": "Warren G Harding portrait as senator June 1920.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.467,
+   0.475,
+   1
+  ]
+ },
+ "us-coolidge": {
+  "file": "Calvin Coolidge cph.3g10777 (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.615,
+   0.392,
+   0.691
+  ]
+ },
+ "us-hoover": {
+  "file": "President Hoover portrait.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.562,
+   0.405,
+   0.684
+  ]
+ },
+ "us-fdr": {
+  "file": "FDR 1944 Color Portrait.jpg",
+  "license": "CC BY 2.0",
+  "crop": [
+   0.53,
+   0.36,
+   0.6
+  ],
+  "credit": "Portrait by Leon Perskie, used under the CC BY 2.0 license."
+ },
+ "us-truman": {
+  "file": "TRUMAN 58-766-06 CROPPED.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.422,
+   0.521,
+   1
+  ]
+ },
+ "us-eisenhower": {
+  "file": "Dwight D. Eisenhower, official photo portrait, May 29, 1959.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.39,
+   0.74
+  ]
+ },
+ "us-kennedy": {
+  "file": "John F. Kennedy, White House color photo portrait.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.45,
+   0.36,
+   0.66
+  ]
+ },
+ "us-lbj": {
+  "file": "Black and White 37 Lyndon Johnson 3x4.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.448,
+   0.478,
+   1
+  ]
+ },
+ "us-nixon": {
+  "file": "Richard Nixon presidential portrait.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.465,
+   0.483,
+   0.914
+  ]
+ },
+ "us-ford": {
+  "file": "Gerald Ford presidential portrait (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.532,
+   0.354,
+   0.555
+  ]
+ },
+ "us-carter": {
+  "file": "JimmyCarterPortrait2.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.481,
+   0.37,
+   0.754
+  ]
+ },
+ "us-reagan": {
+  "file": "Official Portrait of President Reagan 1981.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.54,
+   0.33,
+   0.6
+  ]
+ },
+ "us-ghwbush": {
+  "file": "George H. W. Bush presidential portrait (cropped 2).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.474,
+   0.475,
+   0.987
+  ]
+ },
+ "us-clinton": {
+  "file": "44 Bill Clinton 3x4.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.464,
+   0.524,
+   0.966
+  ]
+ },
+ "us-gwbush": {
+  "file": "George-W-Bush (cropped).jpeg",
+  "license": "Public domain",
+  "crop": [
+   0.486,
+   0.477,
+   1
+  ]
+ },
+ "us-obama": {
+  "file": "President Barack Obama.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.52,
+   0.27,
+   0.5
+  ]
+ },
+ "us-biden": {
+  "file": "Joe Biden presidential portrait.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.33,
+   0.62
+  ]
+ },
+ "us-trump": {
+  "file": "Official Presidential Portrait of President Donald J. Trump (2025).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.37,
+   0.72
+  ]
+ },
+ "pm-macdonald": {
+  "file": "John A Macdonald (ca. 1875).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.47,
+   0.33,
+   0.62
+  ]
+ },
+ "pm-mackenzie": {
+  "file": "Alexander MacKenzie - portrait.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.33,
+   0.62
+  ]
+ },
+ "pm-abbott": {
+  "file": "Sir John Abbott.jpg",
+  "license": "CC BY-SA 4.0",
+  "crop": [
+   0.427,
+   0.449,
+   0.853
+  ],
+  "credit": "Portrait from the Government of Canada. This version is shared under the same license, CC BY-SA 4.0."
+ },
+ "pm-thompson": {
+  "file": "John Thompson.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.452,
+   0.382,
+   0.656
+  ]
+ },
+ "pm-bowell": {
+  "file": "Mackenzie Bowell.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.417,
+   0.454,
+   1
+  ]
+ },
+ "pm-tupper": {
+  "file": "Chas Tupper - GG Bain.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.455,
+   0.279,
+   0.698
+  ]
+ },
+ "pm-laurier": {
+  "file": "The Honourable Sir Wilfrid Laurier Photo C (HS85-10-16873) - medium crop.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.52,
+   0.32,
+   0.5
+  ]
+ },
+ "pm-borden": {
+  "file": "Borden-sm.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.36,
+   0.413,
+   0.627
+  ]
+ },
+ "pm-meighen": {
+  "file": "Former PM Arthur Meighen.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.548,
+   0.515,
+   1
+  ]
+ },
+ "pm-king": {
+  "file": "William Lyon Mackenzie King 1942.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.52,
+   0.28,
+   0.52
+  ]
+ },
+ "pm-bennett": {
+  "file": "Viscount Bennett.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.472,
+   0.442,
+   1
+  ]
+ },
+ "pm-stlaurent": {
+  "file": "Louis St. Laurent portrait (cropped1).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.467,
+   0.558,
+   1
+  ]
+ },
+ "pm-diefenbaker": {
+  "file": "John G. Diefenbaker.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.52,
+   0.25,
+   0.44
+  ]
+ },
+ "pm-pearson": {
+  "file": "Lester B. Pearson with a pencil.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.3,
+   0.56
+  ]
+ },
+ "pm-ptrudeau": {
+  "file": "Pierre Trudeau (1975).jpg",
+  "license": "CC0",
+  "crop": [
+   0.47,
+   0.28,
+   0.52
+  ]
+ },
+ "pm-clark": {
+  "file": "Joe Clark speaking at a press conference in Ottawa, 1978 (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.423,
+   0.492,
+   0.94
+  ]
+ },
+ "pm-turner": {
+  "file": "Finance Minister John Turner speaks to reporters 1975 (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.466,
+   0.576,
+   1
+  ]
+ },
+ "pm-mulroney": {
+  "file": "Brian Mulroney in 1984 (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.643,
+   0.387,
+   0.956
+  ]
+ },
+ "pm-campbell": {
+  "file": "Kim Campbell (cropped).jpg",
+  "license": "CC BY 2.0",
+  "crop": [
+   0.48,
+   0.42,
+   0.8
+  ],
+  "credit": "Portrait by Simon Fraser University, used under the CC BY 2.0 license."
+ },
+ "pm-chretien": {
+  "file": "Jean Chrétien 2010.jpg",
+  "license": "CC BY 2.0",
+  "crop": [
+   0.626,
+   0.438,
+   0.808
+  ],
+  "credit": "Portrait by Michael Ignatieff, used under the CC BY 2.0 license."
+ },
+ "pm-martin": {
+  "file": "Paul Martin in 2011.jpg",
+  "license": "CC BY 2.0",
+  "crop": [
+   0.411,
+   0.438,
+   1
+  ],
+  "credit": "Portrait by Andrew Rusk, used under the CC BY 2.0 license."
+ },
+ "pm-harper": {
+  "file": "Stephen Harper July 2025 (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.513,
+   0.446,
+   0.797
+  ]
+ },
+ "pm-jtrudeau": {
+  "file": "Justin Trudeau APEC 2015 (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.534,
+   1
+  ]
+ },
+ "pm-carney": {
+  "file": "Mark Carney portrait February 2020.jpg",
+  "license": "European Union",
+  "crop": [
+   0.5,
+   0.37,
+   0.7
+  ],
+  "credit": "Portrait © European Union, 2020, reused with credit."
+ },
+ "hf-hatshepsut": {
+  "file": "Seated Statue of Hatshepsut MET Hatshepsut2012.jpg",
+  "license": "CC0",
+  "crop": [
+   0.5,
+   0.27,
+   0.5
+  ]
+ },
+ "hf-confucius": {
+  "file": "Half Portraits of the Great Sage and Virtuous Men of Old - Confucius.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.52,
+   0.6,
+   0.72
+  ]
+ },
+ "hf-socrates": {
+  "file": "Socrates Louvre.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.394,
+   0.475,
+   1
+  ]
+ },
+ "hf-aristotle": {
+  "file": "Aristotle Altemps Inv8575.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.524,
+   0.424,
+   0.792
+  ]
+ },
+ "hf-alexander": {
+  "file": "Aleksander-d-store.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.563,
+   0.422,
+   0.853
+  ]
+ },
+ "hf-qin": {
+  "file": "QinShiHuang19century.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.52,
+   0.42,
+   0.74
+  ]
+ },
+ "hf-caesar": {
+  "file": "Retrato de Julio César (26724093101) (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.475,
+   0.442,
+   1
+  ]
+ },
+ "hf-cleopatra": {
+  "file": "Kleopatra-VII.-Altes-Museum-Berlin1.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.46,
+   0.42,
+   0.84
+  ]
+ },
+ "hf-augustus": {
+  "file": "Augustus Bevilacqua Glyptothek Munich 317.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.49,
+   0.36,
+   0.66
+  ]
+ },
+ "hf-marcusaurelius": {
+  "file": "Marcus Aurelius Metropolitan Museum.png",
+  "license": "Public domain",
+  "crop": [
+   0.513,
+   0.274,
+   0.6
+  ]
+ },
+ "hf-charlemagne": {
+  "file": "Charlemagne-by-Durer.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.529,
+   0.252,
+   0.323
+  ]
+ },
+ "hf-murasaki": {
+  "file": "Tosa Mitsuoki 001.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.27,
+   0.38,
+   0.76
+  ]
+ },
+ "hf-genghis": {
+  "file": "YuanEmperorAlbumGenghisPortrait.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.43,
+   0.8
+  ]
+ },
+ "hf-marcopolo": {
+  "file": "Marco Polo Mosaic from Palazzo Tursi.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.539,
+   0.326,
+   0.465
+  ]
+ },
+ "hf-dante": {
+  "file": "Dante Alighieri's portrait by Sandro Botticelli.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.52,
+   0.548,
+   0.932
+  ]
+ },
+ "hf-mansamusa": {
+  "file": "Catalan Atlas BNF Sheet 6 Mansa Musa (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.45,
+   0.38,
+   0.62
+  ]
+ },
+ "hf-gutenberg": {
+  "file": "Gutenberg.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.586,
+   0.431,
+   0.917
+  ]
+ },
+ "hf-joan": {
+  "file": "Joan of Arc miniature graded.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.429,
+   0.226,
+   0.332
+  ]
+ },
+ "hf-columbus": {
+  "file": "Portrait of a Man, Said to be Christopher Columbus.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.543,
+   0.204,
+   0.423
+  ]
+ },
+ "hf-leonardo": {
+  "file": "Francesco Melzi - Portrait of Leonardo.png",
+  "license": "Public domain",
+  "crop": [
+   0.41,
+   0.4,
+   0.6
+  ]
+ },
+ "hf-copernicus": {
+  "file": "Nikolaus Kopernikus.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.435,
+   0.479,
+   1
+  ]
+ },
+ "hf-michelangelo": {
+  "file": "Michelangelo Daniele da Volterra (dettaglio).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.618,
+   0.615,
+   1
+  ]
+ },
+ "hf-suleiman": {
+  "file": "EmperorSuleiman.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.47,
+   0.4,
+   0.8
+  ]
+ },
+ "hf-elizabeth": {
+  "file": "Darnley stage 3.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.2,
+   0.4
+  ]
+ },
+ "hf-akbar": {
+  "file": "Govardhan. Akbar With Lion and Calf ca. 1630, Metmuseum (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.454,
+   0.194,
+   0.215
+  ]
+ },
+ "hf-galileo": {
+  "file": "Justus Sustermans - Portrait of Galileo Galilei, 1636.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.468,
+   0.278,
+   0.527
+  ]
+ },
+ "hf-shakespeare": {
+  "file": "William Shakespeare by John Taylor, edited.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.444,
+   0.386,
+   0.7
+  ]
+ },
+ "hf-kepler": {
+  "file": "JKepler.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.469,
+   0.219,
+   0.418
+  ]
+ },
+ "hf-rembrandt": {
+  "file": "Rembrandt van Rijn - Self-Portrait - Google Art Project.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.529,
+   0.347,
+   0.568
+  ]
+ },
+ "hf-newton": {
+  "file": "GodfreyKneller-IsaacNewton-1689.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.52,
+   0.33,
+   0.62
+  ]
+ },
+ "hf-bach": {
+  "file": "Johann Sebastian Bach.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.528,
+   0.276,
+   0.575
+  ]
+ },
+ "hf-franklin": {
+  "file": "Joseph Siffrein Duplessis - Benjamin Franklin - Google Art Project.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.516,
+   0.356,
+   0.677
+  ]
+ },
+ "hf-catherine": {
+  "file": "Catherine II after Roslin, Rokotov (1780s, Kunsthistorisches Museum).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.478,
+   0.348,
+   0.527
+  ]
+ },
+ "hf-louverture": {
+  "file": "Toussaint Louverture - Girardin.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.464,
+   0.421,
+   0.51
+  ]
+ },
+ "hf-marieantoinette": {
+  "file": "Louise Elisabeth Vigée-Lebrun - Marie-Antoinette dit « à la Rose » - Google Art Project.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.494,
+   0.31,
+   0.29
+  ]
+ },
+ "hf-mozart": {
+  "file": "Wolfgang-amadeus-mozart 1.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.47,
+   0.34,
+   0.62
+  ]
+ },
+ "hf-napoleon": {
+  "file": "Jacques-Louis David - The Emperor Napoleon in His Study at the Tuileries - Google Art Project.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.482,
+   0.178,
+   0.208
+  ]
+ },
+ "hf-beethoven": {
+  "file": "Joseph Karl Stieler's Beethoven mit dem Manuskript der Missa solemnis.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.507,
+   0.355,
+   0.578
+  ]
+ },
+ "hf-sequoyah": {
+  "file": "Sequoyah.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.43,
+   0.295,
+   0.51
+  ]
+ },
+ "hf-austen": {
+  "file": "Jane Austen.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.495,
+   0.265,
+   0.468
+  ]
+ },
+ "hf-bolivar": {
+  "file": "Simón Bolívar by Ricardo Acevedo Bernal.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.453,
+   0.247,
+   0.378
+  ]
+ },
+ "hf-maryshelley": {
+  "file": "Mary Wollstonecraft Shelley Rothwell.tif",
+  "license": "Public domain",
+  "crop": [
+   0.525,
+   0.316,
+   0.493
+  ]
+ },
+ "hf-darwin": {
+  "file": "Charles Darwin seated crop.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.508,
+   0.266,
+   0.5
+  ]
+ },
+ "hf-dickens": {
+  "file": "Dickens Gurney head.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.62,
+   0.386,
+   1
+  ]
+ },
+ "hf-lovelace": {
+  "file": "Ada Lovelace portrait.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.2,
+   0.42
+  ]
+ },
+ "hf-douglass": {
+  "file": "Frederick Douglass (circa 1879).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.31,
+   0.56
+  ]
+ },
+ "hf-victoria": {
+  "file": "Queen Victoria by Bassano.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.39,
+   0.477,
+   0.818
+  ]
+ },
+ "hf-nightingale": {
+  "file": "Florence Nightingale (H Hering NPG x82368).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.486,
+   0.414,
+   0.782
+  ]
+ },
+ "hf-tubman": {
+  "file": "Harriet Tubman by Squyer, NPG, c1885.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.452,
+   0.169,
+   0.215
+  ]
+ },
+ "hf-tolstoy": {
+  "file": "Leo Tolstoy, portrait.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.532,
+   0.385,
+   0.765
+  ]
+ },
+ "hf-sittingbull": {
+  "file": "Sitting Bull by D F Barry ca 1883 Dakota Territory.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.503,
+   0.419,
+   0.408
+  ]
+ },
+ "hf-twain": {
+  "file": "Mark Twain by AF Bradley.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.48,
+   0.462,
+   0.757
+  ]
+ },
+ "hf-vangogh": {
+  "file": "Vincent van Gogh - Self-Portrait - Google Art Project (454045).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.429,
+   0.489,
+   0.99
+  ]
+ },
+ "hf-tesla": {
+  "file": "Tesla circa 1890.jpeg",
+  "license": "Public domain",
+  "crop": [
+   0.398,
+   0.406,
+   0.877
+  ]
+ },
+ "hf-pankhurst": {
+  "file": "Emmeline Pankhurst, seated (1913).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.542,
+   0.229,
+   0.383
+  ]
+ },
+ "hf-curie": {
+  "file": "Marie Curie c1920.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.32,
+   0.62
+  ]
+ },
+ "hf-gandhi": {
+  "file": "Portrait Gandhi.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.5,
+   0.34,
+   0.66
+  ]
+ },
+ "hf-einstein": {
+  "file": "Einstein 1921 by F Schmutzer - restoration.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.542,
+   0.297,
+   0.393
+  ]
+ },
+ "hf-earhart": {
+  "file": "Earhart.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.579,
+   0.391,
+   0.707
+  ]
+ },
+ "hf-kahlo": {
+  "file": "Frida Kahlo, by Guillermo Kahlo 2.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.613,
+   0.505,
+   0.925
+  ]
+ },
+ "hf-turing": {
+  "file": "Alan Turing Aged 16.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.443,
+   0.352,
+   0.74
+  ]
+ },
+ "hf-parks": {
+  "file": "Rosa Parks and Johnnie Carr in 1975 (cropped).jpg",
+  "license": "Public domain",
+  "crop": [
+   0.276,
+   0.55,
+   0.65
+  ]
+ },
+ "hf-king": {
+  "file": "Martin Luther King Jr NYWTS.jpg",
+  "license": "Public domain",
+  "crop": [
+   0.554,
+   0.298,
+   0.657
+  ]
+ }
+}

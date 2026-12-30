@@ -117,6 +117,10 @@ const shapes = {
   pourover: number,
   breathe: text,
   mate: number,
+  figures: text,
+  presidents: number,
+  ministers: number,
+  trivia: value => day(value?.day) && [value.n, value.right, value.at].every(part => Number.isInteger(part) && part >= 0),
   offline: flag,
 };
 
