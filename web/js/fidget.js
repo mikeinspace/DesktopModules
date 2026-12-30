@@ -119,7 +119,7 @@ export const soundOption = app => {
 };
 
 /**
- * Runs a toy on its canvas. `step` moves it and says whether it is still moving, and `rest` puts it where it would come to a stop.
+ * Runs a toy on its canvas. A picture is one of extras/scenes/, unless its name has a folder. `step` moves it and says whether it is still moving, and `rest` puts it where it would come to a stop.
  * With Reduce Motion a toy moves while it is held and for a moment after, then goes straight to rest.
  */
 export function toy(canvas, names, { step, draw, rest = () => {} }) {
@@ -149,7 +149,7 @@ export function toy(canvas, names, { step, draw, rest = () => {} }) {
     show() {
       shown = true;
       for (const name of names) {
-        if (!pictures[name] || (pictures[name].complete && !pictures[name].naturalWidth)) pictures[name] = Object.assign(new Image(), { onload: paint, src: `extras/scenes/${name}.webp` });
+        if (!pictures[name] || (pictures[name].complete && !pictures[name].naturalWidth)) pictures[name] = Object.assign(new Image(), { onload: paint, src: `extras/${name.includes('/') ? name : 'scenes/' + name}.webp` });
       }
       paint();
       if (moving) start();

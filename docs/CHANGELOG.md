@@ -4,6 +4,14 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-30, eighth update
+
+- **ASMR**, a new card, makes 96 cards. Find it under the plus, in Calm. Its pictures download the first time you see it, then it works offline. It isn’t in the Mac app yet.
+  - Stroke or tap six textures in a wooden tray: velvet, foil, sequins, ridged wood, glass beads and bristles. Faster strokes are louder. Velvet, foil, sequins and bristles stay the way you stroked them, and two fingers work at once.
+  - Wear headphones: the sound follows your finger from ear to ear.
+  - **Hands-free** strokes the tray for you and keeps the screen on. It stops after half an hour, fading through the last minute, or when you leave the page.
+  - Touching the tray stops the radio, Sound Mixer and other music, as Pocket Synth does.
+
 ## iPhone web app, 2026-12-30, seventh update
 
 - **Compass**, a new card, makes 95 cards. Find it under the plus, in Everyday. It works offline and isn’t in the Mac app yet.

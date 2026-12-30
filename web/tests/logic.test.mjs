@@ -97,6 +97,8 @@ import peopleData from '../js/peopledata.js';
 import triviaData from '../js/triviadata.js';
 import { choices, figures, fileOf as portraitOf, ministers, presidents } from '../js/people.js';
 import { dailyFor, extraFrom, questions, ranks, round } from '../js/cards/trivia.js';
+import { cellAt, corner as trayCorner, loudnessAt as asmrLoudness, ridges, session, smooths, Wanderer } from '../js/cards/asmr.js';
+import { strokeSamples, tapSamples, textures, versions as tapVersions } from '../js/textures.js';
 import { categories, workspaces } from '../js/workspaces.js';
 import { Refresher } from '../js/net.js';
 import { backupText, collect, contentsOf, readBackup, replaceSaved } from '../js/backup.js';
@@ -1274,6 +1276,42 @@ test('slime', () => {
   blob.letGo();
   const time = settle(step => blob.step(step), 30);
   assert.ok(time > 0.5 && time < 12 && Math.abs(wide() - usual) < 1.5 && blob.dents.length === 0, `${time}`);
+});
+
+test('ASMR tray', () => {
+  assert.deepEqual([[80, 110], [224, 110], [368, 218], [20, 58], [224, 30], [446, 110]].map(cellAt), [0, 1, 5, 0, -1, -1]);
+  for (let cell = 0; cell < 6; cell++) { const [x, y] = trayCorner(cell); assert.deepEqual([cellAt([x, y]), cellAt([x + 135, y + 99])], [cell, cell]); }
+  assert.deepEqual([smooths(-9, 2), smooths(9, -2), smooths(1, -9), smooths(1, 9)], [true, false, true, false]);
+  assert.deepEqual([ridges(20, 22), ridges(20, 60), ridges(60, 20)], [0, 5, 5]);
+  // Hands-free stays inside one compartment at a time, lifts in between and gets to all six.
+  const wanderer = new Wanderer(steady(5)), seen = new Set();
+  let before = -1, lifted = true;
+  for (let i = 0; i < 60 * 240; i++) {
+    const at = wanderer.step(1 / 60);
+    if (at) {
+      assert.equal(cellAt(at), wanderer.cell);
+      if (wanderer.cell !== before) assert.ok(lifted);
+      seen.add(wanderer.cell); before = wanderer.cell;
+    }
+    lifted = !at;
+  }
+  assert.equal(seen.size, 6);
+  assert.deepEqual([asmrLoudness(session), asmrLoudness(60), asmrLoudness(0), asmrLoudness(-1)], [1, 1, 0, 0]);
+  assert.ok(asmrLoudness(30) > 0.3 && asmrLoudness(30) < 0.4);
+  for (const name of ['Smooth', 'Stroked']) assert.ok(existsSync(web(`extras/asmr/${name}.webp`)), name);
+});
+
+test('ASMR sounds', () => {
+  for (const name of textures) {
+    const loop = strokeSamples(name), most = loop.reduce((best, value) => Math.max(best, Math.abs(value)), 0), steps = loop.map((value, i) => Math.abs(value - loop.at(i - 1)));
+    assert.ok(most > 0.05 && most <= 0.7501 && loop.length === 51_200, name);
+    // The end runs into the start without a click.
+    assert.ok(steps[0] <= steps.slice(1).reduce((best, value) => Math.max(best, value), 0), name);
+    for (let i = 0; i < tapVersions; i++) {
+      const tap = tapSamples(name, i), loudest = tap.reduce((best, value) => Math.max(best, Math.abs(value)), 0);
+      assert.ok(loudest > 0.15 && loudest < 0.45 && Math.abs(tap.at(-1)) < 0.001, `${name} ${i}`);
+    }
+  }
 });
 
 test('fidget sounds', () => {

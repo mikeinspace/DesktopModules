@@ -9,7 +9,7 @@ export const categories = {
   Games: ['sweets', 'blocks', 'golf', 'peaks', 'bay', 'honey', 'ferry', 'cat', 'leaky', 'bagatelle', 'dice'],
   Music: ['radio', 'mixer', 'beatbox', 'synth', 'musicbox', 'metronome', 'telegraph'],
   Create: ['photos', 'selfie', 'paint', 'pixels', 'knobs', 'spin', 'paintchips'],
-  Calm: ['breathe', 'lava', 'zen', 'rain', 'tank', 'life'],
+  Calm: ['breathe', 'asmr', 'lava', 'zen', 'rain', 'tank', 'life'],
   Fidget: ['bubbles', 'cradle', 'switches', 'pinart', 'beads', 'filings', 'slime'],
   Curios: ['fortune', 'eight', 'stackreader', 'pepe', 'sahur'],
 };

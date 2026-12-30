@@ -62,6 +62,7 @@ import pinart from './cards/pinart.js';
 import beads from './cards/beads.js';
 import filings from './cards/filings.js';
 import slime from './cards/slime.js';
+import asmr from './cards/asmr.js';
 import nixie from './cards/nixie.js';
 import cardfile from './cards/cardfile.js';
 import beeper from './cards/beeper.js';
@@ -111,7 +112,7 @@ const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth
   nixie, cardfile, beeper, labels, ticker, telegraph, knobs, leaky, bagatelle, ferry, escape,
   compass, gist, goodword, elements, flash, phrases, globe, orrery, pourover, breathe, mate,
   figures, presidents, ministers, trivia,
-  pi, primes, cat, physics, biology, chemistry, codes];
+  pi, primes, cat, physics, biology, chemistry, codes, asmr];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
 // The third value names a picture in materials/, with its swatch in img/.
 const themes = {

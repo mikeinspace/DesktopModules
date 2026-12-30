@@ -796,3 +796,7 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .compass .compass-degrees,.compass .compass-wind,.compass .compass-note{position:absolute;left:1rem;white-space:nowrap}.compass .compass-degrees{top:3.2rem;font-size:2.9rem;line-height:3rem;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .compass .compass-wind{top:6.2rem;font-size:1.3rem;line-height:1.5rem}.compass .compass-note{top:7.8rem;width:7.9rem;line-height:1.25rem;font-weight:600;white-space:normal}.compass:not([data-state=on]) .compass-note{top:6.3rem}
 .compass .key{position:absolute;left:1rem;top:10.5rem;width:7.6rem;height:2.6rem;background:linear-gradient(#f7dfa6,#d9ac58);color:#3a2008;font-size:1.1rem;text-shadow:none;box-shadow:0 0.15rem 0.35rem #0006,inset 0 0.05rem 0 #fff6}
+/* ASMR: a wooden tray of six textures. */
+.asmr{--card:#5f3a20;--ink:#fff6ea}.asmr .head{text-shadow:0 0.05rem 0.15rem #000b}.asmr .head h2{padding-right:7rem}
+.asmr .free{position:absolute;z-index:2;right:2.5rem;top:0;height:2.7rem;padding:0.3rem 0.2rem 0;display:grid;place-items:center}.asmr .free span{padding:0 0.75rem;border-radius:0.85rem;line-height:1.7rem;font-weight:600;background:#1e0e048c}
+.asmr .free[aria-pressed=true] span{background:#fff6ea;color:#3a1f0c}
