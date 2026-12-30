@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-30, fourth update
+
+- Short notices, such as **Science added**, now sit on the bar at the bottom instead of over a card, between the theme and plus buttons. They also leave sooner: three seconds after adding something, and five when there is something to undo.
+
 ## iPhone web app, 2026-12-30, third update
 
 - **Eight new ready-made workspaces**, 14 in all: Science, History, Reading Room, Stargazing, Brain Teasers, Retro, Fidget and Sketchbook. Find them under the plus, in Workspaces.

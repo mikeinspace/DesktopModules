@@ -202,7 +202,8 @@ const app = {
     app.sheet(title, note, [form]);
     inputs[0].focus({ preventScroll: true });
   },
-  toast(text, action, run) {
+  /** Stays long enough to read, or to undo something. It sits on the bar at the bottom, to keep off the cards. */
+  toast(text, action, run, seconds = !run ? Math.max(3, text.length * 0.06) : action === 'Undo' ? 5 : 8) {
     clearTimeout(app.hiding);
     app.undoing = false;
     const words = el('<span></span>');
@@ -212,7 +213,7 @@ const app = {
     button.onclick = () => { toast.hidden = true; run?.(); };
     toast.replaceChildren(words, button);
     toast.hidden = false;
-    app.hiding = setTimeout(() => { toast.hidden = true; }, run ? 8000 : 5000);
+    app.hiding = setTimeout(() => { toast.hidden = true; }, seconds * 1000);
   },
   /** Brings a card's page into view. */
   reveal(id) { const at = find(pages, id); if (at >= 0 && !pages[page].cards.includes(id)) go(at); },
@@ -351,8 +352,8 @@ function change(next, show) {
 const land = (next, from, to) => change(next, to - (next.length < pages.length && from < to));
 
 /** Says what a change did, and offers to put the pages back. */
-function offerBack(words, before, at) {
-  app.toast(words, 'Undo', () => change(before, at));
+function offerBack(words, before, at, seconds) {
+  app.toast(words, 'Undo', () => change(before, at), seconds);
   app.undoing = true;
 }
 
@@ -432,7 +433,7 @@ function cardChoices() {
     app.close();
     if (pages[to]?.cards.includes(card.id)) { go(to); return; }
     if (to === null) change(startPage(pages, card.id, page), page + 1); else change(addCard(pages, card.id, to), to);
-    offerBack(`${card.name} added to ${to === null ? 'a new page' : pageName(old, to)}`, old, at);
+    offerBack(`${card.name} added to ${to === null ? 'a new page' : pageName(old, to)}`, old, at, 3);
   };
   const groups = Object.entries(categories).map(([name, ids]) => {
     const group = el('<section><h4></h4><div class="gallery"></div></section>');
@@ -506,7 +507,7 @@ function preview(workspace) {
     if (there >= 0) { go(there); return; }
     const old = pages, at = page, next = addPages(pages, fresh);
     change(next, next.length - fresh.length);
-    offerBack(`${name} added`, old, at);
+    offerBack(`${name} added`, old, at, 3);
   };
   app.sheet(name, note, [...rows, foot], ['Workspaces', () => add('Workspaces')]);
 }
