@@ -1638,6 +1638,7 @@ test('primes', () => {
 });
 
 test('schrödinger’s cat', () => {
+  for (const name of ['seen-alive', 'seen-dead', 'maybe-alive', 'maybe-dead']) assert.ok(existsSync(web(`extras/cat/${name}.webp`)), name);
   assert.equal(chance(0, 4), 1);
   assert.equal(chance(4, 4), 0.5);
   assert.equal(chance(12, 4), 0.125);
