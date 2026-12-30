@@ -4,6 +4,14 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-30, seventh update
+
+- **Compass**, a new card, makes 95 cards. Find it under the plus, in Everyday. It works offline and isn’t in the Mac app yet.
+  - A ship’s compass in polished brass: the whole card floats, swings and settles as you turn your phone, and the pointer at the top shows where you are heading.
+  - Tap **Turn on** and allow motion access. An iPhone asks for the tap again each time you reopen the app.
+  - **Set course** marks where you are heading, then tells you how far to turn to get back to it.
+  - Readings are from magnetic north, and metal or magnets nearby can throw them off.
+
 ## iPhone web app, 2026-12-30, sixth update
 
 - **Lucky 8 Ball** looks real: a glossy ball on red felt. Tap it, press **Shake** or drag it about, and it shakes, turns over and floats an answer up through the blue. The answers are the same. The Mac card hasn’t changed yet.

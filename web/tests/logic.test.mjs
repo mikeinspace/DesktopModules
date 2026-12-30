@@ -27,6 +27,7 @@ import { Bay } from '../js/cards/bay.js';
 import { events, Trail } from '../js/cards/honey.js';
 import { fill } from '../js/cards/paint.js';
 import { centsIn, split } from '../js/cards/tip.js';
+import { between, courseWords, headingFrom, Rose, windFor } from '../js/cards/compass.js';
 import { answers, shakes } from '../js/cards/eight.js';
 import { fortuneFor, fortunes } from '../js/cards/fortune.js';
 import { pose } from '../js/cards/tank.js';
@@ -762,6 +763,27 @@ test('raked sand and turning fish', () => {
   assert.deepEqual([0, 45, 90, 135, 180].map(pose), [{ mirrored: false, row: 0 }, { mirrored: false, row: 3 }, { mirrored: false, row: 6 }, { mirrored: true, row: 3 }, { mirrored: true, row: 0 }]);
 });
 
+test('compass', () => {
+  for (const name of ['Deck', 'Rose', 'Rim', 'Cap', 'Shine']) assert.ok(existsSync(web(`extras/compass/${name}.webp`)), name);
+  // An iPhone counts clockwise from north and others the other way, from north only when the reading is absolute.
+  assert.equal(headingFrom({ webkitCompassHeading: 312, alpha: 5, absolute: false }), 312);
+  assert.equal(headingFrom({ webkitCompassHeading: 312 }, 90), 42);
+  assert.equal(headingFrom({ webkitCompassHeading: -1, alpha: 5, absolute: true }), null);
+  assert.equal(headingFrom({ alpha: 48, absolute: true }), 312);
+  assert.equal(headingFrom({ alpha: 0, absolute: true }), 0);
+  assert.equal(headingFrom({ alpha: 48, absolute: false }), null);
+  assert.equal(headingFrom({ alpha: null, absolute: true }), null);
+  assert.deepEqual([between(350, 10), between(10, 350), between(0, 180), between(90, 90)], [20, -20, 180, 0]);
+  assert.deepEqual([0, 22, 23, 180, 337, 338, 360].map(windFor), ['North', 'North', 'Northeast', 'South', 'Northwest', 'North', 'North']);
+  assert.deepEqual([courseWords(350, 10), courseWords(10, 350), courseWords(359.6, 2), courseWords(40, 37)], ['20° to the right', '20° to the left', 'On course', '3° to the left']);
+  // The card takes the short way round, swings past and settles on the heading.
+  const rose = new Rose(350);
+  let farthest = 0, time = 0;
+  while (rose.step(10, 1 / 60)) { farthest = Math.max(farthest, between(10, rose.angle)); time += 1 / 60; assert.ok(Math.abs(between(0, rose.angle)) < 30 && time < 10); }
+  assert.ok(farthest > 1 && farthest < 12 && time > 1);
+  assert.equal(rose.angle, 10);
+});
+
 test('eight ball and fortunes', () => {
   assert.ok(answers.every(lines => lines.length <= 3 && lines.every(line => line.length <= 11)), 'Answers fit the triangle');
   const shake = shakes();
@@ -840,7 +862,7 @@ test('backup and restore', () => {
 
 test('drawings in backups', () => {
   const art = {
-    paint: 'data:image/png;base64,AAAA', 'spin.paper': 'data:image/jpeg;base64,AAAA', pixels: Array(4).fill(Array(256).fill(null).with(3, 8)),
+    paint: 'data:image/png;base64,AAAA', 'spin.paper': 'data:image/jpeg;base64,AAAA', 'compass.course': 359, pixels: Array(4).fill(Array(256).fill(null).with(3, 8)),
     zen: { marks: [{ wide: true, path: [[1, 2], [3.5, 4]] }, { ring: [5, 6, 7] }], stones: [{ x: -1, y: 2, r: 9, look: 0 }] },
     tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' },
     crossword: { day: '2026-12-26', letters: Array(25).fill('') }, cryptogram: { text: 'A', key: 'B', guesses: {} }, sudoku: { givens: '1', values: '1' }, memory: { deck: ['Sun'], found: [], turns: 2 }, sliding: { size: 3, tiles: [0], moves: 4, picture: 'Cabin' }, 'lava.wax': 'Lime', 'synth.octave': -2,
@@ -851,12 +873,12 @@ test('drawings in backups', () => {
   const damaged = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: {
     paint: 'https://example.com/a.png', 'spin.paper': 5, pixels: [[1]], zen: { marks: [{}], stones: [] }, tip: { bill: 5 }, 'tank.fed': {}, fortune: { day: 'x' },
     crossword: { day: '2026-12-26', letters: [] }, cryptogram: { text: 'A' }, sudoku: {}, memory: { deck: 5 }, sliding: { size: 3 },
-    'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, theme: 'Pine',
+    'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, 'compass.course': 360, theme: 'Pine',
     whitepaper: 1.5, gita: -1, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, typewriter: { marks: [[0, 99, 'A', 1]], row: 0, column: 1 }, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
     bubbles: ['x'], switches: { on: [true], dial: 1 },
   } }));
   assert.deepEqual(damaged.saved, { theme: 'Pine' });
-  assert.equal(damaged.skipped, 24);
+  assert.equal(damaged.skipped, 25);
 });
 
 test('damaged and foreign backups', () => {

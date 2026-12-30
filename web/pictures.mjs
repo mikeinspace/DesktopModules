@@ -80,6 +80,13 @@ for (const id of wanted.length ? wanted : all) {
   const card = page.locator(`.card.${id}`);
   await card.evaluate(node => node.scrollIntoView({ behavior: 'instant', inline: 'start', block: 'nearest' }));
   await page.waitForTimeout(700);
+  if (id === 'compass') {
+    // A computer has no compass, so give it a reading and let the card settle.
+    await page.evaluate(() => { DeviceOrientationEvent.requestPermission = async () => 'granted'; });
+    if (await card.locator('.key').textContent() === 'Turn on') await card.locator('.key').click();
+    await page.evaluate(() => dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', { alpha: 48, beta: 0, gamma: 0, absolute: true })));
+    await page.waitForTimeout(5000);
+  }
   const shot = (await card.screenshot()).toString('base64');
   const webp = await page.evaluate(async ([shot, width]) => {
     const image = new Image();

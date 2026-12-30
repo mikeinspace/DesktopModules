@@ -1,6 +1,6 @@
 // How the picker groups cards, and the ready-made workspaces. A test checks that every card has one category.
 export const categories = {
-  Everyday: ['weather', 'clocks', 'timer', 'calc', 'convert', 'tip', 'nixie', 'beeper', 'pourover', 'internet'],
+  Everyday: ['weather', 'clocks', 'timer', 'calc', 'convert', 'tip', 'nixie', 'beeper', 'pourover', 'compass', 'internet'],
   Desk: ['notepad', 'cardfile', 'typewriter', 'stamps', 'labels', 'qr', 'launch'],
   Money: ['btc', 'mempool', 'ticker', 'whitepaper'],
   Learn: ['gist', 'physics', 'biology', 'chemistry', 'codes', 'goodword', 'flash', 'phrases', 'elements', 'pi', 'primes', 'globe', 'gita', 'artcard', 'figures', 'presidents', 'ministers'],

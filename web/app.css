@@ -787,3 +787,12 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .slides .onward{position:absolute;inset:-0.2rem -0.9rem -0.8rem}.slides p{position:absolute;inset:auto 0.1rem 0;height:4.2rem;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:600;line-height:1.35rem;text-wrap:balance;pointer-events:none}
 .slides .steps{position:absolute;z-index:2;right:2rem;top:-3rem;height:2.7rem;padding-top:0.3rem;display:flex}.slides .steps button{width:2.05rem;display:grid;place-items:center;font-weight:600;font-variant-numeric:tabular-nums}.slides .steps svg{width:1.1rem}
 .talking .head h2{font-size:1.15rem;letter-spacing:-.02em;white-space:nowrap}.talking .head h2.long{font-size:1.1rem;letter-spacing:-.035em}
+
+/* Compass. The pictures are laid out in the deck's own 22.4 by 14, with the bowl's middle at 15.3, 7.15. */
+.compass{--card:#43241a url(extras/compass/Deck.webp) 50%/100% 100%;--ink:#fdf0dc;text-shadow:0 0.05rem 0.2rem #000a}.compass .body{inset:0}
+.compass .compass-bowl{position:absolute;left:15.3rem;top:7.15rem}.compass .compass-bowl>*{position:absolute;pointer-events:none}
+.compass .compass-rose{left:-4.725rem;top:-4.725rem;width:9.45rem;height:9.45rem}.compass .compass-rim{left:-5.1rem;top:-5.1rem;width:10.2rem;height:10.2rem}.compass .compass-cap{left:-0.8rem;top:-0.8rem;width:1.6rem;height:1.6rem}
+.compass .compass-shine{left:-5rem;top:-5rem;width:10rem;height:10rem;border-radius:50%;opacity:.26}.compass .compass-mark{left:-0.6rem;top:-0.5rem;width:1.2rem;height:1rem;filter:drop-shadow(0.05rem 0.1rem 0.08rem #0008);transition:opacity .2s}
+.compass .compass-degrees,.compass .compass-wind,.compass .compass-note{position:absolute;left:1rem;white-space:nowrap}.compass .compass-degrees{top:3.2rem;font-size:2.9rem;line-height:3rem;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.compass .compass-wind{top:6.2rem;font-size:1.3rem;line-height:1.5rem}.compass .compass-note{top:7.8rem;width:7.9rem;line-height:1.25rem;font-weight:600;white-space:normal}.compass:not([data-state=on]) .compass-note{top:6.3rem}
+.compass .key{position:absolute;left:1rem;top:10.5rem;width:7.6rem;height:2.6rem;background:linear-gradient(#f7dfa6,#d9ac58);color:#3a2008;font-size:1.1rem;text-shadow:none;box-shadow:0 0.15rem 0.35rem #0006,inset 0 0.05rem 0 #fff6}

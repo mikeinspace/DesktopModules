@@ -69,6 +69,7 @@ const shapes = {
   'synth.octave': value => Number.isInteger(value) && Math.abs(value) <= 2,
   tip: value => number(value?.bill) && number(value.rate) && Number.isInteger(value.people) && value.people > 0 && value.people <= 20 && flag(value.round),
   'eight.motion': flag,
+  'compass.course': value => Number.isInteger(value) && value >= 0 && value < 360,
   fortune: value => day(value?.day),
   crossword: value => day(value?.day) && list(value.letters, text, 25),
   cryptogram: value => text(value?.text) && text(value.key) && !!value.guesses && typeof value.guesses === 'object',
