@@ -71,6 +71,20 @@ import { shortest, understood, Voyage } from '../js/ferry.js';
 import ferryStory from '../js/ferrydata.js';
 import { Escape, puzzles as escapePuzzles } from '../js/cards/escape.js';
 import { sounds as fidgetSounds, soundSamples, whirs } from '../js/fidget.js';
+import { notes, shelves, tabs as gistTabs } from '../js/cards/gist.js';
+import { wordFor, words } from '../js/cards/goodword.js';
+import { elementAt, elements, familyOf, placeOf as elementPlace } from '../js/cards/elements.js';
+import { bundled, readDeck, Round } from '../js/cards/flash.js';
+import { languages, phrases } from '../js/cards/phrases.js';
+import { cities, distance, distanceText, overhead, project } from '../js/cards/globe.js';
+import { heading, nearest, planets, spotOf } from '../js/cards/orrery.js';
+import { brew, finish, minutes, recipe } from '../js/cards/pourover.js';
+import { breath, ways } from '../js/cards/breathe.js';
+import { movesFrom, piecesOf, puzzles as mates, squares } from '../js/cards/mate.js';
+import { voiceFor } from '../js/speech.js';
+import gistData from '../js/gistdata.js';
+import learnData from '../js/learndata.js';
+import globeData from '../js/globedata.js';
 import { categories, workspaces } from '../js/workspaces.js';
 import { Refresher } from '../js/net.js';
 import { backupText, collect, contentsOf, readBackup, replaceSaved } from '../js/backup.js';
@@ -1420,4 +1434,120 @@ test('styles that place things keep to their own card', () => {
       assert.ok(users < 2, `.${name} places something in ${users} cards. Put its card's class in front`);
     }
   }
+});
+
+test('the learning cards’ words are current', () => {
+  for (const [copy, name] of [[gistData, 'Gist'], [learnData, 'Learning'], [globeData, 'Globe']]) assert.deepEqual(copy, JSON.parse(readFileSync(mac(`Resources/${name}.json`), 'utf8')), name);
+});
+
+test('the gist', () => {
+  assert.ok(notes.length >= 30 && shelves.every(shelf => shelf.notes.length === 9));
+  assert.equal(new Set(notes.map(({ title }) => title)).size, notes.length);
+  for (const { title, spine, by, text, kind } of notes) {
+    assert.ok(by && spine.length <= 17 && gistTabs[kind].length === 4, title);
+    // Four lines on a card.
+    assert.ok(text.length === 4 && text.every(part => part.length > 60 && part.length <= 162), title);
+  }
+});
+
+test('good word', () => {
+  assert.ok(words.length > 30 && new Set(words.map(({ word }) => word)).size === words.length);
+  assert.ok(words.every(({ say, kind, means, from, used }) => say && ['noun', 'verb', 'adjective'].includes(kind) && means && from && used));
+  // Every word gets its day before one comes back.
+  const days = words.map((_, i) => wordFor(new Date(Date.UTC(2026, 11, 30 + i)).toISOString().slice(0, 10)));
+  assert.equal(new Set(days).size, words.length);
+});
+
+test('elements', () => {
+  assert.equal(elements.length, 118);
+  assert.equal(new Set(elements.map((_, i) => elementPlace(i + 1).join())).size, 118);
+  assert.deepEqual([1, 2, 5, 21, 57, 58, 71, 72, 89, 103, 104, 118].map(elementPlace), [[0, 0], [17, 0], [12, 1], [2, 3], [3, 7], [4, 7], [17, 7], [3, 5], [3, 8], [17, 8], [3, 6], [17, 6]]);
+  assert.deepEqual([26, 80, 92, 10, 35, 6, 118].map(familyOf), ['transition', 'transition', 'actinide', 'noble', 'halogen', 'nonmetal', 'unknown']);
+  elements.forEach((_, i) => { const [column, row] = elementPlace(i + 1); assert.equal(elementAt([column * 22.9 + 11, row * 23 + (row > 6 ? 9 : 0) + 11]), i + 1); });
+  assert.equal(elementAt([180, 10]), null);
+});
+
+test('flash cards', () => {
+  for (const [name, cards] of Object.entries(bundled)) assert.ok(cards.length >= 24 && readDeck(cards).length === cards.length && new Set(cards.map(([front]) => front)).size === cards.length, name);
+  const round = new Round(bundled.Capitals, () => 0.5), first = round.card;
+  assert.equal(round.total, 12);
+  round.answer(false);
+  assert.ok(round.known === 0 && round.card !== first && round.left.at(-1) === first);
+  while (round.card) round.answer(true);
+  round.answer(true);
+  assert.equal(round.known, 12);
+  assert.deepEqual(readDeck([['a', ' b '], ['a', ' '], ['a'], 5, ['x'.repeat(90), 'y']]), [['a', 'b'], ['x'.repeat(40), 'y']]);
+  assert.deepEqual(readDeck(null), []);
+});
+
+test('phrase book', () => {
+  assert.equal(languages.length, 5);
+  assert.ok(phrases.length >= 10 && phrases.every(({ en, says }) => en && says.length === 5 && says.every(([text, how]) => text && how)));
+  const voices = [{ lang: 'en-US' }, { lang: 'fr-CA' }, { lang: 'fr_FR' }, { lang: 'es-MX' }];
+  assert.equal(voiceFor('fr-FR', voices), voices[2]);
+  assert.equal(voiceFor('es-ES', voices), voices[3]);
+  assert.equal(voiceFor('ja-JP', voices), undefined);
+});
+
+test('pocket globe', () => {
+  for (const { name, at, zone } of cities) { assert.ok(Math.abs(at[0]) <= 90 && Math.abs(at[1]) <= 180, name); new Intl.DateTimeFormat('en', { timeZone: zone }); }
+  // London to New York is about 5,570 kilometers.
+  assert.ok(Math.abs(distance([51.5, -0.1], [40.7, -74]) - 5570) < 30);
+  assert.equal(distanceText([51.5, -0.1], [40.7, -74], 'en-CA'), '5,570 km away');
+  assert.equal(distanceText([51.5, -0.1], [40.7, -74], 'en-US'), '3,460 miles away');
+  const [north, across] = overhead(new Date('2026-06-21T12:00:00Z'));
+  assert.ok(Math.abs(north - 23.43) < 0.05 && Math.abs(across) < 1);
+  assert.ok(Math.abs(Math.abs(overhead(new Date('2026-12-21T00:00:00Z'))[1]) - 180) < 1);
+  const [x, y, near] = project([30, 40], [30, 40]);
+  assert.ok(Math.abs(x) < 1e-9 && Math.abs(y) < 1e-9 && near > 0.999);
+  assert.ok(project([-30, -140], [30, 40])[2] < -0.999);
+});
+
+test('orrery', () => {
+  const start = Date.UTC(2000, 0, 1, 12), day = 86_400_000;
+  assert.ok(Math.abs(heading(2, start) - 100.46) < 1e-6);
+  // Seen from the sun, Earth points away from where the sun is in our sky.
+  const sunward = heading(2, Date.UTC(2026, 2, 20, 14, 46));
+  assert.ok(Math.abs(sunward - 180) < 3, sunward);
+  for (const [i, years] of [[0, 0.2408], [2, 1], [4, 11.86], [7, 164.8]]) { const turned = Math.abs(heading(i, start + years * 365.25 * day) - heading(i, start)); assert.ok(Math.min(turned, 360 - turned) < 1, planets[i][0]); }
+  planets.forEach((_, i) => { const at = spotOf(i, start); assert.equal(nearest([at.x, at.y], start), i); });
+});
+
+test('pour over', () => {
+  assert.deepEqual([1, 2, 3].map(cups => Object.values(recipe(cups))), [[15, 45, 150, 250], [30, 90, 300, 500], [45, 135, 450, 750]]);
+  for (const cups of [1, 2, 3]) {
+    let last = brew(cups, 0);
+    for (let time = 0; time <= finish; time += 0.5) {
+      const now = brew(cups, time);
+      assert.ok(now.poured >= last.poured && now.through >= last.through && now.through <= now.poured && now.step >= last.step, `${cups} ${time}`);
+      last = now;
+    }
+    assert.equal(last.poured, recipe(cups).all);
+  }
+  assert.deepEqual([[0, true], [20, false], [50, true], [75, false], [90, true], [120, false], [180, false]].map(([time]) => brew(1, time).pouring), [true, false, true, false, true, false, false]);
+  assert.ok(brew(1, 180).say.startsWith('Done') && minutes(179.9) === '2:59');
+});
+
+test('breathe', () => {
+  assert.deepEqual([0, 4, 8, 12, 16].map(time => { const { part, breaths } = breath(0, time); return [part, breaths]; }), [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1]]);
+  assert.deepEqual([3.9, 4, 11, 18.9, 19].map(time => breath(1, time).part), [0, 1, 2, 2, 0]);
+  assert.deepEqual([4.9, 5, 10].map(time => breath(2, time).part), [0, 2, 0]);
+  assert.ok(ways.every(([, label, lengths]) => label && lengths.length === 4));
+});
+
+test('mate in one', () => {
+  assert.ok(mates.length >= 30 && new Set(mates.map(({ board }) => board)).size === mates.length);
+  for (const puzzle of mates) {
+    const pieces = piecesOf(puzzle.board), count = letter => Object.values(pieces).filter(piece => piece === letter).length;
+    assert.ok(count('K') === 1 && count('k') === 1 && Object.keys(pieces).every(square => squares.includes(square)), puzzle.board);
+    assert.ok(movesFrom(puzzle, puzzle.answer.slice(0, 2)).includes(puzzle.answer.slice(2)));
+    for (const move of puzzle.moves.split(' ')) assert.ok(/^[a-h][1-8][a-h][1-8]$/.test(move) && /[KQRBNP]/.test(pieces[move.slice(0, 2)]) && !/[KQRBNPk]/.test(pieces[move.slice(2)] ?? ''), move);
+  }
+});
+
+test('learning cards in backups', () => {
+  const kept = { gist: { title: 'Dracula', part: 2 }, elements: 26, 'flash.mine': [['a', 'b']], 'flash.deck': 'Mine', phrases: 'Italian', pourover: 2, breathe: 'Even', mate: 4 };
+  assert.deepEqual(readBackup(backupText(shelf(kept))).saved, kept);
+  const bad = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: { theme: 'Pine', gist: { title: 'Dracula', part: 9 }, elements: 'x', 'flash.mine': [['a']], 'flash.deck': 'toString', phrases: 1, pourover: null, breathe: 2, mate: -1 } }));
+  assert.deepEqual([bad.saved, bad.skipped], [{ theme: 'Pine' }, 8]);
 });

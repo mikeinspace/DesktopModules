@@ -4,6 +4,21 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-29, second update
+
+- **Ten new cards**, 85 cards in all. Find them under the plus. They work offline.
+  - **The Gist**: 36 books and big topics on four shelves, each boiled down to four short paragraphs. Tap the text to read the whole note.
+  - **Good Word**: An uncommon word each day, with its meaning, origin and use. The speaker says it aloud.
+  - **Elements**: The periodic table. Slide over it to read about each element.
+  - **Flash Cards**: Capitals, Spanish, French and the elements in rounds of 12, plus a deck of your own.
+  - **Phrase Book**: Fourteen travel phrases in French, Italian, Spanish, German and Japanese, spoken by your phone's own voices.
+  - **Pocket Globe**: Spin it and tap near a city for its local time and distance. The dark side is where it's night now.
+  - **Orrery**: A brass model of the planets, set to today. Run it to watch the years pass.
+  - **Pour Over**: Works out coffee and water for one to three cups, then says when to pour and how much.
+  - **Breathe**: A flower that opens and folds to pace your breathing.
+  - **Mate in One**: 38 small chess puzzles, each with one winning move.
+- **New card categories.** The picker now has twelve: Everyday, Desk, Money, Learn, Sky, Puzzles, Games, Music, Create, Calm, Fidget and Curios. Games had grown to 22 cards, so puzzles and curios have their own groups.
+
 ## iPhone web app, 2026-12-29
 
 - **Card menus** open only from the arrow at a card's top right. Before, a tap on a card's name or the top edge of a game could open one by accident.

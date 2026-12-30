@@ -74,6 +74,16 @@ import leaky from './cards/leaky.js';
 import bagatelle from './cards/bagatelle.js';
 import ferry from './cards/ferry.js';
 import escape from './cards/escape.js';
+import gist from './cards/gist.js';
+import goodword from './cards/goodword.js';
+import elements from './cards/elements.js';
+import flash from './cards/flash.js';
+import phrases from './cards/phrases.js';
+import globe from './cards/globe.js';
+import orrery from './cards/orrery.js';
+import pourover from './cards/pourover.js';
+import breathe from './cards/breathe.js';
+import mate from './cards/mate.js';
 import { arrange, gripMark } from './arrange.js';
 import { overview } from './overview.js';
 import { backupSheet, offerUndo } from './backup.js';
@@ -87,7 +97,8 @@ const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth
   whitepaper, stackreader, pepe, sahur, selfie, launch, internet,
   sunclock, metronome, starmap, peaks, kaleido, musicbox, gita, artcard, typewriter,
   bubbles, cradle, spinner, switches, pinart, beads, filings, slime,
-  nixie, cardfile, beeper, labels, ticker, telegraph, knobs, leaky, bagatelle, ferry, escape];
+  nixie, cardfile, beeper, labels, ticker, telegraph, knobs, leaky, bagatelle, ferry, escape,
+  gist, goodword, elements, flash, phrases, globe, orrery, pourover, breathe, mate];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));
 // The third value names a picture in materials/, with its swatch in img/.
 const themes = {

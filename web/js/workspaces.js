@@ -1,12 +1,17 @@
 // How the picker groups cards, and the ready-made workspaces. A test checks that every card has one category.
 export const categories = {
-  Everyday: ['weather', 'clocks', 'timer', 'notepad', 'calc', 'convert', 'tip', 'launch', 'internet', 'nixie', 'cardfile', 'beeper'],
-  Money: ['btc', 'mempool', 'whitepaper', 'ticker'],
-  Music: ['radio', 'mixer', 'beatbox', 'synth', 'metronome', 'musicbox', 'telegraph'],
-  Games: ['sweets', 'blocks', 'mines', 'golf', 'dice', 'bay', 'honey', 'eight', 'fortune', 'crossword', 'cryptogram', 'sudoku', 'memory', 'sliding', 'peaks', 'sahur', 'pepe', 'stackreader', 'leaky', 'bagatelle', 'ferry', 'escape'],
-  Create: ['photos', 'selfie', 'paintchips', 'paint', 'pixels', 'spin', 'typewriter', 'qr', 'stamps', 'labels', 'knobs'],
-  Calm: ['lava', 'zen', 'rain', 'tank', 'moon', 'sunclock', 'starmap', 'kaleido', 'artcard', 'life', 'gita'],
+  Everyday: ['weather', 'clocks', 'timer', 'calc', 'convert', 'tip', 'nixie', 'beeper', 'pourover', 'internet'],
+  Desk: ['notepad', 'cardfile', 'typewriter', 'stamps', 'labels', 'qr', 'launch'],
+  Money: ['btc', 'mempool', 'ticker', 'whitepaper'],
+  Learn: ['gist', 'goodword', 'flash', 'phrases', 'elements', 'globe', 'gita', 'artcard'],
+  Sky: ['moon', 'sunclock', 'starmap', 'orrery'],
+  Puzzles: ['crossword', 'cryptogram', 'sudoku', 'mate', 'escape', 'sliding', 'memory', 'mines'],
+  Games: ['sweets', 'blocks', 'golf', 'peaks', 'bay', 'honey', 'ferry', 'leaky', 'bagatelle', 'dice'],
+  Music: ['radio', 'mixer', 'beatbox', 'synth', 'musicbox', 'metronome', 'telegraph'],
+  Create: ['photos', 'selfie', 'paint', 'pixels', 'knobs', 'spin', 'kaleido', 'paintchips'],
+  Calm: ['breathe', 'lava', 'zen', 'rain', 'tank', 'life'],
   Fidget: ['bubbles', 'cradle', 'spinner', 'switches', 'pinart', 'beads', 'filings', 'slime'],
+  Curios: ['fortune', 'eight', 'stackreader', 'pepe', 'sahur'],
 };
 
 /** Each adds its pages after the owner's own. */

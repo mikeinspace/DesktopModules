@@ -1,4 +1,4 @@
-// The city whose sky the Sun Clock and Star Map show. It comes from the time zone, so nothing is sent anywhere.
+// The city whose sky the Sun Clock and Star Map show, and where Pocket Globe calls home. It comes from the time zone, so nothing is sent anywhere.
 import { el, store } from './ui.js';
 import { cityName } from './cards/clocks.js';
 import { ahead, zones } from './sky.js';
@@ -48,5 +48,5 @@ export function choosePlace(app) {
   };
   field.oninput = fill;
   fill();
-  app.sheet('Choose a city', 'Used by Sun Clock and Star Map. Cities are listed by time zone, and nothing is sent anywhere.', [field, list]);
+  app.sheet('Choose a city', 'Used by Sun Clock, Star Map and Pocket Globe. Cities are listed by time zone, and nothing is sent anywhere.', [field, list]);
 }

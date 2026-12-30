@@ -110,6 +110,14 @@ const shapes = {
   'ferry.best': number,
   escape: value => !!Escape.read(value),
   'escape.best': value => list(value, number),
+  gist: value => text(value?.title) && number(value.part) && value.part < 4,
+  elements: number,
+  'flash.mine': value => list(value, card => list(card, text, 2)),
+  'flash.deck': name,
+  phrases: text,
+  pourover: number,
+  breathe: text,
+  mate: number,
 };
 
 const keysIn = storage => Array.from({ length: storage.length }, (_, i) => storage.key(i))
