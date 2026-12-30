@@ -47,6 +47,7 @@ const saved = {
   cardfile: [['Alder Bikes', '555-0118', 'Ask for the repair desk'], ['Dr. Dunmore', '555-0164', 'Checkups, Tuesdays'], ['Harbor Bakery', '555-0142', 'Rye bread by noon'], ['Marlow Vet', '555-0127', 'Biscuit sees Dr. Finch'], ['Sparrow Taxi', '555-0190', 'Cash or card']],
   gist: { title: 'Frankenstein', part: 0 },
   mate: 2,
+  pi: { known: 8, helped: false },
   bubbles: [0, 1, 9, 10, 18, 3, 27],
   launch: [['Maps', 'https://maps.apple.com/'], ['Music', 'music:'], ['Recipes', 'https://example.com/'], ['Library', 'https://library.example.com/'], ['Shortcuts', 'shortcuts:']].map(([name, link]) => ({ name, link })),
   notes: [{ text: 'Groceries\nMilk, eggs, coffee\nLibrary books', bold: false }],

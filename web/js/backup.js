@@ -7,6 +7,7 @@ import { spans } from './cards/bitcoin.js';
 import { address } from './cards/launch.js';
 import { Escape } from './cards/escape.js';
 import { Line } from './cards/knobs.js';
+import { readGame } from './cards/cat.js';
 import { Voyage } from './ferry.js';
 
 const prefix = 'modules.';
@@ -121,6 +122,12 @@ const shapes = {
   presidents: number,
   ministers: number,
   trivia: value => day(value?.day) && [value.n, value.right, value.at].every(part => Number.isInteger(part) && part >= 0),
+  pi: value => Number.isInteger(value?.known) && value.known >= 0 && flag(value.helped),
+  'pi.best': number,
+  primes: number,
+  'primes.spiral': flag,
+  cat: value => !!readGame(value),
+  'cat.best': number,
   offline: flag,
 };
 

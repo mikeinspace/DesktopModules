@@ -38,6 +38,9 @@ import { MemoryBoard } from '../js/cards/memory.js';
 import { SlidingBoard } from '../js/cards/sliding.js';
 import { level } from '../js/cards/sunclock.js';
 import * as sky from '../js/sky.js';
+import { digits, placeOf as piPlace, readRun, slicesLeft } from '../js/cards/pi.js';
+import * as primeCard from '../js/cards/primes.js';
+import { chance, halves, newGame, readGame, treatsAfter } from '../js/cards/cat.js';
 import skyData from '../js/skydata.js';
 import { automatic } from '../js/place.js';
 import { lean, Taps, tempoWord, weightHeight } from '../js/cards/metronome.js';
@@ -1595,4 +1598,60 @@ test('90s trivia', () => {
 test('history cards in backups', () => {
   const kept = { figures: 'lovelace', presidents: 15, ministers: 6, trivia: { day: '2026-12-29', n: 2, right: 1, at: 5 } };
   assert.deepEqual(readBackup(backupText(shelf(kept))).saved, kept);
+});
+
+test('pi', () => {
+  assert.equal(digits.length, 100_000);
+  // Worked out again another way, by Euler's series, for the first thousand places.
+  const one = 10n ** 1020n;
+  let term = 2n * one, sum = term;
+  for (let k = 1n; term; k++) { term = term * k / (2n * k + 1n); sum += term; }
+  assert.equal(digits.slice(0, 1000), String(sum).slice(1, 1001));
+  assert.ok(digits.endsWith('5493624646'));
+  for (let run = 0; run < 10_000; run++) assert.ok(piPlace(String(run).padStart(4, '0')) > 0);
+  assert.deepEqual([piPlace('1'), piPlace('26535'), piPlace('999999')], [1, 6, 762]);
+  assert.deepEqual([0, 1, 9, 10, 11, 20].map(slicesLeft), [10, 9, 1, 0, 9, 0]);
+  assert.deepEqual(readRun({ known: 12, helped: true }), { known: 12, helped: true });
+  for (const bad of [null, 'x', { known: -1 }, { known: 1.5 }, { known: 1e9 }]) assert.deepEqual(readRun(bad), { known: 0, helped: false });
+});
+
+test('primes', () => {
+  const { describe, dots, factors, isPrime, last, numberAt, primes, rings, spiral } = primeCard;
+  assert.equal(primes.length, 162);
+  assert.deepEqual(primes.slice(0, 10), [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]);
+  const taken = new Set();
+  for (let number = 1; number <= last; number++) {
+    assert.equal(factors(number).reduce((product, prime) => product * prime, 1), number);
+    assert.equal(rings(number).reduce((product, part) => product * part, 1), number);
+    const places = dots(number);
+    assert.equal(places.length, number);
+    assert.ok(places.every(([x, y]) => Math.hypot(x, y) <= 1 + 1e-9), `${number} fits its circle`);
+    const [x, y] = spiral[number];
+    assert.ok(Math.abs(x) <= 15 && Math.abs(y) <= 15);
+    taken.add(`${x},${y}`);
+    if (number > 1) assert.equal(Math.abs(x - spiral[number - 1][0]) + Math.abs(y - spiral[number - 1][1]), 1);
+    if (isPrime(number)) assert.equal(numberAt([x * 6.8 + 108, y * 6.8 + 108]), number);
+  }
+  assert.equal(taken.size, last);
+  assert.deepEqual([1, 2, 7, 60, 101, 512].map(describe), [['Not a prime', 'One divisor'], ['1st prime', 'No twin'], ['4th prime', 'Its twin is 5'], ['2² × 3 × 5', '12 divisors'], ['26th prime', 'Its twin is 103'], ['2⁹', '10 divisors']]);
+  assert.deepEqual([describe(5)[1], describe(37)[0], describe(3)[0]], ['Twins 3, 7', '12th prime', '2nd prime']);
+});
+
+test('schrödinger’s cat', () => {
+  assert.equal(chance(0, 4), 1);
+  assert.equal(chance(4, 4), 0.5);
+  assert.equal(chance(12, 4), 0.125);
+  assert.deepEqual([treatsAfter(0.3), treatsAfter(2.4)], [0, 7]);
+  const game = newGame(() => 0);
+  assert.deepEqual([...game.order].sort((a, b) => a - b), halves);
+  assert.notDeepEqual(game.order, halves);
+  assert.deepEqual(readGame({ ...game, box: 3, total: 20 }), { ...game, box: 3, total: 20 });
+  for (const bad of [null, {}, { ...game, box: 9 }, { ...game, total: -1 }, { ...game, order: [1, 2, 3] }, { ...game, order: Array(9).fill(8) }]) assert.equal(readGame(bad), null);
+});
+
+test('number and cat cards in backups', () => {
+  const saved = { pi: { known: 12, helped: false }, 'pi.best': 40, primes: 97, 'primes.spiral': true, cat: { order: [8, 2, 2, 3, 3, 4, 5, 6, 7], box: 2, total: 9 }, 'cat.best': 71 };
+  const file = extra => JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: extra });
+  assert.equal(readBackup(file(saved)).skipped, 0);
+  assert.equal(readBackup(file({ theme: 'Pine', pi: 3, 'pi.best': -1, primes: 'x', 'primes.spiral': 1, cat: { order: [], box: 0, total: 0 }, 'cat.best': null })).skipped, 6);
 });

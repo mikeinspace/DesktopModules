@@ -4,6 +4,13 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-29, fifth update
+
+- **Three new cards**, 90 cards in all. Find them under the plus. They work offline and aren’t in the Mac app yet.
+  - **Pi**: Recite the digits from memory, and each right one serves a slice of pie. **Find** looks for your birthday, or any number of up to four digits, in the first 100,000 decimal places.
+  - **Primes**: The numbers 1 to 961 as dots in equal groups. A prime won’t split, so it makes one ring and the card turns yellow. **Spiral** shows where the primes fall.
+  - **Schrödinger’s Cat**: Treats pile up while the box is shut, but the cat may have fallen asleep, and nothing is settled until you open it. Nine boxes a game.
+
 ## iPhone web app, 2026-12-29, fourth update
 
 - **Four new cards**, 87 cards in all. Find them under the plus. They aren’t in the Mac app yet.
