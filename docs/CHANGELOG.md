@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-30, sixth update
+
+- **Lucky 8 Ball** looks real: a glossy ball on red felt. Tap it, press **Shake** or drag it about, and it shakes, turns over and floats an answer up through the blue. The answers are the same. The Mac card hasn’t changed yet.
+
 ## iPhone web app, 2026-12-30, fifth update
 
 - In US Presidents, Canadian PMs and Historical Figures, a longer fact no longer runs under the buttons. Words that still wouldn’t fit get slightly smaller.
