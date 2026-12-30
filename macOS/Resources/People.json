@@ -24,7 +24,7 @@
    "number": "3",
    "years": "1801–1809",
    "party": "Democratic-Republican",
-   "fact": "Bought Louisiana from France in 1803, doubling the country.",
+   "fact": "Bought Louisiana from France in 1803, nearly doubling the US.",
    "source": "https://commons.wikimedia.org/wiki/File:Official_Presidential_portrait_of_Thomas_Jefferson_(by_Rembrandt_Peale,_1800).jpg"
   },
   {
@@ -69,7 +69,7 @@
    "number": "8",
    "years": "1837–1841",
    "party": "Democratic",
-   "fact": "The first born a US citizen. He grew up speaking Dutch.",
+   "fact": "The first born after 1776. He grew up speaking Dutch.",
    "source": "https://commons.wikimedia.org/wiki/File:Martin_Van_Buren_edit.jpg"
   },
   {
@@ -662,7 +662,7 @@
    "color": "#5a3210",
    "claim": "The woman who ruled Egypt as pharaoh, false beard and all.",
    "life": "Widowed, she ruled for her young stepson, then took the full title of pharaoh. She sent ships to the land of Punt and built on a grand scale.",
-   "legacy": "Her temple at Deir el-Bahari is one of Egypt’s finest buildings. Trade and building filled a reign of about 20 years.",
+   "legacy": "Her temple at Deir el-Bahari is one of Egypt’s finest buildings. Trade and building filled a reign of over 20 years.",
    "fact": "After her death, her name was chiselled off walls and her statues were smashed. Nobody is sure why.",
    "source": "https://commons.wikimedia.org/wiki/File:Seated_Statue_of_Hatshepsut_MET_Hatshepsut2012.jpg"
   },
@@ -729,7 +729,7 @@
    "claim": "The general whose ambition ended the Roman Republic.",
    "life": "He conquered Gaul, crossed the Rubicon and won a civil war. Named dictator for life, he was stabbed to death by senators on March 15.",
    "legacy": "His heir Augustus became the first emperor. The titles kaiser and tsar both come from his name, and so does the month of July.",
-   "fact": "Pirates once held him for ransom. He told them to ask for more, then came back and had them executed.",
+   "fact": "The story goes that pirates held him for ransom and he told them to ask for more. Later he had them executed.",
    "source": "https://commons.wikimedia.org/wiki/File:Retrato_de_Julio_C%C3%A9sar_(26724093101)_(cropped).jpg"
   },
   {
@@ -748,7 +748,7 @@
    "name": "Augustus",
    "years": "63 BC–AD 14",
    "color": "#4a2440",
-   "claim": "Rome’s first emperor, who called himself first citizen.",
+   "claim": "Rome’s first emperor, whose title meant first citizen.",
    "life": "Born Octavian, he was 18 when Caesar was killed and named him heir. He beat every rival, then ruled for about 40 years.",
    "legacy": "He began two centuries of relative calm, the Roman Peace. August is named after him.",
    "fact": "He boasted that he found Rome a city of brick and left it a city of marble.",
@@ -795,7 +795,7 @@
    "claim": "He began the largest land empire the world has seen.",
    "life": "Born Temüjin, he was abandoned with his family as a boy. By 1206 he had united the Mongol tribes and taken the title Genghis Khan.",
    "legacy": "His wars killed huge numbers of people. His empire also tied Asia to Europe, and goods and ideas moved along its roads.",
-   "fact": "Nobody knows where he is buried. This portrait was painted after his death.",
+   "fact": "Nobody knows exactly where he is buried. This portrait was painted after his death.",
    "source": "https://commons.wikimedia.org/wiki/File:YuanEmperorAlbumGenghisPortrait.jpg"
   },
   {
@@ -827,7 +827,7 @@
    "color": "#5c420a",
    "claim": "The ruler of Mali, famous for his gold.",
    "life": "He ruled a huge West African empire. In 1324 he crossed the Sahara to Mecca with a great caravan and a fortune in gold.",
-   "legacy": "He brought back scholars and architects, and Timbuktu grew into a center of learning.",
+   "legacy": "He brought scholars to Mali, and Timbuktu grew into a center of learning.",
    "fact": "He gave away so much gold in Cairo that its price there is said to have stayed low for years.",
    "source": "https://commons.wikimedia.org/wiki/File:Catalan_Atlas_BNF_Sheet_6_Mansa_Musa_(cropped).jpg"
   },
@@ -839,7 +839,7 @@
    "claim": "He brought printing with movable type to Europe.",
    "life": "A goldsmith from Mainz, he worked out how to cast metal letters, mix an oily ink and press whole pages. His Bible was done by about 1455.",
    "legacy": "Books became far cheaper. Within 50 years there were millions, and new ideas spread faster than anyone could stop them.",
-   "fact": "He lost his press to the man who had lent him money, at about the time his Bible was finished.",
+   "fact": "He lost his Bible workshop to the man who had lent him money, at about the time the Bible was finished.",
    "source": "https://commons.wikimedia.org/wiki/File:Gutenberg.jpg"
   },
   {
@@ -861,7 +861,7 @@
    "claim": "He sailed west for Asia and met the Americas.",
    "life": "Born in Genoa, he won Spain’s backing and landed in the Bahamas in October 1492. He made four voyages in all.",
    "legacy": "His voyages tied two worlds together. For the people already there, they began an age of conquest, slavery and disease.",
-   "fact": "He insisted to the end that he had reached the edge of Asia.",
+   "fact": "He claimed that he had reached Asia. Historians still argue over what he believed in the end.",
    "source": "https://commons.wikimedia.org/wiki/File:Portrait_of_a_Man,_Said_to_be_Christopher_Columbus.jpg"
   },
   {
@@ -871,7 +871,7 @@
    "color": "#4a2a14",
    "claim": "The painter of the Mona Lisa, curious about everything.",
    "life": "Trained in Florence, he worked for dukes, popes and a king. Between paintings he studied anatomy, water, flight and machines.",
-   "legacy": "Fewer than 20 paintings survive, yet two of them, the Mona Lisa and The Last Supper, may be the best known in the world.",
+   "legacy": "Fewer than 25 paintings are known, yet two of them, the Mona Lisa and The Last Supper, may be the best known in the world.",
    "fact": "He wrote his notes backward, from right to left. They are easiest to read in a mirror.",
    "source": "https://commons.wikimedia.org/wiki/File:Francesco_Melzi_-_Portrait_of_Leonardo.png"
   },
@@ -905,7 +905,7 @@
    "claim": "The sultan known in Europe as the Magnificent.",
    "life": "He led the Ottoman Empire for 46 years, longer than any other sultan. He took Belgrade, Rhodes and much of Hungary.",
    "legacy": "At home he was called the Lawgiver, for his legal code. His architect, Sinan, filled Istanbul with great mosques.",
-   "fact": "He broke with custom and married Hurrem, a former slave. He wrote her love poems.",
+   "fact": "He broke with custom and married Hurrem, a former slave. He wrote love poetry for her.",
    "source": "https://commons.wikimedia.org/wiki/File:EmperorSuleiman.jpg"
   },
   {
@@ -938,7 +938,7 @@
    "claim": "He pointed a telescope at the sky and saw it change.",
    "life": "In 1610 he found four moons circling Jupiter. For arguing that Earth moves around the Sun, the church put him under house arrest.",
    "legacy": "He tested ideas by measuring, which made him a founder of modern science. The church admitted its mistake in 1992.",
-   "fact": "He first tried to name Jupiter’s moons after his patrons, the Medici family.",
+   "fact": "He named Jupiter’s moons after his patrons, the Medici family. The name didn’t stick.",
    "source": "https://commons.wikimedia.org/wiki/File:Justus_Sustermans_-_Portrait_of_Galileo_Galilei,_1636.jpg"
   },
   {
@@ -948,7 +948,7 @@
    "color": "#1f1f2c",
    "claim": "The playwright the whole world still quotes.",
    "life": "A glover’s son from Stratford, he went to London and became an actor, a poet and part owner of the Globe theater.",
-   "legacy": "He wrote about 37 plays and 154 sonnets. Hamlet, Romeo and Juliet and Macbeth are always on somewhere.",
+   "legacy": "He wrote about 39 plays and 154 sonnets. Hamlet, Romeo and Juliet and Macbeth are always on somewhere.",
    "fact": "In his will he left his wife, Anne, his second-best bed.",
    "source": "https://commons.wikimedia.org/wiki/File:William_Shakespeare_by_John_Taylor,_edited.jpg"
   },
@@ -971,7 +971,7 @@
    "claim": "The Dutch painter who understood light and faces.",
    "life": "He was the star of Amsterdam in his 30s, when he painted The Night Watch. He spent too much and went bankrupt in 1656.",
    "legacy": "His portraits look past the clothes to the person. He is counted among the greatest painters and etchers of all.",
-   "fact": "He painted, drew and etched himself around 80 times, from youth to old age.",
+   "fact": "He painted, drew and etched himself dozens of times, from youth to old age.",
    "source": "https://commons.wikimedia.org/wiki/File:Rembrandt_van_Rijn_-_Self-Portrait_-_Google_Art_Project.jpg"
   },
   {
