@@ -339,7 +339,7 @@
     "Misery",
     "Se7en"
    ],
-   "fact": "Anthony Hopkins won Best Actor with well under half an hour on screen."
+   "fact": "Anthony Hopkins won Best Actor, and the film won Best Picture."
   },
   {
    "kind": "TV",
@@ -405,7 +405,7 @@
     "Craigslist",
     "Etsy"
    ],
-   "fact": "The first item sold was a broken laser pointer, for $14.83."
+   "fact": "One of the first items sold was a broken laser pointer, for $14.83."
   },
   {
    "kind": "TV",
@@ -625,7 +625,7 @@
     "Tiny Toons",
     "Recess"
    ],
-   "fact": "He kept a screwdriver in his diaper."
+   "fact": "He used a toy screwdriver to break out of his crib."
   },
   {
    "kind": "Movies",
@@ -856,7 +856,7 @@
     "Tekno",
     "i-Cybie"
    ],
-   "fact": "The first 3,000 offered in Japan sold out in about 20 minutes."
+   "fact": "The first ones, sold online, were gone in about 20 minutes."
   },
   {
    "kind": "News",
@@ -1036,7 +1036,7 @@
   },
   {
    "kind": "Canada",
-   "ask": "Which Canadian wrote and sang “Building a Mystery”?",
+   "ask": "Which Canadian co-wrote and sang “Building a Mystery”?",
    "answers": [
     "Sarah McLachlan",
     "Jann Arden",
@@ -1285,7 +1285,7 @@
     "Destiny’s Child",
     "SWV"
    ],
-   "fact": "The name came from T-Boz, Left Eye and Chilli."
+   "fact": "It first stood for Tionne, Lisa and Crystal, the original three."
   },
   {
    "kind": "TV",
@@ -1362,7 +1362,7 @@
     "BlackBerry",
     "Psion"
    ],
-   "fact": "Its inventor carried a block of wood in his pocket first, to test the size."
+   "fact": "Its inventor first carved a block of wood and carried it around, to test the size."
   },
   {
    "kind": "News",
@@ -1406,7 +1406,7 @@
     "A guitar",
     "A rubber duck"
    ],
-   "fact": "Only a few pictures were taken, at a pool in California."
+   "fact": "The picture was taken at a pool for babies."
   },
   {
    "kind": "News",
@@ -1483,7 +1483,7 @@
     "Swatch Guards",
     "Mood rings"
    ],
-   "fact": "A Wisconsin shop teacher came up with it. Some schools banned it."
+   "fact": "A Wisconsin teacher came up with it. Some schools banned it."
   },
   {
    "kind": "Canada",
@@ -1692,7 +1692,7 @@
     "The ollie",
     "The McTwist"
    ],
-   "fact": "That’s two and a half turns in the air. It took him 12 tries that night."
+   "fact": "That’s two and a half turns in the air. It took him about a dozen tries that night."
   },
   {
    "kind": "Movies",
@@ -1725,7 +1725,7 @@
     "A water gun",
     "A robot"
    ],
-   "fact": "It started as the slime on Nickelodeon’s game show Double Dare."
+   "fact": "It was named after the goo on Nickelodeon’s game show Double Dare."
   },
   {
    "kind": "Tech",
@@ -1780,7 +1780,7 @@
     "Michael Bay",
     "Ron Howard"
    ],
-   "fact": "He drew the sketch of Rose himself. Those are his hands on screen."
+   "fact": "The sketch of Rose in the film is his own drawing."
   },
   {
    "kind": "Style",
@@ -1912,7 +1912,7 @@
     "Pogo Pals",
     "Air Pumps"
    ],
-   "fact": "The 90s ones were plastic, held up by rubber bands."
+   "fact": "The first ones, in the 1950s, were made of metal."
   },
   {
    "kind": "Tech",
@@ -2154,7 +2154,7 @@
     "Eddie Murphy",
     "Billy Crystal"
    ],
-   "fact": "He made up so many jokes that there were hours of extra recordings."
+   "fact": "He made up many of the lines, and dozens of voices to go with them."
   },
   {
    "kind": "TV",
@@ -2352,7 +2352,7 @@
     "Salmon",
     "Herring"
    ],
-   "fact": "Around 30,000 people lost their jobs, the largest layoff in Canada’s history."
+   "fact": "More than 30,000 people lost work in Canada’s largest industrial closure."
   },
   {
    "kind": "Food",
@@ -2363,7 +2363,7 @@
     "Hot Pockets",
     "Bagel Bites"
    ],
-   "fact": "They went national around 1989 and took over the 90s lunch table."
+   "fact": "They went national in the late 80s and took over the 90s lunch table."
   },
   {
    "kind": "Tech",
@@ -2671,7 +2671,7 @@
     "Madras",
     "Denim"
    ],
-   "fact": "It was cheap and warm, which is why Seattle bands wore it."
+   "fact": "It was cheap and hard-wearing, so Seattle bands wore it."
   },
   {
    "kind": "News",
@@ -2693,7 +2693,7 @@
     "Smurfs",
     "Popples"
    ],
-   "fact": "A Danish woodcutter, Thomas Dam, carved the first one in 1959."
+   "fact": "A Danish woodcutter, Thomas Dam, first carved them for his children."
   },
   {
    "kind": "Music",
@@ -2726,7 +2726,7 @@
     "Pong",
     "Centipede"
    ],
-   "fact": "It came on the Nokia 6110 in 1997."
+   "fact": "It came on the Nokia 6110 in the late 90s."
   },
   {
    "kind": "Style",
@@ -2946,7 +2946,7 @@
     "Fruitopia",
     "Josta"
    ],
-   "fact": "The Canadian company Clearly Canadian made it, in 1997."
+   "fact": "The Canadian company behind Clearly Canadian made it."
   },
   {
    "kind": "Games",
@@ -3148,7 +3148,7 @@
   },
   {
    "kind": "News",
-   "ask": "Which white vehicle did police follow for 60 miles in 1994?",
+   "ask": "Which white vehicle did police slowly follow in 1994?",
    "answers": [
     "A Ford Bronco",
     "A Jeep Cherokee",
@@ -3276,7 +3276,7 @@
     "Syphon Filter",
     "Metal Gear Solid"
    ],
-   "fact": "The multiplayer part was added late, by a very small team."
+   "fact": "The multiplayer part was added only months before it came out."
   },
   {
    "kind": "Science",
@@ -3342,7 +3342,7 @@
     "Pokémon",
     "Pit"
    ],
-   "fact": "The first print run, planned to last months, sold out in weeks."
+   "fact": "All 10 million cards were gone about two months after the launch."
   },
   {
    "kind": "Style",
