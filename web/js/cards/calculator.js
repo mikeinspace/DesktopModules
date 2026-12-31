@@ -1,12 +1,15 @@
 import { el, icon, store } from '../ui.js';
 
-const operations = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a * b, '÷': (a, b) => b === 0 ? NaN : a / b };
+/** A sum keeps the decimal places of its larger number. The rest is binary rounding. */
+const places = (value, ...of) => Number(value.toFixed(Math.min(100, Math.max(0, 14 - Math.floor(Math.log10(Math.max(1e-80, ...of.map(Math.abs))))))));
+const operations = { '+': (a, b) => places(a + b, a, b), '−': (a, b) => places(a - b, a, b), '×': (a, b) => a * b, '÷': (a, b) => b === 0 ? NaN : a / b };
 
 /** Hides binary rounding, so 0.1 + 0.2 reads 0.3. */
 export function tidy(value) {
   if (!Number.isFinite(value)) return 'Error';
   const near = Number(value.toPrecision(15));
-  const rounded = Math.abs(near) < 1e9 ? Number(near.toFixed(10)) : near;
+  // Ten decimal places would lose a very small number, so it keeps ten digits instead.
+  const rounded = Math.abs(near) < 1e-6 ? Number(near.toPrecision(10)) : Math.abs(near) < 1e9 ? Number(near.toFixed(10)) : near;
   return String(rounded === 0 ? 0 : rounded);
 }
 

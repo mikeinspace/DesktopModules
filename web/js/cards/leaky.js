@@ -100,6 +100,6 @@ export default {
       if (by && playing) { event.preventDefault(); event.stopPropagation(); move(by); }
     });
     draw();
-    return { show() { shown = true; draw(); next(); }, hide() { pause(); shown = false; clearTimeout(timer); }, cover: pause, remove() { playing = false; shown = false; clearTimeout(timer); }, options: () => [...best ? [[`Clear best score (${best})`, () => { best = 0; store.remove('leaky.best'); app.close(); }]] : [], soundOption(app)] };
+    return { show() { shown = true; if (game?.over) game = null; draw(); next(); }, hide() { pause(); shown = false; clearTimeout(timer); }, cover: pause, remove() { playing = false; shown = false; clearTimeout(timer); }, options: () => [...best ? [[`Clear best score (${best})`, () => { best = 0; store.remove('leaky.best'); app.close(); }]] : [], soundOption(app)] };
   },
 };

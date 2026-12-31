@@ -59,6 +59,7 @@ export default {
       done: sides => {
         const [fresh] = readDeck([sides]);
         if (!fresh) return 'Fill in both sides.';
+        if (sides.some(side => side.trim().length > longestSide)) return `Keep each side to ${longestSide} characters.`;
         if (mine.length >= longestDeck) return 'This deck is full.';
         mine.push(fresh);
         if (!store.set('flash.mine', mine)) { mine.pop(); return 'There isn’t enough room to save this card.'; }

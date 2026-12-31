@@ -132,6 +132,12 @@ test('calculator', () => {
   assert.deepEqual(typed('5+5=').history, ['5 + 5 = 10']);
   assert.equal(typed('123456789012345678').display.length, 15);
   assert.equal(tidy(999999999999999 * 10), '9999999999999990');
+  assert.equal(typed('1÷100000000000=').display, '1e-11');
+  assert.equal(typed('1÷100000000000=×100000000000=').display, '1');
+  assert.equal(typed('1÷3000000000=').display, '3.333333333e-10');
+  assert.equal(typed('1.0000001−1=').display, '1e-7');
+  assert.equal(typed('.3−.1=−.2=').display, '0');
+  assert.equal(typed('1.1−1=').display, '0.1');
 });
 
 test('converter', () => {
@@ -790,6 +796,8 @@ test('eight ball and fortunes', () => {
   assert.ok(answers.every(lines => lines.length <= 3 && lines.every(line => line.length <= 11)), 'Answers fit the triangle');
   const shake = shakes();
   assert.deepEqual([[20, 0], [20, 40], [5, 200], [20, 200], [20, 400], [20, 500]].map(([force, at]) => shake(force, at)), [false, false, false, false, true, false]);
+  const silent = shakes();
+  assert.ok(![0, 200, 400, 600].some(at => silent(NaN, at)), 'A phone that reports no force is not shaking');
   const slow = shakes();
   assert.ok(![0, 1000, 2000, 3000].some(at => slow(20, at)), 'Walking is not a shake');
   const days = Array.from({ length: 60 }, (_, i) => fortuneFor(`2027-01-${i}`));

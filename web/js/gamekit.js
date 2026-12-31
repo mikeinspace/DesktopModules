@@ -37,6 +37,9 @@ export function playTune(tune) {
 
 export const soundButton = '<button type="button" class="hush" aria-label="Game sounds"></button>';
 
+/** Turns the shared sounds on or off, and shows it on every card's sound button. */
+export function setSounds(on) { store.set('games.sound', on); switches.forEach(draw => draw()); }
+
 /** Runs a card's sound button. Returns a function that lets go of it. */
 export function runSoundButton(button) {
   const draw = () => {
@@ -44,7 +47,7 @@ export function runSoundButton(button) {
     button.innerHTML = on ? icon.sound : icon.mute;
     button.setAttribute('aria-pressed', on);
   };
-  button.onclick = () => { store.set('games.sound', !store.get('games.sound', true)); switches.forEach(other => other()); };
+  button.onclick = () => setSounds(!store.get('games.sound', true));
   switches.add(draw);
   draw();
   return () => switches.delete(draw);

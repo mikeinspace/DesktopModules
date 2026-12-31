@@ -243,7 +243,7 @@ export default {
     canvas.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') steer(event); });
     $('.fin button').onclick = start;
     const type = event => {
-      if (mode !== 'playing' || app.busy()) return;
+      if (mode !== 'playing' || app.busy() || event.target.closest?.('input,textarea,select')) return;
       if (event.key === 'ArrowLeft') target = clamp(target - 26, least, most);
       else if (event.key === 'ArrowRight') target = clamp(target + 26, least, most);
       else if (event.key === ' ') tapped = true;

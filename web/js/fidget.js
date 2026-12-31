@@ -2,6 +2,7 @@
 // The Mac app's FidgetKit.swift has the same sounds.
 import { fitCanvas, stillness, store } from './ui.js';
 import { audio, bufferOf } from './sound.js';
+import { setSounds } from './gamekit.js';
 
 /** Every toy works in these units, two to a point of the Mac's card. */
 export const W = 448, H = 280;
@@ -115,7 +116,7 @@ export function ring(name, loud = 1, version = Math.floor(Math.random() * (sound
 /** For a card's options. The small games share this switch. */
 export const soundOption = app => {
   const on = store.get('games.sound', true);
-  return [on ? 'Turn sounds off' : 'Turn sounds on', () => { store.set('games.sound', !on); app.close(); }];
+  return [on ? 'Turn sounds off' : 'Turn sounds on', () => { setSounds(!on); app.close(); }];
 };
 
 /**

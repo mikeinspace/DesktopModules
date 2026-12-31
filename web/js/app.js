@@ -218,7 +218,12 @@ const app = {
     app.hiding = setTimeout(() => { toast.hidden = true; }, seconds * 1000);
   },
   /** Brings a card's page into view. */
-  reveal(id) { const at = find(pages, id); if (at >= 0 && !pages[page].cards.includes(id)) go(at); },
+  reveal(id) {
+    const at = find(pages, id);
+    if (at < 0 || pages[page].cards.includes(id)) return;
+    // While the pages are being laid out, the card's page is the one to open on.
+    if (starting) called = at; else go(at);
+  },
 };
 
 function go(to, smooth = true) {
@@ -299,6 +304,7 @@ function build(card) {
   return node;
 }
 
+let starting = false, called = null;
 /** Shows the saved pages. Cards that stay keep their state. */
 function layout(show = page) {
   const wanted = pages.flatMap(({ cards }) => cards), to = Math.min(show, pages.length - 1);
@@ -325,14 +331,17 @@ function layout(show = page) {
     return section;
   }));
   // A card starts once it is on the page, where it can measure itself.
+  starting = true;
+  called = null;
   for (const [id, card] of live) {
     if (card.started) continue;
     card.started = true;
     try { card.hooks = byId[id].run(card.node, app) ?? {}; } catch (error) { console.error(id, error); }
   }
+  starting = false;
   redraw();
   dots.replaceChildren(...pages.map(() => el('<span><i></i></span>')));
-  go(to, false);
+  go(called ?? to, false);
   settle(true);
 }
 
@@ -612,7 +621,8 @@ $('.shade').onclick = app.close;
 root.addEventListener('keydown', event => {
   if (event.key === 'Escape') return app.close();
   const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-  if (by && !app.busy() && !event.target.closest('input,textarea,select')) go(page + by);
+  // A card that used the key has already said so.
+  if (by && !event.defaultPrevented && !app.busy() && !event.target.closest('input,textarea,select')) go(page + by);
 });
 page = Math.min(pages.length - 1, store.get('page', 0));
 layout();

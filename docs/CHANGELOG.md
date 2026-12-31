@@ -4,6 +4,21 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-30, ninth update
+
+Fixes from a code review:
+
+- **Beeper:** opens on its own page when it went off while the app was closed.
+- **Calculator:** very small answers, such as 1 ÷ 100,000,000,000, no longer read 0.
+- **Notepad and other text fields:** spaces and the letter p are no longer lost while Blockfall or Glimmer Bay is running on the same page.
+- **Sounds:** turning sounds off in one card's menu updates the sound button on every other card.
+- **Lucky 8 Ball:** a phone that reports no movement can no longer set it off by itself.
+- **Flash Cards:** says when a side is over 40 characters, instead of cutting it short.
+- **Leaky Roof:** the clock comes back if you leave the page after a game ends.
+- **Photo Frame:** Center and Done work with a mouse while positioning a photo.
+- **Telegraph:** leaving the page partway through a letter no longer joins it to the next one.
+- **Keyboards:** arrow keys used inside a puzzle no longer turn the page as well.
+
 ## iPhone web app, 2026-12-30, eighth update
 
 - **ASMR**, a new card, makes 96 cards. Find it under the plus, in Calm. Its pictures download the first time you see it, then it works offline. It isn’t in the Mac app yet.

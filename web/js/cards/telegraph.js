@@ -75,7 +75,7 @@ export default {
         source.stop(context.currentTime + 0.05);
       }
     };
-    const stop = () => { clearTimeout(resting); sending = 0; down = 0; sound(false); draw(); };
+    const stop = () => { clearTimeout(resting); wire.rest(letterRest); sending = 0; down = 0; sound(false); draw(); };
     /** Ends the letter after a short rest, and the word after a longer one. */
     const listen = (after = letterRest) => { clearTimeout(resting); resting = setTimeout(() => { wire.rest(after); draw(); if (after === letterRest) listen(wordRest); }, after === letterRest ? letterRest : wordRest - letterRest); };
     const press = () => { if (sending || down) return; clearTimeout(resting); down = performance.now(); sound(true); };

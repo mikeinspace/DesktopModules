@@ -107,8 +107,9 @@ export default {
     hold.onclick = () => { paused = !paused; store.set('photos.paused', paused); draw(); controls(true); };
     $('.ok').onclick = () => placing(false);
     $('.center').onclick = () => { Object.assign(list[index], { x: 0, y: 0 }); set(over, list[index]); };
+    // A drag would take the press away from them.
+    for (const button of crop.querySelectorAll('button')) button.addEventListener('pointerdown', event => event.stopPropagation());
     drag(crop, event => {
-      if (event.target.closest('button')) return;
       start = { x: event.clientX, y: event.clientY, from: { ...list[index] }, limit: cropLimit({ width: over.naturalWidth, height: over.naturalHeight }, over.getBoundingClientRect()) };
     }, event => {
       if (!start) return;

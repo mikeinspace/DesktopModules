@@ -156,7 +156,7 @@ export default {
     };
     drag(canvas, aim, aim);
     const type = event => {
-      if (!running || app.busy()) return;
+      if (!running || app.busy() || event.target.closest?.('input,textarea,select')) return;
       const action = { ArrowLeft: () => board.shift(-1), ArrowRight: () => board.shift(1), ArrowUp: () => board.rotate() }[event.key];
       if (action) act(action);
       else if (event.key === 'ArrowDown') act(() => board.advance(), true);

@@ -9,7 +9,8 @@ export const answers = [['Oh,', 'absolutely'], ['Yes, and', 'soon'], ['Looks', '
 export function shakes() {
   let hits = [];
   return (force, now) => {
-    if (force < 14 || now - hits.at(-1) < 90) return false;
+    // Some phones report no force at all, which must not count as one.
+    if (!(force >= 14) || now - hits.at(-1) < 90) return false;
     hits = [...hits.filter(at => now - at < 900), now];
     if (hits.length < 3) return false;
     hits = [];
@@ -122,7 +123,7 @@ export default {
     let shown = false, listening = false;
     const feel = event => {
       const { x, y, z } = event.acceleration ?? {};
-      if (shown && x !== null && shaken(Math.hypot(x, y, z), performance.now())) ask();
+      if (shown && shaken(Math.hypot(x, y, z), performance.now())) ask();
     };
     const listen = async () => {
       if (listening || !movable()) return listening;
