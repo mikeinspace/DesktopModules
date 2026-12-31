@@ -238,7 +238,9 @@ input[type=range]:focus-visible{outline:2px solid #fff;border-radius:0.4rem}
 .slip b:not(:empty){flex:none;color:#9c2436;border:0.15rem solid;border-radius:0.3rem;padding:0.1rem 0.4rem;transform:rotate(-7deg)}
 
 .mempool{--card:linear-gradient(135deg,#242944,#121626)}.mempool .body{flex-direction:column;justify-content:space-between;inset:3.1rem 1.1rem 0.8rem}
-.chain{flex:none;display:flex;align-items:center;gap:0.5rem;height:5.2rem}.chain>i{align-self:stretch;border-left:0.1rem dashed #ffffff85}
+.chain{flex:none;display:flex;align-items:center;gap:0.5rem;height:5.2rem}
+/* Safari draws only the first dash of a border on something this narrow. */
+.chain>i{align-self:stretch;width:0.1rem;background:repeating-linear-gradient(#ffffff85 0 0.3rem,#0000 0 0.6rem)}
 .chain a{flex:1;height:100%;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.3rem;padding:0.5rem 0.6rem 0 0;white-space:nowrap;isolation:isolate}
 .chain a::before,.chain a::after,.chain a i{content:"";position:absolute;inset:0;z-index:-1}
 .chain a::before{background:linear-gradient(var(--tint),color-mix(in srgb,var(--tint) 66%,transparent));inset:0.45rem 0.55rem 0 0}

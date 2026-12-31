@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-31, second update
+
+- **mempool.space:** the dotted line before the purple block shows again on iPhone. Safari drew only its first dot.
+
 ## iPhone web app, 2026-12-31
 
 - **Turn your phone sideways** for one large card that fills the height, about one and a half times its upright size. Swipe up or down, or tap the dots at the side, for the page’s other cards. The card you last touched stays in view. The bar comes back when the phone is upright.
