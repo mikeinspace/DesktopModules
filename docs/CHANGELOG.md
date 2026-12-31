@@ -4,6 +4,10 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-31
+
+- **VoiceOver:** the page name button says the page’s name and number again while Star Map is on any page.
+
 ## iPhone web app, 2026-12-30, ninth update
 
 Fixes from a code review:

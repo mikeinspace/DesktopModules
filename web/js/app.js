@@ -129,6 +129,8 @@ const themes = {
 const root = document.querySelector('.app');
 const $ = q => root.querySelector(q);
 const pager = $('.pages'), dots = $('.dots'), sheet = $('.sheet'), toast = $('.toast');
+// A card can use the same class name, so this is found before there are any cards.
+const where = $('.where');
 const live = new Map();
 // Versions before named pages kept one list of cards.
 let pages = savedPages(store.get('pages', null), store.get('cards', starters.map(card => card.id)), cards.map(card => card.id));
@@ -271,8 +273,8 @@ function settle(force) {
 /** Shows the page's name over the dots. */
 function title() {
   const name = pageName(pages, page);
-  $('.where b').textContent = name;
-  $('.where').setAttribute('aria-label', `${name}, page ${page + 1} of ${pages.length}, show all pages`);
+  where.querySelector('b').textContent = name;
+  where.setAttribute('aria-label', `${name}, page ${page + 1} of ${pages.length}, show all pages`);
 }
 
 /** What dragging a card and the page overview need to know. */
@@ -616,7 +618,7 @@ if (!themes[store.get('theme', 'Default')]) store.set('theme', 'Default');
 paint(store.get('theme', 'Default'));
 $('.th').onclick = chooseTheme;
 $('.add').onclick = () => add();
-$('.where').onclick = all.open;
+where.onclick = all.open;
 $('.shade').onclick = app.close;
 root.addEventListener('keydown', event => {
   if (event.key === 'Escape') return app.close();
