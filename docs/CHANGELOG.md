@@ -4,6 +4,14 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-31, third update
+
+- **Level**, a new card, makes 97 cards. Find it under the plus, in Everyday. It works offline and isn’t in the Mac app yet.
+  - A machinist’s level in green enamel and steel, with one tube for side to side and one for front to back. Each bubble runs to the high side, swings past and settles as you tilt your phone.
+  - Tap **Turn on** and allow motion access. An iPhone asks for the tap again each time you reopen the app.
+  - **Set zero** counts the phone’s tilt now as level, to compare two surfaces or allow for a camera bump. **Clear zero** goes back.
+  - Standing the phone on its edge measures side to side only.
+
 ## iPhone web app, 2026-12-31, second update
 
 - **mempool.space:** the dotted line before the purple block shows again on iPhone. Safari drew only its first dot.

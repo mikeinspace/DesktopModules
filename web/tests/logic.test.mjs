@@ -28,6 +28,7 @@ import { events, Trail } from '../js/cards/honey.js';
 import { fill } from '../js/cards/paint.js';
 import { centsIn, split } from '../js/cards/tip.js';
 import { between, courseWords, headingFrom, Rose, windFor } from '../js/cards/compass.js';
+import { Bubble, degrees as tiltWords, isLevel, isZero, tiltFrom } from '../js/cards/level.js';
 import { answers, shakes } from '../js/cards/eight.js';
 import { fortuneFor, fortunes } from '../js/cards/fortune.js';
 import { pose } from '../js/cards/tank.js';
@@ -792,6 +793,33 @@ test('compass', () => {
   assert.equal(rose.angle, 10);
 });
 
+test('level', () => {
+  for (const name of ['Plate', 'Bubble', 'BubbleUp']) assert.ok(existsSync(web(`extras/level/${name}.webp`)), name);
+  const about = (tilt, expected) => tilt.forEach((part, i) => assert.ok(Math.abs(part - expected[i]) < 0.01, `${tilt} is not ${expected}`));
+  about(tiltFrom({ beta: 0, gamma: 0 }), [0, 0]);
+  // A positive gamma lowers the right side, and a positive beta raises the top.
+  about(tiltFrom({ beta: 0, gamma: 3 }), [-3, 0]);
+  about(tiltFrom({ beta: 2, gamma: 0 }), [0, 2]);
+  about(tiltFrom({ beta: 90, gamma: 0 }), [0, 90]);
+  // On its side the top edge points left or right, so the same tilt runs the other way across the screen.
+  about(tiltFrom({ beta: 2, gamma: 0 }, 90), [-2, 0]);
+  about(tiltFrom({ beta: 2, gamma: 0 }, 270), [2, 0]);
+  about(tiltFrom({ beta: 0, gamma: -3 }, 90), [0, 3]);
+  // Standing on its long edge, with the top to the left.
+  about(tiltFrom({ beta: 0, gamma: -90 }, 90), [0, 90]);
+  assert.equal(tiltFrom({ beta: null, gamma: null }), null);
+  assert.deepEqual([[0.2, -0.2], [0.3, 0], [0, 88], [0, 30]].map(isLevel), [true, false, true, false]);
+  assert.equal(tiltWords(-1.26), '1.3°');
+  assert.deepEqual([[1, -2], [91, 0], [1], null].map(isZero), [true, false, false, false]);
+  // The bubble runs to the high side, swings past, settles where it belongs and never leaves its tube.
+  const bubble = new Bubble(4);
+  let farthest = 0, longest = 0, time = 0;
+  while (bubble.step(2.5, 1 / 60)) { farthest = Math.max(farthest, bubble.at); longest = Math.max(longest, bubble.stretch); time += 1 / 60; assert.ok(time < 8); }
+  assert.equal(bubble.at, 2);
+  assert.ok(farthest > 2.2 && farthest < 3 && longest > 0.05 && time > 1.5 && time < 5, `${farthest} ${longest} ${time}`);
+  for (let i = 0; i < 300; i++) { bubble.step(i % 60 < 30 ? 80 : -80, 1 / 20); assert.ok(Math.abs(bubble.at) <= 4.1 && Math.abs(bubble.stretch) <= 0.24); }
+});
+
 test('eight ball and fortunes', () => {
   assert.ok(answers.every(lines => lines.length <= 3 && lines.every(line => line.length <= 11)), 'Answers fit the triangle');
   const shake = shakes();
@@ -872,7 +900,7 @@ test('backup and restore', () => {
 
 test('drawings in backups', () => {
   const art = {
-    paint: 'data:image/png;base64,AAAA', 'spin.paper': 'data:image/jpeg;base64,AAAA', 'compass.course': 359, pixels: Array(4).fill(Array(256).fill(null).with(3, 8)),
+    paint: 'data:image/png;base64,AAAA', 'spin.paper': 'data:image/jpeg;base64,AAAA', 'compass.course': 359, 'level.zero': [0.4, -1.2], pixels: Array(4).fill(Array(256).fill(null).with(3, 8)),
     zen: { marks: [{ wide: true, path: [[1, 2], [3.5, 4]] }, { ring: [5, 6, 7] }], stones: [{ x: -1, y: 2, r: 9, look: 0 }] },
     tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' },
     crossword: { day: '2026-12-26', letters: Array(25).fill('') }, cryptogram: { text: 'A', key: 'B', guesses: {} }, sudoku: { givens: '1', values: '1' }, memory: { deck: ['Sun'], found: [], turns: 2 }, sliding: { size: 3, tiles: [0], moves: 4, picture: 'Cabin' }, 'lava.wax': 'Lime', 'synth.octave': -2,
@@ -883,12 +911,12 @@ test('drawings in backups', () => {
   const damaged = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: {
     paint: 'https://example.com/a.png', 'spin.paper': 5, pixels: [[1]], zen: { marks: [{}], stones: [] }, tip: { bill: 5 }, 'tank.fed': {}, fortune: { day: 'x' },
     crossword: { day: '2026-12-26', letters: [] }, cryptogram: { text: 'A' }, sudoku: {}, memory: { deck: 5 }, sliding: { size: 3 },
-    'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, 'compass.course': 360, theme: 'Pine',
+    'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, 'compass.course': 360, 'level.zero': [1, 100], theme: 'Pine',
     whitepaper: 1.5, gita: -1, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, typewriter: { marks: [[0, 99, 'A', 1]], row: 0, column: 1 }, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
     bubbles: ['x'], switches: { on: [true], dial: 1 },
   } }));
   assert.deepEqual(damaged.saved, { theme: 'Pine' });
-  assert.equal(damaged.skipped, 25);
+  assert.equal(damaged.skipped, 26);
 });
 
 test('damaged and foreign backups', () => {

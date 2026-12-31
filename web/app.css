@@ -812,6 +812,12 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .compass .compass-degrees,.compass .compass-wind,.compass .compass-note{position:absolute;left:1rem;white-space:nowrap}.compass .compass-degrees{top:3.2rem;font-size:2.9rem;line-height:3rem;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .compass .compass-wind{top:6.2rem;font-size:1.3rem;line-height:1.5rem}.compass .compass-note{top:7.8rem;width:7.9rem;line-height:1.25rem;font-weight:600;white-space:normal}.compass:not([data-state=on]) .compass-note{top:6.3rem}
 .compass .key{position:absolute;left:1rem;top:10.5rem;width:7.6rem;height:2.6rem;background:linear-gradient(#f7dfa6,#d9ac58);color:#3a2008;font-size:1.1rem;text-shadow:none;box-shadow:0 0.15rem 0.35rem #0006,inset 0 0.05rem 0 #fff6}
+.level{--card:#2f5a55 url(extras/level/Plate.webp) 50%/100% 100%;--ink:#f3f8f4;text-shadow:0 0.05rem 0.2rem #001412cc}.level .body{inset:0}
+.level .level-tubes,.level .level-tubes svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.level .level-tubes img{position:absolute;max-width:none}
+.level .level-across{left:5.6rem;top:3.85rem;width:5.8rem;height:3.3rem}.level .level-along{left:17.9rem;top:5.9rem;width:3.3rem;height:4.2rem}
+.level .level-side,.level .level-far{position:absolute;top:7.4rem;left:1rem;white-space:nowrap}.level .level-far{left:9rem}.level .level-side b,.level .level-far b{display:block;font-size:2.1rem;line-height:2.2rem;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.level .level-side span,.level .level-far span{display:block;font-size:1.1rem;line-height:1.3rem;font-weight:600}
+.level .level-note{position:absolute;left:9rem;top:11.1rem;width:8.4rem;height:2.3rem;margin:0;display:flex;align-items:center;font-size:1.1rem;line-height:1.15rem;font-weight:600}.level .level-true b,.level .level-note.level-true{color:#d4f58a}
+.level .key{position:absolute;left:1rem;top:11.1rem;width:7.1rem;height:2.3rem;padding:0;background:linear-gradient(#f3f5f6,#bfc5c9);color:#16302d;font-size:1.1rem;text-shadow:none;box-shadow:0 0.15rem 0.35rem #0006,inset 0 0.05rem 0 #fff7}
 /* ASMR: a wooden tray of six textures. */
 .asmr{--card:#5f3a20;--ink:#fff6ea}.asmr .head{text-shadow:0 0.05rem 0.15rem #000b}.asmr .head h2{padding-right:7rem}
 .asmr .free{position:absolute;z-index:2;right:2.5rem;top:0;height:2.7rem;padding:0.3rem 0.2rem 0;display:grid;place-items:center}.asmr .free span{padding:0 0.75rem;border-radius:0.85rem;line-height:1.7rem;font-weight:600;background:#1e0e048c}

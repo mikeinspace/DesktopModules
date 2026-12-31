@@ -31,6 +31,7 @@ import spin from './cards/spin.js';
 import synth from './cards/synth.js';
 import tip from './cards/tip.js';
 import compass from './cards/compass.js';
+import level from './cards/level.js';
 import eight from './cards/eight.js';
 import fortune from './cards/fortune.js';
 import photoframe from './cards/photoframe.js';
@@ -110,7 +111,7 @@ const cards = [...starters, lava, zen, rain, tank, painting, pixels, spin, synth
   sunclock, metronome, starmap, peaks, musicbox, gita, artcard, typewriter,
   bubbles, cradle, switches, pinart, beads, filings, slime,
   nixie, cardfile, beeper, labels, ticker, telegraph, knobs, leaky, bagatelle, ferry, escape,
-  compass, gist, goodword, elements, flash, phrases, globe, orrery, pourover, breathe, mate,
+  compass, level, gist, goodword, elements, flash, phrases, globe, orrery, pourover, breathe, mate,
   figures, presidents, ministers, trivia,
   pi, primes, cat, physics, biology, chemistry, codes, asmr];
 const byId = Object.fromEntries(cards.map(card => [card.id, card]));

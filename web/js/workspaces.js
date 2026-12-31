@@ -1,6 +1,6 @@
 // How the picker groups cards, and the ready-made workspaces. A test checks that every card has one category.
 export const categories = {
-  Everyday: ['weather', 'clocks', 'timer', 'calc', 'convert', 'tip', 'nixie', 'beeper', 'pourover', 'compass', 'internet'],
+  Everyday: ['weather', 'clocks', 'timer', 'calc', 'convert', 'tip', 'nixie', 'beeper', 'pourover', 'compass', 'level', 'internet'],
   Desk: ['notepad', 'cardfile', 'typewriter', 'stamps', 'labels', 'qr', 'launch'],
   Money: ['btc', 'mempool', 'ticker', 'whitepaper'],
   Learn: ['gist', 'physics', 'biology', 'chemistry', 'codes', 'goodword', 'flash', 'phrases', 'elements', 'pi', 'primes', 'globe', 'gita', 'artcard', 'figures', 'presidents', 'ministers'],
@@ -35,7 +35,7 @@ export const workspaces = [
 /** Other words people may search for. Names and categories are searched already. */
 const also = {
   weather: 'forecast rain', clocks: 'time zones', timer: 'countdown alarm', calc: 'math sums', convert: 'currency exchange metric', tip: 'bill restaurant', nixie: 'time',
-  beeper: 'pager reminder alarm', pourover: 'coffee', compass: 'north', internet: 'wifi speed', notepad: 'notes', cardfile: 'contacts addresses rolodex', stamps: 'saved text snippets',
+  beeper: 'pager reminder alarm', pourover: 'coffee', compass: 'north', level: 'leveller spirit bubble tilt straight', internet: 'wifi speed', notepad: 'notes', cardfile: 'contacts addresses rolodex', stamps: 'saved text snippets',
   qr: 'code wifi', launch: 'apps shortcuts links', btc: 'bitcoin', mempool: 'bitcoin blocks fees', ticker: 'prices currency', whitepaper: 'satoshi', gist: 'books summaries',
   codes: 'numbers', goodword: 'dictionary vocabulary', flash: 'study', phrases: 'languages travel', elements: 'periodic table chemistry', globe: 'countries maps geography',
   gita: 'krishna', artcard: 'paintings museum', figures: 'people history', presidents: 'history', ministers: 'prime ministers canada history', starmap: 'constellations',

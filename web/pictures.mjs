@@ -87,6 +87,12 @@ for (const id of wanted.length ? wanted : all) {
     await page.evaluate(() => dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', { alpha: 48, beta: 0, gamma: 0, absolute: true })));
     await page.waitForTimeout(5000);
   }
+  if (id === 'level') {
+    await page.evaluate(() => { DeviceOrientationEvent.requestPermission = async () => 'granted'; });
+    if (await card.locator('.key').textContent() === 'Turn on') await card.locator('.key').click();
+    await page.evaluate(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 0, gamma: -1.6 })));
+    await page.waitForTimeout(6000);
+  }
   const shot = (await card.screenshot()).toString('base64');
   const webp = await page.evaluate(async ([shot, width]) => {
     const image = new Image();

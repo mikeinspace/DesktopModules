@@ -37,8 +37,8 @@ export class Rose {
 }
 
 const readable = value => Number.isInteger(value) && value >= 0 && value < 360 ? value : null;
-const screenTurn = () => screen.orientation?.angle ?? wrap(window.orientation ?? 0);
-const asks = () => typeof window.DeviceOrientationEvent?.requestPermission === 'function';
+export const screenTurn = () => screen.orientation?.angle ?? wrap(window.orientation ?? 0);
+export const asks = () => typeof window.DeviceOrientationEvent?.requestPermission === 'function';
 /** An iPhone's yes lasts until the app is closed. */
 let allowed = false;
 const picture = name => `<img class="compass-${name}" src="extras/compass/${name[0].toUpperCase() + name.slice(1)}.webp" alt="" draggable="false">`;
