@@ -62,6 +62,7 @@ export function stepper({ play, gap, changed, mark }) {
   return {
     get playing() { return playing; },
     get failed() { return failed; },
+    stop,
     toggle: () => playing ? stop() : start(),
     show() { shown = true; follow(); },
     hide() { shown = false; cancelAnimationFrame(frame); },

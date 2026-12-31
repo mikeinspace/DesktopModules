@@ -164,6 +164,6 @@ export default {
     document.addEventListener('visibilitychange', wake);
     hard.onclick = () => { heavy = !heavy; store.set('rain.heavy', heavy); loud(); label(); motion.poke(); };
     label();
-    return { show: motion.show, hide: motion.hide, remove() { quiet(); motion.hide(); document.removeEventListener('visibilitychange', wake); } };
+    return { show: motion.show, hide: motion.hide, running: () => sound && { text: 'Rain', stop: quiet }, remove() { quiet(); motion.hide(); document.removeEventListener('visibilitychange', wake); } };
   },
 };

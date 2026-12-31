@@ -99,7 +99,7 @@ import { choices, figures, fileOf as portraitOf, ministers, presidents } from '.
 import { dailyFor, extraFrom, questions, ranks, round } from '../js/cards/trivia.js';
 import { cellAt, corner as trayCorner, loudnessAt as asmrLoudness, ridges, session, smooths, Wanderer } from '../js/cards/asmr.js';
 import { strokeSamples, tapSamples, textures, versions as tapVersions } from '../js/textures.js';
-import { categories, workspaces } from '../js/workspaces.js';
+import { categories, search, workspaces } from '../js/workspaces.js';
 import { Refresher } from '../js/net.js';
 import { backupText, collect, contentsOf, readBackup, replaceSaved } from '../js/backup.js';
 import { cropLimit, cropMove, readPhotos } from '../js/photos.js';
@@ -1182,6 +1182,22 @@ test('downloading everything for offline use', async () => {
   await download(list, { get: async () => { tries += 1; throw new Error(); }, going: () => true, tell() {} });
   assert.ok(tries < 10);
   await download(list, { get: async () => assert.fail(), going: () => false, tell() {} });
+});
+
+test('search in the plus sheet', () => {
+  const names = Object.fromEntries(Object.values(categories).flat().map(id => [id, id]));
+  Object.assign(names, { musicbox: 'Music Box', beatbox: 'Beat Box', cat: 'Schrödinger’s Cat', cradle: 'Newton’s Cradle', mempool: 'mempool.space', btc: 'BTC Price', mate: 'Mate in One', timer: 'Kitchen Timer' });
+  const found = typed => search(typed, names).cards.map(({ id }) => id);
+  assert.deepEqual(found('  '), []);
+  assert.equal(found('music')[0], 'musicbox', 'A name comes before a category');
+  for (const id of categories.Music) assert.ok(found('MUSIC').includes(id), id);
+  assert.equal(found('box').slice(0, 2).sort().join(), 'beatbox,musicbox');
+  assert.deepEqual(found('schrodingers'), ['cat'], 'Accents and apostrophes don’t matter');
+  assert.deepEqual(found('newton\'s'), ['cradle']);
+  assert.deepEqual(found('chess'), ['mate']);
+  assert.ok(found('bitcoin').includes('btc'));
+  assert.deepEqual(found('zzz'), []);
+  assert.equal(search('trav', names).workspaces[0].name, 'Travel');
 });
 
 test('sw.js lists the current files', () => {

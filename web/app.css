@@ -17,11 +17,23 @@ h2,.r{font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"
 .page{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;align-items:center;gap:10px;overflow-y:auto;scrollbar-width:none;padding:var(--lead,0) 0 2px}
 .beside .page{flex-direction:row;gap:12px;overflow:hidden;padding:0 0 0 var(--lead,0)}
 .beside .page>*{margin-block:auto}
+/* A phone on its side: one card fills the height, and the page's others are above and below it. */
+.solo .bar{display:none}.solo .main-view{padding:0 0 env(safe-area-inset-bottom)}
+.solo .page{flex-direction:column;gap:calc(var(--space)*2);padding:var(--space) 0;overflow:hidden auto;scroll-snap-type:y mandatory;overscroll-behavior-y:contain}.solo .page:has(.lifted){scroll-snap-type:none}
+.solo .page>*{flex:none;margin:0;scroll-snap-align:center;scroll-snap-stop:always}.solo .head h2{touch-action:pan-x pan-y}
+.spots{position:absolute;z-index:1;top:0;bottom:env(safe-area-inset-bottom);right:max(6px,env(safe-area-inset-right));display:flex;flex-direction:column;justify-content:center;pointer-events:none;color:var(--barink)}
+.spots button{width:44px;height:44px;display:grid;place-items:center;pointer-events:auto}.spots i{width:8px;height:8px;border-radius:8px;background:currentColor;opacity:.5;transition:.2s}.spots [aria-current] i{height:22px;opacity:1}
 .bare{width:22.4rem;height:14rem;border:2px dashed #fff6;border-radius:1.6rem;font-size:17px;font-weight:600}
 .bar{flex:none;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));margin-bottom:max(4px,calc(env(safe-area-inset-bottom) - 12px));color:var(--barink)}
 .bar button{width:44px;height:44px;display:grid;place-items:center}
 .bar svg{width:25px;height:25px}
-.bar .where{flex:1;width:auto;height:48px;margin:0 6px;align-content:center;justify-items:stretch}
+.bar .middle{flex:1;margin:0 6px;display:flex;flex-direction:column;align-items:center}.bar .where{width:100%;height:48px;align-content:center;justify-items:stretch}
+/* What is running takes the place of the page's name, over the dots. */
+.bar .where.brief{height:18px}.where.brief b{display:none}.running{display:flex;max-width:100%;height:38px;padding-left:4px;border-radius:19px;background:#343842;color:#fff}.running>div{display:flex}.running .counts{flex:none}
+.bar .running button{height:38px}.bar .running .to{display:flex;flex:1;align-items:center;gap:7px;width:auto;padding-left:9px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}.running span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .running .to svg{flex:none;width:18px;height:18px}.bar .running .halt{flex:none;width:40px}
+/* With three at once, the sound's symbol stands for its name. */
+.running:has(>:nth-child(3))>:not(.counts) span{display:none}.running:has(>:nth-child(3)) .counts svg:not(.halt svg){display:none}.bar .running:has(>:nth-child(3))>:not(.counts) .to{flex:none;padding:0 6px 0 11px}.bar .running .halt svg{width:20px;height:20px}
 .where b{font-size:15px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dots{display:flex;justify-content:center}.dots span{flex:0 1 20px;height:15px;display:grid;place-items:center}
 .dots i{width:7px;height:7px;border-radius:9px;background:currentColor;opacity:.35;transition:.2s}
@@ -546,7 +558,9 @@ canvas.full{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .gallery img{display:block;width:100%;aspect-ratio:1.6;border-radius:7.2%/11.5%;background:#ffffff14;margin-bottom:6px}.gallery small{display:block;font-size:14px;font-weight:500;color:#c3c7cf}
 .sheet .up{display:flex;align-items:center;gap:4px;padding-left:0;font-size:17px}.up svg{width:18px;height:18px}.sheet>h3{margin-top:6px;font-size:26px}
 .which{display:flex;gap:2px;margin-bottom:8px;padding:2px;border-radius:13px;background:#ffffff17}.which button{flex:1;height:44px;border-radius:11px;font-size:15px;font-weight:600}.which [aria-pressed=true]{background:#5b616d}
-.panel{background:inherit}.sheet h4{font-size:17px;margin:0 0 10px}
+.panel{background:inherit}.seek{display:flex;align-items:center;margin:6px 0 10px;border-radius:14px;background:#ffffff17}.seek:focus-within{box-shadow:0 0 0 2px var(--accent)}.seek>svg{flex:none;width:20px;margin-left:13px;color:#c3c7cf}
+.sheet .seek input,.sheet .seek input:focus{flex:1;padding-left:10px;background:none;box-shadow:none}.seek button{flex:none;width:44px;height:44px;display:grid;place-items:center}.seek button svg{width:17px}
+.hits{min-height:60vh}.hits section{padding-bottom:20px}.hits h4{margin-top:4px}.aloud{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sheet h4{font-size:17px;margin:0 0 10px}
 .goal{display:flex;align-items:center;gap:6px;height:44px;margin-bottom:4px;font-size:15px}.goal span{color:#c3c7cf}.goal svg{width:14px}
 .sheet .tabs{position:sticky;top:34px;z-index:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -18px 4px;padding:2px 18px 10px;background:inherit}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none}
 .groups{min-height:60vh}.groups section{padding-bottom:20px}

@@ -6,6 +6,8 @@ export const icon = {
   chevron: svg('<path d="M4 8l8 8 8-8"/>', 'stroke-width="2.6"'),
   back: svg('<path d="M15 4l-8 8 8 8"/>', 'stroke-width="2.4"'),
   forward: svg('<path d="M9 4l8 8-8 8"/>', 'stroke-width="2.4"'),
+  search: svg('<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20.500 20.500"/>', 'stroke-width="2.2"'),
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 'stroke-width="2.4"'),
   plus: svg('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.4"'),
   minus: svg('<path d="M5 12h14"/>', 'stroke-width="2.4"'),
   trash: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>', 'stroke-width="2"'),

@@ -31,3 +31,38 @@ export const workspaces = [
   { name: 'Sketchbook', note: 'Paint, make pixel art or spin some color.', pages: [{ name: 'Sketchbook', cards: ['paint', 'pixels', 'spin'] }] },
   { name: 'Studio', note: 'Program a beat, play the synth or mix a tune.', pages: [{ name: 'Studio', cards: ['beatbox', 'synth', 'mixer'] }] },
 ];
+
+/** Other words people may search for. Names and categories are searched already. */
+const also = {
+  weather: 'forecast rain', clocks: 'time zones', timer: 'countdown alarm', calc: 'math sums', convert: 'currency exchange metric', tip: 'bill restaurant', nixie: 'time',
+  beeper: 'pager reminder alarm', pourover: 'coffee', compass: 'north', internet: 'wifi speed', notepad: 'notes', cardfile: 'contacts addresses rolodex', stamps: 'saved text snippets',
+  qr: 'code wifi', launch: 'apps shortcuts links', btc: 'bitcoin', mempool: 'bitcoin blocks fees', ticker: 'prices currency', whitepaper: 'satoshi', gist: 'books summaries',
+  codes: 'numbers', goodword: 'dictionary vocabulary', flash: 'study', phrases: 'languages travel', elements: 'periodic table chemistry', globe: 'countries maps geography',
+  gita: 'krishna', artcard: 'paintings museum', figures: 'people history', presidents: 'history', ministers: 'prime ministers canada history', starmap: 'constellations',
+  orrery: 'planets solar system', sudoku: 'numbers', crossword: 'words', cryptogram: 'cipher', mate: 'chess', mines: 'minesweeper', trivia: 'quiz', sweets: 'match candy', blocks: 'falling',
+  peaks: 'solitaire cards', radio: 'stations', mixer: 'music tunes', beatbox: 'drums', synth: 'piano keyboard', metronome: 'tempo bpm', telegraph: 'morse code',
+  photos: 'pictures', selfie: 'camera', paint: 'draw', pixels: 'draw art', knobs: 'draw sketch', paintchips: 'colors eyedropper', breathe: 'breathing relax', asmr: 'sounds relax',
+  zen: 'sand', rain: 'sounds', tank: 'fish', life: 'conway', eight: 'magic', stackreader: 'hypercard',
+};
+
+const plain = text => text.normalize('NFD').replace(/[\u0300-\u036f’'.]/g, '').toLowerCase();
+
+/** Cards and workspaces that match what was typed, best first. `names` gives each card's name. */
+export function search(typed, names) {
+  const wanted = plain(typed).trim();
+  if (!wanted) return { cards: [], workspaces: [] };
+  // Lower is better: the start of a name, then of a word in it, then anywhere in it, then a category or another word for it.
+  const rank = (name, others) => {
+    const text = plain(name), at = text.indexOf(wanted);
+    if (at === 0) return 0;
+    if (` ${text}`.includes(` ${wanted}`)) return 1;
+    if (at > 0) return 2;
+    return ` ${plain(others)}`.includes(` ${wanted}`) ? 3 : 4;
+  };
+  const best = (list, score) => list.map(item => [score(item), item]).filter(([place]) => place < 4).sort(([a], [b]) => a - b).map(([, item]) => item);
+  const all = Object.entries(categories).flatMap(([category, ids]) => ids.map(id => ({ id, category })));
+  return {
+    cards: best(all, ({ id, category }) => rank(names[id], `${category} ${also[id] ?? ''}`)),
+    workspaces: best(workspaces, ({ name }) => rank(name, '')),
+  };
+}

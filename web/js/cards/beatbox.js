@@ -155,6 +155,7 @@ export default {
     return {
       show() { shown = true; follow(); },
       hide() { shown = false; cancelAnimationFrame(frame); },
+      running: () => playing && { text: 'Beat Box', stop },
       remove() { stop(); document.removeEventListener('visibilitychange', away); },
     };
   },

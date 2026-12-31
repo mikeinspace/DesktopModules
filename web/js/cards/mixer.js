@@ -155,6 +155,7 @@ export default {
     return {
       show() { shown = true; watch(); },
       hide() { shown = false; watch(); },
+      running: () => state !== 'off' && { text: tune, stop },
       remove() { stop(); document.removeEventListener('visibilitychange', back); },
     };
   },

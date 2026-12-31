@@ -76,8 +76,10 @@ export default {
     const [less, more] = card.querySelectorAll('.two button');
     less.onclick = () => step(-5);
     more.onclick = () => step(5);
+    const pause = () => { const rest = left(); halt(); set = rest; draw(); };
     $('.go').onclick = () => {
-      if (end) { const rest = left(); halt(); set = rest; } else if (set > 0) start(); else { halt(); set = last; }
+      if (end) return pause();
+      if (set > 0) start(); else { halt(); set = last; }
       draw();
     };
     $('.dial').onkeydown = event => {
@@ -110,6 +112,6 @@ export default {
     const ticking = setInterval(draw, 250);
     const awake = () => { if (!document.hidden) { if (end) stayAwake(true); draw(); } };
     document.addEventListener('visibilitychange', awake);
-    return { remove() { clearInterval(ticking); document.removeEventListener('visibilitychange', awake); halt(); } };
+    return { running: () => end && { text: clock(left()), counts: true, stop: pause }, remove() { clearInterval(ticking); document.removeEventListener('visibilitychange', awake); halt(); } };
   },
 };

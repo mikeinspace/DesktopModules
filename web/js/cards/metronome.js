@@ -67,6 +67,6 @@ export default {
     set(tempo);
     $('.go').textContent = 'Start';
     swing(14);
-    return { show: beat.show, hide: beat.hide, remove: beat.remove };
+    return { show: beat.show, hide: beat.hide, running: () => beat.playing && { text: 'Metronome', stop: beat.stop }, remove: beat.remove };
   },
 };

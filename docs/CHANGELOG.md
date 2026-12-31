@@ -6,6 +6,9 @@ These notes describe each version at the time it shipped. Settings and available
 
 ## iPhone web app, 2026-12-31
 
+- **Turn your phone sideways** for one large card that fills the height, about one and a half times its upright size. Swipe up or down, or tap the dots at the side, for the page’s other cards. The card you last touched stays in view. The bar comes back when the phone is upright.
+- **Search:** the plus sheet has a search box. It looks through card names, categories, workspaces and other words, so “music” finds Beat Box and “chess” finds Mate in One. Cards you already have come first, and tapping one takes you to it.
+- **What’s running:** a station, tune, beat, rain, timer or beeper that carries on while you’re on another page takes the place of the page’s name, with a stop button. Tap it to go to its card. The dots still open all pages.
 - **VoiceOver:** the page name button says the page’s name and number again while Star Map is on any page.
 
 ## iPhone web app, 2026-12-30, ninth update

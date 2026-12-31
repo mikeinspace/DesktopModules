@@ -61,6 +61,6 @@ export default {
     $('.wipe').onclick = () => { const before = paper; change(Array(beats).fill(0)); app.toast('Paper cleared', 'Undo', () => change(before)); };
     draw();
     $('.turn span').textContent = 'Play';
-    return { show: box.show, hide: box.hide, remove: box.remove };
+    return { show: box.show, hide: box.hide, running: () => box.playing && { text: 'Music Box', stop: box.stop }, remove: box.remove };
   },
 };

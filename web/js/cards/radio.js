@@ -177,6 +177,6 @@ export default {
     };
     place = position(0);
     draw();
-    return { remove: off, options: () => [['Stations…', list]] };
+    return { running: () => current !== null && signal !== 'lost' && { text: stations[current][0], stop: off }, remove: off, options: () => [['Stations…', list]] };
   },
 };

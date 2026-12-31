@@ -51,6 +51,6 @@ export default {
     const ticking = setInterval(draw, 250);
     const awake = () => { if (!document.hidden) { if (end > Date.now()) stayAwake(true); draw(); } };
     document.addEventListener('visibilitychange', awake);
-    return { remove() { clearInterval(ticking); document.removeEventListener('visibilitychange', awake); set(0); } };
+    return { running: () => end > Date.now() && { text: countdown(nudge(end, Date.now())[1]), counts: true, stop: () => set(0) }, remove() { clearInterval(ticking); document.removeEventListener('visibilitychange', awake); set(0); } };
   },
 };

@@ -100,7 +100,7 @@ import { overview } from './overview.js';
 import { backupSheet, offerUndo } from './backup.js';
 import { offerMissing, offlineSheet } from './offline.js';
 import { addCard, addPage, addPages, dropPage, find, findWorkspace, moveCard, movePage, nameLength, pageName, removeCard, renamePage, room, savedPages, startPage } from './order.js';
-import { categories, workspaces } from './workspaces.js';
+import { categories, search, workspaces } from './workspaces.js';
 
 // A first run starts with these. The rest wait in the picker.
 const starters = [weather, timer, btc, radio, sweets, qr, clocks, calculator, notepad, blockfall, minefield, golf, life, converter, dice,
@@ -130,13 +130,17 @@ const root = document.querySelector('.app');
 const $ = q => root.querySelector(q);
 const pager = $('.pages'), dots = $('.dots'), sheet = $('.sheet'), toast = $('.toast');
 // A card can use the same class name, so this is found before there are any cards.
-const where = $('.where');
+const where = $('.where'), running = $('.running'), spots = $('.spots');
 const live = new Map();
 // Versions before named pages kept one list of cards.
 let pages = savedPages(store.get('pages', null), store.get('cards', starters.map(card => card.id)), cards.map(card => card.id));
 let page = 0;
 let back = null;
 let paused = false;
+/** A phone on its side shows one large card at a time. */
+let solo = false;
+/** The card last touched, which stays in view when the phone turns. */
+let touched = null;
 
 const hook = (id, name) => { const card = live.get(id); try { card?.hooks[name]?.(); } catch (error) { console.error(id, error); } };
 
@@ -222,14 +226,71 @@ const app = {
   /** Brings a card's page into view. */
   reveal(id) {
     const at = find(pages, id);
-    if (at < 0 || pages[page].cards.includes(id)) return;
+    if (at < 0) return;
+    touched = id;
+    if (pages[page].cards.includes(id)) { bring(id); return; }
     // While the pages are being laid out, the card's page is the one to open on.
-    if (starting) called = at; else go(at);
+    if (starting) called = at; else { bring(id, at, false); go(at); }
   },
 };
 
 function go(to, smooth = true) {
   pager.scrollTo({ left: to * pager.clientWidth, behavior: smooth && !stillness() ? 'smooth' : 'instant' });
+}
+
+/** Shows one of a page's cards when the phone is on its side. A card that isn't there leaves the page where it was. */
+function bring(id, on = page, smooth = true) {
+  const section = pager.children[on], at = pages[on].cards.indexOf(id);
+  if (solo && at >= 0) section.scrollTo({ top: at * section.clientHeight, behavior: smooth && !stillness() ? 'smooth' : 'instant' });
+}
+
+/** The dots beside a large card, one for each place on the page. */
+function spot() {
+  const section = pager.children[page], { cards } = pages[page], count = section.childElementCount;
+  spots.hidden = !solo || count < 2;
+  if (spots.hidden) return;
+  const now = Math.min(count - 1, Math.round(section.scrollTop / Math.max(1, section.clientHeight)));
+  if (spots.childElementCount !== count) {
+    spots.replaceChildren(...Array.from({ length: count }, (_, i) => {
+      const dot = el('<button type="button"><i></i></button>');
+      dot.onclick = () => { const shown = pager.children[page]; shown.scrollTo({ top: i * shown.clientHeight, behavior: stillness() ? 'instant' : 'smooth' }); };
+      return dot;
+    }));
+  }
+  [...spots.children].forEach((dot, i) => {
+    dot.setAttribute('aria-label', cards[i] ? byId[cards[i]].name : 'Add a card');
+    if (i === now) dot.setAttribute('aria-current', 'true'); else dot.removeAttribute('aria-current');
+  });
+}
+
+/** Names what is playing or counting down on other pages, in place of this page's name. */
+function showRunning() {
+  const wanted = [];
+  for (const [id, { hooks }] of live) {
+    if (pages[page].cards.includes(id)) continue;
+    const now = hooks.running?.();
+    if (now) wanted.push([id, now]);
+  }
+  for (const old of [...running.children]) if (!wanted.some(([id]) => id === old.dataset.id)) old.remove();
+  for (const [id, { text, counts, stop }] of wanted) {
+    let item = [...running.children].find(({ dataset }) => dataset.id === id);
+    if (!item) {
+      item = el(`<div${counts ? ' class="counts"' : ''}><button type="button" class="to">${counts ? icon.watch : icon.sound}<span></span></button><button type="button" class="halt">${icon.stop}</button></div>`);
+      item.dataset.id = id;
+      item.firstElementChild.onclick = () => app.reveal(id);
+      item.lastElementChild.setAttribute('aria-label', `Stop ${byId[id].name}`);
+      // Sounds come first, then countdowns.
+      if (counts) running.append(item); else running.prepend(item);
+    }
+    item.lastElementChild.onclick = () => { stop(); showRunning(); };
+    const words = item.querySelector('span');
+    if (words.textContent !== text) {
+      words.textContent = text;
+      item.firstElementChild.setAttribute('aria-label', `${byId[id].name}${text === byId[id].name ? '' : `, ${text}`}, show card`);
+    }
+  }
+  running.hidden = !wanted.length;
+  where.classList.toggle('brief', !running.hidden);
 }
 
 /** A picture that stands in for a card on a page out of view. */
@@ -267,7 +328,9 @@ function settle(force) {
   [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i === page));
   title();
   gather();
+  spot();
   for (const id of live.keys()) hook(id, pages[page].cards.includes(id) && !paused ? 'show' : 'hide');
+  showRunning();
 }
 
 /** Shows the page's name over the dots. */
@@ -298,6 +361,7 @@ const all = overview(shell);
 function build(card) {
   const node = el(`<article class="card ${card.id}"><header class="head">${gripMark}<h2>${card.name}</h2><button type="button" class="card-menu">${icon.chevron}</button></header>${card.html}</article>`);
   node.setAttribute('aria-label', card.name);
+  node.dataset.id = card.id;
   // Only the chevron opens the menu, because a tap meant for the top of a card often lands on its name.
   const chevron = node.querySelector('.card-menu');
   chevron.setAttribute('aria-label', card.name + ', card options');
@@ -309,6 +373,7 @@ function build(card) {
 let starting = false, called = null;
 /** Shows the saved pages. Cards that stay keep their state. */
 function layout(show = page) {
+  const place = solo ? Math.round((pager.children[page]?.scrollTop ?? 0) / Math.max(1, pager.clientHeight)) : 0;
   const wanted = pages.flatMap(({ cards }) => cards), to = Math.min(show, pages.length - 1);
   for (const [id, card] of live) {
     if (wanted.includes(id)) continue;
@@ -344,6 +409,11 @@ function layout(show = page) {
   redraw();
   dots.replaceChildren(...pages.map(() => el('<span><i></i></span>')));
   go(called ?? to, false);
+  if (solo) {
+    const shown = pager.children[called ?? to];
+    shown.scrollTop = place * shown.clientHeight;
+    bring(touched, called ?? to, false);
+  }
   settle(true);
 }
 
@@ -409,7 +479,65 @@ function add(tab = 'Cards') {
   };
   which.append(...['Cards', 'Workspaces'].map(name => chip(name, () => choose(name))));
   choose(tab);
-  app.sheet('Add', '', [which, panel]);
+  const field = el(`<div class="seek">${icon.search}<input type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Search cards and workspaces"><button type="button" aria-label="Clear search" hidden>${icon.close}</button></div>`);
+  const input = field.querySelector('input'), clear = field.lastElementChild, results = el('<div class="hits" hidden></div>');
+  input.placeholder = `Search ${cards.length} cards`;
+  input.oninput = () => {
+    const typed = input.value.trim();
+    clear.hidden = !input.value;
+    which.hidden = panel.hidden = !!typed;
+    results.hidden = !typed;
+    if (typed) results.replaceChildren(...matches(typed));
+    sheet.scrollTop = 0;
+  };
+  input.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) input.blur(); };
+  clear.onclick = () => { input.value = ''; input.oninput(); input.focus({ preventScroll: true }); };
+  app.sheet('Add or find', '', [field, which, panel, results]);
+}
+
+/** What a search finds: cards to go to, then ones to add. */
+function matches(typed) {
+  const found = search(typed, Object.fromEntries(cards.map(({ id, name }) => [id, name])));
+  const groups = [], to = pages[page].cards.length < room ? page : null;
+  const group = (title, nodes, gallery) => {
+    if (!nodes.length) return;
+    const section = el(`<section><h4></h4><div${gallery ? ' class="gallery"' : ''}></div></section>`);
+    section.setAttribute('aria-label', title);
+    section.firstElementChild.textContent = title;
+    section.lastElementChild.append(...nodes);
+    groups.push(section);
+  };
+  const placed = found.cards.filter(({ id }) => find(pages, id) >= 0);
+  group('On your pages', placed.map(({ id }) => tile(id, `On ${whereabouts(id)}`, () => { app.close(); app.reveal(id); })), true);
+  group('Add a card', found.cards.filter(card => !placed.includes(card)).map(({ id, category }) => tile(id, category, () => put(byId[id], to))), true);
+  group('Workspaces', found.workspaces.map(spaceButton));
+  const said = el('<p role="status"></p>'), count = found.cards.length + found.workspaces.length;
+  said.textContent = count ? `${count} found` : 'Nothing matches. Try a name, or a kind such as Games.';
+  if (count) said.className = 'aloud';
+  return [said, ...groups];
+}
+
+/** A card's picture and name, to choose it by. */
+function tile(id, note, run) {
+  const button = el(`<button type="button"><img alt="" src="img/cards/${id}.webp"><span></span></button>`);
+  button.lastElementChild.textContent = byId[id].name;
+  if (note) {
+    const words = el('<small></small>');
+    words.textContent = note;
+    button.append(words);
+  }
+  button.onclick = run;
+  return button;
+}
+
+/** Puts a card on a page, or on a new one when `to` is null. */
+function put(card, to) {
+  const old = pages, at = page;
+  app.close();
+  touched = card.id;
+  if (pages[to]?.cards.includes(card.id)) { go(to); bring(card.id, to, false); return; }
+  if (to === null) change(startPage(pages, card.id, page), page + 1); else change(addCard(pages, card.id, to), to);
+  offerBack(`${card.name} added to ${to === null ? 'a new page' : pageName(old, to)}`, old, at, 3);
 }
 
 function chip(name, run) {
@@ -441,27 +569,13 @@ function cardChoices() {
   }
   goal.onclick = () => open(spots.hidden);
 
-  const put = card => {
-    const old = pages, at = page;
-    app.close();
-    if (pages[to]?.cards.includes(card.id)) { go(to); return; }
-    if (to === null) change(startPage(pages, card.id, page), page + 1); else change(addCard(pages, card.id, to), to);
-    offerBack(`${card.name} added to ${to === null ? 'a new page' : pageName(old, to)}`, old, at, 3);
-  };
   const groups = Object.entries(categories).map(([name, ids]) => {
     const group = el('<section><h4></h4><div class="gallery"></div></section>');
     group.setAttribute('aria-label', name);
     group.firstElementChild.textContent = name;
     group.lastElementChild.append(...ids.map(id => {
-      const button = el(`<button type="button"><img alt="" src="img/cards/${id}.webp"><span></span></button>`), on = whereabouts(id);
-      button.lastElementChild.textContent = byId[id].name;
-      if (on) {
-        const words = el('<small></small>');
-        words.textContent = `On ${on}`;
-        button.append(words);
-      }
-      button.onclick = () => put(byId[id]);
-      return button;
+      const on = whereabouts(id);
+      return tile(id, on && `On ${on}`, () => put(byId[id], to));
     }));
     return group;
   });
@@ -483,19 +597,21 @@ function cardChoices() {
 
 function workspaceChoices() {
   const words = el('<p>Each one adds pages after yours. Nothing you’ve arranged moves.</p>');
-  return [words, ...workspaces.map(workspace => {
-    const button = el('<button type="button" class="space"><span class="row"><b></b><small></small></span><span class="q"></span><span class="strip"></span></button>');
-    button.querySelector('b').textContent = workspace.name;
-    button.querySelector('small').textContent = findWorkspace(pages, workspace) >= 0 ? 'Added' : workspace.pages.length > 1 ? `${workspace.pages.length} pages` : '';
-    button.querySelector('.q').textContent = workspace.note;
-    button.querySelector('.strip').append(...workspace.pages[0].cards.map(id => {
-      const image = el(`<img src="img/cards/${id}.webp">`);
-      image.alt = byId[id].name;
-      return image;
-    }));
-    button.onclick = () => preview(workspace);
-    return button;
-  })];
+  return [words, ...workspaces.map(spaceButton)];
+}
+
+function spaceButton(workspace) {
+  const button = el('<button type="button" class="space"><span class="row"><b></b><small></small></span><span class="q"></span><span class="strip"></span></button>');
+  button.querySelector('b').textContent = workspace.name;
+  button.querySelector('small').textContent = findWorkspace(pages, workspace) >= 0 ? 'Added' : workspace.pages.length > 1 ? `${workspace.pages.length} pages` : '';
+  button.querySelector('.q').textContent = workspace.note;
+  button.querySelector('.strip').append(...workspace.pages[0].cards.map(id => {
+    const image = el(`<img src="img/cards/${id}.webp">`);
+    image.alt = byId[id].name;
+    return image;
+  }));
+  button.onclick = () => preview(workspace);
+  return button;
 }
 
 /** What a workspace adds, before it is added. */
@@ -599,16 +715,27 @@ function chooseTheme() {
 
 /** Every measurement in the cards is in rem, a tenth of a card 22.4 rem wide. */
 function fit() {
+  // The whole screen decides this, because the bar goes away with it.
+  const alone = root.clientHeight < 500 && root.clientWidth > root.clientHeight * 1.2;
+  if (alone !== solo) {
+    solo = alone;
+    root.classList.toggle('solo', solo);
+    if (!solo) for (const section of pager.children) section.scrollTop = 0;
+  }
   const width = pager.clientWidth, height = pager.clientHeight;
   if (!width || !height) return;
-  const beside = width > height * 1.2;
+  const beside = solo || width > height * 1.2;
   root.classList.toggle('beside', beside);
-  const card = beside ? Math.min((width - 48) / 3, (height - 8) * 1.6, 600)
+  // A large card leaves room for the dots at its side.
+  const card = solo ? Math.min((height - 28) * 1.6, width - 112) : beside ? Math.min((width - 48) / 3, (height - 8) * 1.6, 600)
     : Math.max(Math.min(width - 28, 300), Math.min(width - 28, (height - 24) / 3 * 1.6, 600));
   document.documentElement.style.fontSize = card / 22.4 + 'px';
   // Centers a full page. Pages with fewer cards start from the same place.
   root.style.setProperty('--lead', Math.max(0, beside ? (width - card * 3 - 24) / 2 : (height - card / 1.6 * 3 - 22) / 2) + 'px');
+  root.style.setProperty('--space', Math.max(0, (height - card / 1.6) / 2) + 'px');
   go(page, false);
+  bring(touched, page, false);
+  spot();
   for (const id of live.keys()) hook(id, 'resize');
   all.size();
 }
@@ -636,6 +763,10 @@ pager.addEventListener('scroll', () => {
   clearTimeout(resting);
   resting = setTimeout(() => { resting = 0; settle(); }, 90);
 }, { passive: true });
+// A page's own scrolling, which only the dots follow.
+pager.addEventListener('scroll', event => { if (event.target !== pager) spot(); }, { passive: true, capture: true });
+pager.addEventListener('pointerdown', ({ target }) => { touched = target.closest('.card')?.dataset.id ?? touched; }, { passive: true, capture: true });
+setInterval(() => { if (!document.hidden) showRunning(); }, 250);
 document.addEventListener('visibilitychange', () => {
   if (!paused) for (const id of pages[page].cards) hook(id, document.hidden ? 'hide' : 'show');
 });
