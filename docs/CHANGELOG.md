@@ -4,6 +4,16 @@
 
 These notes describe each version at the time it shipped. Settings and available cards have changed since earlier versions.
 
+## iPhone web app, 2026-12-31, fourth update
+
+Three new tools make 100 cards. They work offline and aren’t in the Mac app yet. Each asks before using your phone’s sensors, and turns them off when you leave its page.
+
+- **Way Back**, in Everyday: save where you parked or set off, and a brass needle points back to it, with the distance.
+  - Tap **Show the way** each time you open the app. Without a compass, it names the direction instead, such as “Go northeast”.
+  - Your spot stays on this phone and isn’t in backups. Location works best outdoors, and is usually good to within several meters.
+- **Loupe**, in Everyday: a magnifier for small print, from 1 to 10 times. Roll the wheel to zoom, tap **Freeze** to hold the picture and drag it around, or turn on the light. Nothing is saved.
+- **Tuner**, in Music: play one note, and the needle shows whether it’s sharp or flat. The green lamp lights within 3 cents. It works for any instrument, with A at 440, and doesn’t record.
+
 ## iPhone web app, 2026-12-31, third update
 
 - **Level**, a new card, makes 97 cards. Find it under the plus, in Everyday. It works offline and isn’t in the Mac app yet.

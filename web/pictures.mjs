@@ -93,6 +93,49 @@ for (const id of wanted.length ? wanted : all) {
     await page.evaluate(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 0, gamma: -1.6 })));
     await page.waitForTimeout(6000);
   }
+  if (id === 'wayback') {
+    await page.evaluate(() => {
+      DeviceOrientationEvent.requestPermission = async () => 'granted';
+      const at = (latitude, longitude) => ({ coords: { latitude, longitude, accuracy: 6, heading: null, speed: 0 } });
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { watchPosition(found) { window.walk = (...to) => found(at(...to)); walk(38.7, -9.1); return 1; }, clearWatch() {} } });
+    });
+    await card.locator('.key').click();
+    await page.evaluate(() => { walk(38.69594, -9.10505); dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', { alpha: 347, beta: 0, gamma: 0, absolute: true })); });
+    await page.waitForTimeout(5000);
+  }
+  if (id === 'tuner') {
+    // An A string, a little flat.
+    await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext(), out = context.createMediaStreamDestination(), string = new OscillatorNode(context, { type: 'sawtooth', frequency: 109.2 });
+      string.connect(new GainNode(context, { gain: 0.2 })).connect(out);
+      string.start();
+      return out.stream;
+    }; });
+    await card.locator('.key').click();
+    await page.waitForTimeout(2500);
+  }
+  if (id === 'magnifier') {
+    await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement('canvas'), context = canvas.getContext('2d');
+      [canvas.width, canvas.height] = [2160, 3840];
+      const lines = ['Sow 5 cm deep and 20 cm apart, from', 'May to early July, once frosts are over.', 'Give each plant a cane 2 m tall. Water', 'well when the first flowers open, and', 'pick every two days while the pods are', 'young. Keep the packet cool and dry.'];
+      const paint = () => {
+        context.fillStyle = '#f6edd6';
+        context.fillRect(0, 0, 2160, 3840);
+        context.fillStyle = '#1f5a35';
+        context.font = 'italic 84px Georgia,serif';
+        context.fillText('Scarlet flowers, long tender pods', 480, 1670);
+        context.fillStyle = '#2a2118';
+        context.font = '56px Helvetica,Arial,sans-serif';
+        lines.forEach((line, i) => context.fillText(line, 590, 1800 + i * 78));
+      };
+      paint();
+      setInterval(paint, 100);
+      return canvas.captureStream(10);
+    }; });
+    await card.locator('.magnifier-off .key').click();
+    await page.waitForTimeout(1500);
+  }
   const shot = (await card.screenshot()).toString('base64');
   const webp = await page.evaluate(async ([shot, width]) => {
     const image = new Image();

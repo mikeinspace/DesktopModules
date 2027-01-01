@@ -1,13 +1,13 @@
 // How the picker groups cards, and the ready-made workspaces. A test checks that every card has one category.
 export const categories = {
-  Everyday: ['weather', 'clocks', 'timer', 'calc', 'convert', 'tip', 'nixie', 'beeper', 'pourover', 'compass', 'level', 'internet'],
+  Everyday: ['weather', 'clocks', 'timer', 'calc', 'convert', 'tip', 'nixie', 'beeper', 'pourover', 'compass', 'wayback', 'level', 'magnifier', 'internet'],
   Desk: ['notepad', 'cardfile', 'typewriter', 'stamps', 'labels', 'qr', 'launch'],
   Money: ['btc', 'mempool', 'ticker', 'whitepaper'],
   Learn: ['gist', 'physics', 'biology', 'chemistry', 'codes', 'goodword', 'flash', 'phrases', 'elements', 'pi', 'primes', 'globe', 'gita', 'artcard', 'figures', 'presidents', 'ministers'],
   Sky: ['moon', 'sunclock', 'starmap', 'orrery'],
   Puzzles: ['trivia', 'crossword', 'cryptogram', 'sudoku', 'mate', 'escape', 'sliding', 'memory', 'mines'],
   Games: ['sweets', 'blocks', 'golf', 'peaks', 'bay', 'honey', 'ferry', 'cat', 'leaky', 'bagatelle', 'dice'],
-  Music: ['radio', 'mixer', 'beatbox', 'synth', 'musicbox', 'metronome', 'telegraph'],
+  Music: ['radio', 'mixer', 'beatbox', 'synth', 'musicbox', 'metronome', 'tuner', 'telegraph'],
   Create: ['photos', 'selfie', 'paint', 'pixels', 'knobs', 'spin', 'paintchips'],
   Calm: ['breathe', 'asmr', 'lava', 'zen', 'rain', 'tank', 'life'],
   Fidget: ['bubbles', 'cradle', 'switches', 'pinart', 'beads', 'filings', 'slime'],
@@ -35,7 +35,7 @@ export const workspaces = [
 /** Other words people may search for. Names and categories are searched already. */
 const also = {
   weather: 'forecast rain', clocks: 'time zones', timer: 'countdown alarm', calc: 'math sums', convert: 'currency exchange metric', tip: 'bill restaurant', nixie: 'time',
-  beeper: 'pager reminder alarm', pourover: 'coffee', compass: 'north', level: 'leveller spirit bubble tilt straight', internet: 'wifi speed', notepad: 'notes', cardfile: 'contacts addresses rolodex', stamps: 'saved text snippets',
+  beeper: 'pager reminder alarm', pourover: 'coffee', compass: 'north', level: 'leveller spirit bubble tilt straight', wayback: 'car parking find location gps navigate', magnifier: 'magnifying glass camera zoom small print', tuner: 'guitar pitch note violin ukulele microphone', internet: 'wifi speed', notepad: 'notes', cardfile: 'contacts addresses rolodex', stamps: 'saved text snippets',
   qr: 'code wifi', launch: 'apps shortcuts links', btc: 'bitcoin', mempool: 'bitcoin blocks fees', ticker: 'prices currency', whitepaper: 'satoshi', gist: 'books summaries',
   codes: 'numbers', goodword: 'dictionary vocabulary', flash: 'study', phrases: 'languages travel', elements: 'periodic table chemistry', globe: 'countries maps geography',
   gita: 'krishna', artcard: 'paintings museum', figures: 'people history', presidents: 'history', ministers: 'prime ministers canada history', starmap: 'constellations',

@@ -38,6 +38,10 @@ import { Cryptogram, lettersOf, makeKey } from '../js/cards/cryptogram.js';
 import { makeSudoku, related, solutions, Sudoku } from '../js/cards/sudoku.js';
 import { MemoryBoard } from '../js/cards/memory.js';
 import { SlidingBoard } from '../js/cards/sliding.js';
+import { declination } from '../js/north.js';
+import { closeUp, reach, zoomWords } from '../js/cards/magnifier.js';
+import { centsWords, Ear, inTune, Needle, noteFor, pitchOf, resting } from '../js/cards/tuner.js';
+import { bearing, farWords, isBack, isSpot, metersBetween, savedWords, wayWords } from '../js/cards/wayback.js';
 import { level } from '../js/cards/sunclock.js';
 import * as sky from '../js/sky.js';
 import { digits, placeOf as piPlace, readRun, slicesLeft } from '../js/cards/pi.js';
@@ -864,6 +868,77 @@ function shelf(values = {}, room = Infinity) {
   };
 }
 
+test('way back', () => {
+  for (const name of ['Dial', 'Arrow']) assert.ok(existsSync(web(`extras/wayback/${name}.webp`)), name);
+  const near = (value, wanted, slack) => assert.ok(Math.abs(value - wanted) <= slack, `${value}, not ${wanted}`);
+  const toronto = { latitude: 43.6426, longitude: -79.3871 }, montreal = { latitude: 45.5017, longitude: -73.5673 };
+  // A degree of latitude is about 111 km, and one of longitude shrinks away from the equator.
+  near(metersBetween({ latitude: 0, longitude: 0 }, { latitude: 1, longitude: 0 }), 111_195, 1);
+  near(metersBetween({ latitude: 60, longitude: 0 }, { latitude: 60, longitude: 1 }), 55_597, 5);
+  near(metersBetween(toronto, montreal), 504_000, 3000);
+  assert.equal(metersBetween(toronto, toronto), 0);
+  const middle = { latitude: 0, longitude: 179.9 };
+  for (const [latitude, longitude, way] of [[1, 179.9, 0], [0, -179.9, 90], [-1, 179.9, 180], [0, 179, 270]]) near(bearing(middle, { latitude, longitude }), way, 0.001);
+  // True north differs from a compass's north. These are from the World Magnetic Model for 2025.
+  const day = new Date('2026-12-31T00:00:00Z');
+  near(declination(43.65, -79.38, day), -10.13, 0.05);
+  assert.ok(declination(49.28, -123.12, day) > 10 && declination(-33.87, 151.21, day) > 10);
+  assert.deepEqual([0, 7.4, 99, 142, 994, 1000, 9949, 9951, 99_600, 1_234_567].map(farWords), ['0 m', '7 m', '99 m', '140 m', '995 m', '1.0 km', '9.9 km', '10 km', '100 km', '1,235 km']);
+  assert.deepEqual([0, -11, 30, -30, 90, -90, 150, -150, 180].map(wayWords), ['Straight ahead', 'Straight ahead', 'Ahead, to the right', 'Ahead, to the left', 'To your right', 'To your left', 'Behind, to the right', 'Behind, to the left', 'Behind you']);
+  assert.ok(isBack(8, 3) && !isBack(9, 3) && isBack(20, 20) && !isBack(26, 500));
+  const now = new Date(2026, 11, 31, 18, 0);
+  assert.match(savedWords(new Date(2026, 11, 31, 9, 5).getTime(), now), /^Saved 9:05/);
+  assert.match(savedWords(new Date(2026, 11, 29, 9, 5).getTime(), now), /^Saved Tue.* 9:05/);
+  assert.match(savedWords(new Date(2026, 10, 2).getTime(), now), /^Saved (Nov|2)/);
+  assert.ok(isSpot({ ...toronto, at: 1 }));
+  for (const bad of [null, {}, toronto, { ...toronto, at: '1' }, { latitude: 91, longitude: 0, at: 1 }, { latitude: 0, longitude: 181, at: 1 }]) assert.ok(!isSpot(bad));
+});
+
+test('tuner', () => {
+  assert.ok(existsSync(web('extras/tuner/Meter.webp')));
+  assert.deepEqual(noteFor(440), { name: 'A', octave: 4, cents: 0 });
+  assert.deepEqual([82.41, 110, 146.83, 196, 246.94, 329.63, 261.63, 30.87].map(hertz => { const { name, octave } = noteFor(hertz); return name + octave; }), ['E2', 'A2', 'D3', 'G3', 'B3', 'E4', 'C4', 'B0']);
+  assert.ok(Math.abs(noteFor(440 * 2 ** (20 / 1200)).cents - 20) < 1e-6 && Math.abs(noteFor(440 * 2 ** (-20 / 1200)).cents + 20) < 1e-6);
+  assert.deepEqual([0.2, 1, -4.6, 12].map(centsWords), ['Spot on', '1 cent sharp', '5 cents flat', '12 cents sharp']);
+  assert.ok(inTune(3) && inTune(-3) && !inTune(3.1));
+  const rate = 48_000, tone = (hertz, parts, size = 0.1) => Float32Array.from({ length: 4096 }, (_, i) => size * parts.reduce((sum, part, n) => sum + part * Math.sin(2 * Math.PI * hertz * (n + 1) * i / rate), 0));
+  const off = (hertz, parts, size) => Math.abs(1200 * Math.log2(pitchOf(tone(hertz, parts, size), rate) / hertz));
+  // A low string on a phone's microphone is mostly overtones.
+  for (const hertz of [41.2, 82.41, 110, 196, 329.63, 440, 659.26, 1318.5]) for (const parts of [[1], [1, 0.6, 0.4, 0.2], [0.1, 1, 0.7, 0.4]]) assert.ok(off(hertz, parts) < 1.5, `${hertz} with ${parts}: ${off(hertz, parts)} cents`);
+  let seed = 7;
+  const noise = Float32Array.from({ length: 4096 }, () => ((seed = seed * 16807 % 2147483647) / 2147483647 - 0.5) * 0.2);
+  assert.equal(pitchOf(noise, rate), null);
+  assert.equal(pitchOf(new Float32Array(4096), rate), null);
+  assert.equal(pitchOf(tone(220, [1], 0.0005), rate), null);
+  // One stray reading is passed over, three that agree are a new note, and a note fades a moment after the sound.
+  const ear = new Ear();
+  ear.hear(110, 0);
+  assert.equal(ear.hear(220, 50), 110);
+  assert.equal(ear.hear(110.2, 100) > 109, true);
+  for (const at of [150, 200]) assert.ok(ear.hear(147, at) < 111);
+  assert.equal(ear.hear(147, 250), 147);
+  assert.equal(ear.hear(null, 1400), 147);
+  assert.equal(ear.hear(null, 1500), null);
+  const needle = new Needle();
+  let steps = 0, furthest = resting;
+  while (needle.step(10, 1 / 60) && steps < 600) { steps++; furthest = Math.max(furthest, needle.at); }
+  assert.ok(needle.at === 10 && steps < 180 && furthest > 10 && furthest < 30);
+  needle.step(500, 1);
+  assert.ok(needle.at <= -resting);
+});
+
+test('loupe', () => {
+  assert.ok(existsSync(web('extras/magnifier/Glass.webp')));
+  const camera = (label, deviceId) => ({ kind: 'videoinput', label, deviceId });
+  assert.equal(closeUp([camera('Front Camera', 'f'), camera('Back Camera', 'b'), camera('Back Dual Wide Camera', 'd'), camera('Back Triple Camera', 't')]), 't');
+  assert.equal(closeUp([camera('Back Camera', 'b'), camera('Back Dual Wide Camera', 'd'), { kind: 'audioinput', label: 'Back Triple', deviceId: 'a' }]), 'd');
+  assert.equal(closeUp([camera('Back Camera', 'b')]), null);
+  assert.deepEqual([1, 3.04, 9.94, 9.96].map(zoomWords), ['1.0×', '3.0×', '9.9×', '10×']);
+  // At 1× a tall picture can only move up and down.
+  assert.deepEqual(reach(1, 1080, 1920).map(far => +far.toFixed(3)), [0, 0.389]);
+  assert.deepEqual(reach(3, 1000, 1000), [1, 1]);
+});
+
 test('backup and restore', () => {
   const mine = {
     cards: ['notepad', 'stamps'], theme: 'Pine', notes: [{ text: 'Milk “2%”\n🥛', bold: true }, { text: '', bold: false }], 'notes.index': 1,
@@ -900,7 +975,7 @@ test('backup and restore', () => {
 
 test('drawings in backups', () => {
   const art = {
-    paint: 'data:image/png;base64,AAAA', 'spin.paper': 'data:image/jpeg;base64,AAAA', 'compass.course': 359, 'level.zero': [0.4, -1.2], pixels: Array(4).fill(Array(256).fill(null).with(3, 8)),
+    paint: 'data:image/png;base64,AAAA', 'spin.paper': 'data:image/jpeg;base64,AAAA', 'compass.course': 359, 'level.zero': [0.4, -1.2], 'magnifier.zoom': 4.5, pixels: Array(4).fill(Array(256).fill(null).with(3, 8)),
     zen: { marks: [{ wide: true, path: [[1, 2], [3.5, 4]] }, { ring: [5, 6, 7] }], stones: [{ x: -1, y: 2, r: 9, look: 0 }] },
     tip: { bill: 0, rate: 18, people: 3, round: false }, 'tank.fed': { day: '2026-12-26', count: 4 }, fortune: { day: '2026-12-26' },
     crossword: { day: '2026-12-26', letters: Array(25).fill('') }, cryptogram: { text: 'A', key: 'B', guesses: {} }, sudoku: { givens: '1', values: '1' }, memory: { deck: ['Sun'], found: [], turns: 2 }, sliding: { size: 3, tiles: [0], moves: 4, picture: 'Cabin' }, 'lava.wax': 'Lime', 'synth.octave': -2,
@@ -911,12 +986,12 @@ test('drawings in backups', () => {
   const damaged = readBackup(JSON.stringify({ kind: 'desktop-modules-web', version: 1, saved: {
     paint: 'https://example.com/a.png', 'spin.paper': 5, pixels: [[1]], zen: { marks: [{}], stones: [] }, tip: { bill: 5 }, 'tank.fed': {}, fortune: { day: 'x' },
     crossword: { day: '2026-12-26', letters: [] }, cryptogram: { text: 'A' }, sudoku: {}, memory: { deck: 5 }, sliding: { size: 3 },
-    'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, 'compass.course': 360, 'level.zero': [1, 100], theme: 'Pine',
+    'lava.wax': 'toString', 'synth.octave': 9, 'eight.motion': 1, 'compass.course': 360, 'level.zero': [1, 100], 'magnifier.zoom': 11, theme: 'Pine',
     whitepaper: 1.5, gita: -1, stackreader: null, 'pepe.loved': [5], 'sahur.taps': -1, typewriter: { marks: [[0, 99, 'A', 1]], row: 0, column: 1 }, launch: [{ name: 'Bad', link: 'javascript:alert(1)' }],
     bubbles: ['x'], switches: { on: [true], dial: 1 },
   } }));
   assert.deepEqual(damaged.saved, { theme: 'Pine' });
-  assert.equal(damaged.skipped, 26);
+  assert.equal(damaged.skipped, 27);
 });
 
 test('damaged and foreign backups', () => {

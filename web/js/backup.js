@@ -17,7 +17,7 @@ const version = 1;
 const before = 'modules.before-restore';
 
 /** Downloaded readings, and what only matters on this phone right now. */
-const passing = ['weather.last', 'btc.last', 'mempool.last', 'timer.end', 'beeper.end', 'page', 'hinted'];
+const passing = ['weather.last', 'btc.last', 'mempool.last', 'timer.end', 'beeper.end', 'page', 'hinted', 'wayback.spot'];
 
 const text = value => typeof value === 'string';
 const number = value => Number.isFinite(value) && value >= 0;
@@ -71,6 +71,7 @@ const shapes = {
   'eight.motion': flag,
   'compass.course': value => Number.isInteger(value) && value >= 0 && value < 360,
   'level.zero': value => list(value, part => Number.isFinite(part) && Math.abs(part) <= 90, 2),
+  'magnifier.zoom': value => number(value) && value >= 1 && value <= 10,
   fortune: value => day(value?.day),
   crossword: value => day(value?.day) && list(value.letters, text, 25),
   cryptogram: value => text(value?.text) && text(value.key) && !!value.guesses && typeof value.guesses === 'object',
